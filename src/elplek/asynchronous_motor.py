@@ -84,7 +84,12 @@ def solve_asynchronous_motor_equivalent(
 
     phase_voltage = nominal_voltage_ll / sqrt(3)
     nominal_power_per_phase = nominal_power / 3
-    nominal_current = nominal_power_per_phase / (
+    # AsMotPar uses Pn for a motor but Pn*eff for a generator ("the power in
+    # the machine") before dividing by Vn*pf*eff to obtain the nominal current.
+    fitted_power_per_phase = (
+        nominal_power_per_phase if output_power > 0 else nominal_power_per_phase * efficiency
+    )
+    nominal_current = fitted_power_per_phase / (
         phase_voltage * nominal_power_factor * efficiency
     )
     locked_rotor_current = nominal_current * locked_rotor_current_ratio

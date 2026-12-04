@@ -116,9 +116,16 @@ the motor calculation against saved Elplek terminal voltages and powers.
 motors and induction generators: stator, rotor and mutual inductances, rotor
 speed, internal impedance, and prefault internal voltage.
 `asynchronous_machine_prefault_rotor_current(...)` ports the prefault rotor
-current from `GetAsMotSteadyCurrents`. The coupled time-step equations that
-add induction machines to the dynamic fault calculation are not implemented
-yet; `python-port/SOURCE_MAP.md` describes the source routines involved.
+current from `GetAsMotSteadyCurrents`.
+
+`simulate_decoupled_asynchronous_fault(...)` (`elplek.asynchronous_fault`)
+calculates the time-domain fault contribution of one induction motor or
+generator when the fault decouples it from all other sources, following
+Elplek's initial-condition, rotor-frame time-step and current-injection
+routines. It matches Elplek CT exports for a motor and an induction generator
+within 0.21 A and 0.09 degrees. Couplings between induction machines and other
+sources during a fault are not implemented; `python-port/SOURCE_MAP.md`
+describes the source routines involved.
 
 
 ### Nominal-pi line model

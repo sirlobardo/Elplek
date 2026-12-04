@@ -100,8 +100,8 @@ generator impedance Xd for both the initial fault network and later steps;
 the separately printed subtransient Thevenin values are not the impedance
 selected by that path. The prefault current is calculated from the explicit
 linear-admittance network when no precomputed load-flow state is supplied.
-Multiple-machine coupling, the coupled asynchronous-machine equations in the
-dynamic fault model, and constant-power prefault loads remain out of scope. The
+Multiple-machine coupling, asynchronous-machine couplings to other sources in
+the dynamic fault model, and constant-power prefault loads remain out of scope. The
 exported `I1`/`3I2` columns are not treated as symmetrical components because
 they do not reconstruct from Elplek's exported phase currents.
 
@@ -152,9 +152,8 @@ Routines on the active path, in call order:
 
 The source comments in these routines leave several choices open: the sign of
 the machine-to-synchronous-machine coupling, `1.5` versus `2.25` factors,
-and whether `omega` or `omegam` should be used in several places. A literal
-port can reproduce this code, but only an Elplek time series containing an
-induction machine can show whether a Python implementation matches it.
+and whether `omega` or `omegam` should be used in several places. Python ports
+of these couplings need Elplek time series that exercise them.
 
 `src/elplek/asynchronous_motor.py` now ports `CalcAsmotPar` as
 `solve_asynchronous_machine_dynamic_parameters` and the rotor-current part of
@@ -163,17 +162,39 @@ motors and induction generators. Tests check the stored parameters against
 the source formulas and check that the rotor current reproduces the
 equivalent-circuit rotor-branch current. In the motor and generator fixtures
 tested, the source's `arctan(...) + pi` phase expression selects the opposite
-direction of that branch current. The coupled initial-condition equations, the
-per-step rotor-frame equations, and the current-injection network are not yet
-ported.
+direction of that branch current.
+
+`src/elplek/asynchronous_fault.py` ports the decoupled case, in which the fault
+leaves the machine's `dV/dI` entries with respect to every synchronous machine
+and feeder equal to zero (for example, a bolted fault between the sources and
+the machine). `ConstrCurrEq` then reduces to
+`x = -j*(Xk*Io + 1.5*omega*Msr*J)/(Z - j*Xk)`, where `Z = -dV/dI`,
+`Xk = 2.25*omega*Msr**2/Lr`, `Io` is the prefault stator current and `J` the
+`GetAsMotSteadyCurrents` rotor current. For these machines the result equals
+the prefault voltage behind the transient impedance `Rs + j*(X1 + X2*X3/(X2 + X3))`
+divided by that impedance. The `RotorDQEquations` self term is
+`(Z/omega - j*K)*J_new = (a*Z/omega - j*K)*J_old`, with
+`K = 2.25*Msr**2/(Lr + Rr*dt/2)` and `a = (Lr - Rr*dt/2)/(Lr + Rr*dt/2)`,
+including the `dVdICrit` clamp. `VoltAtTt` rotates the state by
+`exp(j*(omegam - omega)*t)`, and the `TraFDQPVolt` local-step limit uses the
+largest signed slip, so an induction generator alone uses the 0.1 s maximum.
+`python-port/reference-cases/compare_asynchronous_fault_dynamic.py` compares
+this model with Elplek CT exports for a motor and an induction generator; see
+`reference-cases/sld/README.md`. Coupling to synchronous machines, feeders or
+other asynchronous machines through nonzero `dV/dI` entries is not ported.
+
+The comparison also exposed a difference in the steady-state generator
+equivalent: `AsMotPar` fits the equivalent circuit with the nominal current
+`Pn*eff/(Vn*pf*eff)` when the power is negative, and `Pn/(Vn*pf*eff)` for a
+motor. The Python equivalent now follows this, which reproduces Elplek's
+prefault generator current.
 
 ## Next development stages
 
 1. Couple asynchronous-machine states to the dynamic fault path, including
-   induction motors and induction generators. The parameter conversion and
-   prefault rotor current are ported; the coupled initial-condition and
-   per-step equations need an Elplek time-series reference before they can be
-   validated.
+   induction motors and induction generators. The decoupled single-machine
+   case is ported and validated; couplings through nonzero `dV/dI` entries to
+   synchronous machines, feeders and other asynchronous machines remain.
 2. Extend load flow with individual generator capability curves and bus voltage
    controls, first using analytically solved fixtures and then Elplek reference
    cases.

@@ -18,6 +18,14 @@ from .dynamic_fault import (
 )
 from .mna import stamp_short_circuit, stamp_source
 from .model import Branch, Bus, Network, Shunt, Source, Transformer
+from .asynchronous_fault import (
+    DecoupledAsynchronousMachine,
+    decoupled_asynchronous_initial_current,
+    elplek_fault_time_grid,
+    make_decoupled_asynchronous_machine,
+    simulate_decoupled_asynchronous_fault,
+    step_decoupled_asynchronous_state,
+)
 from .asynchronous_motor import (
     AsynchronousMachineDynamicParameters,
     AsynchronousMotorEquivalent,
@@ -62,6 +70,12 @@ __all__ = [
     "AsynchronousPrefaultRotorCurrent",
     "asynchronous_machine_prefault_rotor_current",
     "Branch",
+    "DecoupledAsynchronousMachine",
+    "decoupled_asynchronous_initial_current",
+    "elplek_fault_time_grid",
+    "make_decoupled_asynchronous_machine",
+    "simulate_decoupled_asynchronous_fault",
+    "step_decoupled_asynchronous_state",
     "Bus",
     "DynamicFaultNetworkResult",
     "DynamicRotorInitialState",

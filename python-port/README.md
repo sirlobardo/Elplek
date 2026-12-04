@@ -26,6 +26,8 @@ validated for certified engineering use.
 - Elplek's dynamic-fault parameters and prefault rotor current for induction
   motors and generators (`CalcAsmotPar`, `GetAsMotSteadyCurrents`), checked
   against the source formulas and the steady-state equivalent circuit.
+- The dynamic fault contribution of one induction motor or generator that the
+  fault decouples from all other sources, checked against Elplek CT exports.
 
 ## Development and validation
 
@@ -44,9 +46,9 @@ comparators and saved Elplek `.sld`/text exports are under
 
 This port does not yet implement individual generator capability curves,
 constant-power load coupling to short-circuit calculations, complete IEC
-60909 corrections, coupled induction-machine equations in the dynamic fault
-model, multiple-machine dynamic coupling, protection relays, or the original
-graphical interface. The
+60909 corrections, induction-machine couplings to other sources in the dynamic
+fault model, multiple-machine dynamic coupling, protection relays, or the
+original graphical interface. The
 transformer zero-sequence and magnetizing-branch models remain simplified.
 Check the root README and `SOURCE_MAP.md` for feature-specific assumptions and
 validation coverage.

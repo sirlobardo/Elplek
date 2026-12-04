@@ -1,6 +1,6 @@
 # Elplek SLD Reference Cases
 
-Four variants based on `faultest.sld`, included with Elplek 0.995. Each file
+The earth-fault files are four variants based on `faultest.sld`, included with Elplek 0.995. Each file
 keeps the original diagram and changes the network title and the electrical
 parameter(s) named below.
 
@@ -141,3 +141,33 @@ network and the normal generator impedance used by Elplek for the time-domain
 EarthShort path. The exported `I1`/`3I2` values are not used as
 symmetrical-component references because they do not reconstruct from the
 exported phase currents. Multi-machine coupling remains outstanding.
+
+## Decoupled induction-machine fault
+
+`asm_motor_fault.sld` is also derived from `faultest.sld`. G1 is replaced by a
+20 kV feeder F1 (0.04 + j0.4 ohm, R0/X0 0.16/1.6 ohm), T1 becomes a 20/6 kV
+transformer with R = 0.2 ohm and X = 2.0 ohm (also used for R0/X0), Z1 is
+replaced by current transformer CTM, and Ld1 by asynchronous machine Asm1
+(6 kV, 2 MW, nominal slip 0.018, pf 0.8, efficiency 0.94, locked-rotor current
+ratio 5). The ground impedance and neutral current transformers of G1 were
+removed. The three-phase fault is at the node shared by CTM and CT1, so it
+decouples Asm1 from the feeder.
+
+Elplek 0.995 calculated both cases in DYN mode with the initial-state option
+off. Elplek's load-flow button refuses this network because it has no
+generator or PQ load, so the prefault state is the "solve network as such"
+result read from Asm1's result box:
+
+| Case | Asm1 P | Prefault Vab | Prefault Ia | Export |
+|---|---:|---:|---:|---|
+| Motor | +2 MW | 5934.5 V at 29.3 deg | 253.1 A at -37.5 deg | `exports/asm_motor_fault_three_phase.txt` |
+| Induction generator | -1.5 MW | 5951.5 V at 30.6 deg | 201.1 A at -134.8 deg | `exports/asm_generator_fault_three_phase.txt` |
+
+The generator export was produced from the same file after changing Asm1's
+power to -1.5 MW in the Elplek dialog; the saved SLD keeps +2 MW. Each export
+has 28 samples for CTM, CT1 and CT7; the CSV files are normalized copies.
+CTM starts at 1120 A (motor) and 1116 A (generator) and decays below Elplek's
+display resolution within about 0.4 s, while CT1 remains at the feeder's
+15.96 kA. `../compare_asynchronous_fault_dynamic.py` compares every CTM
+sample: the largest differences are 0.21 A and 0.09 degrees, with angles
+compared only above 0.05 A.
