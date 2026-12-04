@@ -110,7 +110,15 @@ output power models a motor; negative output power models an induction generator
 It returns the per-phase impedance in ohms, which can be converted to a shunt
 admittance for load-flow modeling. The `Calpos Beispiel` reference case checks
 the motor calculation against saved Elplek terminal voltages and powers.
-Dynamic induction-machine coupling is not implemented.
+
+`solve_asynchronous_machine_dynamic_parameters(...)` ports Elplek
+`CalcAsmotPar`, the first step of its dynamic short-circuit model for both
+motors and induction generators: stator, rotor and mutual inductances, rotor
+speed, internal impedance, and prefault internal voltage.
+`asynchronous_machine_prefault_rotor_current(...)` ports the prefault rotor
+current from `GetAsMotSteadyCurrents`. The coupled time-step equations that
+add induction machines to the dynamic fault calculation are not implemented
+yet; `python-port/SOURCE_MAP.md` describes the source routines involved.
 
 
 ### Nominal-pi line model

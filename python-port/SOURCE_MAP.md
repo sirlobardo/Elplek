@@ -100,15 +100,80 @@ generator impedance Xd for both the initial fault network and later steps;
 the separately printed subtransient Thevenin values are not the impedance
 selected by that path. The prefault current is calculated from the explicit
 linear-admittance network when no precomputed load-flow state is supplied.
-Multiple-machine coupling, asynchronous motors in the dynamic fault model, and
-constant-power prefault loads remain out of scope. The
+Multiple-machine coupling, the coupled asynchronous-machine equations in the
+dynamic fault model, and constant-power prefault loads remain out of scope. The
 exported `I1`/`3I2` columns are not treated as symmetrical components because
 they do not reconstruct from Elplek's exported phase currents.
+
+## Dynamic asynchronous-machine path
+
+This section records the `Shortcir.pas` routines that couple induction motors
+and induction generators to the time-domain short-circuit calculation. Both
+operating modes use the same code; the sign of the output power selects the
+slip calculation.
+
+Routines on the active path, in call order:
+
+- `TGenMot.CalcSaveAsmPar` calls `CalcAsmotPar`, which calls `AsMotPar` and
+  `AsMotLoad` (`elplex.pas`; `AsMotLoad` calls `AsMotPower` for negative
+  power). It stores the `AsymPar` record: `Msr = 2*X3/(3*omega)`,
+  `Ls = (X1 + X3)/omega`, `Lr = Ls`, `Rr`, `Rs`, the slip, the rotor speed
+  `omegam = omega*(1 - s)`, `Zint = Rs + j*omegam*Ls`, and
+  `Vint = Vmot - Zint*Imot` from the prefault terminal voltage and current.
+  `omega` is computed there with the literal `3.141593`.
+- `elplex.pas` `ASMotmat` stamps the machine differently in each calculation
+  phase: `Zapp` (the loaded equivalent) in steady state, a voltage source
+  behind `Zint = Z1 + Z3` at network frequency for the `Derivates` network
+  used by `Find_dIdV`, and a pure current injection (`Ic = rhs`) in the
+  `Transient` network solved at every time step.
+- `Find_dIdV` solves the faulted steady state, saves each machine's
+  steady-state fault current, and computes the internal voltage behind
+  `AP.Zint`. `Calc_dVdI` inverts the reduced `dI/dV` matrix to `dV/dI`,
+  first rotating entries that couple an asynchronous machine to a synchronous
+  machine or feeder by the phase of an internal voltage.
+- `CalcCurrents` calls `TGenMot.InitialVoltagesAndCurrents` (not the older
+  `SolveDQVoltages`, which is commented out). Its `ConstrCurrEq` builds the
+  asynchronous-machine rows of the initial-condition equations with
+  `GetAsMotSteadyCurrents`, `CopydIdVreal`, `PartialElimination`,
+  `dImotors_dIsources`, `RotorToRhs`, `CompleteMotMotMatrix`, and `FilldIdI`.
+  The solution is the initial machine current stored by `PutVorCinit`.
+- At every step, `VoltAtTt` calls `TraFDQPVolt`, which builds
+  `RotorDQEquations`. Each asynchronous machine adds two rows for a complex
+  current state held in a frame rotating at `omegam`. The coupling to other
+  machines and feeders uses the `dV/dI` entries with clamping thresholds
+  (`dVdICrit`) and flags for negative resistance or capacitive coupling. The
+  self term uses `2.25*Msr/((Lr + Rr*dt/2)/Msr)` and the trapezoidal factor
+  `(Lr - Rr*dt/2)/(Lr + Rr*dt/2)`. `VoltAtTt` then rotates the state by
+  `exp(j*(omegam - omega)*t)` and writes it into the network right-hand side
+  as the machine's current injection. `TraFDQPVolt` limits the local step to
+  `1/(800*max slip)`, bounded by its global minimum and maximum steps.
+- `AsmVolt` (commented out) and `AsmCurr` (its call is commented out) are
+  earlier fixed-time-constant approximations and are not on the active path.
+
+The source comments in these routines leave several choices open: the sign of
+the machine-to-synchronous-machine coupling, `1.5` versus `2.25` factors,
+and whether `omega` or `omegam` should be used in several places. A literal
+port can reproduce this code, but only an Elplek time series containing an
+induction machine can show whether a Python implementation matches it.
+
+`src/elplek/asynchronous_motor.py` now ports `CalcAsmotPar` as
+`solve_asynchronous_machine_dynamic_parameters` and the rotor-current part of
+`GetAsMotSteadyCurrents` as `asynchronous_machine_prefault_rotor_current`, for
+motors and induction generators. Tests check the stored parameters against
+the source formulas and check that the rotor current reproduces the
+equivalent-circuit rotor-branch current. In the motor and generator fixtures
+tested, the source's `arctan(...) + pi` phase expression selects the opposite
+direction of that branch current. The coupled initial-condition equations, the
+per-step rotor-frame equations, and the current-injection network are not yet
+ported.
 
 ## Next development stages
 
 1. Couple asynchronous-machine states to the dynamic fault path, including
-   induction motors and induction generators.
+   induction motors and induction generators. The parameter conversion and
+   prefault rotor current are ported; the coupled initial-condition and
+   per-step equations need an Elplek time-series reference before they can be
+   validated.
 2. Extend load flow with individual generator capability curves and bus voltage
    controls, first using analytically solved fixtures and then Elplek reference
    cases.

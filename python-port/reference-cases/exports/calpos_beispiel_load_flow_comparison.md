@@ -48,15 +48,21 @@ differ by about 2.38 MVAr and 0.70 MVAr, respectively.
 
 ## Scope and known differences
 
-The steady-state motor equivalent ports Elplek `AsMotPar`, `SolveAll`,
-`IstartAndParam`, and `AsMotLoad` from `elpleksource.zip`'s `elplex.pas`. It
-currently handles positive-power asynchronous motors; induction-generator
-operation and dynamic motor behavior are not included in this routine.
+The steady-state machine equivalent ports Elplek `AsMotPar`, `SolveAll`,
+`IstartAndParam`, `AsMotLoad`, and `AsMotPower` from `elpleksource.zip`'s
+`elplex.pas`. Positive output power selects the motor calculation and negative
+output power selects the induction-generator calculation. All three machines
+in this case are motors, so this comparison does not exercise generator
+operation. Dynamic induction-machine behavior during faults is not part of
+this load-flow comparison.
 
 Elplek reported that T1-T5 had very small magnetizing current and substituted
 default values. The Python transformer model currently omits magnetizing
-branches, so the remaining source reactive-power differences are recorded
-rather than hidden by fitting the results. The YD phase flag is represented by
+branches. The cause of the remaining voltage-angle and source reactive-power
+differences has not been established; the omitted magnetizing branches and
+the T1-T5 representation are candidates that have not been tested in
+isolation. The differences are recorded rather than hidden by fitting the
+results. The YD phase flag is represented by
 clock position 1 for this particular terminal ordering because that reproduces
 the observed motor and generator angles. Test this sign mapping against other
 transformer orientations before generalizing it into an SLD importer.

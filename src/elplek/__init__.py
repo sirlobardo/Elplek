@@ -19,8 +19,12 @@ from .dynamic_fault import (
 from .mna import stamp_short_circuit, stamp_source
 from .model import Branch, Bus, Network, Shunt, Source, Transformer
 from .asynchronous_motor import (
+    AsynchronousMachineDynamicParameters,
     AsynchronousMotorEquivalent,
     AsynchronousMotorError,
+    AsynchronousPrefaultRotorCurrent,
+    asynchronous_machine_prefault_rotor_current,
+    solve_asynchronous_machine_dynamic_parameters,
     solve_asynchronous_motor_equivalent,
 )
 from .load_flow import LoadFlowConvergenceError, LoadFlowResult, solve_load_flow
@@ -52,8 +56,11 @@ from .ybus import build_sequence_ybus, build_ybus
 
 __all__ = [
     "RMIN",
+    "AsynchronousMachineDynamicParameters",
     "AsynchronousMotorEquivalent",
     "AsynchronousMotorError",
+    "AsynchronousPrefaultRotorCurrent",
+    "asynchronous_machine_prefault_rotor_current",
     "Branch",
     "Bus",
     "DynamicFaultNetworkResult",
@@ -93,6 +100,7 @@ __all__ = [
     "sequence_to_phase_currents",
     "solve_short_circuit",
     "solve_load_flow",
+    "solve_asynchronous_machine_dynamic_parameters",
     "solve_asynchronous_motor_equivalent",
     "solve_sequence_fault",
     "solve_synchronous_machine_parameters",

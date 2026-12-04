@@ -1,15 +1,25 @@
-"""Steady-state equivalent impedance for Elplek asynchronous motors.
+"""Steady-state equivalent and dynamic-fault parameters of Elplek induction machines.
 
 This ports ``AsMotPar``, ``SolveAll``, ``IstartAndParam``, ``AsMotLoad``, and
 ``AsMotPower`` from the preserved Elplek Delphi source.
 The returned impedance is the per-phase input impedance Elplek stamps during
 normal steady-state calculations and load flow.
+
+It also ports the per-machine preparation that ``Shortcir.pas`` performs before
+coupling an asynchronous machine to the dynamic short-circuit calculation:
+``CalcAsmotPar`` (physical inductances, rotor speed and internal voltage) and
+the rotor-current part of ``TGenMot.GetAsMotSteadyCurrents``. The coupled
+time-step equations themselves are not ported here.
 """
 
 from __future__ import annotations
 
+from cmath import phase, rect
 from dataclasses import dataclass
-from math import isfinite, sqrt
+from math import atan, isfinite, pi, sin, sqrt, tan
+
+# CalcAsmotPar computes the angular frequency with this literal value of pi.
+_CALCASMOTPAR_PI = 3.141593
 
 
 class AsynchronousMotorError(ValueError):
@@ -46,8 +56,9 @@ def solve_asynchronous_motor_equivalent(
 
     Parameters are the Elplek SLD values: line-to-line nominal voltage, total
     nominal motor output power, nominal slip, nominal PF, efficiency, locked
-    rotor/nominal current ratio, and actual useful output power. This routine
-    Negative output power selects Elplek's induction-generator calculation.
+    rotor/nominal current ratio, and actual useful output power. Positive output
+    power selects Elplek's motor calculation (``AsMotLoad``); negative output
+    power selects its induction-generator calculation (``AsMotPower``).
     """
     values = (
         nominal_voltage_ll,
@@ -259,4 +270,151 @@ def solve_asynchronous_motor_equivalent(
         load_resistance=load_resistance,
         locked_rotor_current=locked_rotor_current,
         used_locked_rotor_fallback=fallback,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class AsynchronousMachineDynamicParameters:
+    """Elplek ``AsymPar`` record used by the dynamic short-circuit calculation.
+
+    Inductances are in henries per phase, resistances and impedances in ohms
+    per phase, voltages are phase-to-neutral phasors in volts, and currents are
+    phasors in amperes with positive direction into the machine.
+    """
+
+    angular_frequency: float
+    stator_inductance: float
+    rotor_inductance: float
+    mutual_inductance: float
+    stator_resistance: float
+    rotor_resistance: float
+    slip: float
+    rotor_angular_speed: float
+    internal_impedance: complex
+    internal_voltage: complex
+    terminal_voltage: complex
+    terminal_current: complex
+
+
+def solve_asynchronous_machine_dynamic_parameters(
+    equivalent: AsynchronousMotorEquivalent,
+    *,
+    frequency_hz: float,
+    terminal_voltage: complex,
+    terminal_current: complex,
+) -> AsynchronousMachineDynamicParameters:
+    """Port Elplek ``CalcAsmotPar`` for a motor or an induction generator.
+
+    ``equivalent`` is the steady-state solution for the machine's actual output
+    power; Elplek's ``CalcAsmotPar`` recalculates the same ``AsMotPar`` and
+    ``AsMotLoad`` values (``AsMotLoad`` calls ``AsMotPower`` for negative power).
+    ``terminal_voltage`` and ``terminal_current`` are the prefault
+    phase-to-neutral terminal voltage and the machine current, positive into the
+    machine, from the unfaulted network solution.
+
+    Elplek uses ``Msr = 2*X3/(3*omega)``, ``Ls = (X1 + X3)/omega`` and assumes
+    ``Lr = Ls``. The rotor speed is ``omega*(1 - slip)``, which exceeds
+    ``omega`` for an induction generator. The internal impedance
+    ``Rs + j*omegam*Ls`` uses the rotor speed, as in the source (the source
+    comment itself asks whether ``omega`` would be more appropriate), and the
+    internal voltage is ``Vmot - Zint*Imot``.
+    """
+    values = (
+        frequency_hz,
+        terminal_voltage.real,
+        terminal_voltage.imag,
+        terminal_current.real,
+        terminal_current.imag,
+    )
+    if not all(isfinite(value) for value in values):
+        raise AsynchronousMotorError("Dynamic machine inputs must be finite")
+
+    effective_frequency = frequency_hz if frequency_hz > 0.1 else 0.1
+    omega = 2.0 * _CALCASMOTPAR_PI * effective_frequency
+    x1 = equivalent.stator_reactance
+    x3 = equivalent.magnetizing_reactance
+    mutual = 2 * x3 / (3 * omega)
+    stator_inductance = (x1 + x3) / omega
+    slip = equivalent.slip
+    rotor_speed = omega * (1 - slip) if slip < 1 else omega * 0.00001
+    internal_impedance = complex(equivalent.stator_resistance, rotor_speed * stator_inductance)
+    internal_voltage = terminal_voltage - internal_impedance * terminal_current
+
+    return AsynchronousMachineDynamicParameters(
+        angular_frequency=omega,
+        stator_inductance=stator_inductance,
+        rotor_inductance=stator_inductance,
+        mutual_inductance=mutual,
+        stator_resistance=equivalent.stator_resistance,
+        rotor_resistance=equivalent.rotor_resistance,
+        slip=slip,
+        rotor_angular_speed=rotor_speed,
+        internal_impedance=internal_impedance,
+        internal_voltage=internal_voltage,
+        terminal_voltage=terminal_voltage,
+        terminal_current=terminal_current,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class AsynchronousPrefaultRotorCurrent:
+    """Prefault rotor current from Elplek ``GetAsMotSteadyCurrents``.
+
+    ``phasor`` has the magnitude and phase Elplek calculates. ``phase_a`` and
+    ``phase_a_plus_2b_over_sqrt3`` are the two values Elplek stores, ``Jao`` and
+    ``(Jao + 2*Jbo)/sqrt(3)``; together they equal ``-1j*phasor``.
+    """
+
+    phasor: complex
+    phase_a: float
+    phase_a_plus_2b_over_sqrt3: float
+
+
+def asynchronous_machine_prefault_rotor_current(
+    parameters: AsynchronousMachineDynamicParameters,
+    *,
+    frequency_hz: float,
+) -> AsynchronousPrefaultRotorCurrent:
+    """Port the rotor-current part of Elplek ``GetAsMotSteadyCurrents``.
+
+    This routine uses Elplek's ``omega_gm = 2*pi*f``. The magnitude is
+    ``1.5*s*omega*Msr*|I| / |Rr + j*s*omega*Lr|``. The phase follows the
+    source's ``arctan(...) + pi`` expression. Because ``arctan`` returns only a
+    principal value, the result equals either the equivalent-circuit rotor
+    branch current or its negative, depending on the operating point; the
+    source behavior is kept unchanged.
+    """
+    if not isfinite(frequency_hz) or frequency_hz <= 0:
+        raise AsynchronousMotorError("frequency_hz must be positive and finite")
+    omega = 2 * pi * frequency_hz
+    current = parameters.terminal_current
+    voltage = parameters.terminal_voltage
+    rr = parameters.rotor_resistance
+    slip_reactance = omega * parameters.slip * parameters.rotor_inductance
+
+    denominator = sqrt(rr * rr + slip_reactance * slip_reactance)
+    if denominator > 0:
+        magnitude = (
+            1.5 * parameters.slip * omega * parameters.mutual_inductance * abs(current)
+            / denominator
+        )
+    else:
+        magnitude = abs(current)
+
+    voltage_phase = phase(voltage) * 180 / pi
+    current_phase = phase(current) * 180 / pi
+    relative_tangent = tan((current_phase - voltage_phase) * pi / 180)
+    divisor = rr * relative_tangent - slip_reactance
+    if divisor != 0:
+        ratio = (-rr - slip_reactance * relative_tangent) / divisor
+    else:
+        ratio = relative_tangent
+    beta = atan(ratio) + pi + voltage_phase * pi / 180
+
+    phase_a = magnitude * sin(beta)
+    phase_a_plus_2b = phase_a + 2 * magnitude * sin(beta - 2 * pi / 3)
+    return AsynchronousPrefaultRotorCurrent(
+        phasor=rect(magnitude, beta),
+        phase_a=phase_a,
+        phase_a_plus_2b_over_sqrt3=phase_a_plus_2b / sqrt(3),
     )
