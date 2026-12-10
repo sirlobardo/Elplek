@@ -137,7 +137,8 @@ and an induction generator at different speeds within 0.011 A and 0.05
 degrees. `make_nodal_asynchronous_network(...)` derives the coupling entries
 from any faulted nodal network, including transformer magnetizing branches;
 it reproduces an Elplek case with the machine behind a Y-D transformer within
-0.006 A and 0.044 degrees. `simulate_mixed_machine_fault(...)`
+0.006 A and 0.044 degrees, and a case with two feeders at different internal
+voltages within 0.005 A and 0.053 degrees. `simulate_mixed_machine_fault(...)`
 (`elplek.mixed_machine_fault`) couples one synchronous machine, with its four
 rotor windings, to the induction machines in the same step; for a generator
 and a motor on one bus it matches Elplek within 1.2 A and 0.13 degrees at the

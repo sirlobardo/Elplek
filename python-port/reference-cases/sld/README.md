@@ -278,3 +278,25 @@ the prefault state against the result boxes and compares the three CTs with
 13.9 A and 0.30 deg, CT1 within 1.27 A and 0.30 deg. The synchronous-only
 three-phase comparison in `compare_earth_fault_dynamic.py` has CT7 errors of
 the same size (18.2 A, 0.33 deg).
+
+## Induction machine with two feeders
+
+`asm_two_feeder_fault.sld` starts from `asm_coupled_fault.sld`. Bus B3 is
+widened and a second feeder F2 (20.5 kV at 5 degrees, 0.08 + j1.2 ohm) is
+placed directly on it, so the feeders exchange about 680 A before the fault.
+F2 was first connected through a vertical wire like F1, but Elplek did not draw
+that wire and left F2 unconnected (zero current); placing the feeder on the
+bus fixed it. The run used the same Elplek 0.995 settings as the cases above.
+
+| Quantity | Value |
+|---|---|
+| Prefault B3 | 20094.2 V at 31.2 deg (line) |
+| Prefault F1 | 609.3 A at 173.5 deg |
+| Prefault F2 | 677.7 A at -9.8 deg |
+| Export | `exports/asm_two_feeder_fault_three_phase.txt` (CT1, CT7, CTM) |
+
+`../compare_asynchronous_two_feeder_fault.py` checks the prefault state against
+these values (the computed F1 angle is 173.40 deg, 0.1 deg from the display)
+and compares the three CTs with the nodal asynchronous network model: CTM
+within 0.005 A and 0.053 deg, CT7 within 0.50 A and 0.041 deg, CT1 within
+5.3 A and 0.041 deg (CT7 and CT1 are printed with four significant digits).

@@ -56,6 +56,7 @@ SOURCE = 20_000 / sqrt(3)
 
 TWO_MACHINE_COMPARATOR = COMPARATOR.with_name("compare_asynchronous_two_machine_fault.py")
 YD_COMPARATOR = COMPARATOR.with_name("compare_asynchronous_yd_coupled_fault.py")
+TWO_FEEDER_COMPARATOR = COMPARATOR.with_name("compare_asynchronous_two_feeder_fault.py")
 GENERATOR = {
     "nominal_voltage_ll": 20_000.0,
     "nominal_power": 1.5e6,
@@ -301,3 +302,11 @@ def test_yd_coupled_fault_matches_elplek_ctm_and_ct1_samples() -> None:
         )
         assert current_error <= limit, label
         assert angle_error <= comparator.MAX_ANGLE_ERROR_DEG, label
+
+
+def test_two_feeder_fault_matches_elplek_samples() -> None:
+    comparator = _load_comparator(TWO_FEEDER_COMPARATOR)
+    for label, (current_error, angle_error) in comparator.compare().items():
+        current_limit, angle_limit = comparator.LIMITS[label]
+        assert current_error <= current_limit, label
+        assert angle_error <= angle_limit, label

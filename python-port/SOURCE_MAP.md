@@ -210,8 +210,13 @@ machines. The initial currents solve the same Thevenin-extended expression as
 a linear system; `CompleteMotMotMatrix`'s `Xk` enters only the diagonal.
 `python-port/reference-cases/compare_asynchronous_two_machine_fault.py`
 validates two machines at different speeds and one feeder against
-`asm_two_machine_fault.sld`. Several feeders are implemented in the same
-matrix form but have no Elplek reference.
+`asm_two_machine_fault.sld`, and
+`compare_asynchronous_two_feeder_fault.py` validates one machine with two
+feeders at different internal voltages (`asm_two_feeder_fault.sld`) within
+0.005 A and 0.053 degrees at the machine. In that SLD the second feeder sits
+directly on the bus: when it was first connected through a vertical wire,
+Elplek did not draw the wire and left the feeder unconnected; the reason was
+not investigated.
 
 `make_nodal_asynchronous_network` derives these entries from a faulted nodal
 admittance matrix as `Find_dIdV` and `Calc_dVdI` do: machines are voltage
@@ -272,10 +277,11 @@ prefault generator current.
 
 1. Couple asynchronous-machine states to the dynamic fault path, including
    induction motors and induction generators. The decoupled single-machine
-   case, one machine coupled to one feeder, two coupled machines with a
-   feeder, and a machine behind a Y-D transformer are ported and validated;
-   couplings to synchronous machines and Elplek references for several feeders
-   or several machines across D-Y transformers remain.
+   case, one machine coupled to one or two feeders, two coupled machines with
+   a feeder, a machine behind a Y-D transformer, and one synchronous machine
+   coupled to an induction machine are ported and validated. Several
+   synchronous machines in one fault and Elplek references for several
+   machines across D-Y transformers remain.
 2. Extend load flow with individual generator capability curves and bus voltage
    controls, first using analytically solved fixtures and then Elplek reference
    cases.
