@@ -12,6 +12,7 @@ REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "referen
 COMPARATOR = REFERENCE_CASES / "compare_load_flow_generator.py"
 TWO_LOADS_COMPARATOR = REFERENCE_CASES / "compare_load_flow_two_loads.py"
 FREE_BUS_COMPARATOR = REFERENCE_CASES / "compare_load_flow_free_bus.py"
+PARALLEL_COMPARATOR = REFERENCE_CASES / "compare_load_flow_parallel_generators.py"
 
 
 def _load_comparator(path: Path = COMPARATOR):
@@ -74,3 +75,21 @@ def test_elplek_load_is_constant_power_not_constant_impedance() -> None:
     constant_impedance = abs(comparator.constant_impedance_load_voltage())
     assert abs(constant_power - displayed_voltage) <= 0.05
     assert abs(constant_impedance - displayed_voltage) > 0.5
+
+
+def test_parallel_generators_match_elplek_result_boxes() -> None:
+    comparator = _load_comparator(PARALLEL_COMPARATOR)
+    for name, (magnitude_error, angle_error) in comparator.compare().items():
+        magnitude_limit, angle_limit = comparator.TOLERANCES[name]
+        assert magnitude_error <= magnitude_limit, name
+        assert angle_error <= angle_limit, name
+
+
+def test_parallel_generators_hold_power_and_split_reactive_power_like_elplek() -> None:
+    comparator = _load_comparator(PARALLEL_COMPARATOR)
+    values = comparator.solve()
+    assert values["G1 power"].real == pytest.approx(3e6)
+    assert values["G2 power"].real == pytest.approx(1.5e6)
+    assert abs(values["G1 terminal voltage"]) == pytest.approx(comparator.TERMINAL_LL)
+    # Elplek's boxes: G2, with half the power, absorbs more reactive power
+    assert values["G2 power"].imag < values["G1 power"].imag < 0

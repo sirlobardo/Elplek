@@ -33,13 +33,20 @@ loads for short-circuit calculations is not implemented. Focused unit tests are
 in `tests/test_load_flow.py`.
 
 Elplek's `TLoadFlow.SolveLoadFlow` (`loadflow.pas`) starts from the network
-solved by `TSetVoltage` (`genvolt.pas`) and iterates on the generators'
-internal voltages and the load currents. Each generator gets two equations:
-its one-phase power equals `W/3` (times the number of parallel units) and its
-terminal voltage squared equals `Vn^2/3`; a generator parallel with another
-replaces the voltage equation by one that keeps the two internal-voltage
-corrections together, and a generator that cannot change its terminal voltage
-(for example parallel with a feeder) keeps only the power equation. Loads and
+solved with the nominal sources (`FindNominalSolution` in `genvolt.pas`: each
+generator's internal voltage is `Vn/sqrt(3)` at its angle, behind Rs + jXd)
+and iterates on the generators' internal voltages and the load currents.
+Each generator gets two equations: its one-phase power equals `W/3` (times
+the number of parallel units) and its terminal voltage squared equals
+`Vn^2/3`. A generator whose terminal responds to another generator's internal
+voltage as to its own (`FindParallelGenerator`, in practice the same bus) is
+parallel to that earlier generator: its voltage equation is replaced by
+`dP/dEi*(dEr - dEr_p) - dP/dEr*(dEi - dEi_p) = 0` on the Newton corrections,
+which keeps the difference of the two corrections along its power gradient.
+With no right-hand side, the resulting reactive split is the end of the
+iteration path rather than the solution of bus equations. A generator that
+cannot change its terminal voltage (for example parallel with a feeder) keeps
+only the power equation. Loads and
 current drains get constant P and Q from `VA`, `pf`, the load multiplier and
 the scenario factors. `Feedmat` (`elplex.pas`) sets the feeder's internal
 impedance to zero for `SolvingLoadFlow`, `AdjustVolt`, `TapLoad` and
@@ -59,6 +66,15 @@ its display resolution when the generator's PV set point is the displayed
 not been identified. `compare_load_flow_two_loads.py` adds a constant-power
 load on the generator bus (`lf_generator_two_loads.sld`); there Elplek's
 terminal is at 6000.0 V and every box matches with `Vn` as the set point.
+`compare_load_flow_parallel_generators.py` (`lf_parallel_generators.sld`)
+puts G2 (W = 1.5 MW) on G1's bus and reproduces Elplek's iteration on the
+Thevenin equivalent, from the nominal start to Elplek's stopping criterion.
+With the displayed 6000.3 V as set point, G1 matches its boxes and G2 is
+within 0.5 V and 0.1 deg; Elplek's G2, with half the power, absorbs more
+reactive power than G1, and the reproduction does too. Elplek's `Complex`
+type (`Compdef.pas`) has single-precision parts; this may explain the
+terminal offsets of 0.3 to 0.5 V and the residual split difference, but that
+has not been verified.
 `compare_load_flow_free_bus.py` removes the generator, leaving Ld2 alone on
 the 6 kV bus (`lf_two_loads.sld`): Elplek shows 2 MVA at 5958.2 V, matched by
 a PQ load, whereas a constant impedance would give 5958.8 V and 1.973 MVA.
@@ -358,9 +374,11 @@ prefault generator current.
    generator capability curves or reactive limits; its load flow is a
    slack/PV/PQ problem with the feeder terminal as slack. A generator, feeder
    and load case, a load on the generator bus and a constant-power load on a
-   free bus are validated. Remaining: the 0.5 V generator terminal offset of
-   the first case, parallel generators, load multipliers and scenarios, and
-   the tap-changer variants.
+   free bus are validated, and Elplek's parallel-generator iteration is
+   reproduced within 0.5 V and 0.1 deg. Remaining: the terminal offsets of
+   0.3 to 0.5 V, a load-flow API that follows Elplek's internal-voltage
+   formulation (parallel generators cannot be expressed as PV buses), load
+   multipliers and scenarios, and the tap-changer variants.
 3. Couple a converged prefault load-flow state to the dynamic fault model,
    especially for constant-power loads and multiple generators.
 4. Continue the IEC 60909 path against matching Elplek calculations, keeping its

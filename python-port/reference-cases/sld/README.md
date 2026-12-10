@@ -451,3 +451,19 @@ Ld2 (2 MVA, PF 0.8 at 6 kV) is alone on the 6 kV side of T1. Elplek 0.995 ran
 
 `../compare_load_flow_free_bus.py` reproduces every box with Ld2 as a
 constant-power load.
+
+## Two parallel generators, feeder and load (load flow)
+
+`lf_parallel_generators.sld` is `lf_generator_load.sld` with a second
+generator G2 (`Gener_u_img_m`, same machine data, Vn = 6 kV, W = 1.5 MW) on
+G1's 6 kV bus. Elplek 0.995 ran "Load Flow calculation".
+
+| Quantity | Value |
+|---|---|
+| F1 | terminal 20000.0 V at 30.0 deg, internal 20053.7 V at 30.0 deg, 77.54 A at -89.8 deg, S = 2.686 MVA at 89.8 deg |
+| Ld1 | 20000.0 V at 30.0 deg, 144.3 A at -25.8 deg |
+| G1 | terminal 6000.3 V at 31.3 deg, internal 5995.3 V at 36.1 deg, 289.1 A at 4.4 deg, S = 3.0042 MVA at -3.1 deg |
+| G2 | terminal 6000.3 V at 31.3 deg, internal 5971.4 V at 33.7 deg, 145.7 A at 9.2 deg, S = 1.5143 MVA at -7.9 deg |
+
+`../compare_load_flow_parallel_generators.py` reproduces Elplek's
+parallel-generator iteration; G2 is within 0.5 V and 0.1 deg of its boxes.

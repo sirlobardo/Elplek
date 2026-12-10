@@ -113,7 +113,12 @@ on a bus whose voltage is free, confirms that Elplek's loads draw constant
 power rather than behaving as constant impedances. In the first, the generator's set point must be the
 6000.5 V that Elplek shows instead of its 6000 V `Vn`; that 0.5 V difference
 is not explained. In the second, with a load on the generator bus, Elplek
-shows 6000.0 V.
+shows 6000.0 V. Parallel generators on one bus do not fit a PV-bus load
+flow: Elplek replaces the second generator's voltage equation by a condition
+on its Newton corrections, so the reactive split depends on the iteration
+path. `compare_load_flow_parallel_generators.py` reproduces that iteration
+for one case within 0.5 V and 0.1 deg; `solve_load_flow` does not implement
+it.
 
 ### Asynchronous-motor steady-state equivalent
 
