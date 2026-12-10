@@ -193,5 +193,12 @@ initial-state option off, prefault state from "solve network as such"):
 The generator run changed Asm1's power in the Elplek dialog; the saved SLD
 keeps +2 MW. Each export has 28 samples for CT1, CT7 and CTM. CTM settles at
 about 64.5 A (motor) and 51.1 A (generator) instead of decaying to zero, and
-CT1 falls from 15.96 kA to 15.93 kA. No Python comparison exists yet for this
-case.
+CT1 falls from 15.96 kA to 15.93 kA.
+
+`../compare_asynchronous_coupled_fault.py` computes the prefault state from
+the network (it agrees with the rounded result-box values above, which shift
+the initial current by about 0.1 A if used directly) and compares the
+feeder-coupled model with these exports. The largest differences are 0.009 A
+and 0.053 degrees at CTM for the motor and 0.010 A and 0.057 degrees for the
+generator; at CT1 they are 6.3 A and 0.016 degrees, consistent with the four
+significant digits Elplek prints for CT1.

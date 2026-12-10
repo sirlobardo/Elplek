@@ -123,9 +123,16 @@ calculates the time-domain fault contribution of one induction motor or
 generator when the fault decouples it from all other sources, following
 Elplek's initial-condition, rotor-frame time-step and current-injection
 routines. It matches Elplek CT exports for a motor and an induction generator
-within 0.21 A and 0.09 degrees. Couplings between induction machines and other
-sources during a fault are not implemented; `python-port/SOURCE_MAP.md`
-describes the source routines involved.
+within 0.21 A and 0.09 degrees.
+
+`simulate_feeder_coupled_asynchronous_fault(...)` extends this to one induction
+machine that shares a bus with one feeder, both feeding the fault through a
+common impedance (`make_shared_bus_feeder_coupling(...)`). It adds the feeder
+terms of Elplek's rotor-frame step and matches Elplek CT exports for a motor
+and an induction generator within 0.01 A and 0.06 degrees at the machine.
+Couplings between induction machines and synchronous machines or other
+induction machines are not implemented; `python-port/SOURCE_MAP.md` describes
+the source routines involved.
 
 
 ### Nominal-pi line model

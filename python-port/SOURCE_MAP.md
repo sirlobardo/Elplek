@@ -100,8 +100,9 @@ generator impedance Xd for both the initial fault network and later steps;
 the separately printed subtransient Thevenin values are not the impedance
 selected by that path. The prefault current is calculated from the explicit
 linear-admittance network when no precomputed load-flow state is supplied.
-Multiple-machine coupling, asynchronous-machine couplings to other sources in
-the dynamic fault model, and constant-power prefault loads remain out of scope. The
+Multiple-machine coupling, asynchronous-machine couplings to synchronous
+machines, other asynchronous machines or several feeders in the dynamic fault
+model, and constant-power prefault loads remain out of scope. The
 exported `I1`/`3I2` columns are not treated as symmetrical components because
 they do not reconstruct from Elplek's exported phase currents.
 
@@ -180,10 +181,27 @@ including the `dVdICrit` clamp. `VoltAtTt` rotates the state by
 largest signed slip, so an induction generator alone uses the 0.1 s maximum.
 `python-port/reference-cases/compare_asynchronous_fault_dynamic.py` compares
 this model with Elplek CT exports for a motor and an induction generator; see
-`reference-cases/sld/README.md`. Coupling to synchronous machines, feeders or
-other asynchronous machines through nonzero `dV/dI` entries is not ported.
-The `asm_coupled_fault.sld` exports (motor and induction generator on the
-feeder bus) are the reference for the feeder coupling.
+`reference-cases/sld/README.md`.
+
+The same module ports one machine coupled to one feeder
+(`FeederCoupledAsynchronousMachine`). `RotorDQEquations` adds, for a feeder
+(`jdir = -1`), the entry `C(t) = Zfm/omega*exp(-j*(omegam-omega)*t)`, with
+`Zfm = dV(machine)/dI(feeder)` passed through the same `dVdICrit` thresholds.
+The feeder current is taken from the hybrid `dI/dIV` entries,
+`If = Hff*Vf + Hfm*I`, with the feeder internal voltage `Vf` held constant;
+the old-time feeder term is multiplied by the same `a` factor as the self term.
+Solving for the new state gives
+`(Z/omega - j*K - Zfm*Hfm/omega)*J1 = (a*Z/omega - j*K)*J0 - a*C(t0)*If0 + C(t1)*Hff*Vf`.
+For the initial current the port uses the decoupled expression with the
+feeder eliminated: the machine sees the network Thevenin impedance and the
+feeder's open-circuit voltage. That closed form reproduces Elplek's initial
+currents (0.004 A for the motor, 0.010 A for the generator) but was not
+derived term by term from `ConstrCurrEq`, whose feeder terms (`dcb`, `dcf`,
+`FilldIdI`, `Isf`) are not ported individually.
+`python-port/reference-cases/compare_asynchronous_coupled_fault.py` compares it
+with the `asm_coupled_fault.sld` exports. D-Y phase shifts between the machine
+and the feeder (`GetRelativePhase`), several feeders, and couplings to
+synchronous or other asynchronous machines are not ported.
 
 The comparison also exposed a difference in the steady-state generator
 equivalent: `AsMotPar` fits the equivalent circuit with the nominal current
@@ -195,8 +213,9 @@ prefault generator current.
 
 1. Couple asynchronous-machine states to the dynamic fault path, including
    induction motors and induction generators. The decoupled single-machine
-   case is ported and validated; couplings through nonzero `dV/dI` entries to
-   synchronous machines, feeders and other asynchronous machines remain.
+   case and one machine coupled to one feeder are ported and validated;
+   couplings to synchronous machines, other asynchronous machines and several
+   feeders, and D-Y phase shifts between them, remain.
 2. Extend load flow with individual generator capability curves and bus voltage
    controls, first using analytically solved fixtures and then Elplek reference
    cases.

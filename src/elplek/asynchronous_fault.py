@@ -13,7 +13,10 @@ a case. Under that condition:
 * ``TGenMot.VoltAtTt`` rotates the machine state by ``exp(j*(omegam-omega)*t)``
   and injects it as the machine current.
 
-Couplings between the machine and other sources are not ported.
+It also ports the self and feeder terms for one machine coupled to one feeder
+(``FeederCoupledAsynchronousMachine``). Couplings to synchronous machines or
+to other asynchronous machines, and phase shifts from D-Y transformers between
+the machine and the feeder, are not ported.
 Currents are phasors in amperes, positive into the machine, matching Elplek's
 current-transformer exports for a CT oriented towards the machine.
 """
@@ -209,4 +212,184 @@ def simulate_decoupled_asynchronous_fault(
             state = step_decoupled_asynchronous_state(model, state, local_dt)
             elapsed += local_dt
         currents.append(state * exp(1j * frequency_offset * elapsed))
+    return currents
+
+
+@dataclass(frozen=True, slots=True)
+class FeederCoupling:
+    """``dV/dI`` and hybrid ``dI/dIV`` entries coupling one machine to one feeder.
+
+    Elplek keeps feeder internal voltages constant and treats machine currents
+    as unknowns, so the network is used in hybrid form:
+
+    * ``transfer_impedance`` is ``dV(machine)/dI(feeder)`` (``GetdVdI``), with
+      the feeder current positive out of the feeder;
+    * ``feeder_admittance`` is ``dI(feeder)/dV(feeder)`` and
+      ``feeder_current_ratio`` is ``dI(feeder)/dI(machine)`` (``getdIdIV``);
+    * ``feeder_voltage`` is the feeder's phase internal voltage (``getVin``).
+    """
+
+    transfer_impedance: complex
+    feeder_admittance: complex
+    feeder_current_ratio: complex
+    feeder_voltage: complex
+
+    def feeder_current(self, machine_current: complex) -> complex:
+        """Feeder current for a machine current in the network frame."""
+        return (
+            self.feeder_admittance * self.feeder_voltage
+            + self.feeder_current_ratio * machine_current
+        )
+
+    @property
+    def thevenin_voltage(self) -> complex:
+        """Machine-side open-circuit voltage from the feeder alone."""
+        return self.transfer_impedance * self.feeder_admittance * self.feeder_voltage
+
+
+@dataclass(frozen=True, slots=True)
+class FeederCoupledAsynchronousMachine:
+    """One asynchronous machine and one feeder that both feed the fault.
+
+    ``machine.derivative_impedance`` is the machine's own ``-dV/dI``, i.e. its
+    internal impedance plus the impedance it shares with the feeder.
+    """
+
+    machine: DecoupledAsynchronousMachine
+    coupling: FeederCoupling
+
+
+def make_shared_bus_feeder_coupling(
+    machine: DecoupledAsynchronousMachine,
+    *,
+    feeder_impedance: complex,
+    shared_impedance: complex,
+    feeder_voltage: complex,
+) -> FeederCoupledAsynchronousMachine:
+    """Couple a machine to a feeder on the same bus, ``shared_impedance`` from the fault.
+
+    ``machine`` must have been built for a bolted terminal fault (no external
+    impedance). The ``Derivates`` network then gives
+    ``-dV(m)/dI(m) = Zint + Zs``, ``dV(m)/dI(f) = Zs``,
+    ``dI(f)/dV(f) = 1/(Zf + Zs)`` and ``dI(f)/dI(m) = Zs/(Zf + Zs)``.
+    """
+    loop = feeder_impedance + shared_impedance
+    if loop == 0:
+        raise AsynchronousMotorError("feeder and shared impedances sum to zero")
+    return FeederCoupledAsynchronousMachine(
+        machine=DecoupledAsynchronousMachine(
+            parameters=machine.parameters,
+            derivative_impedance=machine.derivative_impedance + shared_impedance,
+            network_angular_frequency=machine.network_angular_frequency,
+        ),
+        coupling=FeederCoupling(
+            transfer_impedance=shared_impedance,
+            feeder_admittance=1 / loop,
+            feeder_current_ratio=shared_impedance / loop,
+            feeder_voltage=feeder_voltage,
+        ),
+    )
+
+
+def feeder_coupled_asynchronous_initial_current(
+    model: FeederCoupledAsynchronousMachine,
+) -> complex:
+    """Initial machine current with one feeder coupling.
+
+    Eliminating the feeder turns the decoupled expression into
+    ``x = (Vth - j*(Xk*Io + 1.5*omega*Msr*J))/(Z - Zfm*Hfm - j*Xk)``, where
+    ``Z - Zfm*Hfm`` is the machine impedance plus the network Thevenin
+    impedance and ``Vth`` is the feeder's open-circuit voltage at the machine.
+    This closed form was checked against Elplek's exports rather than derived
+    term by term from ``ConstrCurrEq``.
+    """
+    machine = model.machine
+    coupling = model.coupling
+    parameters = machine.parameters
+    omega = machine.network_angular_frequency
+    rotor = asynchronous_machine_prefault_rotor_current(
+        parameters, frequency_hz=omega / (2 * pi)
+    ).phasor
+    coupling_reactance = _mutual_coupling_reactance(machine)
+    rotor_emf_factor = 1.5 * omega * parameters.mutual_inductance
+    numerator = coupling.thevenin_voltage - 1j * (
+        coupling_reactance * parameters.terminal_current + rotor_emf_factor * rotor
+    )
+    impedance = (
+        machine.derivative_impedance
+        - coupling.transfer_impedance * coupling.feeder_current_ratio
+        - 1j * coupling_reactance
+    )
+    return numerator / impedance
+
+
+def step_feeder_coupled_asynchronous_state(
+    model: FeederCoupledAsynchronousMachine,
+    state: complex,
+    time: float,
+    dt: float,
+) -> complex:
+    """Advance the rotor-frame state from ``time`` to ``time + dt``.
+
+    ``RotorDQEquations`` adds the feeder entry ``C(t) = Zfm/omega*exp(-j*d*t)``
+    with ``d = omegam - omega``:
+    ``(Z/omega - j*K)*J1 - C(t1)*If1 = (a*Z/omega - j*K)*J0 - a*C(t0)*If0``,
+    where ``If = Hff*Vf + Hfm*J*exp(j*d*t)`` is the feeder current.
+    """
+    if not isfinite(dt) or dt < 0:
+        raise AsynchronousMotorError("dt must be finite and non-negative")
+    machine = model.machine
+    coupling = model.coupling
+    parameters = machine.parameters
+    omega = machine.network_angular_frequency
+    offset = parameters.rotor_angular_speed - omega
+    lr = parameters.rotor_inductance
+    rr = parameters.rotor_resistance
+    denominator = lr + rr * dt * 0.5
+    k = 2.25 * parameters.mutual_inductance**2 / denominator
+    decay = (lr - rr * dt * 0.5) / denominator
+    self_term = _clamped_derivative_impedance(machine.derivative_impedance) / omega
+    # For a source entry (jdir = -1) the dVdICrit test applies to +dV/dI, the
+    # same thresholds as the machine's own -dV/dI.
+    transfer = _clamped_derivative_impedance(coupling.transfer_impedance) / omega
+    old_rotation = exp(-1j * offset * time)
+    new_rotation = exp(-1j * offset * (time + dt))
+    old_feeder = coupling.feeder_current(state / old_rotation)
+    rhs = (
+        (decay * self_term - 1j * k) * state
+        - decay * transfer * old_rotation * old_feeder
+        + transfer * new_rotation * coupling.feeder_admittance * coupling.feeder_voltage
+    )
+    return rhs / (self_term - 1j * k - transfer * coupling.feeder_current_ratio)
+
+
+def simulate_feeder_coupled_asynchronous_fault(
+    model: FeederCoupledAsynchronousMachine,
+    times: Sequence[float],
+    *,
+    initial_state: complex | None = None,
+) -> list[complex]:
+    """Return the machine current (network frame) at each time in ``times``."""
+    if not times or times[0] != 0:
+        raise AsynchronousMotorError("times must start at zero")
+    state = (
+        feeder_coupled_asynchronous_initial_current(model)
+        if initial_state is None
+        else initial_state
+    )
+    parameters = model.machine.parameters
+    limit = elplek_local_step_limit(parameters.slip)
+    offset = parameters.rotor_angular_speed - model.machine.network_angular_frequency
+    currents = [state]
+    elapsed = 0.0
+    for previous, current in zip(times, times[1:]):
+        dt = current - previous
+        if dt < 0:
+            raise AsynchronousMotorError("times must increase")
+        substeps = int(dt / limit) + 1 if dt > limit else 1
+        local_dt = dt / substeps
+        for _ in range(substeps):
+            state = step_feeder_coupled_asynchronous_state(model, state, elapsed, local_dt)
+            elapsed += local_dt
+        currents.append(state * exp(1j * offset * elapsed))
     return currents
