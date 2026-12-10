@@ -285,7 +285,12 @@ validates two generators with different data and a 10 degree difference in
 internal voltage (`sync_two_generator_fault.sld`): CT7 within 31.8 A (0.17%)
 and 0.23 degrees. Without the 0.1 s local steps the error reached 45 A between
 2 and 6 s. The one-generator path in `synchronous_machine.py` uses the same
-local steps.
+local steps. `compare_sync_two_generator_asm_fault.py` adds Asm1 of
+`asm_sync_coupled_fault.sld` to the two generators
+(`sync_two_generator_asm_fault.sld`): CTM within 2.2 A and 0.12 degrees, CT7
+within 20.0 A and 0.24 degrees. The initial G1 current differs from Elplek's
+result box by 8.8 A (0.09%), against 0.6 A without the motor, although the
+prefault state matches every box; the cause has not been identified.
 
 The comparison also exposed a difference in the steady-state generator
 equivalent: `AsMotPar` fits the equivalent circuit with the nominal current
@@ -299,10 +304,9 @@ prefault generator current.
    induction motors and induction generators. The decoupled single-machine
    case, one machine coupled to one or two feeders, two coupled machines with
    a feeder, a machine behind a Y-D transformer, one synchronous machine
-   coupled to an induction machine, and two synchronous machines are ported
-   and validated. Elplek references for several machines across D-Y
-   transformers, and for several synchronous machines together with
-   induction machines, remain.
+   coupled to an induction machine, two synchronous machines, and two
+   synchronous machines with an induction machine are ported and validated.
+   Elplek references for several machines across D-Y transformers remain.
 2. Extend load flow with individual generator capability curves and bus voltage
    controls, first using analytically solved fixtures and then Elplek reference
    cases.

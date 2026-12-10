@@ -323,3 +323,29 @@ CT7 falls from 23150 A at -99.6 deg to 5939 A at -83.7 deg.
 initial current against the result boxes and compares CT7 and CT1 with
 `elplek.mixed_machine_fault`: CT7 within 31.8 A and 0.23 deg, CT1 within
 2.9 A and 0.23 deg.
+
+## Two synchronous generators and an induction motor
+
+`sync_two_generator_asm_fault.sld` is `sync_two_generator_fault.sld` with the
+wire, current transformer CTM and motor Asm1 of `asm_sync_coupled_fault.sld`
+added below bus B3. Elplek 0.995 solved the network as such and ran a
+three-phase fault at the T1 secondary node with the same settings as the cases
+above.
+
+| Quantity | Value |
+|---|---|
+| Prefault B3 | 6741.5 V at 7.9 deg (line) |
+| Prefault G1 | 1519.5 A at -66.1 deg |
+| Prefault G2 | 2090.1 A at -50.2 deg |
+| Prefault Asm1 | 633.3 A at -50.5 deg |
+| Initial G1 | internal 42748.7 V at 16.0 deg, 9629.3 A at -103.2 deg |
+| Export | `exports/sync_two_generator_asm_fault_three_phase.txt` (CT1, CT7, CTM) |
+
+CT7 falls from 22620 A at -102.9 deg to 5895 A at -84.2 deg; CTM from 1859 A
+at 59.9 deg to 73.74 A at -34.6 deg.
+`../compare_sync_two_generator_asm_fault.py` checks the prefault state and G1's
+initial current against the result boxes and compares the three current
+transformers with `elplek.mixed_machine_fault`: CTM within 2.2 A and 0.12 deg,
+CT7 within 20.0 A and 0.24 deg, CT1 within 1.9 A and 0.24 deg. Python's initial
+G1 current is 9620.5 A at -103.16 deg, 8.8 A below the result box; the cause
+has not been identified.

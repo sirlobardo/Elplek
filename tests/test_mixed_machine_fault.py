@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -32,9 +33,12 @@ COMPARATOR = (
     / "compare_asynchronous_sync_coupled_fault.py"
 )
 TWO_GENERATOR_COMPARATOR = COMPARATOR.with_name("compare_sync_two_generator_fault.py")
+TWO_GENERATOR_ASM_COMPARATOR = COMPARATOR.with_name("compare_sync_two_generator_asm_fault.py")
 
 
 def _load_comparator(path: Path = COMPARATOR):
+    if str(path.parent) not in sys.path:  # comparators import their siblings
+        sys.path.insert(0, str(path.parent))
     spec = importlib.util.spec_from_file_location(path.stem, path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -137,6 +141,16 @@ def test_simulation_returns_one_sample_per_time() -> None:
 
 def test_two_generator_fault_matches_elplek_samples() -> None:
     comparator = _load_comparator(TWO_GENERATOR_COMPARATOR)
+    for label, (current_error, angle_error) in comparator.compare().items():
+        current_limit, angle_limit = comparator.LIMITS[label]
+        assert current_error <= current_limit, label
+        assert angle_error <= angle_limit, label
+
+
+def test_two_generators_with_induction_motor_match_elplek_samples() -> None:
+    comparator = _load_comparator(TWO_GENERATOR_ASM_COMPARATOR)
+    fault = comparator.build_fault()
+    assert len(fault.synchronous) == 2 and len(fault.network.machines) == 1
     for label, (current_error, angle_error) in comparator.compare().items():
         current_limit, angle_limit = comparator.LIMITS[label]
         assert current_error <= current_limit, label
