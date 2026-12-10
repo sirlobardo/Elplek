@@ -28,10 +28,35 @@ injections for PQ buses, accepts active power and a fixed voltage magnitude for
 PV buses, fixes one slack bus voltage, and calculates slack power and PV
 reactive injections from the resulting voltages. Optional per-bus reactive
 limits switch a constrained PV bus to PQ at its limit. Its Jacobian is the
-conventional polar-form P/Q Jacobian. Individual generator capability curves,
-voltage controls, and load-flow conversion of constant-power loads for
-short-circuit calculations are not implemented. Focused unit tests are in
-`tests/test_load_flow.py`.
+conventional polar-form P/Q Jacobian. Load-flow conversion of constant-power
+loads for short-circuit calculations is not implemented. Focused unit tests are
+in `tests/test_load_flow.py`.
+
+Elplek's `TLoadFlow.SolveLoadFlow` (`loadflow.pas`) starts from the network
+solved by `TSetVoltage` (`genvolt.pas`) and iterates on the generators'
+internal voltages and the load currents. Each generator gets two equations:
+its one-phase power equals `W/3` (times the number of parallel units) and its
+terminal voltage squared equals `Vn^2/3`; a generator parallel with another
+replaces the voltage equation by one that keeps the two internal-voltage
+corrections together, and a generator that cannot change its terminal voltage
+(for example parallel with a feeder) keeps only the power equation. Loads and
+current drains get constant P and Q from `VA`, `pf`, the load multiplier and
+the scenario factors. `Feedmat` (`elplex.pas`) sets the feeder's internal
+impedance to zero for `SolvingLoadFlow`, `AdjustVolt`, `TapLoad` and
+`TapVolt`, so the feeder terminal is the slack bus at its nominal voltage; its
+displayed internal voltage is computed afterwards as terminal + Z*I. There are
+no reactive limits or capability curves: the generator ampacity limits
+`gGen_A1..A4` only mark currents after a calculation. The toolbar also offers
+"Load flow with tap changers" and "Output voltages and tap changers", which
+have not been traced. The iteration stops when the mean absolute correction is
+at most `1e-5` times the largest source term.
+
+`compare_load_flow_generator.py` checks one feeder, one load and one generator
+behind a transformer (`lf_generator_load.sld`) against Elplek's result boxes.
+With T1's magnetizing branch, `solve_load_flow` reproduces every box within
+its display resolution when the generator's PV set point is the displayed
+6000.5 V; Elplek's terminal is 0.5 V above `Vn` = 6000 V, and the cause has
+not been identified.
 
 ## Dynamic synchronous-generator path
 
@@ -324,9 +349,12 @@ prefault generator current.
    both sides of a Y-D transformer, and a synchronous generator behind a Y-D
    transformer are ported and validated. Networks whose D-Y shifts close a
    loop have no Elplek reference.
-2. Extend load flow with individual generator capability curves and bus voltage
-   controls, first using analytically solved fixtures and then Elplek reference
-   cases.
+2. Validate load flow against Elplek references. Elplek 0.995 has no
+   generator capability curves or reactive limits; its load flow is a
+   slack/PV/PQ problem with the feeder terminal as slack. A generator, feeder
+   and load case is validated. Remaining: the 0.5 V generator terminal offset,
+   a load away from the slack bus, parallel generators, load multipliers and
+   scenarios, and the tap-changer variants.
 3. Couple a converged prefault load-flow state to the dynamic fault model,
    especially for constant-power loads and multiple generators.
 4. Continue the IEC 60909 path against matching Elplek calculations, keeping its
@@ -339,8 +367,8 @@ prefault generator current.
 
 The Newton-Raphson load-flow implementation supports a fixed slack bus, PQ
 buses, and PV buses with fixed voltage magnitude and specified active power.
-Optional bus-level reactive limits convert PV buses to PQ. It does not support
-generator capability curves or bus controls. The wider package remains an
+Optional bus-level reactive limits convert PV buses to PQ; Elplek's own load
+flow has no such limits. Tap-changer voltage control is not supported. The wider package remains an
 incremental port and is not a certified replacement for Elplek or a validated
 engineering study package. The test suite is run locally and in GitHub Actions;
 feature-specific comparisons against the original program are documented with

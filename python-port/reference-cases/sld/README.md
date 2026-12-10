@@ -400,3 +400,22 @@ display lead, so the angle is taken in the 6 kV frame.
 0.13 deg, CT7 within 0.62 A and 0.05 deg and CT1 within 6.2 A and 0.05 deg.
 F1's prefault box differs from the model by about 1 A, as in the case above,
 where T1's default magnetizing current is left out.
+
+## Generator, feeder and load (load flow)
+
+`lf_generator_load.sld` is `asm_coupled_fault.sld` with Asm1 replaced by load
+Ld1 (5 MVA, PF 0.9 at 20 kV, multiplier 1) on bus B3 and the short circuit
+replaced by a 6 kV generator G1 (`Gener_u_img_m`, W = 3 MW, Vn = 6 kV, the
+machine data of `sync_yd_generator_fault.sld`) on the 6 kV side of T1. Elplek
+0.995 ran "Load Flow calculation".
+
+| Quantity | Value |
+|---|---|
+| F1 | terminal 20000.0 V at 30.0 deg, internal 20053.1 V at 30.1 deg, 84.31 A at -59.0 deg, S = 2.9207 MVA at 59.0 deg |
+| Ld1 | 20000.0 V at 30.0 deg, 144.3 A at -25.8 deg, S = 5 MVA at 25.8 deg |
+| G1 | terminal 6000.5 V at 30.9 deg, internal 5981.8 V at 35.7 deg, 289.6 A at 5.5 deg, S = 3.0098 MVA at -4.6 deg |
+
+`../compare_load_flow_generator.py` reproduces every box within its display
+resolution with `solve_load_flow` and T1's magnetizing branch, taking the
+displayed 6000.5 V as G1's set point. With 6000 V, G1's reactive power differs
+by about 17 kvar.

@@ -15,8 +15,9 @@ validated for certified engineering use.
   buses, and PV buses with specified active power and voltage magnitude. Net
   bus power injections use per-unit values; loads are negative injections.
   Optional per-bus reactive limits switch a PV bus to PQ when reached.
-  Individual generator capability curves and voltage controls are not
-  implemented.
+  Elplek's own load flow has the same slack/PV/PQ structure, with no reactive
+  limits; a generator, feeder and load case is checked against its result
+  boxes.
 - A single-machine dynamic fault path and synchronous-machine parameter
   conversion, checked against saved Elplek reference exports.
 - Elplek's steady-state asynchronous-machine equivalent impedance from motor

@@ -98,9 +98,18 @@ bus, PQ buses, and PV buses with specified active power and voltage magnitude.
 Specify net complex power injections in per unit; loads use negative real and
 reactive power. The slack-bus power and PV reactive injections are calculated
 from the solved network. Optional per-bus reactive limits convert a PV bus to a
-PQ bus when its limit is reached. Individual generator capability curves and
-voltage controls are not implemented. This solver does not convert
+PQ bus when its limit is reached. This solver does not convert
 constant-power loads into impedances for short-circuit calculations.
+
+Elplek 0.995's own load flow (`TLoadFlow.SolveLoadFlow`) has the same
+structure: the feeder's terminal is the slack bus at its nominal voltage, each
+generator holds its desired power `W` and its terminal voltage magnitude at
+`Vn`, and loads draw constant power. It has no generator reactive limits,
+capability curves or bus voltage controls apart from its tap-changer variants.
+A generator, feeder and load reference
+(`compare_load_flow_generator.py`) matches Elplek's result boxes within their
+display resolution when the generator's set point is the 6000.5 V that Elplek
+shows instead of its 6000 V `Vn`; that 0.5 V difference is not explained.
 
 ### Asynchronous-motor steady-state equivalent
 
