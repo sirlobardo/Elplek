@@ -248,3 +248,29 @@ above:
 check the 6 kV result box. With T2's magnetizing branch it matches CTM within
 0.006 A and 0.044 degrees and CT1 within 6.3 A and 0.020 degrees. Without the
 magnetizing branch the CTM error was 0.5 A and 0.97 degrees.
+
+## Synchronous generator and induction motor
+
+`asm_sync_coupled_fault.sld` starts from `earth_fault_base.sld` (generator G1,
+T1 15/165 kV, Z1 and load Ld1). Bus B3 is widened and a 12 kV asynchronous
+motor Asm1 is added behind current transformer CTM (nameplate 20 MW, slip
+0.01, PF 0.88, efficiency 0.97, locked-rotor ratio 6, output +20 MW). A
+three-phase fault at the T1 secondary node used the same Elplek 0.995 settings
+as the cases above (DYN mode, initial-state option off, prefault state from
+"solve network as such").
+
+As in the earth-fault cases, "solve network as such" holds G1's internal
+voltage at 12 kV behind Xd = 2.39 ohm, so the prefault terminal voltage is
+only 4157.6 V. The case keeps that state because the existing
+synchronous-machine port was validated in it.
+
+| Quantity | Value |
+|---|---|
+| Prefault G1 | internal 12000 V at 30.0 deg, terminal 4157.6 V at -8.6 deg, 2205.3 A at -73.4 deg |
+| Prefault Asm1 | 4157.6 V at -8.6 deg, 390.6 A at -67.0 deg |
+| Initial G1 | internal 34366.6 V at 4.8 deg, terminal 1223.7 V at -9.2 deg, 8015.4 A at -114.6 deg |
+| Export | `exports/asm_sync_coupled_fault_three_phase.txt` (CT1, CT7, CTM) |
+
+CTM falls from 1480 A at 45.3 deg to 34.9 A at -40.5 deg; CT7 (T1 primary)
+from 9418 A to 2790 A. No Python comparison exists yet: the coupling between
+synchronous and asynchronous machines is not ported.
