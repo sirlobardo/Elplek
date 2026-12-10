@@ -11,6 +11,7 @@ from elplek.synchronous_machine import (
     solve_initial_rotor_voltage_corrections,
     solve_synchronous_machine_parameters,
     simulate_coupled_rotor_steps,
+    solve_coupled_rotor_step,
 )
 
 
@@ -204,6 +205,62 @@ def test_multistep_driver_preserves_unperturbed_machine_steady_state():
         reference_voltage,
         atol=1e-9,
     )
+
+
+def test_multistep_driver_splits_long_intervals_into_tenth_second_steps():
+    parameters, physical = _machine()
+    reference_voltage = 12_000 * np.exp(1j * 0.3)
+    initial = initialize_rotor_state(
+        parameters,
+        physical,
+        reference_voltage,
+        d_axis_voltage_change_v=0,
+        q_axis_voltage_change_v=0,
+    )
+    field_voltage = 0.8 * field_winding_voltage_for_prefault_state(
+        physical, reference_voltage
+    )
+    common = dict(
+        field_voltage_v=field_voltage,
+        reference_voltage=reference_voltage,
+        solve_stator_currents=lambda voltage: (0.0, 0.0),
+    )
+
+    (split,) = simulate_coupled_rotor_steps(
+        physical,
+        initial.rotor_state,
+        time_steps_s=(0.25,),
+        initial_stator_d_current_a=0,
+        initial_stator_q_current_a=0,
+        **common,
+    )
+    (whole,) = simulate_coupled_rotor_steps(
+        physical,
+        initial.rotor_state,
+        time_steps_s=(0.25,),
+        initial_stator_d_current_a=0,
+        initial_stator_q_current_a=0,
+        max_local_step_s=None,
+        **common,
+    )
+    state = initial.rotor_state
+    for _ in range(3):
+        manual = solve_coupled_rotor_step(
+            physical,
+            state,
+            time_step_s=0.25 / 3,
+            stator_d_current_old_a=0,
+            stator_q_current_old_a=0,
+            **common,
+        )
+        state = manual.rotor_state
+
+    assert split.time_s == 0.25
+    np.testing.assert_allclose(
+        split.step.internal_voltage, manual.internal_voltage,
+        rtol=1e-12,
+    )
+    assert abs(whole.step.internal_voltage - split.step.internal_voltage) > 1e-3
 
 
 def test_rotor_trapezoidal_update_matches_initial_rotor_current_conversion():

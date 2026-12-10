@@ -50,15 +50,13 @@ from .asynchronous_motor import (
     asynchronous_machine_prefault_rotor_current,
 )
 from .synchronous_machine import (
+    ELPLEK_MAX_LOCAL_STEP_S,
     RotorCurrentState,
     SynchronousMachineParameters,
     SynchronousMachinePhysicalParameters,
     field_winding_voltage_for_prefault_state,
     initialize_rotor_state,
 )
-
-
-_MAX_LOCAL_STEP_S = 0.1  # TraFDQPVolt maxalldt, used without asynchronous machines
 
 
 @dataclass(frozen=True, slots=True)
@@ -436,7 +434,7 @@ def simulate_mixed_machine_fault(
     state = mixed_fault_initial_state(fault) if initial_state is None else initial_state
     machines = fault.network.machines
     limit = (
-        elplek_local_step_limit(max(p.slip for p in machines)) if machines else _MAX_LOCAL_STEP_S
+        elplek_local_step_limit(max(p.slip for p in machines)) if machines else ELPLEK_MAX_LOCAL_STEP_S
     )
     samples = [_sample(fault, 0.0, state)]
     elapsed = 0.0

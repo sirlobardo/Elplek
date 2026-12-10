@@ -100,9 +100,13 @@ generator impedance Xd for both the initial fault network and later steps;
 the separately printed subtransient Thevenin values are not the impedance
 selected by that path. The prefault current is calculated from the explicit
 linear-admittance network when no precomputed load-flow state is supplied.
-This single-machine path does not split the grid intervals into local steps;
-see `mixed_machine_fault.py` for several synchronous machines and for
-`TraFDQPVolt`'s local steps. Constant-power prefault loads remain out of
+As in `TraFDQPVolt` without asynchronous machines,
+`simulate_coupled_rotor_steps` splits every grid interval longer than
+`maxalldt = 0.1` s into `int(dt/0.1) + 1` local steps. In the three-phase
+comparison this reduced the CT7 error between 1 and 6 s from up to 15.6 A to
+at most 3.5 A; the largest error, 18.2 A at 0.049 s, comes before the first
+interval longer than 0.1 s and is unchanged. See `mixed_machine_fault.py` for
+several synchronous machines. Constant-power prefault loads remain out of
 scope. The
 exported `I1`/`3I2` columns are not treated as symmetrical components because
 they do not reconstruct from Elplek's exported phase currents.
@@ -280,11 +284,8 @@ machines the limit is `maxalldt = 0.1` s. `compare_sync_two_generator_fault.py`
 validates two generators with different data and a 10 degree difference in
 internal voltage (`sync_two_generator_fault.sld`): CT7 within 31.8 A (0.17%)
 and 0.23 degrees. Without the 0.1 s local steps the error reached 45 A between
-2 and 6 s. The one-generator path in `dynamic_fault.py` and
-`synchronous_machine.py` does not use these local steps; applied to the
-synchronous-only three-phase reference, `mixed_machine_fault.py` with them
-gives 16.0 A and 0.34 degrees at CT7 against that path's 18.2 A and 0.33
-degrees.
+2 and 6 s. The one-generator path in `synchronous_machine.py` uses the same
+local steps.
 
 The comparison also exposed a difference in the steady-state generator
 equivalent: `AsMotPar` fits the equivalent circuit with the nominal current

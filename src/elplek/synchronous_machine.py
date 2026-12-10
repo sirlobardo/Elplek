@@ -90,6 +90,9 @@ class RotorStepResult:
     iterations: int
 
 
+ELPLEK_MAX_LOCAL_STEP_S = 0.1  # TraFDQPVolt maxalldt without asynchronous machines
+
+
 @dataclass(frozen=True, slots=True)
 class RotorTrajectorySample:
     """One converged sample from a multi-step rotor/network integration."""
@@ -1062,35 +1065,51 @@ def simulate_coupled_rotor_steps(
     voltage_tolerance_v: float = 1e-6,
     current_tolerance_a: float = 1e-8,
     max_iterations: int = 50,
+    max_local_step_s: float | None = ELPLEK_MAX_LOCAL_STEP_S,
 ) -> tuple[RotorTrajectorySample, ...]:
     """Integrate a sequence of fault-on time steps with network coupling.
 
     ``time_steps_s`` contains the duration of each interval, so it can be
     nonuniform. The initial rotor state and D/Q stator currents must describe
     the same instant immediately before the first interval.
+
+    As in Elplek ``TraFDQPVolt`` without asynchronous machines, an interval
+    longer than ``max_local_step_s`` (``maxalldt = 0.1`` s) is split into
+    ``int(dt/max_local_step_s) + 1`` equal local steps; one sample is returned
+    per interval. Pass ``None`` to take every interval as one step.
     """
+    if max_local_step_s is not None and not (
+        isfinite(max_local_step_s) and max_local_step_s > 0
+    ):
+        raise ValueError("max_local_step_s must be finite and positive")
     state = initial_state
     current_d = initial_stator_d_current_a
     current_q = initial_stator_q_current_a
     elapsed = 0.0
     samples: list[RotorTrajectorySample] = []
     for time_step in time_steps_s:
-        result = solve_coupled_rotor_step(
-            parameters,
-            state,
-            time_step_s=time_step,
-            field_voltage_v=field_voltage_v,
-            reference_voltage=reference_voltage,
-            stator_d_current_old_a=current_d,
-            stator_q_current_old_a=current_q,
-            solve_stator_currents=solve_stator_currents,
-            voltage_tolerance_v=voltage_tolerance_v,
-            current_tolerance_a=current_tolerance_a,
-            max_iterations=max_iterations,
+        substeps = (
+            int(time_step / max_local_step_s) + 1
+            if max_local_step_s is not None and time_step > max_local_step_s
+            else 1
         )
+        for _ in range(substeps):
+            result = solve_coupled_rotor_step(
+                parameters,
+                state,
+                time_step_s=time_step / substeps,
+                field_voltage_v=field_voltage_v,
+                reference_voltage=reference_voltage,
+                stator_d_current_old_a=current_d,
+                stator_q_current_old_a=current_q,
+                solve_stator_currents=solve_stator_currents,
+                voltage_tolerance_v=voltage_tolerance_v,
+                current_tolerance_a=current_tolerance_a,
+                max_iterations=max_iterations,
+            )
+            state = result.rotor_state
+            current_d = result.stator_d_current
+            current_q = result.stator_q_current
         elapsed += time_step
         samples.append(RotorTrajectorySample(elapsed, result))
-        state = result.rotor_state
-        current_d = result.stator_d_current
-        current_q = result.stator_q_current
     return tuple(samples)
