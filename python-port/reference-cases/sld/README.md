@@ -523,3 +523,16 @@ Two more runs of Elplek 0.995, read with `../compare_output_voltages.py`.
 |---|---|
 | T1 | V1 20000.0 V at 30.0 deg, V2 6300.0 V at 29.6 deg, I1 64.76 A at -38.1 deg, I2 202.1 A at -37.3 deg |
 | F1 | internal 20084.1 V at 30.3 deg, 208.1 A at -29.6 deg, S = 7.2082 MVA at 29.6 deg |
+
+## Generator on the feeder bus (load flow)
+
+`lf_feeder_bus_generator.sld` is `lf_two_loads.sld` with bus B3 widened and
+a generator G2 on it: Vn 20 kV, Rs 0.02 ohm, Xd 4 ohm, W 1 MW (ID 953 42).
+Elplek 0.995 ran "Load Flow calculation".
+
+| Component | Values |
+|---|---|
+| G2 | E 20002.0 V at 30.6 deg, V 20000.0 V at 30.0 deg, 28.87 A at 0.0 deg, S = 1E6 VA at 0.0 deg |
+| F1 | internal 20079.1 V at 30.3 deg, 177.5 A at -33.9 deg, S = 6.1503 MVA at 33.9 deg |
+
+`../compare_load_flow_feeder_bus_generator.py` reproduces them.

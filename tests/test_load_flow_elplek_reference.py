@@ -16,6 +16,7 @@ PARALLEL_COMPARATOR = REFERENCE_CASES / "compare_load_flow_parallel_generators.p
 SCALING_COMPARATOR = REFERENCE_CASES / "compare_load_flow_scaling.py"
 TAP_COMPARATOR = REFERENCE_CASES / "compare_load_flow_tap_changer.py"
 OUTPUT_COMPARATOR = REFERENCE_CASES / "compare_output_voltages.py"
+FEEDER_BUS_COMPARATOR = REFERENCE_CASES / "compare_load_flow_feeder_bus_generator.py"
 
 
 def _load_comparator(path: Path = COMPARATOR):
@@ -155,3 +156,11 @@ def test_output_voltages_and_tap_changers_match_elplek_tap() -> None:
     comparator = _load_comparator(OUTPUT_COMPARATOR)
     ratio, _ = comparator.solve_tap()
     assert round(ratio, 3) == comparator.TAP_RATIO_DISPLAYED
+
+
+def test_generator_on_feeder_bus_matches_elplek_boxes() -> None:
+    comparator = _load_comparator(FEEDER_BUS_COMPARATOR)
+    for name, (magnitude_error, angle_error) in comparator.compare().items():
+        magnitude_limit, angle_limit = comparator.TOLERANCES[name]
+        assert magnitude_error <= magnitude_limit, name
+        assert angle_error <= angle_limit, name

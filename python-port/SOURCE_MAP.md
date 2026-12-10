@@ -45,8 +45,21 @@ parallel to that earlier generator: its voltage equation is replaced by
 which keeps the difference of the two corrections along its power gradient.
 With no right-hand side, the resulting reactive split is the end of the
 iteration path rather than the solution of bus equations. A generator that
-cannot change its terminal voltage (for example parallel with a feeder) keeps
-only the power equation. Loads and
+cannot change its terminal voltage (|dU/dE| <= 0.01, for example on the
+feeder bus) keeps only the power equation: both its rows use dI/dE of its
+own current with the terminal taken as fixed, the second row becomes
+`dP/dEi*dEr - dP/dEr*dEi` with the voltage equation's right-hand side, and
+if also |dI/dE| <= 0.01 (amperes per volt) the rows are those of the
+identity. Its correction therefore follows its power gradient; starting from
+E = Vn = U on a feeder bus it ends with no reactive power, and with a `Vn`
+other than the bus voltage the right-hand side never vanishes and the load
+flow does not converge. `Unconnected` flags generators and loads whose
+current in a first plain solution is below a small current (0.01 A for
+loads; for generators the smaller of 7 % of rated current and Vn/80, at
+least 1 A); a flagged generator with |dI/dE| <= 0.01 gets a zero right-hand
+side and a flagged load identity rows. `compare_load_flow_feeder_bus_generator.py`
+(`lf_feeder_bus_generator.sld`) matches a 1 MW generator on the feeder bus:
+Elplek shows it at 1 MW and 0 var. Loads and
 current drains get constant P and Q from `VA`, `pf`, the load multiplier and
 the scenario factors. `Feedmat` (`elplex.pas`) sets the feeder's internal
 impedance to zero for `SolvingLoadFlow`, `AdjustVolt`, `TapLoad` and
@@ -445,9 +458,9 @@ prefault generator current.
    multiplier and load scenarios, the load flow with tap changers, and the
    calculations with given generator output voltages (with and without tap
    changers). Remaining: the terminal offsets of 0.3 to 0.5 V, the 1.7 kW
-   crossing T1 in Elplek's output-voltage case, generators that cannot change
-   their terminal voltage in the load flow, current drains, and parallel
-   transformers in the tap iteration.
+   crossing T1 in Elplek's output-voltage case, the "unconnected" flags,
+   current drains, and parallel transformers in the tap iteration. A
+   generator that cannot change its terminal voltage is ported and checked.
 3. Couple a converged prefault load-flow state to the dynamic fault model,
    especially for constant-power loads and multiple generators.
 4. Continue the IEC 60909 path against matching Elplek calculations, keeping its

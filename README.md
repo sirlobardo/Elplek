@@ -133,9 +133,11 @@ uses it and is within 0.5 V and 0.1 deg of Elplek's boxes.
 `ElplekLoadParameters` and `elplek_load` apply Elplek's load parameters (VA,
 Vn, pf, m), its global load multiplier and its load scenarios A to C;
 `compare_load_flow_scaling.py` checks them against Elplek's feeder box with
-no scenario and with scenario B. Generators that cannot change their
-terminal voltage (such as one on a slack bus) and current drains are not
-ported, and the solver runs
+no scenario and with scenario B. A generator that cannot change its
+terminal voltage (|dU/dE| <= 0.01, such as one on the feeder bus) keeps only
+its power equation, as in Elplek; `compare_load_flow_feeder_bus_generator.py`
+checks such a generator against Elplek's boxes. Elplek's "unconnected"
+components and current drains are not ported, and the solver runs
 in double precision with its own convergence tolerance.
 
 `solve_elplek_tap_load_flow(network_for_taps, tap_changers, ...)` ports

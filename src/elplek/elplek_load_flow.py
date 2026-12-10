@@ -37,9 +37,19 @@ Vn, pf, m), its global load multiplier and its load scenarios A, B and C
 into an `ElplekLoad`, as `TLoadFlow.SolveLoadFlow` and `GetLoadParam`
 (`Skemadef.pas`) do.
 
-Not ported: generators that cannot change their terminal voltage (Elplek's
-"isolated" generators, for example at a feeder bus), current drains, the
-small conductance Elplek adds at load buses for numerical reasons, and Elplek's single-precision arithmetic and
+A generator whose terminal barely responds to its own internal voltage
+(``|dU/dE| <= 0.01``, for example one on a slack bus) keeps only its power
+equation; its second equation becomes ``dP/dEi * dEr - dP/dEr * dEi`` with
+the right-hand side of its voltage equation, so its correction follows its
+power gradient. Both rows use only dI/dE of the generator's own current
+(the terminal is taken as fixed) and the load columns. If also
+``|dI/dE| <= 0.01`` (in the units of the call; Elplek works in amperes per
+volt), the rows become those of the identity.
+
+Not ported: Elplek's "unconnected" flag (`Unconnected`: a generator or load
+whose current in a first plain solution is below a small current), which
+zeroes the right-hand side of a generator with ``|dI/dE| <= 0.01`` and gives
+an unconnected load identity rows; current drains; the small conductance Elplek adds at load buses for numerical reasons, and Elplek's single-precision arithmetic and
 convergence criterion (the mean absolute correction compared with 1e-5 of
 the largest source).
 """
@@ -57,6 +67,8 @@ from .ybus import build_ybus
 
 PARALLEL_DERIVATIVE_TOLERANCE = 1e-3
 """Elplek's `FindParallelGenerator` threshold on |dU_i/dE_i - dU_j/dE_i|."""
+FIXED_TERMINAL_TOLERANCE = 0.01
+"""`SolveLoadFlow`: a generator with |dU/dE| <= 0.01 cannot change its terminal."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +203,43 @@ class ElplekLoadFlowResult:
     iterations: int
 
 
+def _fixed_terminal_rows(
+    matrix: NDArray,
+    rhs: NDArray,
+    i: int,
+    u: complex,
+    current: complex,
+    admittance: complex,
+    du_own: complex,
+    du_loads: NDArray,
+    n_gen: int,
+    generator: ElplekGenerator,
+) -> None:
+    """Rows of a generator that cannot change its terminal (`SolveLoadFlow`)."""
+    di = admittance * (1 - du_own)  # dI/dE of the generator's own current
+    if abs(di) > FIXED_TERMINAL_TOLERANCE:
+        dp_der = u.real * di.real + u.imag * di.imag
+        dp_dei = -u.real * di.imag + u.imag * di.real
+        matrix[2 * i, 2 * i] = dp_der
+        matrix[2 * i, 2 * i + 1] = dp_dei
+        matrix[2 * i + 1, 2 * i] = dp_dei
+        matrix[2 * i + 1, 2 * i + 1] = -dp_der
+    else:
+        matrix[2 * i, 2 * i] = 1.0
+        matrix[2 * i + 1, 2 * i + 1] = 1.0
+    for m, du in enumerate(du_loads):
+        for k, du_unit in enumerate((du, 1j * du)):
+            di_load = -du_unit * admittance
+            column = 2 * n_gen + 2 * m + k
+            matrix[2 * i, column] = (
+                u.real * di_load.real + current.real * du_unit.real
+                + u.imag * di_load.imag + current.imag * du_unit.imag
+            )
+            matrix[2 * i + 1, column] = u.real * du_unit.real + u.imag * du_unit.imag
+    rhs[2 * i] = generator.power - (u * current.conjugate()).real
+    rhs[2 * i + 1] = 0.5 * (generator.voltage_magnitude**2 - abs(u) ** 2)
+
+
 def solve_elplek_load_flow(
     network: Network,
     *,
@@ -219,12 +268,6 @@ def solve_elplek_load_flow(
     for item in (*generators, *loads):
         if item.bus_id not in index:
             raise ValueError(f"Unknown bus id: {item.bus_id}")
-    for generator in generators:
-        if generator.bus_id in slack_voltages:
-            raise ValueError(
-                "A generator on a slack bus cannot change its terminal voltage; "
-                "Elplek's handling of such generators is not ported"
-            )
     if not (
         isinstance(max_iterations, int)
         and not isinstance(max_iterations, bool)
@@ -286,14 +329,13 @@ def solve_elplek_load_flow(
         dtype=np.complex128,
     ).reshape(n_load, n_load)
 
-    for i, generator in enumerate(generators):
-        if abs(du_gen_de[i, i]) <= PARALLEL_DERIVATIVE_TOLERANCE:
-            raise ValueError(
-                f"Generator {generator.name or i} cannot change its terminal voltage; "
-                "Elplek's handling of such generators is not ported"
-            )
+    fixed_terminal = [
+        abs(du_gen_de[i, i]) <= FIXED_TERMINAL_TOLERANCE for i in range(n_gen)
+    ]
     parallel_to: list[int | None] = [None] * n_gen
     for i in range(1, n_gen):
+        if fixed_terminal[i]:
+            continue  # Elplek reads the parallel generator only for the others
         for j in range(i):
             if abs(du_gen_de[i, i] - du_gen_de[j, i]) < PARALLEL_DERIVATIVE_TOLERANCE:
                 parallel_to[i] = j
@@ -353,6 +395,11 @@ def solve_elplek_load_flow(
         for i in range(n_gen):
             u, current = gen_voltage[i], gen_current[i]
             admittance = admittances[i]
+            if fixed_terminal[i]:
+                _fixed_terminal_rows(matrix, rhs, i, u, current, admittance,
+                                     du_gen_de[i, i], du_gen_dj[i], n_gen,
+                                     generators[i])
+                continue
             for column, du, di_own in column_blocks(du_gen_de, du_gen_dj, i, i):
                 di = di_own - du * admittance  # I = (E - U) / Z
                 matrix[2 * i, column] = (
@@ -421,6 +468,9 @@ def solve_elplek_load_flow(
         power += sum(
             (complex(load.power) for load in loads if load.bus_id == bus_id), 0j
         )
+        for generator, u, current in zip(generators, gen_voltage, gen_current):
+            if generator.bus_id == bus_id:
+                power -= u * complex(current).conjugate()
         slack_powers[bus_id] = complex(power)
     return ElplekLoadFlowResult(
         bus_voltages={bus.id: complex(voltages[index[bus.id]]) for bus in network.buses},

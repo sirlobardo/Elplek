@@ -121,13 +121,6 @@ def test_generators_on_different_buses_are_not_parallel() -> None:
     [
         ({"slack_voltages": {}}, "slack"),
         ({"slack_voltages": {9: 1.0}}, "unknown bus"),
-        (
-            {
-                "slack_voltages": {1: 1.0},
-                "generators": [ElplekGenerator(1, 1.0, 1.0, GENERATOR_IMPEDANCE)],
-            },
-            "slack bus",
-        ),
         ({"slack_voltages": {1: 1.0}, "loads": [ElplekLoad(7, 1.0)]}, "Unknown bus"),
         ({"slack_voltages": {1: 1.0}, "max_iterations": 0}, "max_iterations"),
     ],
@@ -176,3 +169,33 @@ def test_scenarios_replace_load_parameters_and_fall_back_without_a_line() -> Non
     assert elplek_load(3, own, scenario="N", scenarios={"B": scenario_b}).power == 2.0
     with pytest.raises(ValueError, match="scenario"):
         elplek_load(3, own, scenario="D")
+
+
+def test_generator_on_a_slack_bus_follows_its_power_gradient() -> None:
+    load = ElplekLoad(3, complex(1.5, 0.6))
+    generator = ElplekGenerator(1, 0.8, 1.0, GENERATOR_IMPEDANCE)
+    result = solve_elplek_load_flow(
+        _radial_network(), slack_voltages={1: 1.0}, generators=[generator], loads=[load]
+    )
+    without = solve_elplek_load_flow(
+        _radial_network(), slack_voltages={1: 1.0}, loads=[load]
+    )
+    assert result.generator_powers[0].real == pytest.approx(0.8)
+    # starting from E = Vn = U, the correction stays along U * conj(y)
+    gradient = 1.0 * (1 / GENERATOR_IMPEDANCE).conjugate()
+    step = (result.generator_internal_voltages[0] - 1.0) / gradient
+    assert step.imag == pytest.approx(0.0, abs=1e-12)
+    assert result.parallel_to == (None,)
+    assert result.slack_powers[1] == pytest.approx(
+        without.slack_powers[1] - result.generator_powers[0]
+    )
+
+
+def test_fixed_terminal_generator_with_another_voltage_does_not_converge() -> None:
+    # its voltage equation keeps a right-hand side it cannot remove
+    with pytest.raises(ValueError, match="did not converge"):
+        solve_elplek_load_flow(
+            _radial_network(),
+            slack_voltages={1: 1.0},
+            generators=[ElplekGenerator(1, 0.8, 1.05, GENERATOR_IMPEDANCE)],
+        )
