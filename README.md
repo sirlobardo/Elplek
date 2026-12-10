@@ -106,10 +106,12 @@ structure: the feeder's terminal is the slack bus at its nominal voltage, each
 generator holds its desired power `W` and its terminal voltage magnitude at
 `Vn`, and loads draw constant power. It has no generator reactive limits,
 capability curves or bus voltage controls apart from its tap-changer variants.
-A generator, feeder and load reference
-(`compare_load_flow_generator.py`) matches Elplek's result boxes within their
-display resolution when the generator's set point is the 6000.5 V that Elplek
-shows instead of its 6000 V `Vn`; that 0.5 V difference is not explained.
+Two references (`compare_load_flow_generator.py` and
+`compare_load_flow_two_loads.py`) match Elplek's result boxes within their
+display resolution. In the first, the generator's set point must be the
+6000.5 V that Elplek shows instead of its 6000 V `Vn`; that 0.5 V difference
+is not explained. In the second, with a load on the generator bus, Elplek
+shows 6000.0 V.
 
 ### Asynchronous-motor steady-state equivalent
 

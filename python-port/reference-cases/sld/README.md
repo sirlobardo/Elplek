@@ -419,3 +419,20 @@ machine data of `sync_yd_generator_fault.sld`) on the 6 kV side of T1. Elplek
 resolution with `solve_load_flow` and T1's magnetizing branch, taking the
 displayed 6000.5 V as G1's set point. With 6000 V, G1's reactive power differs
 by about 17 kvar.
+
+## Generator, feeder and two loads (load flow)
+
+`lf_generator_two_loads.sld` is `lf_generator_load.sld` with a second load
+Ld2 (`Load_d_img_m`, 2 MVA, PF 0.8 at 6 kV, multiplier 1) on G1's 6 kV bus.
+Elplek reads `.sld` files only with CRLF line endings; with LF endings it
+opens an empty diagram. Elplek 0.995 ran "Load Flow calculation".
+
+| Quantity | Value |
+|---|---|
+| F1 | terminal 20000.0 V at 30.0 deg, internal 20053.1 V at 30.2 deg, 112.2 A at -37.1 deg, S = 3.8859 MVA at 37.1 deg |
+| Ld1 | 20000.0 V at 30.0 deg, 144.3 A at -25.8 deg, S = 5 MVA at 25.8 deg |
+| Ld2 | 6000.0 V at 30.4 deg, 192.5 A at -36.5 deg, S = 2 MVA at 36.9 deg |
+| G1 | terminal 6000.0 V at 30.4 deg, internal 6201.5 V at 35.0 deg, 306.9 A at -19.4 deg, S = 3.1893 MVA at 19.8 deg |
+
+`../compare_load_flow_two_loads.py` reproduces every box within its display
+resolution with G1's set point at its `Vn` of 6000 V.

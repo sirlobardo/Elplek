@@ -79,13 +79,22 @@ def network() -> Network:
     return result
 
 
-def solve() -> dict[str, complex]:
-    """Return the displayed quantities (line voltages with the 30 degree lead)."""
+def solve(
+    generator_terminal_ll: float = GENERATOR_TERMINAL_LL,
+    generator_bus_load: complex = 0j,
+) -> dict[str, complex]:
+    """Return the displayed quantities (line voltages with the 30 degree lead).
+
+    ``generator_bus_load`` is a constant-power load (VA, three-phase) on G1's
+    6 kV bus, displayed as Ld2 when it is nonzero.
+    """
     flow = solve_load_flow(
         network(),
         slack_bus_id=SLACK,
-        specified_power_injections={GENERATOR: GENERATOR_POWER / BASE_POWER},
-        pv_bus_voltage_magnitudes={GENERATOR: GENERATOR_TERMINAL_LL / 6000},
+        specified_power_injections={
+            GENERATOR: (GENERATOR_POWER - generator_bus_load.real) / BASE_POWER
+        },
+        pv_bus_voltage_magnitudes={GENERATOR: generator_terminal_ll / 6000},
     )
     lead = rect(sqrt(3), radians(30))
     slack_phase = BASE_VOLTAGE / sqrt(3)
@@ -93,9 +102,11 @@ def solve() -> dict[str, complex]:
     feeder_current = (feeder_power / (3 * slack_phase)).conjugate()
     load_current = (LOAD_POWER / (3 * slack_phase)).conjugate()
     generator_voltage = flow.bus_voltages[GENERATOR] * slack_phase / RATIO
-    generator_power = flow.bus_power_injections[GENERATOR] * BASE_POWER
+    generator_power = (
+        flow.bus_power_injections[GENERATOR] * BASE_POWER + generator_bus_load
+    )
     generator_current = (generator_power / (3 * generator_voltage)).conjugate()
-    return {
+    values = {
         "F1 internal voltage": (slack_phase + FEEDER_IMPEDANCE * feeder_current) * lead,
         "F1 current": feeder_current,
         "F1 power": feeder_power,
@@ -106,18 +117,28 @@ def solve() -> dict[str, complex]:
         "G1 current": generator_current,
         "G1 power": generator_power,
     }
+    if generator_bus_load:
+        values["Ld2 current"] = (generator_bus_load / (3 * generator_voltage)).conjugate()
+    return values
 
 
-def compare() -> dict[str, tuple[float, float]]:
-    """Return magnitude and angle errors against Elplek's result boxes."""
+def errors_against(
+    values: dict[str, complex], displayed: dict[str, tuple[float, float]]
+) -> dict[str, tuple[float, float]]:
+    """Return magnitude and angle errors of ``values`` against result boxes."""
     errors = {}
-    for name, value in solve().items():
-        magnitude, angle = DISPLAYED[name]
+    for name, value in values.items():
+        magnitude, angle = displayed[name]
         errors[name] = (
             abs(abs(value) - magnitude),
             abs((degrees(phase(value)) - angle + 180) % 360 - 180),
         )
     return errors
+
+
+def compare() -> dict[str, tuple[float, float]]:
+    """Return magnitude and angle errors against Elplek's result boxes."""
+    return errors_against(solve(), DISPLAYED)
 
 
 def main() -> None:

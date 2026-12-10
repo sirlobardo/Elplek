@@ -1,20 +1,22 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
+from cmath import rect
+from math import radians, sqrt
 from pathlib import Path
 
 import pytest
 
-COMPARATOR = (
-    Path(__file__).resolve().parents[1]
-    / "python-port"
-    / "reference-cases"
-    / "compare_load_flow_generator.py"
-)
+REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
+COMPARATOR = REFERENCE_CASES / "compare_load_flow_generator.py"
+TWO_LOADS_COMPARATOR = REFERENCE_CASES / "compare_load_flow_two_loads.py"
 
 
-def _load_comparator():
-    spec = importlib.util.spec_from_file_location(COMPARATOR.stem, COMPARATOR)
+def _load_comparator(path: Path = COMPARATOR):
+    if str(path.parent) not in sys.path:
+        sys.path.insert(0, str(path.parent))
+    spec = importlib.util.spec_from_file_location(path.stem, path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -36,3 +38,21 @@ def test_generator_holds_its_power_and_set_voltage() -> None:
     assert abs(values["G1 terminal voltage"]) == pytest.approx(
         comparator.GENERATOR_TERMINAL_LL
     )
+
+
+def test_load_on_generator_bus_matches_elplek_result_boxes() -> None:
+    comparator = _load_comparator(TWO_LOADS_COMPARATOR)
+    for name, (magnitude_error, angle_error) in comparator.compare().items():
+        magnitude_limit, angle_limit = comparator.TOLERANCES[name]
+        assert magnitude_error <= magnitude_limit, name
+        assert angle_error <= angle_limit, name
+
+
+def test_generator_bus_load_takes_its_power_from_the_network_and_generator() -> None:
+    comparator = _load_comparator(TWO_LOADS_COMPARATOR)
+    values = comparator.solve()
+    assert values["G1 power"].real == pytest.approx(3e6)
+    assert abs(values["G1 terminal voltage"]) == pytest.approx(6000.0)
+    phase_voltage = values["G1 terminal voltage"] / rect(sqrt(3), radians(30))
+    load_power = 3 * phase_voltage * values["Ld2 current"].conjugate()
+    assert load_power == pytest.approx(comparator.GENERATOR_BUS_LOAD)
