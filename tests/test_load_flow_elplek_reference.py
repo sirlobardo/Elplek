@@ -11,6 +11,7 @@ import pytest
 REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
 COMPARATOR = REFERENCE_CASES / "compare_load_flow_generator.py"
 TWO_LOADS_COMPARATOR = REFERENCE_CASES / "compare_load_flow_two_loads.py"
+FREE_BUS_COMPARATOR = REFERENCE_CASES / "compare_load_flow_free_bus.py"
 
 
 def _load_comparator(path: Path = COMPARATOR):
@@ -56,3 +57,20 @@ def test_generator_bus_load_takes_its_power_from_the_network_and_generator() -> 
     phase_voltage = values["G1 terminal voltage"] / rect(sqrt(3), radians(30))
     load_power = 3 * phase_voltage * values["Ld2 current"].conjugate()
     assert load_power == pytest.approx(comparator.GENERATOR_BUS_LOAD)
+
+
+def test_load_on_a_free_bus_matches_elplek_result_boxes() -> None:
+    comparator = _load_comparator(FREE_BUS_COMPARATOR)
+    for name, (magnitude_error, angle_error) in comparator.compare().items():
+        magnitude_limit, angle_limit = comparator.TOLERANCES[name]
+        assert magnitude_error <= magnitude_limit, name
+        assert angle_error <= angle_limit, name
+
+
+def test_elplek_load_is_constant_power_not_constant_impedance() -> None:
+    comparator = _load_comparator(FREE_BUS_COMPARATOR)
+    displayed_voltage = comparator.DISPLAYED["Ld2 voltage"][0]
+    constant_power = abs(comparator.solve()["Ld2 voltage"])
+    constant_impedance = abs(comparator.constant_impedance_load_voltage())
+    assert abs(constant_power - displayed_voltage) <= 0.05
+    assert abs(constant_impedance - displayed_voltage) > 0.5

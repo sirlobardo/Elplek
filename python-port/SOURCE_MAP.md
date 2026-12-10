@@ -59,6 +59,9 @@ its display resolution when the generator's PV set point is the displayed
 not been identified. `compare_load_flow_two_loads.py` adds a constant-power
 load on the generator bus (`lf_generator_two_loads.sld`); there Elplek's
 terminal is at 6000.0 V and every box matches with `Vn` as the set point.
+`compare_load_flow_free_bus.py` removes the generator, leaving Ld2 alone on
+the 6 kV bus (`lf_two_loads.sld`): Elplek shows 2 MVA at 5958.2 V, matched by
+a PQ load, whereas a constant impedance would give 5958.8 V and 1.973 MVA.
 
 ## Dynamic synchronous-generator path
 
@@ -354,10 +357,10 @@ prefault generator current.
 2. Validate load flow against Elplek references. Elplek 0.995 has no
    generator capability curves or reactive limits; its load flow is a
    slack/PV/PQ problem with the feeder terminal as slack. A generator, feeder
-   and load case and a case with a load on the generator bus are validated.
-   Remaining: the 0.5 V generator terminal offset of the first case, a load
-   on a bus whose voltage is free (neither slack nor generator), parallel
-   generators, load multipliers and scenarios, and the tap-changer variants.
+   and load case, a load on the generator bus and a constant-power load on a
+   free bus are validated. Remaining: the 0.5 V generator terminal offset of
+   the first case, parallel generators, load multipliers and scenarios, and
+   the tap-changer variants.
 3. Couple a converged prefault load-flow state to the dynamic fault model,
    especially for constant-power loads and multiple generators.
 4. Continue the IEC 60909 path against matching Elplek calculations, keeping its

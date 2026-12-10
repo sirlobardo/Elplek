@@ -436,3 +436,18 @@ opens an empty diagram. Elplek 0.995 ran "Load Flow calculation".
 
 `../compare_load_flow_two_loads.py` reproduces every box within its display
 resolution with G1's set point at its `Vn` of 6000 V.
+
+## Feeder and two loads, one on a free bus (load flow)
+
+`lf_two_loads.sld` is `lf_generator_two_loads.sld` without generator G1, so
+Ld2 (2 MVA, PF 0.8 at 6 kV) is alone on the 6 kV side of T1. Elplek 0.995 ran
+"Load Flow calculation".
+
+| Quantity | Value |
+|---|---|
+| F1 | terminal 20000.0 V at 30.0 deg, internal 20081.2 V at 30.3 deg, 202.1 A at -29.4 deg, S = 7.0022 MVA at 29.4 deg |
+| Ld1 | 20000.0 V at 30.0 deg, 144.3 A at -25.8 deg, S = 5 MVA at 25.8 deg |
+| Ld2 | 5958.2 V at 29.6 deg, 193.8 A at -37.3 deg, S = 2 MVA at 36.9 deg |
+
+`../compare_load_flow_free_bus.py` reproduces every box with Ld2 as a
+constant-power load.
