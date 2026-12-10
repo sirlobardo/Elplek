@@ -19,7 +19,12 @@ from .dynamic_fault import (
 from .mna import stamp_short_circuit, stamp_source
 from .model import Branch, Bus, Network, Shunt, Source, Transformer
 from .asynchronous_fault import (
+    AsynchronousFaultNetwork,
     DecoupledAsynchronousMachine,
+    asynchronous_network_initial_currents,
+    make_shared_bus_asynchronous_network,
+    simulate_asynchronous_network_fault,
+    step_asynchronous_network_state,
     FeederCoupledAsynchronousMachine,
     FeederCoupling,
     feeder_coupled_asynchronous_initial_current,
@@ -76,7 +81,12 @@ __all__ = [
     "AsynchronousPrefaultRotorCurrent",
     "asynchronous_machine_prefault_rotor_current",
     "Branch",
+    "AsynchronousFaultNetwork",
     "DecoupledAsynchronousMachine",
+    "asynchronous_network_initial_currents",
+    "make_shared_bus_asynchronous_network",
+    "simulate_asynchronous_network_fault",
+    "step_asynchronous_network_state",
     "FeederCoupledAsynchronousMachine",
     "FeederCoupling",
     "feeder_coupled_asynchronous_initial_current",

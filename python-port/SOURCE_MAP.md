@@ -101,8 +101,7 @@ the separately printed subtransient Thevenin values are not the impedance
 selected by that path. The prefault current is calculated from the explicit
 linear-admittance network when no precomputed load-flow state is supplied.
 Multiple-machine coupling, asynchronous-machine couplings to synchronous
-machines, other asynchronous machines or several feeders in the dynamic fault
-model, and constant-power prefault loads remain out of scope. The
+machines in the dynamic fault model, and constant-power prefault loads remain out of scope. The
 exported `I1`/`3I2` columns are not treated as symmetrical components because
 they do not reconstruct from Elplek's exported phase currents.
 
@@ -199,9 +198,21 @@ currents (0.004 A for the motor, 0.010 A for the generator) but was not
 derived term by term from `ConstrCurrEq`, whose feeder terms (`dcb`, `dcf`,
 `FilldIdI`, `Isf`) are not ported individually.
 `python-port/reference-cases/compare_asynchronous_coupled_fault.py` compares it
-with the `asm_coupled_fault.sld` exports. D-Y phase shifts between the machine
-and the feeder (`GetRelativePhase`), several feeders, and couplings to
-synchronous or other asynchronous machines are not ported.
+with the `asm_coupled_fault.sld` exports.
+
+`AsynchronousFaultNetwork` generalizes this to several machines and feeders,
+and the one-machine functions delegate to it. Machine-to-machine entries use
+`jdir = 1`: `C_ij(t) = Z_ij/omega*exp(j*(omegam_j - omegam_i)*t)` with
+`Z_ij = -dV_i/dI_j`, the old-time terms multiplied by machine `i`'s `a`
+factor, and the local step limit taken from the largest signed slip of all
+machines. The initial currents solve the same Thevenin-extended expression as
+a linear system; `CompleteMotMotMatrix`'s `Xk` enters only the diagonal.
+`python-port/reference-cases/compare_asynchronous_two_machine_fault.py`
+validates two machines at different speeds and one feeder against
+`asm_two_machine_fault.sld`. Several feeders are implemented in the same
+matrix form but have no Elplek reference. D-Y phase shifts between coupled
+sources (`GetRelativePhase`) and couplings to synchronous machines are not
+ported.
 
 The comparison also exposed a difference in the steady-state generator
 equivalent: `AsMotPar` fits the equivalent circuit with the nominal current
@@ -213,9 +224,10 @@ prefault generator current.
 
 1. Couple asynchronous-machine states to the dynamic fault path, including
    induction motors and induction generators. The decoupled single-machine
-   case and one machine coupled to one feeder are ported and validated;
-   couplings to synchronous machines, other asynchronous machines and several
-   feeders, and D-Y phase shifts between them, remain.
+   case, one machine coupled to one feeder, and two coupled machines with a
+   feeder are ported and validated; couplings to synchronous machines, D-Y
+   phase shifts between coupled sources, and an Elplek reference for several
+   feeders remain.
 2. Extend load flow with individual generator capability curves and bus voltage
    controls, first using analytically solved fixtures and then Elplek reference
    cases.

@@ -130,8 +130,12 @@ machine that shares a bus with one feeder, both feeding the fault through a
 common impedance (`make_shared_bus_feeder_coupling(...)`). It adds the feeder
 terms of Elplek's rotor-frame step and matches Elplek CT exports for a motor
 and an induction generator within 0.01 A and 0.06 degrees at the machine.
-Couplings between induction machines and synchronous machines or other
-induction machines are not implemented; `python-port/SOURCE_MAP.md` describes
+`simulate_asynchronous_network_fault(...)` handles several induction machines
+coupled to each other and to feeders (`make_shared_bus_asynchronous_network(...)`
+for machines and a feeder on one bus); it matches an Elplek case with a motor
+and an induction generator at different speeds within 0.011 A and 0.05
+degrees. Couplings between induction machines and synchronous machines are
+not implemented; `python-port/SOURCE_MAP.md` describes
 the source routines involved.
 
 

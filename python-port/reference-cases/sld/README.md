@@ -202,3 +202,25 @@ feeder-coupled model with these exports. The largest differences are 0.009 A
 and 0.053 degrees at CTM for the motor and 0.010 A and 0.057 degrees for the
 generator; at CT1 they are 6.3 A and 0.016 degrees, consistent with the four
 significant digits Elplek prints for CT1.
+
+## Two coupled induction machines
+
+`asm_two_machine_fault.sld` extends `asm_coupled_fault.sld`: bus B3 is
+widened and a second 20 kV asynchronous machine Asm2 is added behind current
+transformer CTG (nameplate 1.5 MW, slip 0.015, PF 0.85, efficiency 0.95,
+locked-rotor ratio 6) with output power -1.2 MW, so it runs as an induction
+generator while Asm1 stays a +2 MW motor. The two machines turn at different
+speeds, which exercises the rotating machine-to-machine terms of
+`RotorDQEquations`. One run used the same Elplek 0.995 settings as the cases
+above:
+
+| Machine | Prefault Ia | Initial I'' | Export |
+|---|---:|---:|---|
+| Asm1 (CTM) | 76.57 A at -36.9 deg | 52.99 A at 18.6 deg | `exports/asm_two_machine_fault_three_phase.txt` |
+| Asm2 (CTG) | 43.61 A at -142.4 deg | 49.71 A at 151.9 deg | same file |
+
+The prefault bus voltage was 19947.2 V at 30.0 deg (line-to-line). The export
+has 28 samples for CT1, CT7, CTM and CTG.
+`../compare_asynchronous_two_machine_fault.py` matches CTM within 0.005 A and
+0.048 degrees, CTG within 0.011 A and 0.039 degrees, and CT1 within 5.7 A and
+0.033 degrees.

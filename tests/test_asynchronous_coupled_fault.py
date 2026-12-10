@@ -8,7 +8,12 @@ from pathlib import Path
 
 import pytest
 
+import numpy as np
+
 from elplek.asynchronous_fault import (
+    AsynchronousFaultNetwork,
+    make_shared_bus_asynchronous_network,
+    simulate_asynchronous_network_fault,
     FeederCoupledAsynchronousMachine,
     FeederCoupling,
     decoupled_asynchronous_initial_current,
@@ -46,16 +51,29 @@ SHARED = complex(0.2, 2.0)
 SOURCE = 20_000 / sqrt(3)
 
 
-def _load_comparator():
-    spec = importlib.util.spec_from_file_location("compare_asynchronous_coupled", COMPARATOR)
+TWO_MACHINE_COMPARATOR = COMPARATOR.with_name("compare_asynchronous_two_machine_fault.py")
+GENERATOR = {
+    "nominal_voltage_ll": 20_000.0,
+    "nominal_power": 1.5e6,
+    "nominal_slip": 0.015,
+    "nominal_power_factor": 0.85,
+    "efficiency": 0.95,
+    "locked_rotor_current_ratio": 6.0,
+}
+
+
+def _load_comparator(path: Path = COMPARATOR):
+    spec = importlib.util.spec_from_file_location(path.stem, path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def _machine(output_power: float = 2e6):
-    equivalent = solve_asynchronous_motor_equivalent(**MACHINE, output_power=output_power)
+def _machine(output_power: float = 2e6, data: dict | None = None):
+    equivalent = solve_asynchronous_motor_equivalent(
+        **(MACHINE if data is None else data), output_power=output_power
+    )
     current = SOURCE / (FEEDER + equivalent.impedance)
     parameters = solve_asynchronous_machine_dynamic_parameters(
         equivalent,
@@ -138,3 +156,74 @@ def test_coupled_fault_matches_elplek_ctm_and_ct1_samples(case: str) -> None:
     assert angle_error <= comparator.MAX_ANGLE_ERROR_DEG
     assert fault_error <= comparator.MAX_FAULT_CURRENT_ERROR_A
     assert fault_angle <= comparator.MAX_ANGLE_ERROR_DEG
+
+
+def test_network_without_couplings_runs_each_machine_alone() -> None:
+    machines = [_machine()[1], _machine(-1.2e6, GENERATOR)[1]]
+    network = AsynchronousFaultNetwork(
+        machines=tuple(machine.parameters for machine in machines),
+        impedance=np.diag([machine.derivative_impedance for machine in machines]),
+        network_angular_frequency=machines[0].network_angular_frequency,
+        feeder_transfer=np.zeros((2, 0), dtype=complex),
+        feeder_admittance=np.zeros((0, 0), dtype=complex),
+        feeder_current_ratio=np.zeros((0, 2), dtype=complex),
+        feeder_voltage=np.zeros(0, dtype=complex),
+    )
+    times = elplek_fault_time_grid()
+    together = simulate_asynchronous_network_fault(network, times)
+    # The shared local step limit follows the motor's slip; the generator
+    # alone would use 0.1 s steps, so compare it on the samples before 0.1 s.
+    motor = simulate_decoupled_asynchronous_fault(machines[0], times)
+    for values, alone in zip(together, motor, strict=True):
+        assert cisclose(complex(values[0]), alone, rel_tol=1e-9, abs_tol=1e-12)
+    early = [time for time in times if time <= 0.1]
+    generator = simulate_decoupled_asynchronous_fault(machines[1], early)
+    for values, alone in zip(together, generator):
+        assert cisclose(complex(values[1]), alone, rel_tol=1e-9, abs_tol=1e-12)
+
+
+def test_shared_bus_network_with_one_machine_matches_feeder_coupling() -> None:
+    _, machine = _machine()
+    network = make_shared_bus_asynchronous_network(
+        [machine], feeder_impedance=FEEDER, shared_impedance=SHARED, feeder_voltage=SOURCE
+    )
+    single = make_shared_bus_feeder_coupling(
+        machine, feeder_impedance=FEEDER, shared_impedance=SHARED, feeder_voltage=SOURCE
+    )
+    times = elplek_fault_time_grid()
+    for values, alone in zip(
+        simulate_asynchronous_network_fault(network, times),
+        simulate_feeder_coupled_asynchronous_fault(single, times),
+        strict=True,
+    ):
+        assert cisclose(complex(values[0]), alone, rel_tol=1e-12)
+
+
+def test_network_rejects_inconsistent_shapes() -> None:
+    _, machine = _machine()
+    with pytest.raises(AsynchronousMotorError):
+        AsynchronousFaultNetwork(
+            machines=(machine.parameters,),
+            impedance=np.zeros((2, 2), dtype=complex),
+            network_angular_frequency=machine.network_angular_frequency,
+            feeder_transfer=np.zeros((1, 0), dtype=complex),
+            feeder_admittance=np.zeros((0, 0), dtype=complex),
+            feeder_current_ratio=np.zeros((0, 1), dtype=complex),
+            feeder_voltage=np.zeros(0, dtype=complex),
+        )
+    with pytest.raises(AsynchronousMotorError):
+        make_shared_bus_asynchronous_network(
+            [], feeder_impedance=FEEDER, shared_impedance=SHARED, feeder_voltage=SOURCE
+        )
+
+
+def test_two_machine_fault_matches_elplek_ctm_ctg_and_ct1_samples() -> None:
+    comparator = _load_comparator(TWO_MACHINE_COMPARATOR)
+    for label, (current_error, angle_error) in comparator.compare().items():
+        limit = (
+            comparator.MAX_FAULT_CURRENT_ERROR_A
+            if label == "CT1"
+            else comparator.MAX_CURRENT_ERROR_A
+        )
+        assert current_error <= limit, label
+        assert angle_error <= comparator.MAX_ANGLE_ERROR_DEG, label

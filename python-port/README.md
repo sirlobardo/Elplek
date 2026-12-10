@@ -27,8 +27,9 @@ validated for certified engineering use.
   motors and generators (`CalcAsmotPar`, `GetAsMotSteadyCurrents`), checked
   against the source formulas and the steady-state equivalent circuit.
 - The dynamic fault contribution of one induction motor or generator that the
-  fault decouples from all other sources, and of one that shares a bus with
-  one feeder, both checked against Elplek CT exports.
+  fault decouples from all other sources, of one that shares a bus with one
+  feeder, and of two machines and a feeder on one bus, checked against Elplek
+  CT exports.
 
 ## Development and validation
 
@@ -47,8 +48,8 @@ comparators and saved Elplek `.sld`/text exports are under
 
 This port does not yet implement individual generator capability curves,
 constant-power load coupling to short-circuit calculations, complete IEC
-60909 corrections, induction-machine couplings to synchronous machines, other
-induction machines or several feeders in the dynamic fault model, multiple-machine dynamic coupling, protection relays, or the
+60909 corrections, induction-machine couplings to synchronous machines in the
+dynamic fault model (several feeders are supported but not validated), multiple-machine dynamic coupling, protection relays, or the
 original graphical interface. The
 transformer zero-sequence and magnetizing-branch models remain simplified.
 Check the root README and `SOURCE_MAP.md` for feature-specific assumptions and
