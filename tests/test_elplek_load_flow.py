@@ -150,3 +150,29 @@ def test_nonconvergence_is_reported() -> None:
             loads=[ElplekLoad(3, complex(2.0, 1.5))],
             max_iterations=1,
         )
+
+
+def test_load_parameters_follow_elplek_power_formula() -> None:
+    from elplek import ElplekLoadParameters
+
+    parameters = ElplekLoadParameters(5.0, 1.0, 0.8, multiplier=0.5)
+    assert parameters.power(1.2) == pytest.approx(complex(2.4, 1.8))
+    # a negative power factor reverses P but not Q
+    reversed_load = ElplekLoadParameters(5.0, 1.0, -0.8)
+    assert reversed_load.power() == pytest.approx(complex(-4.0, 3.0))
+    with pytest.raises(ValueError, match="power factor"):
+        ElplekLoadParameters(5.0, 1.0, 1.2)
+
+
+def test_scenarios_replace_load_parameters_and_fall_back_without_a_line() -> None:
+    from elplek import ElplekLoadParameters, elplek_load
+
+    own = ElplekLoadParameters(2.0, 1.0, 1.0)
+    scenario_b = ElplekLoadParameters(1.0, 0.95, 0.6, multiplier=3.0)
+    load = elplek_load(3, own, load_multiplier=2.0, scenario="B", scenarios={"B": scenario_b})
+    assert load.power == pytest.approx(complex(3.6, 4.8))
+    assert load.nominal_voltage == pytest.approx(0.95)
+    assert elplek_load(3, own, scenario="A", scenarios={"B": scenario_b}).power == 2.0
+    assert elplek_load(3, own, scenario="N", scenarios={"B": scenario_b}).power == 2.0
+    with pytest.raises(ValueError, match="scenario"):
+        elplek_load(3, own, scenario="D")

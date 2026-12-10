@@ -63,6 +63,8 @@ from .elplek_load_flow import (
     ElplekGenerator,
     ElplekLoad,
     ElplekLoadFlowResult,
+    ElplekLoadParameters,
+    elplek_load,
     solve_elplek_load_flow,
 )
 from .load_flow import LoadFlowConvergenceError, LoadFlowResult, solve_load_flow
@@ -169,6 +171,8 @@ __all__ = [
     "ElplekGenerator",
     "ElplekLoad",
     "ElplekLoadFlowResult",
+    "ElplekLoadParameters",
+    "elplek_load",
     "solve_elplek_load_flow",
     "solve_asynchronous_machine_dynamic_parameters",
     "solve_asynchronous_motor_equivalent",

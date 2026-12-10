@@ -467,3 +467,21 @@ G1's 6 kV bus. Elplek 0.995 ran "Load Flow calculation".
 
 `../compare_load_flow_parallel_generators.py` reproduces Elplek's
 parallel-generator iteration; G2 is within 0.5 V and 0.1 deg of its boxes.
+
+## Load multiplier and scenarios (load flow)
+
+`lf_load_scaling.sld` is `lf_two_loads.sld` with a global load multiplier of
+1.2, Ld2's multiplier m = 0.5, and scenario B lines: Ld1 `4E6 20000 0.8 1`,
+Ld2 `1E6 6000 0.9 2`. Elplek 0.995 ran "Load Flow calculation" with no
+scenario and again with scenario B selected under Advanced > Load scenario
+and multiplier (the selection is not saved in the file). Double-clicking a
+load in this diagram gave an access-violation message, so only F1's box was
+read.
+
+| Scenario | F1 |
+|---|---|
+| none | internal 20080.6 V at 30.3 deg, 207.9 A at -28.0 deg, S = 7.2018 MVA at 28.0 deg |
+| B | internal 20092.1 V at 30.3 deg, 208.1 A at -33.6 deg, S = 7.208 MVA at 33.6 deg |
+
+`../compare_load_flow_scaling.py` reproduces both boxes with
+`elplek_load` and `solve_elplek_load_flow`.

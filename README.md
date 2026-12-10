@@ -129,9 +129,13 @@ starts from the nominal sources and nominal load currents, as Elplek does.
 Generators on one bus are detected as parallel, and the later one gets
 Elplek's correction condition instead of a voltage equation, so the reactive
 split matches Elplek's iteration path: `compare_load_flow_parallel_generators.py`
-uses it and is within 0.5 V and 0.1 deg of Elplek's boxes. Generators that
-cannot change their terminal voltage (such as one on a slack bus), current
-drains, load multipliers and scenarios are not ported, and the solver runs
+uses it and is within 0.5 V and 0.1 deg of Elplek's boxes.
+`ElplekLoadParameters` and `elplek_load` apply Elplek's load parameters (VA,
+Vn, pf, m), its global load multiplier and its load scenarios A to C;
+`compare_load_flow_scaling.py` checks them against Elplek's feeder box with
+no scenario and with scenario B. Generators that cannot change their
+terminal voltage (such as one on a slack bus) and current drains are not
+ported, and the solver runs
 in double precision with its own convergence tolerance.
 
 ### Asynchronous-motor steady-state equivalent

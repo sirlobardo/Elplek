@@ -32,10 +32,14 @@ Quantities are single-phase equivalents in any consistent unit system,
 normally per unit: powers are ``U * conj(I)`` per phase in physical units, or
 three-phase per-unit values. Loads draw positive power.
 
+`ElplekLoadParameters` and `elplek_load` turn Elplek's load parameters (VA,
+Vn, pf, m), its global load multiplier and its load scenarios A, B and C
+into an `ElplekLoad`, as `TLoadFlow.SolveLoadFlow` and `GetLoadParam`
+(`Skemadef.pas`) do.
+
 Not ported: generators that cannot change their terminal voltage (Elplek's
-"isolated" generators, for example at a feeder bus), current drains, load
-multipliers and scenarios, the small conductance Elplek adds at load buses
-for numerical reasons, and Elplek's single-precision arithmetic and
+"isolated" generators, for example at a feeder bus), current drains, the
+small conductance Elplek adds at load buses for numerical reasons, and Elplek's single-precision arithmetic and
 convergence criterion (the mean absolute correction compared with 1e-5 of
 the largest source).
 """
@@ -98,6 +102,72 @@ class ElplekLoad:
             raise ValueError("Load power must be finite")
         if not isfinite(self.nominal_voltage) or self.nominal_voltage <= 0:
             raise ValueError("Load nominal voltage must be finite and positive")
+
+
+@dataclass(frozen=True, slots=True)
+class ElplekLoadParameters:
+    """Elplek load parameters 1-4: VA, Vn, pf and the load's multiplier m.
+
+    The load draws ``P = VA*m*M*pf`` and ``Q = VA*m*M*sqrt(1 - pf^2)``, M
+    being the global load multiplier: a negative power factor reverses P but
+    not Q. Elplek skips a load with ``|pf| > 1`` ("not reasonable load");
+    here it is rejected.
+    """
+
+    apparent_power: float
+    nominal_voltage: float
+    power_factor: float
+    multiplier: float = 1.0
+
+    def __post_init__(self) -> None:
+        for value in (self.apparent_power, self.power_factor, self.multiplier):
+            if not isfinite(value):
+                raise ValueError("Load parameters must be finite")
+        if not isfinite(self.nominal_voltage) or self.nominal_voltage <= 0:
+            raise ValueError("Load nominal voltage must be finite and positive")
+        if abs(self.power_factor) > 1:
+            raise ValueError("Load power factor must be between -1 and 1")
+
+    def power(self, load_multiplier: float = 1.0) -> complex:
+        """Return the drawn P + jQ with the global load multiplier."""
+        if not isfinite(load_multiplier):
+            raise ValueError("The load multiplier must be finite")
+        apparent = self.apparent_power * self.multiplier * load_multiplier
+        reactive_factor = (1.0 - self.power_factor**2) ** 0.5
+        return complex(apparent * self.power_factor, apparent * reactive_factor)
+
+
+ELPLEK_LOAD_SCENARIOS = ("A", "B", "C")
+
+
+def elplek_load(
+    bus_id: int,
+    parameters: ElplekLoadParameters,
+    *,
+    load_multiplier: float = 1.0,
+    scenario: str | None = None,
+    scenarios: Mapping[str, ElplekLoadParameters] | None = None,
+    name: str = "",
+) -> ElplekLoad:
+    """Return the load Elplek's load flow uses for one load component.
+
+    With ``scenario`` None or "N" the load's own parameters apply. With "A",
+    "B" or "C" the parameters come from that scenario's line of the load
+    (``scenarios``); like `GetLoadParam`, a load without a line for the
+    scenario keeps its own parameters. The scenario's ``nominal_voltage``
+    sets the starting current.
+    """
+    if scenario not in (None, "N", *ELPLEK_LOAD_SCENARIOS):
+        raise ValueError("Load scenario must be None, 'N', 'A', 'B' or 'C'")
+    chosen = parameters
+    if scenario in ELPLEK_LOAD_SCENARIOS and scenarios and scenario in scenarios:
+        chosen = scenarios[scenario]
+    return ElplekLoad(
+        bus_id,
+        chosen.power(load_multiplier),
+        nominal_voltage=chosen.nominal_voltage,
+        name=name,
+    )
 
 
 @dataclass(frozen=True, slots=True)

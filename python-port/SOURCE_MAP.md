@@ -72,6 +72,19 @@ puts G2 (W = 1.5 MW) on G1's bus and runs `solve_elplek_load_flow`
 internal voltages behind Rs + jXd and unknown load currents, the nominal
 start, the derivative-based parallel detection with Elplek's 1e-3 threshold
 and the parallel correction condition.
+
+Loads draw `P = VA*m*M*pf` and `Q = VA*m*M*sqrt(1 - pf^2)` per
+`TLoadFlow.SolveLoadFlow`, with m the load's parameter 4 and M the global
+load multiplier saved after the `)` flag of the `.sld` file. With a load
+scenario A, B or C selected (Advanced > Load scenario and multiplier; not
+saved in the file), `GetLoadParam` (`Skemadef.pas`) takes VA, Vn, pf and m
+from the load's corresponding scenario line, falling back to the load's own
+parameters when the line cannot be read. `elplek_load` ports this, and
+`compare_load_flow_scaling.py` (`lf_load_scaling.sld`) matches Elplek's
+feeder box with no scenario and with scenario B; ignoring the multiplier
+would put F1's current 35 A away. In that diagram Elplek reported an access
+violation whenever a load was double-clicked, so the loads' own boxes were
+not read.
 With the displayed 6000.3 V as set point, G1 matches its boxes and G2 is
 within 0.5 V and 0.1 deg; Elplek's G2, with half the power, absorbs more
 reactive power than G1, and the reproduction does too. Elplek's `Complex`
@@ -379,10 +392,10 @@ prefault generator current.
    and load case, a load on the generator bus and a constant-power load on a
    free bus are validated, and Elplek's parallel-generator iteration is
    reproduced within 0.5 V and 0.1 deg by `solve_elplek_load_flow`, which
-   follows Elplek's internal-voltage formulation. Remaining: the terminal
-   offsets of 0.3 to 0.5 V, generators that cannot change their terminal
-   voltage, current drains, load multipliers and scenarios, and the
-   tap-changer variants.
+   follows Elplek's internal-voltage formulation, and so are the load
+   multiplier and load scenarios. Remaining: the terminal offsets of 0.3 to
+   0.5 V, generators that cannot change their terminal voltage, current
+   drains, and the tap-changer variants.
 3. Couple a converged prefault load-flow state to the dynamic fault model,
    especially for constant-power loads and multiple generators.
 4. Continue the IEC 60909 path against matching Elplek calculations, keeping its

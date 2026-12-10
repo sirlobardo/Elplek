@@ -13,6 +13,7 @@ COMPARATOR = REFERENCE_CASES / "compare_load_flow_generator.py"
 TWO_LOADS_COMPARATOR = REFERENCE_CASES / "compare_load_flow_two_loads.py"
 FREE_BUS_COMPARATOR = REFERENCE_CASES / "compare_load_flow_free_bus.py"
 PARALLEL_COMPARATOR = REFERENCE_CASES / "compare_load_flow_parallel_generators.py"
+SCALING_COMPARATOR = REFERENCE_CASES / "compare_load_flow_scaling.py"
 
 
 def _load_comparator(path: Path = COMPARATOR):
@@ -93,3 +94,24 @@ def test_parallel_generators_hold_power_and_split_reactive_power_like_elplek() -
     assert abs(values["G1 terminal voltage"]) == pytest.approx(comparator.TERMINAL_LL)
     # Elplek's boxes: G2, with half the power, absorbs more reactive power
     assert values["G2 power"].imag < values["G1 power"].imag < 0
+
+
+@pytest.mark.parametrize("scenario", [None, "B"])
+def test_load_multiplier_and_scenario_match_elplek_feeder_box(scenario: str | None) -> None:
+    comparator = _load_comparator(SCALING_COMPARATOR)
+    for name, (magnitude_error, angle_error) in comparator.compare(scenario).items():
+        magnitude_limit, angle_limit = comparator.TOLERANCES[name]
+        assert magnitude_error <= magnitude_limit, name
+        assert angle_error <= angle_limit, name
+
+
+def test_feeder_box_rules_out_ignoring_the_load_multiplier() -> None:
+    comparator = _load_comparator(SCALING_COMPARATOR)
+    displayed = comparator.DISPLAYED[None]["F1 current"][0]
+    original = comparator.LOAD_MULTIPLIER
+    try:
+        comparator.LOAD_MULTIPLIER = 1.0
+        without = abs(comparator.solve()["F1 current"])
+    finally:
+        comparator.LOAD_MULTIPLIER = original
+    assert abs(without - displayed) > 30
