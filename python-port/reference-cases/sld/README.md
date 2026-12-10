@@ -485,3 +485,20 @@ read.
 
 `../compare_load_flow_scaling.py` reproduces both boxes with
 `elplek_load` and `solve_elplek_load_flow`.
+
+## Tap changer (load flow)
+
+`lf_tap_changer.sld` is `lf_two_loads.sld` with T1's secondary system
+voltage `Vs2` set to 6300 V and its tap limits `tapmin` 0.85 and `tapmax`
+1.15. Elplek 0.995 ran "Load flow with tap changers" (second toolbar row)
+and showed T1's tap as 0.946, with the warning "T1: Small magnetization
+current. Default used.". Double-clicking Ld2 gave an access-violation
+message, so T1's box gives Ld2's quantities.
+
+| Component | Values |
+|---|---|
+| T1 | V1 20000.0 V at 30.0 deg, V2 6299.9 V at 29.6 deg, I1 58.76 A at -38.1 deg, I2 183.3 A at -37.3 deg |
+| F1 | internal 20081.2 V at 30.3 deg, 202.1 A at -29.4 deg, S = 7.0025 MVA at 29.4 deg |
+
+`../compare_load_flow_tap_changer.py` reproduces them with
+`solve_elplek_tap_load_flow`.

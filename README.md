@@ -138,6 +138,17 @@ terminal voltage (such as one on a slack bus) and current drains are not
 ported, and the solver runs
 in double precision with its own convergence tolerance.
 
+`solve_elplek_tap_load_flow(network_for_taps, tap_changers, ...)` ports
+Elplek's "Load flow with tap changers": an outer Newton iteration on the taps
+of `ElplekTapChanger`s, with Elplek's fixed derivative matrix dV/dtap, its tap
+limits, its limit release and its stopping rule (0.5 % mean voltage error or
+0.0005 mean tap change, at most eight steps). The caller supplies the network
+for given taps. `compare_load_flow_tap_changer.py` matches Elplek's tap
+(0.946) and its transformer and feeder boxes; it also shows that Elplek
+raises a transformer's magnetizing current back to its floor when the tap
+lowers it. Parallel transformers and "Output voltages and tap changers" are
+not ported.
+
 ### Asynchronous-motor steady-state equivalent
 
 `solve_asynchronous_motor_equivalent(...)` ports Elplek's steady-state

@@ -54,8 +54,8 @@ impedance to zero for `SolvingLoadFlow`, `AdjustVolt`, `TapLoad` and
 displayed internal voltage is computed afterwards as terminal + Z*I. There are
 no reactive limits or capability curves: the generator ampacity limits
 `gGen_A1..A4` only mark currents after a calculation. The toolbar also offers
-"Load flow with tap changers" and "Output voltages and tap changers", which
-have not been traced. The iteration stops when the mean absolute correction is
+"Load flow with tap changers" and "Output voltages and tap changers"
+(`LoadTapCalculation` in `TapChanger.pas`, see below). The iteration stops when the mean absolute correction is
 at most `1e-5` times the largest source term.
 
 `compare_load_flow_generator.py` checks one feeder, one load and one generator
@@ -85,6 +85,32 @@ feeder box with no scenario and with scenario B; ignoring the multiplier
 would put F1's current 35 A away. In that diagram Elplek reported an access
 violation whenever a load was double-clicked, so the loads' own boxes were
 not read.
+
+"Load flow with tap changers" (`LoadTapCalculation`, `TapChanger.pas`) lists
+every two-winding transformer and iterates on its tap t, a fraction of the
+secondary voltage: `TrafoTap`/`Trafomat` (`elplex.pas`) divide the primary
+voltage, R1, X and the magnetizing current by 1 + t. The derivative matrix
+dV2/dt comes once from a linear network (`TapDeriv`) at zero taps: feeders
+and generators are sources at nominal voltage behind 0.001j ohm, loads are
+constant impedances at nominal voltage (`NominalLoadPar`), and each tap is
+moved by 0.01. A tap whose own derivative is below 5 % of its secondary
+voltage is held at zero. Each step solves dV2/dt * dt = Vs2 - |V2| (Vs2 is
+the secondary system voltage, or the rated secondary voltage), clips t to
+`1/tapmax - 1 .. 1/tapmin - 1` (ratios clipped to 0.5..1.5) and reruns the
+load flow (`TapLoad`); a tap at a limit stays there until the unlimited step
+moves it back by more than 0.001. The loop stops when the mean relative
+error before the step is below 0.005 or the mean step below 0.0005, after at
+most eight steps, and Elplek shows "not converged" otherwise. Transformers
+whose derivatives differ by less than 0.01 (`FindParallelTrafos`, read
+only in outline) are treated as parallel and kept at the same tap;
+that is not ported. `CheckMagnetizingCurrent` raises a magnetizing current
+below 0.4 % of rated current (or below 1 A when no rated power is given) to
+that floor, and it applies to Io/(1+t), so a positive tap can change the
+magnetizing reactance. `solve_elplek_tap_load_flow` ports the iteration
+(generators are held at their bus in the derivative network instead of
+behind 0.001j ohm), and `compare_load_flow_tap_changer.py`
+(`lf_tap_changer.sld`) matches Elplek's tap of 0.946 and T1's and F1's
+boxes; without the magnetizing floor F1's power would be 1 kVA off.
 With the displayed 6000.3 V as set point, G1 matches its boxes and G2 is
 within 0.5 V and 0.1 deg; Elplek's G2, with half the power, absorbs more
 reactive power than G1, and the reproduction does too. Elplek's `Complex`
@@ -393,9 +419,10 @@ prefault generator current.
    free bus are validated, and Elplek's parallel-generator iteration is
    reproduced within 0.5 V and 0.1 deg by `solve_elplek_load_flow`, which
    follows Elplek's internal-voltage formulation, and so are the load
-   multiplier and load scenarios. Remaining: the terminal offsets of 0.3 to
-   0.5 V, generators that cannot change their terminal voltage, current
-   drains, and the tap-changer variants.
+   multiplier and load scenarios and the load flow with tap changers.
+   Remaining: the terminal offsets of 0.3 to 0.5 V, generators that cannot
+   change their terminal voltage, current drains, parallel transformers in
+   the tap iteration, and "Output voltages and tap changers".
 3. Couple a converged prefault load-flow state to the dynamic fault model,
    especially for constant-power loads and multiple generators.
 4. Continue the IEC 60909 path against matching Elplek calculations, keeping its

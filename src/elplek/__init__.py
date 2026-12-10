@@ -67,6 +67,12 @@ from .elplek_load_flow import (
     elplek_load,
     solve_elplek_load_flow,
 )
+from .elplek_tap_changer import (
+    ElplekTapChanger,
+    ElplekTapLoadFlowResult,
+    elplek_tap_limits,
+    solve_elplek_tap_load_flow,
+)
 from .load_flow import LoadFlowConvergenceError, LoadFlowResult, solve_load_flow
 from .short_circuit import ShortCircuitResult, solve_short_circuit
 from .sequence import SequenceFaultResult, solve_sequence_fault
@@ -173,6 +179,10 @@ __all__ = [
     "ElplekLoadFlowResult",
     "ElplekLoadParameters",
     "elplek_load",
+    "ElplekTapChanger",
+    "ElplekTapLoadFlowResult",
+    "elplek_tap_limits",
+    "solve_elplek_tap_load_flow",
     "solve_elplek_load_flow",
     "solve_asynchronous_machine_dynamic_parameters",
     "solve_asynchronous_motor_equivalent",

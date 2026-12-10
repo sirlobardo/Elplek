@@ -14,6 +14,7 @@ TWO_LOADS_COMPARATOR = REFERENCE_CASES / "compare_load_flow_two_loads.py"
 FREE_BUS_COMPARATOR = REFERENCE_CASES / "compare_load_flow_free_bus.py"
 PARALLEL_COMPARATOR = REFERENCE_CASES / "compare_load_flow_parallel_generators.py"
 SCALING_COMPARATOR = REFERENCE_CASES / "compare_load_flow_scaling.py"
+TAP_COMPARATOR = REFERENCE_CASES / "compare_load_flow_tap_changer.py"
 
 
 def _load_comparator(path: Path = COMPARATOR):
@@ -115,3 +116,26 @@ def test_feeder_box_rules_out_ignoring_the_load_multiplier() -> None:
     finally:
         comparator.LOAD_MULTIPLIER = original
     assert abs(without - displayed) > 30
+
+
+def test_tap_changer_matches_elplek_boxes() -> None:
+    comparator = _load_comparator(TAP_COMPARATOR)
+    assert round(comparator.solve()["T1 tap ratio"], 3) == comparator.DISPLAYED["T1 tap ratio"]
+    # 5.4 % error before the first step, 0.08 % before the second: two steps
+    result = comparator.solve_taps()
+    assert (result.iterations, result.converged) == (2, True)
+    for name, (magnitude_error, angle_error) in comparator.compare().items():
+        magnitude_limit, angle_limit = comparator.TOLERANCES[name]
+        assert magnitude_error <= magnitude_limit, name
+        assert angle_error <= angle_limit, name
+
+
+def test_tap_changer_reference_needs_the_magnetizing_current_floor() -> None:
+    comparator = _load_comparator(TAP_COMPARATOR)
+    original = comparator.T1_MINIMUM_MAGNETIZING_CURRENT
+    try:
+        comparator.T1_MINIMUM_MAGNETIZING_CURRENT = 0.0
+        power_error = comparator.compare()["F1 power"][0]
+    finally:
+        comparator.T1_MINIMUM_MAGNETIZING_CURRENT = original
+    assert power_error > 500

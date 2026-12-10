@@ -12,8 +12,9 @@ and multiplier) and with scenario B. The active scenario is not saved in
 the file.
 
 Elplek opened an access-violation message when a load was double-clicked
-in this diagram (the loads carry an image showing the multiplier), so only
-F1's result box was read in each run. F1 carries both loads and T1's
+in this diagram, so only F1's result box was read in each run. (The same
+message appeared for a load in `lf_tap_changer.sld`, which has no load
+multiplier; its cause is not known.) F1 carries both loads and T1's
 losses, so its box depends on every load's power.
 """
 from __future__ import annotations

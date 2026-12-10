@@ -20,8 +20,9 @@ validated for certified engineering use.
   boxes.
 - `solve_elplek_load_flow`, Elplek's internal-voltage load-flow formulation,
   including its parallel-generator condition, checked against an Elplek case
-  with two generators on one bus, and Elplek's load multiplier and load
-  scenarios.
+  with two generators on one bus, Elplek's load multiplier and load
+  scenarios, and its load flow with tap changers
+  (`solve_elplek_tap_load_flow`).
 - A single-machine dynamic fault path and synchronous-machine parameter
   conversion, checked against saved Elplek reference exports.
 - Elplek's steady-state asynchronous-machine equivalent impedance from motor
