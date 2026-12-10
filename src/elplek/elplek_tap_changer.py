@@ -30,11 +30,13 @@ transformation ratios ("tapmin" and "tapmax", Elplek's display ``1/(1+t)``):
 "tapmin" gives the largest tap ``1/tapmin - 1`` and "tapmax" the smallest,
 both ratios clipped to [0.5, 1.5] (`ReadTapLimits`).
 
+"Output voltages and tap changers" (problem `TapVolt`) is the same
+iteration around "Solve net with given generator OUTPUT voltage"
+(`solve_elplek_output_voltages`); pass ``calculation="output_voltages"``.
+
 The caller builds the network for given taps, so the transformer model is
 the caller's. Not ported: parallel transformers (`FindParallelTrafos`, which
-gives them the same tap), "Output voltages and tap changers" (the same
-iteration around "Solve net with given generator OUTPUT voltage"),
-three-winding transformers (Elplek leaves them out), and Elplek's
+gives them the same tap), three-winding transformers (Elplek leaves them out), and Elplek's
 single-precision arithmetic. In the derivative network a generator is held
 at its nominal voltage at its own bus instead of behind 0.001j ohm.
 """
@@ -51,6 +53,10 @@ from .elplek_load_flow import (
     ElplekLoad,
     ElplekLoadFlowResult,
     solve_elplek_load_flow,
+)
+from .elplek_output_voltages import (
+    elplek_nominal_load_admittance,
+    solve_elplek_output_voltages,
 )
 from .model import Network
 from .ybus import build_ybus
@@ -113,7 +119,7 @@ class ElplekTapChanger:
 
 @dataclass(frozen=True, slots=True)
 class ElplekTapLoadFlowResult:
-    """Taps (in tap-changer order) and the load flow solved with them.
+    """Taps (in tap-changer order) and the network solved with them.
 
     ``derivatives[i][j]`` is dV_i/dtap_j at zero taps; ``held`` flags taps
     held at zero for a small derivative; ``converged`` is False when Elplek
@@ -138,17 +144,7 @@ def _derivative_network_voltages(
     index = network.bus_index
     ybus = build_ybus(network).astype(np.complex128)
     for load in loads:
-        apparent = abs(complex(load.power))
-        if apparent == 0:
-            continue
-        # NominalLoadPar: impedance from VA, Vn and pf, pf clipped to [0, 1]
-        power_factor = min(max(complex(load.power).real / apparent, 0.0), 1.0)
-        impedance = (
-            load.nominal_voltage**2
-            / apparent
-            * complex(power_factor, (1.0 - power_factor**2) ** 0.5)
-        )
-        ybus[index[load.bus_id], index[load.bus_id]] += 1.0 / impedance
+        ybus[index[load.bus_id], index[load.bus_id]] += elplek_nominal_load_admittance(load)
     fixed = {bus_id: complex(voltage) for bus_id, voltage in slack_voltages.items()}
     for generator in generators:
         fixed[generator.bus_id] = generator.voltage_magnitude * np.exp(
@@ -190,13 +186,18 @@ def solve_elplek_tap_load_flow(
     loads: Sequence[ElplekLoad] = (),
     tolerance: float = 1e-10,
     max_iterations: int = 25,
+    calculation: str = "load_flow",
 ) -> ElplekTapLoadFlowResult:
     """Solve Elplek's "Load flow with tap changers".
 
     ``network_for_taps`` returns the network for a tuple of taps, one per tap
     changer in order. ``tolerance`` and ``max_iterations`` are passed to each
-    `solve_elplek_load_flow`.
+    `solve_elplek_load_flow`. With ``calculation="output_voltages"`` each
+    network solution is `solve_elplek_output_voltages` instead ("Output
+    voltages and tap changers").
     """
+    if calculation not in ("load_flow", "output_voltages"):
+        raise ValueError("calculation must be 'load_flow' or 'output_voltages'")
     count = len(tap_changers)
     if count == 0:
         raise ValueError("At least one tap changer is required")
@@ -207,6 +208,13 @@ def solve_elplek_tap_load_flow(
         )
 
     def load_flow(taps: tuple[float, ...]) -> ElplekLoadFlowResult:
+        if calculation == "output_voltages":
+            return solve_elplek_output_voltages(
+                network_for_taps(taps),
+                slack_voltages=slack_voltages,
+                generators=generators,
+                loads=loads,
+            )
         return solve_elplek_load_flow(
             network_for_taps(taps),
             slack_voltages=slack_voltages,

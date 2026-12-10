@@ -111,6 +111,29 @@ magnetizing reactance. `solve_elplek_tap_load_flow` ports the iteration
 behind 0.001j ohm), and `compare_load_flow_tap_changer.py`
 (`lf_tap_changer.sld`) matches Elplek's tap of 0.946 and T1's and F1's
 boxes; without the magnetizing floor F1's power would be 1 kVA off.
+
+"Solve net with given generator OUTPUT voltage" (`SolveNetWithGivenOutputVoltages`
+in `genvolt.pas`, problem `AdjustVolt`) is linear. Feeders are slack buses,
+loads constant impedances at nominal voltage (the `Loadmat` branch for
+problems other than `SolvingLoadFlow` and `TapLoad`), generators internal
+voltages behind Rs + jXd. Elplek solves once with nominal sources
+(`FindNominalSolution`), computes dU_i/dE_j at the generator terminals
+(`CalculateGeneratorVoltageDerivative`) and corrects E once so that each
+terminal is at `Vn` at its angle (`FindInternalVoltages`); a parallel
+generator (`FindParallelGenerator`) is given the internal voltage of the
+generator it is parallel to, and a generator with |dU/dE| <= 0.001 or a
+nominal source below 0.1 V keeps its source. Without generators Elplek falls
+back to `SolveNet`, the same linear network. "Output voltages and tap
+changers" (`TapVolt`) is the tap iteration around this calculation.
+`solve_elplek_output_voltages` and `solve_elplek_tap_load_flow(...,
+calculation="output_voltages")` port them. `compare_output_voltages.py`
+matches the tap case (`lf_tap_changer.sld`, tap 0.945) within display
+resolution. In the generator case (`lf_generator_two_loads.sld`) G1's
+voltages match, but Elplek's T1 box shows about 1.7 kW crossing T1, while the
+Python solution has both terminals exactly in phase and T1 carrying only its
+magnetizing current; G1's current then differs by 0.15 A and the powers by
+about 1.5 kVA. The cause is not known; Elplek's single-precision arithmetic
+is a candidate that has not been checked.
 With the displayed 6000.3 V as set point, G1 matches its boxes and G2 is
 within 0.5 V and 0.1 deg; Elplek's G2, with half the power, absorbs more
 reactive power than G1, and the reproduction does too. Elplek's `Complex`
@@ -419,10 +442,12 @@ prefault generator current.
    free bus are validated, and Elplek's parallel-generator iteration is
    reproduced within 0.5 V and 0.1 deg by `solve_elplek_load_flow`, which
    follows Elplek's internal-voltage formulation, and so are the load
-   multiplier and load scenarios and the load flow with tap changers.
-   Remaining: the terminal offsets of 0.3 to 0.5 V, generators that cannot
-   change their terminal voltage, current drains, parallel transformers in
-   the tap iteration, and "Output voltages and tap changers".
+   multiplier and load scenarios, the load flow with tap changers, and the
+   calculations with given generator output voltages (with and without tap
+   changers). Remaining: the terminal offsets of 0.3 to 0.5 V, the 1.7 kW
+   crossing T1 in Elplek's output-voltage case, generators that cannot change
+   their terminal voltage in the load flow, current drains, and parallel
+   transformers in the tap iteration.
 3. Couple a converged prefault load-flow state to the dynamic fault model,
    especially for constant-power loads and multiple generators.
 4. Continue the IEC 60909 path against matching Elplek calculations, keeping its

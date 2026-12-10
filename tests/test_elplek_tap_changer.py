@@ -83,3 +83,24 @@ def test_invalid_tap_changers_are_rejected(changers, message) -> None:
 def test_target_voltage_must_be_positive() -> None:
     with pytest.raises(ValueError, match="target voltage"):
         ElplekTapChanger(3, 0.0)
+
+
+def test_output_voltage_mode_uses_constant_impedance_loads() -> None:
+    changer = ElplekTapChanger(3, 1.0)
+    power = solve_elplek_tap_load_flow(
+        _network, [changer], slack_voltages={1: 1.0}, loads=[ElplekLoad(3, complex(0.8, 0.4))]
+    )
+    impedance = solve_elplek_tap_load_flow(
+        _network,
+        [changer],
+        slack_voltages={1: 1.0},
+        loads=[ElplekLoad(3, complex(0.8, 0.4))],
+        calculation="output_voltages",
+    )
+    assert impedance.converged
+    # a constant impedance draws less below its nominal voltage, so less tap
+    assert 0 < impedance.taps[0] < power.taps[0]
+    with pytest.raises(ValueError, match="calculation"):
+        solve_elplek_tap_load_flow(
+            _network, [changer], slack_voltages={1: 1.0}, calculation="other"
+        )

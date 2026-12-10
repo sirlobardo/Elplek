@@ -146,8 +146,18 @@ limits, its limit release and its stopping rule (0.5 % mean voltage error or
 for given taps. `compare_load_flow_tap_changer.py` matches Elplek's tap
 (0.946) and its transformer and feeder boxes; it also shows that Elplek
 raises a transformer's magnetizing current back to its floor when the tap
-lowers it. Parallel transformers and "Output voltages and tap changers" are
-not ported.
+lowers it. Parallel transformers are not ported.
+
+`solve_elplek_output_voltages(network, slack_voltages=..., generators=...,
+loads=...)` ports "Solve net with given generator OUTPUT voltage": a linear
+network with constant-impedance loads at nominal voltage, in which each
+generator's internal voltage is corrected once so that its terminal sits at
+`Vn` at its angle. `solve_elplek_tap_load_flow(...,
+calculation="output_voltages")` is "Output voltages and tap changers".
+`compare_output_voltages.py` checks both: the tap case matches Elplek's boxes,
+while the generator case shows about 1.7 kW crossing the transformer in
+Elplek that the Python solution does not have (0.15 A in the generator
+current, about 1.5 kVA in the powers), which is not explained.
 
 ### Asynchronous-motor steady-state equivalent
 

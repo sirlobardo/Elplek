@@ -15,6 +15,7 @@ FREE_BUS_COMPARATOR = REFERENCE_CASES / "compare_load_flow_free_bus.py"
 PARALLEL_COMPARATOR = REFERENCE_CASES / "compare_load_flow_parallel_generators.py"
 SCALING_COMPARATOR = REFERENCE_CASES / "compare_load_flow_scaling.py"
 TAP_COMPARATOR = REFERENCE_CASES / "compare_load_flow_tap_changer.py"
+OUTPUT_COMPARATOR = REFERENCE_CASES / "compare_output_voltages.py"
 
 
 def _load_comparator(path: Path = COMPARATOR):
@@ -139,3 +140,18 @@ def test_tap_changer_reference_needs_the_magnetizing_current_floor() -> None:
     finally:
         comparator.T1_MINIMUM_MAGNETIZING_CURRENT = original
     assert power_error > 500
+
+
+@pytest.mark.parametrize("case", ["generator", "tap"])
+def test_output_voltage_calculations_match_elplek_boxes(case: str) -> None:
+    comparator = _load_comparator(OUTPUT_COMPARATOR)
+    for name, (magnitude_error, angle_error) in comparator.compare(case).items():
+        magnitude_limit, angle_limit = comparator.TOLERANCES[case][name]
+        assert magnitude_error <= magnitude_limit, name
+        assert angle_error <= angle_limit, name
+
+
+def test_output_voltages_and_tap_changers_match_elplek_tap() -> None:
+    comparator = _load_comparator(OUTPUT_COMPARATOR)
+    ratio, _ = comparator.solve_tap()
+    assert round(ratio, 3) == comparator.TAP_RATIO_DISPLAYED

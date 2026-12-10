@@ -502,3 +502,24 @@ message, so T1's box gives Ld2's quantities.
 
 `../compare_load_flow_tap_changer.py` reproduces them with
 `solve_elplek_tap_load_flow`.
+
+## Given generator output voltages
+
+Two more runs of Elplek 0.995, read with `../compare_output_voltages.py`.
+
+"Solve net with given generator OUTPUT voltage" (first toolbar row) on
+`lf_generator_two_loads.sld`:
+
+| Component | Values |
+|---|---|
+| G1 | E 6209.1 V at 32.5 deg, V 6000.0 V at 30.0 deg, 193.3 A at -37.3 deg, S = 2.0092 MVA at 37.3 deg |
+| F1 | internal 20053.1 V at 30.2 deg, 144.6 A at -26.0 deg, S = 5.009 MVA at 26.0 deg (the box cut the last digit) |
+| T1 | V1 20000.0 V at 30.0 deg, V2 6000.0 V at 30.0 deg, I1 0.4978 A at -84.3 deg, I2 1.691 A at 84.4 deg |
+
+"Output voltages and tap changers" (second toolbar row) on
+`lf_tap_changer.sld`, tap shown as 0.945:
+
+| Component | Values |
+|---|---|
+| T1 | V1 20000.0 V at 30.0 deg, V2 6300.0 V at 29.6 deg, I1 64.76 A at -38.1 deg, I2 202.1 A at -37.3 deg |
+| F1 | internal 20084.1 V at 30.3 deg, 208.1 A at -29.6 deg, S = 7.2082 MVA at 29.6 deg |
