@@ -247,8 +247,14 @@ generator Asm2 on the other side of T2 (`asm_yd_two_machine_fault.sld`); the
 same model matches CTM within 0.007 A and 0.051 degrees, CTG within 0.010 A
 and 0.054 degrees, and CT7 within 0.45 A and 0.029 degrees. In that radial
 network the shift is still only a change of reference frame for the 6 kV side;
-networks in which D-Y shifts close a loop, and synchronous machines behind
-D-Y transformers, have no reference. Elplek's prefault F1 current is 1.0 A
+networks in which D-Y shifts close a loop have no reference.
+`compare_sync_yd_generator_fault.py` puts a 6 kV synchronous generator behind
+T2 (`sync_yd_generator_fault.sld`). Elplek's result boxes show that the
+generator's SLD angle (10 degrees) is taken in the 6 kV frame, so in the
+unshifted network its internal voltage is at 40 degrees; with that the
+prefault and initial generator boxes are reproduced, and `mixed_machine_fault`
+matches CTM within 0.72 A and 0.13 degrees and CT7 within 0.62 A and 0.05
+degrees. Elplek's prefault F1 current is 1.0 A
 above the model's, almost purely reactive: T1 has no open-circuit current in
 the SLD, Elplek warns that it uses a default, and the model leaves T1's
 magnetizing branch out. The
@@ -315,9 +321,9 @@ prefault generator current.
    a feeder, a machine behind a Y-D transformer, one synchronous machine
    coupled to an induction machine, two synchronous machines, two
    synchronous machines with an induction machine, and induction machines on
-   both sides of a Y-D transformer are ported and validated. Networks whose
-   D-Y shifts close a loop and synchronous machines behind D-Y transformers
-   have no Elplek reference.
+   both sides of a Y-D transformer, and a synchronous generator behind a Y-D
+   transformer are ported and validated. Networks whose D-Y shifts close a
+   loop have no Elplek reference.
 2. Extend load flow with individual generator capability curves and bus voltage
    controls, first using analytically solved fixtures and then Elplek reference
    cases.

@@ -34,6 +34,7 @@ COMPARATOR = (
 )
 TWO_GENERATOR_COMPARATOR = COMPARATOR.with_name("compare_sync_two_generator_fault.py")
 TWO_GENERATOR_ASM_COMPARATOR = COMPARATOR.with_name("compare_sync_two_generator_asm_fault.py")
+YD_GENERATOR_COMPARATOR = COMPARATOR.with_name("compare_sync_yd_generator_fault.py")
 
 
 def _load_comparator(path: Path = COMPARATOR):
@@ -151,6 +152,14 @@ def test_two_generators_with_induction_motor_match_elplek_samples() -> None:
     comparator = _load_comparator(TWO_GENERATOR_ASM_COMPARATOR)
     fault = comparator.build_fault()
     assert len(fault.synchronous) == 2 and len(fault.network.machines) == 1
+    for label, (current_error, angle_error) in comparator.compare().items():
+        current_limit, angle_limit = comparator.LIMITS[label]
+        assert current_error <= current_limit, label
+        assert angle_error <= angle_limit, label
+
+
+def test_generator_behind_yd_transformer_matches_elplek_samples() -> None:
+    comparator = _load_comparator(YD_GENERATOR_COMPARATOR)
     for label, (current_error, angle_error) in comparator.compare().items():
         current_limit, angle_limit = comparator.LIMITS[label]
         assert current_error <= current_limit, label

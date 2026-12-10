@@ -374,3 +374,29 @@ transformers with `elplek.mixed_machine_fault`: CTM within 2.2 A and 0.12 deg,
 CT7 within 20.0 A and 0.24 deg, CT1 within 1.9 A and 0.24 deg. Python's initial
 G1 current is 9620.5 A at -103.16 deg, 8.8 A below the result box; the cause
 has not been identified.
+
+## Synchronous generator behind a Y-D transformer
+
+`sync_yd_generator_fault.sld` is `asm_yd_coupled_fault.sld` with Asm1 replaced
+by a 6 kV synchronous generator G2 (`Gener_u_img_m`, connected upward to T2):
+6 kV at 10 deg, Rs = 0.002 ohm, Xd = 1.0, Xd' = 0.15, Xd'' = 0.11,
+Td' = 1.0 s, Td'' = 0.03 s, Xq' = 0.22, Xq'' = 0.11, Tq' = 0.15 s,
+Tq'' = 0.025 s (X2 = 0.11, X0 = 0). Elplek 0.995 solved the network as such and
+ran the three-phase fault with no old initial state.
+
+| Quantity | Value |
+|---|---|
+| Prefault F1 | 19904.0 V at 31.0 deg (line), 509.6 A at -158.1 deg |
+| Prefault G2 (6 kV result box) | 5787.0 V at 11.2 deg, 1696.5 A at -8.3 deg |
+| Initial G2 (6 kV result box) | internal 7523.9 V at 32.4 deg, 1765.6 A at -46.9 deg |
+| CTM (20 kV side of T2) | 529.3 A at 163.2 deg at 0 s, 484.3 A at -172.5 deg at 11 s |
+| Export | `exports/sync_yd_generator_fault_three_phase.txt` (CT1, CT7, CTM) |
+
+G2's box shows its source at 40 deg (line), the SLD angle plus the 30 deg
+display lead, so the angle is taken in the 6 kV frame.
+`../compare_sync_yd_generator_fault.py` places the internal voltage at
+10 + 30 = 40 deg in the unshifted network and reproduces both G2 boxes
+(1765.5 A at -46.88 deg initially). It matches CTM within 0.72 A and
+0.13 deg, CT7 within 0.62 A and 0.05 deg and CT1 within 6.2 A and 0.05 deg.
+F1's prefault box differs from the model by about 1 A, as in the case above,
+where T1's default magnetizing current is left out.

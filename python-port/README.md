@@ -29,8 +29,13 @@ validated for certified engineering use.
 - The dynamic fault contribution of one induction motor or generator that the
   fault decouples from all other sources, of one that shares a bus with one
   feeder, of two machines and a feeder on one bus, of a machine behind a
-  Y-D transformer, and of machines on both sides of that transformer, checked against Elplek CT exports; the coupling entries can
-  be derived from any faulted nodal network.
+  Y-D transformer, and of machines on both sides of that transformer,
+  checked against Elplek CT exports; the coupling entries can be derived from
+  any faulted nodal network.
+- Synchronous machines coupled to each other and to induction machines in the
+  dynamic fault, checked against Elplek exports with two generators, two
+  generators and a motor, a generator and a motor, and a generator behind a
+  Y-D transformer.
 
 ## Development and validation
 

@@ -148,7 +148,8 @@ step. For a generator and a motor on one bus it matches Elplek within 1.2 A and
 voltage angles it matches the fault-path current within 32 A (0.17%) and
 0.23 degrees, and with an induction motor added to those two generators within
 20 A and 0.24 degrees in the fault path and 2.2 A and 0.12 degrees at the
-motor.
+motor. A generator behind a Y-D transformer matches within 0.72 A and 0.13
+degrees at the transformer and 0.62 A and 0.05 degrees in the fault path.
 
 
 ### Nominal-pi line model
