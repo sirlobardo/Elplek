@@ -49,8 +49,7 @@ comparators and saved Elplek `.sld`/text exports are under
 
 This port does not yet implement individual generator capability curves,
 constant-power load coupling to short-circuit calculations, complete IEC
-60909 corrections, more than one synchronous machine in the dynamic fault
-model, protection relays, or the
+60909 corrections, protection relays, or the
 original graphical interface. The
 transformer zero-sequence and magnetizing-branch models remain simplified.
 Check the root README and `SOURCE_MAP.md` for feature-specific assumptions and

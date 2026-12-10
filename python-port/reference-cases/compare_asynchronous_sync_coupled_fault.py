@@ -36,7 +36,11 @@ from elplek.asynchronous_motor import (
     solve_asynchronous_machine_dynamic_parameters,
     solve_asynchronous_motor_equivalent,
 )
-from elplek.mixed_machine_fault import MixedMachineFault, simulate_mixed_machine_fault
+from elplek.mixed_machine_fault import (
+    MixedMachineFault,
+    SynchronousSource,
+    simulate_mixed_machine_fault,
+)
 from elplek.synchronous_machine import (
     AxisReactanceData,
     SynchronousMachineParameters,
@@ -124,17 +128,17 @@ def simulate() -> dict[str, list[complex]]:
         [NodalAsynchronousMachine(0, motor)],
         [NodalFeeder(0, GENERATOR_IMPEDANCE, GENERATOR_VOLTAGE)],
     )
-    fault = MixedMachineFault(
-        network=nodal.network,
-        synchronous_index=0,
+    generator = SynchronousSource(
+        index=0,
         machine=GENERATOR,
         physical=solve_synchronous_machine_parameters(GENERATOR),
         reference_voltage=GENERATOR_VOLTAGE,
         prefault_current=generator_current,
     )
+    fault = MixedMachineFault(nodal.network, (generator,))
     samples = simulate_mixed_machine_fault(fault, elplek_fault_time_grid())
     ctm = [complex(item.asynchronous_currents[0]) for item in samples]
-    ct7 = [item.synchronous_current - motor for item, motor in zip(samples, ctm)]
+    ct7 = [item.synchronous_currents[0] - motor for item, motor in zip(samples, ctm)]
     return {"CTM": ctm, "CT7": ct7, "CT1": [value / T1_RATIO for value in ct7]}
 
 

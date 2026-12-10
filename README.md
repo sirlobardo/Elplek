@@ -139,11 +139,13 @@ from any faulted nodal network, including transformer magnetizing branches;
 it reproduces an Elplek case with the machine behind a Y-D transformer within
 0.006 A and 0.044 degrees, and a case with two feeders at different internal
 voltages within 0.005 A and 0.053 degrees. `simulate_mixed_machine_fault(...)`
-(`elplek.mixed_machine_fault`) couples one synchronous machine, with its four
-rotor windings, to the induction machines in the same step; for a generator
-and a motor on one bus it matches Elplek within 1.2 A and 0.13 degrees at the
-motor and 14 A and 0.30 degrees in the fault path (about 0.15% of the
-current). More than one synchronous machine is not implemented.
+(`elplek.mixed_machine_fault`) couples synchronous machines, each with its
+four rotor windings, to each other and to the induction machines in the same
+step. For a generator and a motor on one bus it matches Elplek within 1.2 A and
+0.13 degrees at the motor and 14 A and 0.30 degrees in the fault path (about
+0.15% of the current); for two generators with different data and internal
+voltage angles it matches the fault-path current within 32 A (0.17%) and
+0.23 degrees.
 
 
 ### Nominal-pi line model

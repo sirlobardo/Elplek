@@ -100,9 +100,10 @@ generator impedance Xd for both the initial fault network and later steps;
 the separately printed subtransient Thevenin values are not the impedance
 selected by that path. The prefault current is calculated from the explicit
 linear-admittance network when no precomputed load-flow state is supplied.
-Several synchronous machines in one dynamic fault (see
-`mixed_machine_fault.py` for one synchronous machine with asynchronous
-machines) and constant-power prefault loads remain out of scope. The
+This single-machine path does not split the grid intervals into local steps;
+see `mixed_machine_fault.py` for several synchronous machines and for
+`TraFDQPVolt`'s local steps. Constant-power prefault loads remain out of
+scope. The
 exported `I1`/`3I2` columns are not treated as symmetrical components because
 they do not reconstruct from Elplek's exported phase currents.
 
@@ -261,11 +262,29 @@ synchronous rows, including its `dIdI` terms
 (`dVd = -(Xd - Xd'')*Im(I - Ild)`, `dVq = (Xd - Xq'')*Re(I - Ild)` in the
 machine frame), together with the asynchronous Thevenin-extended expression;
 as for the feeders, this combination was checked against Elplek rather than
-derived from `ConstrCurrEq` term by term. Only one synchronous machine is
-supported; `compare_asynchronous_sync_coupled_fault.py` validates it against
-`asm_sync_coupled_fault.sld`. The remaining CT7 error (14 A at 9400 A, 0.30
-degrees) is of the same size as in the synchronous-only three-phase
-comparison; its cause has not been identified.
+derived from `ConstrCurrEq` term by term.
+`compare_asynchronous_sync_coupled_fault.py` validates one synchronous machine
+with an induction machine against `asm_sync_coupled_fault.sld`. The remaining
+CT7 error (14 A at 9400 A, 0.30 degrees) is of the same size as in the
+synchronous-only three-phase comparison; its cause has not been identified.
+
+The same module handles several synchronous machines. `Find_dIdV` perturbs
+each machine's internal voltage along its prefault direction and projects the
+other machines' currents onto their own prefault voltages, so the
+machine-to-machine entries of `ConstrVoltEq` and `RotorDQEquations` are the
+network admittances rotated into the two frames, `Ykj*u_j*conj(u_k)`. The port
+builds them by rotating network-frame voltages and currents with each
+machine's unit voltage `u`. `TraFDQPVolt` splits every grid interval longer
+than its local limit into `int(dt/limit) + 1` steps; without asynchronous
+machines the limit is `maxalldt = 0.1` s. `compare_sync_two_generator_fault.py`
+validates two generators with different data and a 10 degree difference in
+internal voltage (`sync_two_generator_fault.sld`): CT7 within 31.8 A (0.17%)
+and 0.23 degrees. Without the 0.1 s local steps the error reached 45 A between
+2 and 6 s. The one-generator path in `dynamic_fault.py` and
+`synchronous_machine.py` does not use these local steps; applied to the
+synchronous-only three-phase reference, `mixed_machine_fault.py` with them
+gives 16.0 A and 0.34 degrees at CT7 against that path's 18.2 A and 0.33
+degrees.
 
 The comparison also exposed a difference in the steady-state generator
 equivalent: `AsMotPar` fits the equivalent circuit with the nominal current
@@ -278,10 +297,11 @@ prefault generator current.
 1. Couple asynchronous-machine states to the dynamic fault path, including
    induction motors and induction generators. The decoupled single-machine
    case, one machine coupled to one or two feeders, two coupled machines with
-   a feeder, a machine behind a Y-D transformer, and one synchronous machine
-   coupled to an induction machine are ported and validated. Several
-   synchronous machines in one fault and Elplek references for several
-   machines across D-Y transformers remain.
+   a feeder, a machine behind a Y-D transformer, one synchronous machine
+   coupled to an induction machine, and two synchronous machines are ported
+   and validated. Elplek references for several machines across D-Y
+   transformers, and for several synchronous machines together with
+   induction machines, remain.
 2. Extend load flow with individual generator capability curves and bus voltage
    controls, first using analytically solved fixtures and then Elplek reference
    cases.

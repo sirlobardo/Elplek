@@ -328,8 +328,8 @@ class AsynchronousFaultNetwork:
             "feeder_admittance": (self.feeder_admittance, (m, m)),
             "feeder_current_ratio": (self.feeder_current_ratio, (m, n)),
         }
-        if n == 0:
-            raise AsynchronousMotorError("at least one machine is required")
+        if n == 0 and m == 0:
+            raise AsynchronousMotorError("at least one machine or feeder is required")
         for name, (array, shape) in shapes.items():
             if np.shape(array) != shape:
                 raise AsynchronousMotorError(f"{name} must have shape {shape}")
@@ -480,6 +480,8 @@ def simulate_asynchronous_network_fault(
     """
     if not times or times[0] != 0:
         raise AsynchronousMotorError("times must start at zero")
+    if not network.machines:
+        raise AsynchronousMotorError("at least one machine is required")
     states = (
         asynchronous_network_initial_currents(network)
         if initial_states is None
@@ -598,6 +600,8 @@ def make_nodal_asynchronous_network(
     node_admittance: np.ndarray,
     machines: Sequence[NodalAsynchronousMachine],
     feeders: Sequence[NodalFeeder],
+    *,
+    network_angular_frequency: float | None = None,
 ) -> NodalAsynchronousNetwork:
     """Derive the machine and feeder ``dV/dI`` entries as ``Find_dIdV``/``Calc_dVdI`` do.
 
@@ -613,16 +617,24 @@ def make_nodal_asynchronous_network(
     Phase shifts of D-Y transformers are not represented: quantities on the
     far side of such a transformer must be referred through it as a pure
     rotation, which reproduced Elplek in the Y-D reference case.
+
+    ``network_angular_frequency`` is needed only without asynchronous
+    machines (for example, synchronous machines entered as feeders for
+    ``mixed_machine_fault``); otherwise it must match the machines'.
     """
     admittance = np.array(node_admittance, dtype=complex)
     size = admittance.shape[0]
     if admittance.shape != (size, size):
         raise AsynchronousMotorError("node_admittance must be square")
-    if not machines:
-        raise AsynchronousMotorError("at least one machine is required")
+    if not machines and not feeders:
+        raise AsynchronousMotorError("at least one machine or feeder is required")
     frequencies = {item.machine.network_angular_frequency for item in machines}
+    if network_angular_frequency is not None:
+        frequencies.add(network_angular_frequency)
     if len(frequencies) != 1:
-        raise AsynchronousMotorError("machines must share the network frequency")
+        raise AsynchronousMotorError(
+            "machines must share the network frequency, which is required without machines"
+        )
     nodes = [item.node for item in machines] + [item.node for item in feeders]
     if any(node < 0 or node >= size for node in nodes):
         raise AsynchronousMotorError("source node outside the network")

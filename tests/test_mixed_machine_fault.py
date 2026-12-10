@@ -8,13 +8,17 @@ import numpy as np
 import pytest
 
 from elplek.asynchronous_fault import (
+    NodalFeeder,
     asynchronous_network_initial_currents,
     elplek_fault_time_grid,
+    make_nodal_asynchronous_network,
+    simulate_asynchronous_network_fault,
     step_asynchronous_network_state,
 )
 from elplek.asynchronous_motor import AsynchronousMotorError
 from elplek.mixed_machine_fault import (
     MixedMachineFault,
+    SynchronousSource,
     mixed_fault_initial_state,
     simulate_mixed_machine_fault,
     step_mixed_fault_state,
@@ -27,10 +31,11 @@ COMPARATOR = (
     / "reference-cases"
     / "compare_asynchronous_sync_coupled_fault.py"
 )
+TWO_GENERATOR_COMPARATOR = COMPARATOR.with_name("compare_sync_two_generator_fault.py")
 
 
-def _load_comparator():
-    spec = importlib.util.spec_from_file_location(COMPARATOR.stem, COMPARATOR)
+def _load_comparator(path: Path = COMPARATOR):
+    spec = importlib.util.spec_from_file_location(path.stem, path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -69,14 +74,14 @@ def _decoupled_fault(comparator) -> MixedMachineFault:
         feeder_transfer=np.zeros_like(nodal.network.feeder_transfer),
         feeder_current_ratio=np.zeros_like(nodal.network.feeder_current_ratio),
     )
-    return MixedMachineFault(
-        network=network,
-        synchronous_index=0,
+    generator = SynchronousSource(
+        index=0,
         machine=comparator.GENERATOR,
         physical=solve_synchronous_machine_parameters(comparator.GENERATOR),
         reference_voltage=comparator.GENERATOR_VOLTAGE,
         prefault_current=1000 - 800j,
     )
+    return MixedMachineFault(network, (generator,))
 
 
 def test_sync_coupled_fault_matches_elplek_samples() -> None:
@@ -102,10 +107,15 @@ def test_decoupled_asynchronous_rows_match_network_model() -> None:
 
 def test_invalid_inputs_are_rejected() -> None:
     fault = _decoupled_fault(_load_comparator())
+    generator = fault.synchronous[0]
     with pytest.raises(AsynchronousMotorError):
-        replace(fault, synchronous_index=1)
+        replace(fault, synchronous=())
     with pytest.raises(AsynchronousMotorError):
-        replace(fault, reference_voltage=0j)
+        replace(fault, synchronous=(replace(generator, index=1),))
+    with pytest.raises(AsynchronousMotorError):
+        replace(fault, synchronous=(replace(generator, reference_voltage=0j),))
+    with pytest.raises(AsynchronousMotorError):
+        replace(fault, synchronous=(generator, generator))
     state = mixed_fault_initial_state(fault)
     with pytest.raises(AsynchronousMotorError):
         step_mixed_fault_state(fault, state, 0.0, 0.0)
@@ -121,4 +131,37 @@ def test_simulation_returns_one_sample_per_time() -> None:
     samples = simulate_mixed_machine_fault(fault, times)
     assert [item.time_s for item in samples] == pytest.approx(times)
     for item in samples:
-        assert item.synchronous_current == item.feeder_currents[0]
+        assert item.synchronous_currents[0] == item.feeder_currents[0]
+
+
+
+def test_two_generator_fault_matches_elplek_samples() -> None:
+    comparator = _load_comparator(TWO_GENERATOR_COMPARATOR)
+    for label, (current_error, angle_error) in comparator.compare().items():
+        current_limit, angle_limit = comparator.LIMITS[label]
+        assert current_error <= current_limit, label
+        assert angle_error <= angle_limit, label
+
+
+def test_generators_without_asynchronous_machines_use_tenth_second_steps() -> None:
+    comparator = _load_comparator(TWO_GENERATOR_COMPARATOR)
+    fault = comparator.build_fault()
+    assert fault.network.machines == ()
+    whole = simulate_mixed_machine_fault(fault, [0.0, 0.25])[-1]
+    state = mixed_fault_initial_state(fault)
+    for k in range(3):  # int(0.25/0.1) + 1 local steps
+        state = step_mixed_fault_state(fault, state, k * 0.25 / 3, 0.25 / 3)
+    for expected, actual in zip(state.rotors, whole.state.rotors, strict=True):
+        np.testing.assert_allclose(actual.as_array(), expected.as_array(), rtol=1e-12)
+
+
+def test_feeder_only_nodal_network_needs_a_frequency() -> None:
+    feeder = NodalFeeder(0, 1j, 100.0)
+    with pytest.raises(AsynchronousMotorError):
+        make_nodal_asynchronous_network(np.array([[1.0]]), [], [feeder])
+    nodal = make_nodal_asynchronous_network(
+        np.array([[1.0]]), [], [feeder], network_angular_frequency=314.0
+    )
+    np.testing.assert_allclose(nodal.network.feeder_admittance, [[1 / (1j + 1.0)]])
+    with pytest.raises(AsynchronousMotorError):
+        simulate_asynchronous_network_fault(nodal.network, [0.0, 0.01])

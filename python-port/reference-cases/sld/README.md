@@ -300,3 +300,26 @@ these values (the computed F1 angle is 173.40 deg, 0.1 deg from the display)
 and compares the three CTs with the nodal asynchronous network model: CTM
 within 0.005 A and 0.053 deg, CT7 within 0.50 A and 0.041 deg, CT1 within
 5.3 A and 0.041 deg (CT7 and CT1 are printed with four significant digits).
+
+## Two synchronous generators
+
+`sync_two_generator_fault.sld` starts from `earth_fault_base.sld`. Bus B3 is
+widened and a second generator G2 is placed directly on it: 12 kV at 10 deg,
+Rs = 0.005 ohm, Xd = 2.0, Xd' = 0.3, Xd'' = 0.22, Td' = 1.0 s, Td'' = 0.03 s,
+Xq' = 0.45, Xq'' = 0.22, Tq' = 0.15 s, Tq'' = 0.025 s (X2 = 0.22, X0 = 0). A
+three-phase fault at the T1 secondary node used the same Elplek 0.995 settings
+as the cases above.
+
+| Quantity | Value |
+|---|---|
+| Prefault B3 | 7337.1 V at 11.4 deg (line) |
+| Prefault G1 | 1344.6 A at -65.0 deg |
+| Prefault G2 | 1899.4 A at -47.5 deg |
+| Initial G1 | internal 47156.5 V at 18.1 deg, 10674.9 A at -101.2 deg |
+| Export | `exports/sync_two_generator_fault_three_phase.txt` (CT1, CT7) |
+
+CT7 falls from 23150 A at -99.6 deg to 5939 A at -83.7 deg.
+`../compare_sync_two_generator_fault.py` checks the prefault state and G1's
+initial current against the result boxes and compares CT7 and CT1 with
+`elplek.mixed_machine_fault`: CT7 within 31.8 A and 0.23 deg, CT1 within
+2.9 A and 0.23 deg.

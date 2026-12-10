@@ -1,28 +1,35 @@
-"""Dynamic fault of one synchronous machine coupled to asynchronous machines.
+"""Dynamic fault of synchronous machines coupled to asynchronous machines.
 
 This ports the coupled part of Elplek's ``Shortcir.pas`` time-domain fault
-for one synchronous machine and any number of asynchronous machines and
-feeders. The synchronous machine keeps the four rotor windings of
+for any number of synchronous machines, asynchronous machines and feeders.
+Each synchronous machine keeps the four rotor windings of
 ``synchronous_machine``; the asynchronous machines keep the rotor-frame state
-of ``asynchronous_fault``. Elplek solves both in one linear system per step
-(``TGenMot.RotorDQEquations``):
+of ``asynchronous_fault``. Elplek solves all of them in one linear system per
+step (``TGenMot.RotorDQEquations``):
 
-* synchronous rows: ``(L + R*dt/2)*i1 + G(Is1) = (L - R*dt/2)*i0 + G(Is0) + Ef*dt``
+* synchronous rows of machine ``k``:
+  ``(L + R*dt/2)*i1 + G(Ik1) = (L - R*dt/2)*i0 + G(Ik0) + Ef*dt``
   with ``G(I) = 1.5*sqrt(2)*(-Mf*Im I, -Md*Im I, Mq*Re I, Mp*Re I)``, ``I`` in
-  the machine frame, and the machine current
-  ``Is = Hss*V(i) + Hsf*Vf + Hsa*Ia`` from the hybrid ``dI/dIV`` entries
-  (``GetdIdIVp`` and ``GetdIdI``), ``V(i)`` the internal voltage of the rotor
-  currents;
+  machine ``k``'s frame, and the machine current
+  ``Ik = sum_j Hkj*Vj(ij) + Hkf*Vf + Hka*Ia`` from the hybrid ``dI/dIV``
+  entries (``GetdIdV``/``GetdIdIVp`` and ``GetdIdI``), ``Vj(ij)`` the internal
+  voltage of machine ``j``'s rotor currents;
 * asynchronous rows: the self, machine and feeder terms of
-  ``asynchronous_fault.step_asynchronous_network_state``, with the
+  ``asynchronous_fault.step_asynchronous_network_state``, with each
   synchronous machine entered as a source (``jdir = -1``) whose current is
-  ``Is``.
+  ``Ik``.
 
-The synchronous machine is the source with index ``synchronous_index`` among
-the network's voltage-specified sources (``feeder_*`` entries of
-``AsynchronousFaultNetwork``); its listed voltage is ignored.
+Every synchronous machine has its D/Q frame along its prefault internal
+voltage. ``Find_dIdV`` perturbs machine ``j``'s voltage along that direction
+and projects machine ``k``'s current onto its own, so the machine-frame
+entries are ``Hkj*u_j*conj(u_k)`` with ``u`` the unit internal voltage; the
+port forms the same products by rotating network-frame currents and
+voltages.
 
-Only one synchronous machine is supported, as in ``synchronous_machine``.
+The synchronous machines are sources among the network's voltage-specified
+sources (``feeder_*`` entries of ``AsynchronousFaultNetwork``), each named by
+its ``index``; their listed voltages are ignored. The network may have no
+asynchronous machines.
 """
 
 from __future__ import annotations
@@ -51,31 +58,25 @@ from .synchronous_machine import (
 )
 
 
-@dataclass(frozen=True, slots=True)
-class MixedMachineFault:
-    """One synchronous machine, asynchronous machines and feeders in a fault.
+_MAX_LOCAL_STEP_S = 0.1  # TraFDQPVolt maxalldt, used without asynchronous machines
 
-    ``reference_voltage`` is the synchronous machine's prefault internal
-    voltage (``Vnf``); its angle defines the machine D/Q frame, as in
+
+@dataclass(frozen=True, slots=True)
+class SynchronousSource:
+    """A synchronous machine entered as voltage source ``index`` of the network.
+
+    ``reference_voltage`` is the machine's prefault internal voltage
+    (``Vnf``); its angle defines the machine D/Q frame, as in
     ``synchronous_machine.internal_voltage_from_rotor_state``.
     ``prefault_current`` is the machine's prefault current, positive out of
     the machine.
     """
 
-    network: AsynchronousFaultNetwork
-    synchronous_index: int
+    index: int
     machine: SynchronousMachineParameters
     physical: SynchronousMachinePhysicalParameters
     reference_voltage: complex
     prefault_current: complex
-
-    def __post_init__(self) -> None:
-        if not 0 <= self.synchronous_index < len(self.network.feeder_voltage):
-            raise AsynchronousMotorError("synchronous_index outside the voltage sources")
-        if abs(self.reference_voltage) == 0:
-            raise AsynchronousMotorError("reference_voltage must be nonzero")
-        if abs(self.network.network_angular_frequency - self.physical.angular_frequency) > 1e-3:
-            raise AsynchronousMotorError("machines must share the network frequency")
 
     @property
     def unit(self) -> complex:
@@ -87,10 +88,32 @@ class MixedMachineFault:
 
 
 @dataclass(frozen=True, slots=True)
-class MixedFaultState:
-    """Rotor currents of the synchronous machine and asynchronous states."""
+class MixedMachineFault:
+    """Synchronous machines, asynchronous machines and feeders in a fault."""
 
-    rotor: RotorCurrentState
+    network: AsynchronousFaultNetwork
+    synchronous: tuple[SynchronousSource, ...]
+
+    def __post_init__(self) -> None:
+        if not self.synchronous:
+            raise AsynchronousMotorError("at least one synchronous machine is required")
+        indices = [item.index for item in self.synchronous]
+        if len(set(indices)) != len(indices):
+            raise AsynchronousMotorError("synchronous indices must be distinct")
+        for item in self.synchronous:
+            if not 0 <= item.index < len(self.network.feeder_voltage):
+                raise AsynchronousMotorError("synchronous index outside the voltage sources")
+            if abs(item.reference_voltage) == 0:
+                raise AsynchronousMotorError("reference_voltage must be nonzero")
+            if abs(self.network.network_angular_frequency - item.physical.angular_frequency) > 1e-3:
+                raise AsynchronousMotorError("machines must share the network frequency")
+
+
+@dataclass(frozen=True, slots=True)
+class MixedFaultState:
+    """Rotor currents of the synchronous machines and asynchronous states."""
+
+    rotors: tuple[RotorCurrentState, ...]
     asynchronous_states: np.ndarray
 
 
@@ -98,69 +121,58 @@ class MixedFaultState:
 class MixedFaultSample:
     """Currents in the network frame at one time.
 
-    ``synchronous_current`` is positive out of the machine,
-    ``asynchronous_currents`` positive into the machines and
-    ``feeder_currents`` positive out of the feeders (the synchronous machine's
-    entry included).
+    ``synchronous_currents`` are positive out of the machines (in the order
+    of ``MixedMachineFault.synchronous``), ``asynchronous_currents`` positive
+    into the machines and ``feeder_currents`` positive out of every voltage
+    source, the synchronous machines' entries included.
     """
 
     time_s: float
     state: MixedFaultState
-    synchronous_internal_voltage: complex
-    synchronous_current: complex
+    synchronous_internal_voltages: np.ndarray
+    synchronous_currents: np.ndarray
     asynchronous_currents: np.ndarray
     feeder_currents: np.ndarray
-
-
-def _voltage_rows(fault: MixedMachineFault) -> tuple[np.ndarray, np.ndarray]:
-    """Rows giving the internal voltage's D and Q components from rotor currents."""
-    d, q = fault.physical.d_axis, fault.physical.q_axis
-    scale = -fault.physical.angular_frequency / sqrt(2)
-    return (
-        scale * np.array([d.main_to_stator_mutual, d.damping_to_stator_mutual, 0.0, 0.0]),
-        scale * np.array([0.0, 0.0, q.main_to_stator_mutual, q.damping_to_stator_mutual]),
-    )
-
-
-def _internal_voltage(fault: MixedMachineFault, rotor: np.ndarray) -> complex:
-    d_row, q_row = _voltage_rows(fault)
-    return complex(d_row @ rotor, q_row @ rotor) * fault.unit
-
-
-def _source_voltages(fault: MixedMachineFault, synchronous_voltage: complex) -> np.ndarray:
-    voltages = np.array(fault.network.feeder_voltage, dtype=complex)
-    voltages[fault.synchronous_index] = synchronous_voltage
-    return voltages
 
 
 def _complex_matrix(value: complex) -> np.ndarray:
     return np.array([[value.real, -value.imag], [value.imag, value.real]])
 
 
-def mixed_fault_initial_state(fault: MixedMachineFault) -> MixedFaultState:
-    """Initial synchronous voltage change and asynchronous currents.
+def _voltage_rows(source: SynchronousSource) -> np.ndarray:
+    """2x4 rows giving the internal voltage's D and Q components from rotor currents."""
+    d, q = source.physical.d_axis, source.physical.q_axis
+    scale = -source.physical.angular_frequency / sqrt(2)
+    return scale * np.array(
+        [
+            [d.main_to_stator_mutual, d.damping_to_stator_mutual, 0.0, 0.0],
+            [0.0, 0.0, q.main_to_stator_mutual, q.damping_to_stator_mutual],
+        ]
+    )
 
-    The synchronous rows are Elplek's ``ConstrVoltEq`` with the asynchronous
-    terms (``dIdI``): ``dVd = -(Xd - Xd'')*Im(I - Ild)`` and
-    ``dVq = (Xd - Xq'')*Re(I - Ild)`` in the machine frame, with the faulted
-    current ``I`` from the hybrid entries. The asynchronous rows extend
-    ``asynchronous_network_initial_currents`` with the synchronous machine as
-    a source, ``(Z - j*Xk)*x - Zav*Iv = -j*(Xk*Io + 1.5*omega*Msr*J)``. Both
-    are solved together. Like the asynchronous initial currents, this
-    combination was checked against Elplek's exports rather than derived term
-    by term from ``ConstrCurrEq``.
-    """
-    network = fault.network
+
+def _internal_voltage(source: SynchronousSource, rotor: np.ndarray) -> complex:
+    d_value, q_value = _voltage_rows(source) @ rotor
+    return complex(d_value, q_value) * source.unit
+
+
+def _source_voltages(fault: MixedMachineFault, synchronous_voltages: Sequence[complex]) -> np.ndarray:
+    voltages = np.array(fault.network.feeder_voltage, dtype=complex)
+    for item, voltage in zip(fault.synchronous, synchronous_voltages, strict=True):
+        voltages[item.index] = voltage
+    return voltages
+
+
+def _reactance_changes(source: SynchronousSource) -> tuple[float, float]:
+    machine = source.machine
+    return (
+        machine.d_axis.synchronous_reactance - machine.d_axis.subtransient_reactance,
+        machine.d_axis.synchronous_reactance - machine.q_axis.subtransient_reactance,
+    )
+
+
+def _asynchronous_constants(network: AsynchronousFaultNetwork):
     omega = network.network_angular_frequency
-    n = len(network.machines)
-    s = fault.synchronous_index
-    unit = fault.unit
-    d_reactance = (
-        fault.machine.d_axis.synchronous_reactance - fault.machine.d_axis.subtransient_reactance
-    )
-    q_reactance = (
-        fault.machine.d_axis.synchronous_reactance - fault.machine.q_axis.subtransient_reactance
-    )
     coupling = np.array(
         [2.25 * omega * p.mutual_inductance**2 / p.rotor_inductance for p in network.machines]
     )
@@ -168,62 +180,93 @@ def mixed_fault_initial_state(fault: MixedMachineFault) -> MixedFaultState:
         [
             asynchronous_machine_prefault_rotor_current(p, frequency_hz=omega / (2 * pi)).phasor
             for p in network.machines
-        ]
+        ],
+        dtype=complex,
     )
     emf = np.array([1.5 * omega * p.mutual_inductance for p in network.machines])
-    prefault = np.array([p.terminal_current for p in network.machines])
-    fixed_voltages = _source_voltages(fault, fault.reference_voltage)
+    prefault = np.array([p.terminal_current for p in network.machines], dtype=complex)
+    return coupling, rotor, emf, prefault
 
-    # Unknowns (real): dVd, dVq (machine frame), then x_k (re, im).
-    size = 2 + 2 * n
+
+def mixed_fault_initial_state(fault: MixedMachineFault) -> MixedFaultState:
+    """Initial synchronous voltage changes and asynchronous currents.
+
+    The synchronous rows are Elplek's ``ConstrVoltEq``, including the
+    machine-to-machine ``dIdV`` and the asynchronous ``dIdI`` terms:
+    ``dVd = -(Xd - Xd'')*Im(I - Ild)`` and ``dVq = (Xd - Xq'')*Re(I - Ild)`` in
+    each machine's frame, with the faulted currents ``I`` from the hybrid
+    entries. The asynchronous rows extend
+    ``asynchronous_network_initial_currents`` with the synchronous machines as
+    sources, ``(Z - j*Xk)*x - Zav*Iv = -j*(Xk*Io + 1.5*omega*Msr*J)``. All are
+    solved together. Like the asynchronous initial currents, this combination
+    was checked against Elplek's exports rather than derived term by term from
+    ``ConstrCurrEq``.
+    """
+    network = fault.network
+    n = len(network.machines)
+    m = len(network.feeder_voltage)
+    k = len(fault.synchronous)
+    coupling, rotor, emf, prefault = _asynchronous_constants(network)
+    fixed_voltages = _source_voltages(fault, [item.reference_voltage for item in fault.synchronous])
+
+    # Unknowns (real): dVd, dVq of every synchronous machine (its own frame), then x (re, im).
+    size = 2 * k + 2 * n
+    # Voltage-source currents Iv = Iv_fixed + rows @ unknowns.
+    iv_fixed = network.feeder_admittance @ fixed_voltages
+    iv_rows = np.zeros((m, 2, size))
+    for v in range(m):
+        for s, item in enumerate(fault.synchronous):
+            iv_rows[v, :, 2 * s : 2 * s + 2] = _complex_matrix(
+                network.feeder_admittance[v, item.index] * item.unit
+            )
+        for j in range(n):
+            iv_rows[v, :, 2 * k + 2 * j : 2 * k + 2 * j + 2] = _complex_matrix(
+                network.feeder_current_ratio[v, j]
+            )
+
     matrix = np.zeros((size, size))
     rhs = np.zeros(size)
-    # Synchronous current, linear in the unknowns: Is = Is_fixed + Is_dv*dV + Hsa*x.
-    hss = network.feeder_admittance[s, s]
-    is_fixed = network.feeder_admittance[s] @ fixed_voltages
-    is_rows = np.zeros((2, size))
-    is_rows[:, :2] = _complex_matrix(hss * unit)  # dV = (dVd + j dVq)*unit
-    for k in range(n):
-        is_rows[:, 2 + 2 * k : 4 + 2 * k] = _complex_matrix(network.feeder_current_ratio[s, k])
-    to_machine = _complex_matrix(unit.conjugate())
-    is_machine_rows = to_machine @ is_rows
-    is_machine_fixed = (is_fixed - fault.prefault_current) * unit.conjugate()
-    # dVd + dX*Im(I - Ild) = 0 ; dVq - dXq*Re(I - Ild) = 0
-    matrix[0] = d_reactance * is_machine_rows[1]
-    matrix[0, 0] += 1.0
-    rhs[0] = -d_reactance * is_machine_fixed.imag
-    matrix[1] = -q_reactance * is_machine_rows[0]
-    matrix[1, 1] += 1.0
-    rhs[1] = q_reactance * is_machine_fixed.real
+    for s, item in enumerate(fault.synchronous):
+        d_reactance, q_reactance = _reactance_changes(item)
+        if d_reactance <= 0 or q_reactance <= 0:
+            raise AsynchronousMotorError("Initial state requires positive Xd-Xd'' and Xd-Xq''")
+        to_machine = _complex_matrix(item.unit.conjugate())
+        rows = to_machine @ iv_rows[item.index]
+        fixed = (iv_fixed[item.index] - item.prefault_current) * item.unit.conjugate()
+        # dVd + dX*Im(I - Ild) = 0 ; dVq - dXq*Re(I - Ild) = 0
+        matrix[2 * s] = d_reactance * rows[1]
+        matrix[2 * s, 2 * s] += 1.0
+        rhs[2 * s] = -d_reactance * fixed.imag
+        matrix[2 * s + 1] = -q_reactance * rows[0]
+        matrix[2 * s + 1, 2 * s + 1] += 1.0
+        rhs[2 * s + 1] = q_reactance * fixed.real
 
-    # Voltage-source currents Iv = Hvv*V + Hva*x, linear in the unknowns.
-    m = len(network.feeder_voltage)
-    iv_fixed = network.feeder_admittance @ fixed_voltages
-    for k in range(n):
-        row = slice(2 + 2 * k, 4 + 2 * k)
+    for a in range(n):
+        row = slice(2 * k + 2 * a, 2 * k + 2 * a + 2)
+        matrix[row, 2 * k + 2 * a : 2 * k + 2 * a + 2] += _complex_matrix(-1j * coupling[a])
         for j in range(n):
-            value = network.impedance[k, j] - (1j * coupling[k] if j == k else 0)
-            for v in range(m):
-                value -= network.feeder_transfer[k, v] * network.feeder_current_ratio[v, j]
-            matrix[row, 2 + 2 * j : 4 + 2 * j] = _complex_matrix(value)
-        dv_term = sum(
-            network.feeder_transfer[k, v] * network.feeder_admittance[v, s] for v in range(m)
-        )
-        matrix[row, :2] = -_complex_matrix(dv_term * unit)
-        source_term = network.feeder_transfer[k] @ iv_fixed - 1j * (
-            coupling[k] * prefault[k] + emf[k] * rotor[k]
-        )
+            matrix[row, 2 * k + 2 * j : 2 * k + 2 * j + 2] += _complex_matrix(
+                network.impedance[a, j]
+            )
+        source_term = -1j * (coupling[a] * prefault[a] + emf[a] * rotor[a])
+        for v in range(m):
+            matrix[row] -= _complex_matrix(network.feeder_transfer[a, v]) @ iv_rows[v]
+            source_term += network.feeder_transfer[a, v] * iv_fixed[v]
         rhs[row] = (source_term.real, source_term.imag)
+
     solution = np.linalg.solve(matrix, rhs)
-    initial = initialize_rotor_state(
-        fault.machine,
-        fault.physical,
-        fault.reference_voltage,
-        d_axis_voltage_change_v=float(solution[0]),
-        q_axis_voltage_change_v=float(solution[1]),
+    rotors = tuple(
+        initialize_rotor_state(
+            item.machine,
+            item.physical,
+            item.reference_voltage,
+            d_axis_voltage_change_v=float(solution[2 * s]),
+            q_axis_voltage_change_v=float(solution[2 * s + 1]),
+        ).rotor_state
+        for s, item in enumerate(fault.synchronous)
     )
-    states = solution[2::2] + 1j * solution[3::2]
-    return MixedFaultState(initial.rotor_state, states.astype(complex))
+    states = solution[2 * k :: 2] + 1j * solution[2 * k + 1 :: 2]
+    return MixedFaultState(rotors, states.astype(complex))
 
 
 def _sample(fault: MixedMachineFault, time_s: float, state: MixedFaultState) -> MixedFaultSample:
@@ -231,38 +274,31 @@ def _sample(fault: MixedMachineFault, time_s: float, state: MixedFaultState) -> 
     offsets = np.array(
         [p.rotor_angular_speed - network.network_angular_frequency for p in network.machines]
     )
-    machine_currents = state.asynchronous_states * np.exp(1j * offsets * time_s)
-    voltage = _internal_voltage(fault, state.rotor.as_array())
-    sources = network.feeder_admittance @ _source_voltages(fault, voltage) + (
+    machine_currents = np.asarray(state.asynchronous_states, dtype=complex) * np.exp(
+        1j * offsets * time_s
+    )
+    voltages = np.array(
+        [
+            _internal_voltage(item, rotor.as_array())
+            for item, rotor in zip(fault.synchronous, state.rotors, strict=True)
+        ],
+        dtype=complex,
+    )
+    sources = network.feeder_admittance @ _source_voltages(fault, voltages) + (
         network.feeder_current_ratio @ machine_currents
     )
     return MixedFaultSample(
         time_s=time_s,
         state=state,
-        synchronous_internal_voltage=voltage,
-        synchronous_current=complex(sources[fault.synchronous_index]),
+        synchronous_internal_voltages=voltages,
+        synchronous_currents=np.array([sources[item.index] for item in fault.synchronous]),
         asynchronous_currents=machine_currents,
         feeder_currents=sources,
     )
 
 
-def step_mixed_fault_state(
-    fault: MixedMachineFault,
-    state: MixedFaultState,
-    time: float,
-    dt: float,
-) -> MixedFaultState:
-    """Advance the coupled synchronous/asynchronous system by one step."""
-    if not isfinite(dt) or dt <= 0:
-        raise AsynchronousMotorError("dt must be finite and positive")
-    network = fault.network
-    omega = network.network_angular_frequency
-    n = len(network.machines)
-    m = len(network.feeder_voltage)
-    s = fault.synchronous_index
-    unit = fault.unit
-    physical = fault.physical
-    d, q = physical.d_axis, physical.q_axis
+def _rotor_matrices(source: SynchronousSource) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    d, q = source.physical.d_axis, source.physical.q_axis
     inductance = np.array(
         [
             [d.main_inductance, d.mutual_inductance, 0.0, 0.0],
@@ -282,78 +318,88 @@ def step_mixed_fault_state(
             q.damping_to_stator_mutual,
         ]
     )
+    return inductance, resistance, mutual
+
+
+def _flux_rows(mutual: np.ndarray, real_part, imag_part):
+    """``G(I)`` for ``I`` given by its real and imaginary parts (scalars or rows)."""
     flux = 1.5 * sqrt(2)
-    d_row, q_row = _voltage_rows(fault)
+    return flux * np.array(
+        [-mutual[0] * imag_part, -mutual[1] * imag_part, mutual[2] * real_part, mutual[3] * real_part]
+    )
+
+
+def step_mixed_fault_state(
+    fault: MixedMachineFault,
+    state: MixedFaultState,
+    time: float,
+    dt: float,
+) -> MixedFaultState:
+    """Advance the coupled synchronous/asynchronous system by one step."""
+    if not isfinite(dt) or dt <= 0:
+        raise AsynchronousMotorError("dt must be finite and positive")
+    network = fault.network
+    omega = network.network_angular_frequency
+    n = len(network.machines)
+    m = len(network.feeder_voltage)
+    k = len(fault.synchronous)
     offsets = np.array([p.rotor_angular_speed - omega for p in network.machines])
     old_rotation = np.exp(-1j * offsets * time)
     new_rotation = np.exp(-1j * offsets * (time + dt))
     clamp = np.vectorize(_clamped_derivative_impedance, otypes=[complex])
-    machine_terms = clamp(network.impedance) / omega
-    source_terms = clamp(network.feeder_transfer) / omega
+    machine_terms = clamp(network.impedance) / omega if n else network.impedance
+    source_terms = clamp(network.feeder_transfer) / omega if n else network.feeder_transfer
     lr = np.array([p.rotor_inductance for p in network.machines])
     rr = np.array([p.rotor_resistance for p in network.machines])
     msr = np.array([p.mutual_inductance for p in network.machines])
     denominator = lr + rr * dt * 0.5
-    k = 2.25 * msr**2 / denominator
-    decay = (lr - rr * dt * 0.5) / denominator
+    coupling = 2.25 * msr**2 / denominator if n else lr
+    decay = (lr - rr * dt * 0.5) / denominator if n else lr
 
-    # Voltage-source currents at the new time, linear in u = [i (4), J (re, im) ...]:
-    # Iv = Hvv*V_fixed + Hvs*V(i) + Hva*J/new_rotation.
-    size = 4 + 2 * n
-    fixed_voltages = _source_voltages(fault, 0j)
-    iv_fixed = network.feeder_admittance @ fixed_voltages
-    iv_rows = []
+    # Voltage-source currents at the new time, linear in
+    # u = [i_1 (4), ..., i_k (4), J (re, im) ...]:
+    # Iv = Hvv*V_fixed + sum_s Hvs*Vs(is) + Hva*J/new_rotation.
+    size = 4 * k + 2 * n
+    iv_fixed = network.feeder_admittance @ _source_voltages(fault, [0j] * k)
+    iv_rows = np.zeros((m, 2, size))
     for v in range(m):
-        rows = np.zeros((2, size))
-        rows[:, :4] = _complex_matrix(network.feeder_admittance[v, s] * unit) @ np.vstack(
-            [d_row, q_row]
-        )
+        for s, item in enumerate(fault.synchronous):
+            iv_rows[v, :, 4 * s : 4 * s + 4] = _complex_matrix(
+                network.feeder_admittance[v, item.index] * item.unit
+            ) @ _voltage_rows(item)
         for j in range(n):
-            rows[:, 4 + 2 * j : 6 + 2 * j] = _complex_matrix(
+            iv_rows[v, :, 4 * k + 2 * j : 4 * k + 2 * j + 2] = _complex_matrix(
                 network.feeder_current_ratio[v, j] / new_rotation[j]
             )
-        iv_rows.append(rows)
 
-    previous = state.rotor.as_array()
-    old = _sample(fault, time, state)
-    old_sources = old.feeder_currents
+    old_sources = _sample(fault, time, state).feeder_currents
     matrix = np.zeros((size, size))
     rhs = np.zeros(size)
 
-    # Synchronous rows.
-    sync_rows = _complex_matrix(unit.conjugate()) @ iv_rows[s]
-    sync_fixed = iv_fixed[s] * unit.conjugate()
-    g_rows = flux * np.vstack(
-        [
-            -mutual[0] * sync_rows[1],
-            -mutual[1] * sync_rows[1],
-            mutual[2] * sync_rows[0],
-            mutual[3] * sync_rows[0],
-        ]
-    )
-    g_fixed = flux * np.array(
-        [-mutual[0] * sync_fixed.imag, -mutual[1] * sync_fixed.imag,
-         mutual[2] * sync_fixed.real, mutual[3] * sync_fixed.real]
-    )
-    old_sync = old_sources[s] * unit.conjugate()
-    g_old = flux * np.array(
-        [-mutual[0] * old_sync.imag, -mutual[1] * old_sync.imag,
-         mutual[2] * old_sync.real, mutual[3] * old_sync.real]
-    )
-    matrix[:4] = g_rows
-    matrix[:4, :4] += inductance + resistance * dt / 2
-    rhs[:4] = (inductance - resistance * dt / 2) @ previous + g_old - g_fixed
-    rhs[0] += fault.field_voltage * dt
+    for s, item in enumerate(fault.synchronous):
+        inductance, resistance, mutual = _rotor_matrices(item)
+        rows = slice(4 * s, 4 * s + 4)
+        to_machine = item.unit.conjugate()
+        current_rows = _complex_matrix(to_machine) @ iv_rows[item.index]
+        fixed = iv_fixed[item.index] * to_machine
+        old = old_sources[item.index] * to_machine
+        matrix[rows] = _flux_rows(mutual, current_rows[0], current_rows[1])
+        matrix[rows, rows] += inductance + resistance * dt / 2
+        rhs[rows] = (
+            (inductance - resistance * dt / 2) @ state.rotors[s].as_array()
+            + _flux_rows(mutual, old.real, old.imag)
+            - _flux_rows(mutual, fixed.real, fixed.imag)
+        )
+        rhs[4 * s] += item.field_voltage * dt
 
-    # Asynchronous rows.
     for a in range(n):
-        row = slice(4 + 2 * a, 6 + 2 * a)
+        row = slice(4 * k + 2 * a, 4 * k + 2 * a + 2)
         for j in range(n):
             coefficient = machine_terms[a, j] * new_rotation[a] / new_rotation[j]
             if j == a:
-                coefficient -= 1j * k[a]
-            matrix[row, 4 + 2 * j : 6 + 2 * j] += _complex_matrix(coefficient)
-        old_value = -1j * k[a] * state.asynchronous_states[a]
+                coefficient -= 1j * coupling[a]
+            matrix[row, 4 * k + 2 * j : 4 * k + 2 * j + 2] += _complex_matrix(coefficient)
+        old_value = -1j * coupling[a] * state.asynchronous_states[a]
         for j in range(n):
             old_value += decay[a] * machine_terms[a, j] * old_rotation[a] / old_rotation[j] * (
                 state.asynchronous_states[j]
@@ -361,13 +407,16 @@ def step_mixed_fault_state(
         for v in range(m):
             term = source_terms[a, v]
             matrix[row] -= _complex_matrix(term * new_rotation[a]) @ iv_rows[v]
-            fixed = term * new_rotation[a] * iv_fixed[v]
-            old_value += fixed - decay[a] * term * old_rotation[a] * old_sources[v]
+            old_value += term * new_rotation[a] * iv_fixed[v]
+            old_value -= decay[a] * term * old_rotation[a] * old_sources[v]
         rhs[row] = (old_value.real, old_value.imag)
 
     solution = np.linalg.solve(matrix, rhs)
-    states = solution[4::2] + 1j * solution[5::2]
-    return MixedFaultState(RotorCurrentState(*map(float, solution[:4])), states.astype(complex))
+    rotors = tuple(
+        RotorCurrentState(*map(float, solution[4 * s : 4 * s + 4])) for s in range(k)
+    )
+    states = solution[4 * k :: 2] + 1j * solution[4 * k + 1 :: 2]
+    return MixedFaultState(rotors, states.astype(complex))
 
 
 def simulate_mixed_machine_fault(
@@ -378,13 +427,17 @@ def simulate_mixed_machine_fault(
 ) -> list[MixedFaultSample]:
     """Return the coupled currents at each time in ``times``.
 
-    Intervals longer than the asynchronous machines' ``TraFDQPVolt`` limit are
-    split into equal local steps.
+    Intervals longer than ``TraFDQPVolt``'s local step limit are split into
+    equal local steps. With asynchronous machines the limit comes from their
+    largest slip; without them it is ``maxalldt = 0.1`` s.
     """
     if not times or times[0] != 0:
         raise AsynchronousMotorError("times must start at zero")
     state = mixed_fault_initial_state(fault) if initial_state is None else initial_state
-    limit = elplek_local_step_limit(max(p.slip for p in fault.network.machines))
+    machines = fault.network.machines
+    limit = (
+        elplek_local_step_limit(max(p.slip for p in machines)) if machines else _MAX_LOCAL_STEP_S
+    )
     samples = [_sample(fault, 0.0, state)]
     elapsed = 0.0
     for previous, current in zip(times, times[1:]):
