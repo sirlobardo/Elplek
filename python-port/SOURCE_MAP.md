@@ -182,6 +182,8 @@ largest signed slip, so an induction generator alone uses the 0.1 s maximum.
 this model with Elplek CT exports for a motor and an induction generator; see
 `reference-cases/sld/README.md`. Coupling to synchronous machines, feeders or
 other asynchronous machines through nonzero `dV/dI` entries is not ported.
+The `asm_coupled_fault.sld` exports (motor and induction generator on the
+feeder bus) are the reference for the feeder coupling.
 
 The comparison also exposed a difference in the steady-state generator
 equivalent: `AsMotPar` fits the equivalent circuit with the nominal current

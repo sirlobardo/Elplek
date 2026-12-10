@@ -171,3 +171,27 @@ display resolution within about 0.4 s, while CT1 remains at the feeder's
 15.96 kA. `../compare_asynchronous_fault_dynamic.py` compares every CTM
 sample: the largest differences are 0.21 A and 0.09 degrees, with angles
 compared only above 0.05 A.
+
+## Induction machine coupled to the feeder
+
+`asm_coupled_fault.sld` starts from `asm_motor_fault.sld`. Asm1 and CTM are
+moved from the fault node to the 20 kV bus B3, next to feeder F1, and Asm1's
+nominal voltage is set to 20 kV (other nameplate values unchanged). The
+three-phase fault stays at the 6 kV node at CT1, so the feeder and Asm1 both
+feed it through T1 and Asm1's terminal voltage does not collapse. This
+exercises the `dV/dI` coupling between an asynchronous machine and a feeder,
+which the decoupled model does not cover.
+
+The runs used the same Elplek 0.995 settings as the decoupled case (DYN mode,
+initial-state option off, prefault state from "solve network as such"):
+
+| Case | Asm1 P | Prefault Vab | Prefault Ia | Initial V''ab / I'' | Export |
+|---|---:|---:|---:|---:|---|
+| Motor | +2 MW | 19963.2 V at 29.9 deg | 76.63 A at -37.0 deg | 16673.9 V / 53.07 A at 19.1 deg | `exports/asm_coupled_motor_fault_three_phase.txt` |
+| Induction generator | -1.5 MW | 19972.7 V at 30.1 deg | 60.73 A at -135.3 deg | 16679.6 V / 56.42 A at 162.5 deg | `exports/asm_coupled_generator_fault_three_phase.txt` |
+
+The generator run changed Asm1's power in the Elplek dialog; the saved SLD
+keeps +2 MW. Each export has 28 samples for CT1, CT7 and CTM. CTM settles at
+about 64.5 A (motor) and 51.1 A (generator) instead of decaying to zero, and
+CT1 falls from 15.96 kA to 15.93 kA. No Python comparison exists yet for this
+case.
