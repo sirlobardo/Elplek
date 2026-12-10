@@ -59,6 +59,12 @@ from .asynchronous_motor import (
     solve_asynchronous_machine_dynamic_parameters,
     solve_asynchronous_motor_equivalent,
 )
+from .elplek_load_flow import (
+    ElplekGenerator,
+    ElplekLoad,
+    ElplekLoadFlowResult,
+    solve_elplek_load_flow,
+)
 from .load_flow import LoadFlowConvergenceError, LoadFlowResult, solve_load_flow
 from .short_circuit import ShortCircuitResult, solve_short_circuit
 from .sequence import SequenceFaultResult, solve_sequence_fault
@@ -160,6 +166,10 @@ __all__ = [
     "sequence_to_phase_currents",
     "solve_short_circuit",
     "solve_load_flow",
+    "ElplekGenerator",
+    "ElplekLoad",
+    "ElplekLoadFlowResult",
+    "solve_elplek_load_flow",
     "solve_asynchronous_machine_dynamic_parameters",
     "solve_asynchronous_motor_equivalent",
     "solve_sequence_fault",

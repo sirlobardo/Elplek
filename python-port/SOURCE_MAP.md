@@ -67,8 +67,11 @@ not been identified. `compare_load_flow_two_loads.py` adds a constant-power
 load on the generator bus (`lf_generator_two_loads.sld`); there Elplek's
 terminal is at 6000.0 V and every box matches with `Vn` as the set point.
 `compare_load_flow_parallel_generators.py` (`lf_parallel_generators.sld`)
-puts G2 (W = 1.5 MW) on G1's bus and reproduces Elplek's iteration on the
-Thevenin equivalent, from the nominal start to Elplek's stopping criterion.
+puts G2 (W = 1.5 MW) on G1's bus and runs `solve_elplek_load_flow`
+(`src/elplek/elplek_load_flow.py`), which ports this formulation: unknown
+internal voltages behind Rs + jXd and unknown load currents, the nominal
+start, the derivative-based parallel detection with Elplek's 1e-3 threshold
+and the parallel correction condition.
 With the displayed 6000.3 V as set point, G1 matches its boxes and G2 is
 within 0.5 V and 0.1 deg; Elplek's G2, with half the power, absorbs more
 reactive power than G1, and the reproduction does too. Elplek's `Complex`
@@ -375,10 +378,11 @@ prefault generator current.
    slack/PV/PQ problem with the feeder terminal as slack. A generator, feeder
    and load case, a load on the generator bus and a constant-power load on a
    free bus are validated, and Elplek's parallel-generator iteration is
-   reproduced within 0.5 V and 0.1 deg. Remaining: the terminal offsets of
-   0.3 to 0.5 V, a load-flow API that follows Elplek's internal-voltage
-   formulation (parallel generators cannot be expressed as PV buses), load
-   multipliers and scenarios, and the tap-changer variants.
+   reproduced within 0.5 V and 0.1 deg by `solve_elplek_load_flow`, which
+   follows Elplek's internal-voltage formulation. Remaining: the terminal
+   offsets of 0.3 to 0.5 V, generators that cannot change their terminal
+   voltage, current drains, load multipliers and scenarios, and the
+   tap-changer variants.
 3. Couple a converged prefault load-flow state to the dynamic fault model,
    especially for constant-power loads and multiple generators.
 4. Continue the IEC 60909 path against matching Elplek calculations, keeping its

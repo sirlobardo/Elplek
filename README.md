@@ -116,9 +116,23 @@ is not explained. In the second, with a load on the generator bus, Elplek
 shows 6000.0 V. Parallel generators on one bus do not fit a PV-bus load
 flow: Elplek replaces the second generator's voltage equation by a condition
 on its Newton corrections, so the reactive split depends on the iteration
-path. `compare_load_flow_parallel_generators.py` reproduces that iteration
-for one case within 0.5 V and 0.1 deg; `solve_load_flow` does not implement
-it.
+path. `solve_load_flow` does not implement it.
+
+### Elplek-formulation load flow
+
+`solve_elplek_load_flow(network, slack_voltages=..., generators=...,
+loads=...)` follows Elplek's own formulation: slack (feeder) buses at fixed
+voltages, each `ElplekGenerator` an unknown internal voltage behind its
+impedance holding its active power and terminal voltage magnitude, and each
+`ElplekLoad` an unknown current drawing constant power. Newton's method
+starts from the nominal sources and nominal load currents, as Elplek does.
+Generators on one bus are detected as parallel, and the later one gets
+Elplek's correction condition instead of a voltage equation, so the reactive
+split matches Elplek's iteration path: `compare_load_flow_parallel_generators.py`
+uses it and is within 0.5 V and 0.1 deg of Elplek's boxes. Generators that
+cannot change their terminal voltage (such as one on a slack bus), current
+drains, load multipliers and scenarios are not ported, and the solver runs
+in double precision with its own convergence tolerance.
 
 ### Asynchronous-motor steady-state equivalent
 

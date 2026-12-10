@@ -18,6 +18,9 @@ validated for certified engineering use.
   Elplek's own load flow has the same slack/PV/PQ structure, with no reactive
   limits; a generator, feeder and load case is checked against its result
   boxes.
+- `solve_elplek_load_flow`, Elplek's internal-voltage load-flow formulation,
+  including its parallel-generator condition, checked against an Elplek case
+  with two generators on one bus.
 - A single-machine dynamic fault path and synchronous-machine parameter
   conversion, checked against saved Elplek reference exports.
 - Elplek's steady-state asynchronous-machine equivalent impedance from motor

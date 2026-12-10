@@ -1,0 +1,366 @@
+"""Elplek's load flow, in its own formulation.
+
+Elplek 0.995 (`TLoadFlow.SolveLoadFlow` in `loadflow.pas`, with `genvolt.pas`)
+does not solve bus equations. It keeps the network linear and iterates on
+source terms:
+
+* each slack (feeder) holds its bus at a fixed voltage;
+* each generator is an internal voltage E behind its impedance (Rs + jXd),
+  and E is an unknown;
+* each load is a current drawn from its bus, and that current is an unknown.
+
+A generator has two equations: its output power ``Re(U conj(I))`` equals its
+desired power, and ``|U|^2 / 2`` equals ``Vn^2 / 2`` at its terminal. A load
+has two: ``Re(U conj(J))`` and ``Im(U conj(J))`` equal its constant P and Q.
+Newton's method solves them with derivatives of the linear network.
+
+A generator whose terminal responds to an earlier generator's internal
+voltage as to its own (`FindParallelGenerator`; in practice, the same bus) is
+parallel to it. Its voltage equation is replaced by a condition on the
+Newton corrections dE of both generators,
+
+    dP/dEi * (dEr - dEr_p) - dP/dEr * (dEi - dEi_p) = 0,
+
+so the difference of the two corrections stays along the generator's power
+gradient. The condition has no right-hand side: the reactive split between
+parallel generators is where the iteration ends, and it depends on the
+starting point. The iteration starts as Elplek's does, from each generator's
+nominal source ``Vn`` at its angle and each load's current at its nominal
+voltage (`FindNominalSolution`, `Loadmat`).
+
+Quantities are single-phase equivalents in any consistent unit system,
+normally per unit: powers are ``U * conj(I)`` per phase in physical units, or
+three-phase per-unit values. Loads draw positive power.
+
+Not ported: generators that cannot change their terminal voltage (Elplek's
+"isolated" generators, for example at a feeder bus), current drains, load
+multipliers and scenarios, the small conductance Elplek adds at load buses
+for numerical reasons, and Elplek's single-precision arithmetic and
+convergence criterion (the mean absolute correction compared with 1e-5 of
+the largest source).
+"""
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from math import isfinite, radians
+
+import numpy as np
+from numpy.typing import NDArray
+
+from .model import Network
+from .ybus import build_ybus
+
+PARALLEL_DERIVATIVE_TOLERANCE = 1e-3
+"""Elplek's `FindParallelGenerator` threshold on |dU_i/dE_i - dU_j/dE_i|."""
+
+
+@dataclass(frozen=True, slots=True)
+class ElplekGenerator:
+    """Generator behind an impedance, holding power and terminal voltage.
+
+    ``power`` is the desired active output power (Elplek's ``W``),
+    ``voltage_magnitude`` the terminal voltage it holds (``Vn``), and
+    ``angle_deg`` the angle of its starting internal voltage.
+    """
+
+    bus_id: int
+    power: float
+    voltage_magnitude: float
+    impedance: complex
+    angle_deg: float = 0.0
+    name: str = ""
+
+    def __post_init__(self) -> None:
+        if not isfinite(self.power) or self.power <= 0:
+            raise ValueError("Elplek's load flow requires a positive generator power")
+        if not isfinite(self.voltage_magnitude) or self.voltage_magnitude <= 0:
+            raise ValueError("Generator voltage magnitude must be finite and positive")
+        impedance = complex(self.impedance)
+        if not (isfinite(impedance.real) and isfinite(impedance.imag)) or impedance == 0:
+            raise ValueError("Generator impedance must be finite and nonzero")
+        if not isfinite(self.angle_deg):
+            raise ValueError("Generator angle must be finite")
+
+
+@dataclass(frozen=True, slots=True)
+class ElplekLoad:
+    """Constant-power load; ``power`` is the drawn P + jQ."""
+
+    bus_id: int
+    power: complex
+    nominal_voltage: float = 1.0
+    name: str = ""
+
+    def __post_init__(self) -> None:
+        power = complex(self.power)
+        if not (isfinite(power.real) and isfinite(power.imag)):
+            raise ValueError("Load power must be finite")
+        if not isfinite(self.nominal_voltage) or self.nominal_voltage <= 0:
+            raise ValueError("Load nominal voltage must be finite and positive")
+
+
+@dataclass(frozen=True, slots=True)
+class ElplekLoadFlowResult:
+    """Solved state.
+
+    Generator and load tuples follow the input order. Generator currents and
+    powers are output (generating) quantities; load currents are drawn.
+    ``parallel_to`` gives, for each generator, the index of the earlier
+    generator it was found parallel to, or None. ``slack_powers`` is the
+    power each slack source supplies, including loads on its bus.
+    """
+
+    bus_voltages: dict[int, complex]
+    generator_internal_voltages: tuple[complex, ...]
+    generator_currents: tuple[complex, ...]
+    generator_powers: tuple[complex, ...]
+    load_currents: tuple[complex, ...]
+    parallel_to: tuple[int | None, ...]
+    slack_powers: dict[int, complex]
+    iterations: int
+
+
+def solve_elplek_load_flow(
+    network: Network,
+    *,
+    slack_voltages: Mapping[int, complex],
+    generators: Sequence[ElplekGenerator] = (),
+    loads: Sequence[ElplekLoad] = (),
+    tolerance: float = 1e-10,
+    max_iterations: int = 25,
+) -> ElplekLoadFlowResult:
+    """Solve a load flow with Elplek's internal-voltage formulation.
+
+    ``tolerance`` bounds the mean absolute Newton correction of the unknowns
+    (real and imaginary parts of internal voltages and load currents);
+    Elplek's own limit of 25 iterations is the default. Raises ValueError if
+    the iteration does not converge.
+    """
+    index = network.bus_index
+    if not slack_voltages:
+        raise ValueError("Elplek's load flow requires at least one slack (feeder) bus")
+    for bus_id, voltage in slack_voltages.items():
+        if bus_id not in index:
+            raise ValueError(f"Slack voltage references unknown bus id: {bus_id}")
+        value = complex(voltage)
+        if not (isfinite(value.real) and isfinite(value.imag)):
+            raise ValueError("Slack voltages must be finite")
+    for item in (*generators, *loads):
+        if item.bus_id not in index:
+            raise ValueError(f"Unknown bus id: {item.bus_id}")
+    for generator in generators:
+        if generator.bus_id in slack_voltages:
+            raise ValueError(
+                "A generator on a slack bus cannot change its terminal voltage; "
+                "Elplek's handling of such generators is not ported"
+            )
+    if not (
+        isinstance(max_iterations, int)
+        and not isinstance(max_iterations, bool)
+        and max_iterations > 0
+    ):
+        raise ValueError("max_iterations must be a positive integer")
+    if not isfinite(tolerance) or tolerance <= 0:
+        raise ValueError("tolerance must be finite and positive")
+
+    ybus = build_ybus(network).astype(np.complex128)
+    n_bus = len(network.buses)
+    slack_rows = [index[bus_id] for bus_id in slack_voltages]
+    free_rows = [row for row in range(n_bus) if row not in slack_rows]
+    free_position = {row: k for k, row in enumerate(free_rows)}
+    admittances = [1 / complex(generator.impedance) for generator in generators]
+    for generator, admittance in zip(generators, admittances):
+        ybus[index[generator.bus_id], index[generator.bus_id]] += admittance
+
+    slack_vector = np.array([complex(v) for v in slack_voltages.values()])
+    free_matrix = ybus[np.ix_(free_rows, free_rows)]
+    if free_rows:
+        try:
+            inverse = np.linalg.inv(free_matrix)
+        except np.linalg.LinAlgError as error:
+            raise ValueError("The network has a floating part (singular matrix)") from error
+        base = -inverse @ ybus[np.ix_(free_rows, slack_rows)] @ slack_vector
+    else:
+        inverse = np.zeros((0, 0), dtype=np.complex128)
+        base = np.zeros(0, dtype=np.complex128)
+
+    def response(bus_row: int, injection_row: int) -> complex:
+        """dU(bus_row) per unit current injected at injection_row."""
+        if bus_row not in free_position or injection_row not in free_position:
+            return 0j
+        return complex(inverse[free_position[bus_row], free_position[injection_row]])
+
+    gen_rows = [index[generator.bus_id] for generator in generators]
+    load_rows = [index[load.bus_id] for load in loads]
+    n_gen, n_load = len(generators), len(loads)
+    # dU_i/dE_j and dU_i/dJ_k at each generator and load terminal
+    du_gen_de = np.array(
+        [[response(gen_rows[i], gen_rows[j]) * admittances[j] for j in range(n_gen)]
+         for i in range(n_gen)],
+        dtype=np.complex128,
+    ).reshape(n_gen, n_gen)
+    du_gen_dj = np.array(
+        [[-response(gen_rows[i], load_rows[k]) for k in range(n_load)]
+         for i in range(n_gen)],
+        dtype=np.complex128,
+    ).reshape(n_gen, n_load)
+    du_load_de = np.array(
+        [[response(load_rows[k], gen_rows[j]) * admittances[j] for j in range(n_gen)]
+         for k in range(n_load)],
+        dtype=np.complex128,
+    ).reshape(n_load, n_gen)
+    du_load_dj = np.array(
+        [[-response(load_rows[k], load_rows[m]) for m in range(n_load)]
+         for k in range(n_load)],
+        dtype=np.complex128,
+    ).reshape(n_load, n_load)
+
+    for i, generator in enumerate(generators):
+        if abs(du_gen_de[i, i]) <= PARALLEL_DERIVATIVE_TOLERANCE:
+            raise ValueError(
+                f"Generator {generator.name or i} cannot change its terminal voltage; "
+                "Elplek's handling of such generators is not ported"
+            )
+    parallel_to: list[int | None] = [None] * n_gen
+    for i in range(1, n_gen):
+        for j in range(i):
+            if abs(du_gen_de[i, i] - du_gen_de[j, i]) < PARALLEL_DERIVATIVE_TOLERANCE:
+                parallel_to[i] = j
+                break
+
+    internal = np.array(
+        [
+            generator.voltage_magnitude * np.exp(1j * radians(generator.angle_deg))
+            for generator in generators
+        ],
+        dtype=np.complex128,
+    )
+    drawn = np.array(
+        [complex(load.power).conjugate() / load.nominal_voltage for load in loads],
+        dtype=np.complex128,
+    )
+
+    def bus_voltages_now() -> NDArray[np.complex128]:
+        injection = np.zeros(n_bus, dtype=np.complex128)
+        for row, admittance, voltage in zip(gen_rows, admittances, internal):
+            injection[row] += admittance * voltage
+        for row, current in zip(load_rows, drawn):
+            injection[row] -= current
+        voltages = np.zeros(n_bus, dtype=np.complex128)
+        voltages[slack_rows] = slack_vector
+        if free_rows:
+            voltages[free_rows] = base + inverse @ injection[free_rows]
+        return voltages
+
+    def as_real_columns(derivative: complex) -> tuple[complex, complex]:
+        """Changes caused by a unit real and a unit imaginary correction."""
+        return derivative, 1j * derivative
+
+    n_unknown = 2 * (n_gen + n_load)
+    iterations = 0
+    for iterations in range(1, max_iterations + 1):
+        voltages = bus_voltages_now()
+        gen_voltage = voltages[gen_rows] if n_gen else np.zeros(0, np.complex128)
+        load_voltage = voltages[load_rows] if n_load else np.zeros(0, np.complex128)
+        gen_current = (internal - gen_voltage) * np.array(admittances)
+        matrix = np.zeros((n_unknown, n_unknown))
+        rhs = np.zeros(n_unknown)
+
+        def column_blocks(du_de: NDArray, du_dj: NDArray, row: int, own: int | None):
+            """Yield (column, dU, dI) for every unknown, seen from one terminal."""
+            for j in range(n_gen):
+                # a generator's own internal voltage drives its current directly
+                di_unit = admittances[j] if own == j else 0j
+                for k, (du, di) in enumerate(
+                    zip(as_real_columns(du_de[row, j]), as_real_columns(di_unit))
+                ):
+                    yield 2 * j + k, du, di
+            for m in range(n_load):
+                for k, du in enumerate(as_real_columns(du_dj[row, m])):
+                    yield 2 * n_gen + 2 * m + k, du, 0j
+
+        for i in range(n_gen):
+            u, current = gen_voltage[i], gen_current[i]
+            admittance = admittances[i]
+            for column, du, di_own in column_blocks(du_gen_de, du_gen_dj, i, i):
+                di = di_own - du * admittance  # I = (E - U) / Z
+                matrix[2 * i, column] = (
+                    u.real * di.real + current.real * du.real
+                    + u.imag * di.imag + current.imag * du.imag
+                )
+                if parallel_to[i] is None:
+                    matrix[2 * i + 1, column] = u.real * du.real + u.imag * du.imag
+            rhs[2 * i] = generators[i].power - (u * current.conjugate()).real
+            if parallel_to[i] is None:
+                target = generators[i].voltage_magnitude**2
+                rhs[2 * i + 1] = 0.5 * (target - abs(u) ** 2)
+            else:
+                p = parallel_to[i]
+                dpu, dpv = matrix[2 * i, 2 * i], matrix[2 * i, 2 * i + 1]
+                matrix[2 * i + 1, 2 * i] = dpv
+                matrix[2 * i + 1, 2 * p] = -dpv
+                matrix[2 * i + 1, 2 * i + 1] = -dpu
+                matrix[2 * i + 1, 2 * p + 1] = dpu
+
+        for k in range(n_load):
+            u, current = load_voltage[k], drawn[k]
+            row = 2 * n_gen + 2 * k
+            for column, du, _ in column_blocks(du_load_de, du_load_dj, k, None):
+                dj = 0j
+                if column in (row, row + 1):
+                    dj = 1.0 if column == row else 1j
+                # P = Re(U conj J), Q = Im(U conj J)
+                matrix[row, column] = (
+                    u.real * dj.real + u.imag * dj.imag
+                    + current.real * du.real + current.imag * du.imag
+                )
+                matrix[row + 1, column] = (
+                    u.imag * dj.real - u.real * dj.imag
+                    + current.real * du.imag - current.imag * du.real
+                )
+            drawn_power = u * current.conjugate()
+            goal = complex(loads[k].power)
+            rhs[row] = goal.real - drawn_power.real
+            rhs[row + 1] = goal.imag - drawn_power.imag
+
+        if n_unknown == 0:
+            break
+        try:
+            correction = np.linalg.solve(matrix, rhs)
+        except np.linalg.LinAlgError as error:
+            raise ValueError("Elplek load-flow equations are singular") from error
+        for i in range(n_gen):
+            internal[i] += complex(correction[2 * i], correction[2 * i + 1])
+        for k in range(n_load):
+            row = 2 * n_gen + 2 * k
+            drawn[k] += complex(correction[row], correction[row + 1])
+        if np.abs(correction).sum() / n_unknown <= tolerance:
+            break
+    else:
+        raise ValueError(f"Elplek load flow did not converge in {max_iterations} iterations")
+
+    voltages = bus_voltages_now()
+    gen_voltage = voltages[gen_rows] if n_gen else np.zeros(0, np.complex128)
+    gen_current = (internal - gen_voltage) * np.array(admittances)
+    network_injection = build_ybus(network) @ voltages
+    slack_powers = {}
+    for bus_id in slack_voltages:
+        row = index[bus_id]
+        power = voltages[row] * complex(network_injection[row]).conjugate()
+        power += sum(
+            (complex(load.power) for load in loads if load.bus_id == bus_id), 0j
+        )
+        slack_powers[bus_id] = complex(power)
+    return ElplekLoadFlowResult(
+        bus_voltages={bus.id: complex(voltages[index[bus.id]]) for bus in network.buses},
+        generator_internal_voltages=tuple(complex(v) for v in internal),
+        generator_currents=tuple(complex(c) for c in gen_current),
+        generator_powers=tuple(
+            complex(u * c.conjugate()) for u, c in zip(gen_voltage, gen_current)
+        ),
+        load_currents=tuple(complex(c) for c in drawn),
+        parallel_to=tuple(parallel_to),
+        slack_powers=slack_powers,
+        iterations=iterations,
+    )
