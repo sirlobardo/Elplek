@@ -55,8 +55,8 @@ E = Vn = U on a feeder bus it ends with no reactive power, and with a `Vn`
 other than the bus voltage the right-hand side never vanishes and the load
 flow does not converge. `Unconnected` flags generators and loads whose
 current in a first plain solution is below a small current (0.01 A for
-loads; for generators the smaller of 7 % of rated current and Vn/80, at
-least 1 A); a flagged generator with |dI/dE| <= 0.01 gets a zero right-hand
+loads; for generators the smaller of 7 % of the current of the desired
+power W at Vn and Vn/80 amperes, at least 1 A); a flagged generator with |dI/dE| <= 0.01 gets a zero right-hand
 side and a flagged load identity rows. `compare_load_flow_feeder_bus_generator.py`
 (`lf_feeder_bus_generator.sld`) matches a 1 MW generator on the feeder bus:
 Elplek shows it at 1 MW and 0 var. Loads and
