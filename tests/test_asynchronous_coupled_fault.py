@@ -12,6 +12,9 @@ import numpy as np
 
 from elplek.asynchronous_fault import (
     AsynchronousFaultNetwork,
+    NodalAsynchronousMachine,
+    NodalFeeder,
+    make_nodal_asynchronous_network,
     make_shared_bus_asynchronous_network,
     simulate_asynchronous_network_fault,
     FeederCoupledAsynchronousMachine,
@@ -52,6 +55,7 @@ SOURCE = 20_000 / sqrt(3)
 
 
 TWO_MACHINE_COMPARATOR = COMPARATOR.with_name("compare_asynchronous_two_machine_fault.py")
+YD_COMPARATOR = COMPARATOR.with_name("compare_asynchronous_yd_coupled_fault.py")
 GENERATOR = {
     "nominal_voltage_ll": 20_000.0,
     "nominal_power": 1.5e6,
@@ -219,6 +223,76 @@ def test_network_rejects_inconsistent_shapes() -> None:
 
 def test_two_machine_fault_matches_elplek_ctm_ctg_and_ct1_samples() -> None:
     comparator = _load_comparator(TWO_MACHINE_COMPARATOR)
+    for label, (current_error, angle_error) in comparator.compare().items():
+        limit = (
+            comparator.MAX_FAULT_CURRENT_ERROR_A
+            if label == "CT1"
+            else comparator.MAX_CURRENT_ERROR_A
+        )
+        assert current_error <= limit, label
+        assert angle_error <= comparator.MAX_ANGLE_ERROR_DEG, label
+
+
+def test_nodal_network_reproduces_the_shared_bus_entries() -> None:
+    machines = [_machine()[1], _machine(-1.2e6, GENERATOR)[1]]
+    shared = make_shared_bus_asynchronous_network(
+        machines, feeder_impedance=FEEDER, shared_impedance=SHARED, feeder_voltage=SOURCE
+    )
+    # One node: the common bus, with the fault branch to ground.
+    nodal = make_nodal_asynchronous_network(
+        np.array([[1 / SHARED]]),
+        [NodalAsynchronousMachine(0, machine) for machine in machines],
+        [NodalFeeder(0, FEEDER, SOURCE)],
+    )
+    network = nodal.network
+    for name in (
+        "impedance",
+        "feeder_transfer",
+        "feeder_admittance",
+        "feeder_current_ratio",
+        "feeder_voltage",
+    ):
+        assert np.allclose(getattr(network, name), getattr(shared, name), rtol=1e-10), name
+    # The bus voltage is the fault current through the shared impedance.
+    currents = np.array([10 + 5j, -3 + 2j])
+    bus = nodal.node_voltages(currents)[0]
+    fault = shared.feeder_currents(currents)[0] - currents.sum()
+    assert cisclose(bus, fault * SHARED, rel_tol=1e-10)
+
+
+def test_nodal_network_rejects_bad_inputs() -> None:
+    _, machine = _machine()
+    with pytest.raises(AsynchronousMotorError):
+        make_nodal_asynchronous_network(
+            np.zeros((1, 2)), [NodalAsynchronousMachine(0, machine)], []
+        )
+    with pytest.raises(AsynchronousMotorError):
+        make_nodal_asynchronous_network(np.ones((1, 1)), [], [])
+    with pytest.raises(AsynchronousMotorError):
+        make_nodal_asynchronous_network(
+            np.ones((1, 1)), [NodalAsynchronousMachine(1, machine)], []
+        )
+
+
+def test_nodal_network_without_feeders_matches_the_decoupled_model() -> None:
+    equivalent, machine = _machine()
+    nodal = make_nodal_asynchronous_network(
+        np.array([[1 / SHARED]]), [NodalAsynchronousMachine(0, machine)], []
+    )
+    alone = make_decoupled_asynchronous_machine(
+        equivalent, machine.parameters, frequency_hz=50.0, external_fault_impedance=SHARED
+    )
+    times = elplek_fault_time_grid()
+    for values, single in zip(
+        simulate_asynchronous_network_fault(nodal.network, times),
+        simulate_decoupled_asynchronous_fault(alone, times),
+        strict=True,
+    ):
+        assert cisclose(complex(values[0]), single, rel_tol=1e-9, abs_tol=1e-12)
+
+
+def test_yd_coupled_fault_matches_elplek_ctm_and_ct1_samples() -> None:
+    comparator = _load_comparator(YD_COMPARATOR)
     for label, (current_error, angle_error) in comparator.compare().items():
         limit = (
             comparator.MAX_FAULT_CURRENT_ERROR_A

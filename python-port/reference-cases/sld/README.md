@@ -224,3 +224,27 @@ has 28 samples for CT1, CT7, CTM and CTG.
 `../compare_asynchronous_two_machine_fault.py` matches CTM within 0.005 A and
 0.048 degrees, CTG within 0.011 A and 0.039 degrees, and CT1 within 5.7 A and
 0.033 degrees.
+
+## Induction machine behind a Y-D transformer
+
+`asm_yd_coupled_fault.sld` starts from `asm_coupled_fault.sld`. Asm1 is the
+6 kV, 2 MW machine of `asm_motor_fault.sld` (+2 MW), connected to bus B3
+through CTM and a new 20/6 kV Y-D transformer T2 (`TrafoYD_d_img_m`, 58
+parameters following the bundled `beispiel.sld`: X = 4 ohm and R = 0.4 ohm on
+the 20 kV side, open-circuit current 1 A, ungrounded neutral, default -30
+degree shift). The values were checked in Elplek's T2 dialog before the run.
+CTM is on the 20 kV side of T2. One run used the same Elplek 0.995 settings as
+above:
+
+| Quantity | Value |
+|---|---|
+| Prefault Asm1 (6 kV result box) | 5880.2 V at -1.2 deg, 250.8 A at -68.1 deg |
+| Initial Asm1 (6 kV result box) | 5010.7 V / 169.6 A at -19.1 deg |
+| CTM (20 kV side) | 50.72 A at 10.0 deg at 0 s, 63.79 A at -38.5 deg at 11 s |
+| Export | `exports/asm_yd_coupled_fault_three_phase.txt` (CT1, CT7, CTM) |
+
+`../compare_asynchronous_yd_coupled_fault.py` refers everything to Asm1's
+6 kV base, leaves the -30 degree shift out of the network and uses it only to
+check the 6 kV result box. With T2's magnetizing branch it matches CTM within
+0.006 A and 0.044 degrees and CT1 within 6.3 A and 0.020 degrees. Without the
+magnetizing branch the CTM error was 0.5 A and 0.97 degrees.

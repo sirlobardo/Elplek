@@ -210,8 +210,30 @@ a linear system; `CompleteMotMotMatrix`'s `Xk` enters only the diagonal.
 `python-port/reference-cases/compare_asynchronous_two_machine_fault.py`
 validates two machines at different speeds and one feeder against
 `asm_two_machine_fault.sld`. Several feeders are implemented in the same
-matrix form but have no Elplek reference. D-Y phase shifts between coupled
-sources (`GetRelativePhase`) and couplings to synchronous machines are not
+matrix form but have no Elplek reference.
+
+`make_nodal_asynchronous_network` derives these entries from a faulted nodal
+admittance matrix as `Find_dIdV` and `Calc_dVdI` do: machines are voltage
+sources behind `Z1 + Z3` and feeders voltage sources behind their impedance
+in the `Derivates` network, and the inverted source admittance matrix is split
+into machine and hybrid feeder entries. It also returns node voltages as a
+function of the machine currents, for branch currents such as a current
+transformer between a bus and a transformer. `elplex.pas` models a
+two-winding transformer as coupled inductors whose open-circuit impedance is
+`0.57735*V1/Io` (`Io` in amperes on the primary side) with the leakage split
+between the windings, i.e. a magnetizing branch `0.57735*V1/Io - X/2` between
+two halves of the leakage impedance.
+
+`compare_asynchronous_yd_coupled_fault.py` checks a machine behind a Y-D
+transformer (`asm_yd_coupled_fault.sld`). Elplek's currents match a model in
+which the transformer's -30 degree shift is left out of the network and
+applied only as a rotation of the machine-side quantities. This shows that,
+for one machine and one feeder, Elplek's `GetRelativePhase` rotations in
+`RotorDQEquations` act as a change of reference frame; how they combine with
+the `dV/dI` entries was not traced term by term, and cases with several
+machines on different sides of D-Y transformers have no reference. The
+magnetizing branch of T2 had to be included: without it the CTM current
+differed by 0.5 A and 0.97 degrees. Couplings to synchronous machines are not
 ported.
 
 The comparison also exposed a difference in the steady-state generator
@@ -224,10 +246,10 @@ prefault generator current.
 
 1. Couple asynchronous-machine states to the dynamic fault path, including
    induction motors and induction generators. The decoupled single-machine
-   case, one machine coupled to one feeder, and two coupled machines with a
-   feeder are ported and validated; couplings to synchronous machines, D-Y
-   phase shifts between coupled sources, and an Elplek reference for several
-   feeders remain.
+   case, one machine coupled to one feeder, two coupled machines with a
+   feeder, and a machine behind a Y-D transformer are ported and validated;
+   couplings to synchronous machines and Elplek references for several feeders
+   or several machines across D-Y transformers remain.
 2. Extend load flow with individual generator capability curves and bus voltage
    controls, first using analytically solved fixtures and then Elplek reference
    cases.

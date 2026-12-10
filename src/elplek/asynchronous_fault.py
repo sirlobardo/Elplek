@@ -16,8 +16,10 @@ a case. Under that condition:
 It also ports the machine-to-machine and feeder terms for several machines
 coupled to each other and to feeders (``AsynchronousFaultNetwork``), with
 ``FeederCoupledAsynchronousMachine`` as the one-machine, one-feeder case.
-Couplings to synchronous machines and phase shifts from D-Y transformers
-between the coupled sources are not ported.
+``make_nodal_asynchronous_network`` derives the coupling entries from a faulted
+nodal network. D-Y transformer phase shifts are handled by referring
+quantities through the transformer as a rotation (validated for one machine
+and one feeder). Couplings to synchronous machines are not ported.
 Currents are phasors in amperes, positive into the machine, matching Elplek's
 current-transformer exports for a CT oriented towards the machine.
 """
@@ -549,3 +551,123 @@ def simulate_feeder_coupled_asynchronous_fault(
         initial_states=None if initial_state is None else [initial_state],
     )
     return [complex(value[0]) for value in currents]
+
+
+@dataclass(frozen=True, slots=True)
+class NodalAsynchronousMachine:
+    """A machine connected at ``node`` of a nodal network.
+
+    ``machine.derivative_impedance`` must be the machine's own ``Derivates``
+    impedance ``Z1 + Z3`` (a model built for a bolted terminal fault); the
+    network supplies every other impedance.
+    """
+
+    node: int
+    machine: DecoupledAsynchronousMachine
+
+
+@dataclass(frozen=True, slots=True)
+class NodalFeeder:
+    """A feeder: constant internal ``voltage`` behind ``impedance`` at ``node``."""
+
+    node: int
+    impedance: complex
+    voltage: complex
+
+
+@dataclass(frozen=True, slots=True)
+class NodalAsynchronousNetwork:
+    """``AsynchronousFaultNetwork`` derived from a faulted nodal network.
+
+    ``node_voltages`` gives every node voltage for given machine currents, so
+    currents through any branch (such as a current transformer between a bus
+    and a transformer's magnetizing branch) can be formed.
+    """
+
+    network: AsynchronousFaultNetwork
+    voltage_from_feeders: np.ndarray
+    voltage_per_machine_current: np.ndarray
+
+    def node_voltages(self, machine_currents: np.ndarray) -> np.ndarray:
+        return self.voltage_from_feeders + self.voltage_per_machine_current @ np.asarray(
+            machine_currents, dtype=complex
+        )
+
+
+def make_nodal_asynchronous_network(
+    node_admittance: np.ndarray,
+    machines: Sequence[NodalAsynchronousMachine],
+    feeders: Sequence[NodalFeeder],
+) -> NodalAsynchronousNetwork:
+    """Derive the machine and feeder ``dV/dI`` entries as ``Find_dIdV``/``Calc_dVdI`` do.
+
+    ``node_admittance`` is the passive faulted network (branches, shunts such
+    as transformer magnetizing branches, and the fault itself) in one
+    impedance base. In Elplek's ``Derivates`` network every machine is a
+    voltage source behind its ``Z1 + Z3`` and every feeder a voltage source
+    behind its impedance. The source admittance matrix
+    ``dI_a/dV_b = (delta_ab - Zn[a, b]/Z_b)/Z_a``, with ``Zn`` the inverse of
+    the nodal matrix including the source impedances, is inverted to ``dV/dI``
+    and split into the machine and hybrid feeder entries.
+
+    Phase shifts of D-Y transformers are not represented: quantities on the
+    far side of such a transformer must be referred through it as a pure
+    rotation, which reproduced Elplek in the Y-D reference case.
+    """
+    admittance = np.array(node_admittance, dtype=complex)
+    size = admittance.shape[0]
+    if admittance.shape != (size, size):
+        raise AsynchronousMotorError("node_admittance must be square")
+    if not machines:
+        raise AsynchronousMotorError("at least one machine is required")
+    frequencies = {item.machine.network_angular_frequency for item in machines}
+    if len(frequencies) != 1:
+        raise AsynchronousMotorError("machines must share the network frequency")
+    nodes = [item.node for item in machines] + [item.node for item in feeders]
+    if any(node < 0 or node >= size for node in nodes):
+        raise AsynchronousMotorError("source node outside the network")
+    impedances = [item.machine.derivative_impedance for item in machines] + [
+        item.impedance for item in feeders
+    ]
+    if any(impedance == 0 for impedance in impedances):
+        raise AsynchronousMotorError("source impedances must be nonzero")
+
+    with_sources = admittance.copy()
+    for node, impedance in zip(nodes, impedances):
+        with_sources[node, node] += 1 / impedance
+    inverse = np.linalg.inv(with_sources)
+    count = len(nodes)
+    source_admittance = np.empty((count, count), dtype=complex)
+    for a in range(count):
+        for b in range(count):
+            source_admittance[a, b] = (
+                (1.0 if a == b else 0.0) - inverse[nodes[a], nodes[b]] / impedances[b]
+            ) / impedances[a]
+    impedance = np.linalg.inv(source_admittance)  # V = Z*I, currents out of sources
+    n = len(machines)
+    feeder_block = impedance[n:, n:]
+    feeder_inverse = np.linalg.inv(feeder_block) if feeders else feeder_block
+    feeder_voltage = np.array([item.voltage for item in feeders], dtype=complex)
+    network = AsynchronousFaultNetwork(
+        machines=tuple(item.machine.parameters for item in machines),
+        impedance=impedance[:n, :n],
+        network_angular_frequency=frequencies.pop(),
+        feeder_transfer=impedance[:n, n:],
+        feeder_admittance=feeder_inverse,
+        feeder_current_ratio=feeder_inverse @ impedance[n:, :n],
+        feeder_voltage=feeder_voltage,
+    )
+
+    # Transient network: machines are current sinks, feeders stay sources.
+    faulted = admittance.copy()
+    injection = np.zeros(size, dtype=complex)
+    for item in feeders:
+        faulted[item.node, item.node] += 1 / item.impedance
+        injection[item.node] += item.voltage / item.impedance
+    faulted_inverse = np.linalg.inv(faulted)
+    per_machine = -faulted_inverse[:, [item.node for item in machines]]
+    return NodalAsynchronousNetwork(
+        network=network,
+        voltage_from_feeders=faulted_inverse @ injection,
+        voltage_per_machine_current=per_machine,
+    )
