@@ -272,5 +272,9 @@ synchronous-machine port was validated in it.
 | Export | `exports/asm_sync_coupled_fault_three_phase.txt` (CT1, CT7, CTM) |
 
 CTM falls from 1480 A at 45.3 deg to 34.9 A at -40.5 deg; CT7 (T1 primary)
-from 9418 A to 2790 A. No Python comparison exists yet: the coupling between
-synchronous and asynchronous machines is not ported.
+from 9418 A to 2790 A. `../compare_asynchronous_sync_coupled_fault.py` checks
+the prefault state against the result boxes and compares the three CTs with
+`elplek.mixed_machine_fault`: CTM within 1.19 A and 0.125 deg, CT7 within
+13.9 A and 0.30 deg, CT1 within 1.27 A and 0.30 deg. The synchronous-only
+three-phase comparison in `compare_earth_fault_dynamic.py` has CT7 errors of
+the same size (18.2 A, 0.33 deg).

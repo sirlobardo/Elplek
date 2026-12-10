@@ -100,8 +100,9 @@ generator impedance Xd for both the initial fault network and later steps;
 the separately printed subtransient Thevenin values are not the impedance
 selected by that path. The prefault current is calculated from the explicit
 linear-admittance network when no precomputed load-flow state is supplied.
-Multiple-machine coupling, asynchronous-machine couplings to synchronous
-machines in the dynamic fault model, and constant-power prefault loads remain out of scope. The
+Several synchronous machines in one dynamic fault (see
+`mixed_machine_fault.py` for one synchronous machine with asynchronous
+machines) and constant-power prefault loads remain out of scope. The
 exported `I1`/`3I2` columns are not treated as symmetrical components because
 they do not reconstruct from Elplek's exported phase currents.
 
@@ -233,8 +234,33 @@ for one machine and one feeder, Elplek's `GetRelativePhase` rotations in
 the `dV/dI` entries was not traced term by term, and cases with several
 machines on different sides of D-Y transformers have no reference. The
 magnetizing branch of T2 had to be included: without it the CTM current
-differed by 0.5 A and 0.97 degrees. Couplings to synchronous machines are not
-ported.
+differed by 0.5 A and 0.97 degrees.
+
+`src/elplek/mixed_machine_fault.py` ports the coupling of one synchronous
+machine to the asynchronous machines. In `RotorDQEquations` the synchronous
+rotor rows (field, D, Q, P) keep their self terms and add, through
+`GetdIdI(sm, asm)`, the coefficients
+`1.5*sqrt(2)*(-Mf*Im, -Md*Im, Mq*Re, Mp*Re)` of each asynchronous current,
+rotated by `exp(j*(omegam - omega)*t)` and with the old-time current in the
+right-hand side. The port writes these rows as
+`(L + R*dt/2)*i1 + G(Is1) = (L - R*dt/2)*i0 + G(Is0) + Ef*dt`, where
+`Is = Hss*V(i) + Hsf*Vf + Hsa*Ia` is the synchronous current from the hybrid
+`dI/dIV` entries (`GetdIdIVp` for the synchronous columns, `GetdIdI` for the
+asynchronous ones) and `V(i)` the internal voltage of the rotor currents.
+The asynchronous rows treat the synchronous machine as a source (`jdir = -1`)
+whose current is `Is`, as `paasm` and `pWsa` do in the source. Elplek forms
+the same products through `pdIdVsm` and `apu = -omega/sqrt(2)` times the
+mutual inductances; the port solves the unknowns together instead of
+assembling `paa` term by term. The initial state solves `ConstrVoltEq`'s
+synchronous rows, including its `dIdI` terms
+(`dVd = -(Xd - Xd'')*Im(I - Ild)`, `dVq = (Xd - Xq'')*Re(I - Ild)` in the
+machine frame), together with the asynchronous Thevenin-extended expression;
+as for the feeders, this combination was checked against Elplek rather than
+derived from `ConstrCurrEq` term by term. Only one synchronous machine is
+supported; `compare_asynchronous_sync_coupled_fault.py` validates it against
+`asm_sync_coupled_fault.sld`. The remaining CT7 error (14 A at 9400 A, 0.30
+degrees) is of the same size as in the synchronous-only three-phase
+comparison; its cause has not been identified.
 
 The comparison also exposed a difference in the steady-state generator
 equivalent: `AsMotPar` fits the equivalent circuit with the nominal current

@@ -18,6 +18,14 @@ from .dynamic_fault import (
 )
 from .mna import stamp_short_circuit, stamp_source
 from .model import Branch, Bus, Network, Shunt, Source, Transformer
+from .mixed_machine_fault import (
+    MixedFaultSample,
+    MixedFaultState,
+    MixedMachineFault,
+    mixed_fault_initial_state,
+    simulate_mixed_machine_fault,
+    step_mixed_fault_state,
+)
 from .asynchronous_fault import (
     AsynchronousFaultNetwork,
     DecoupledAsynchronousMachine,
@@ -78,6 +86,12 @@ from .synchronous_machine import (
 from .ybus import build_sequence_ybus, build_ybus
 
 __all__ = [
+    "MixedFaultSample",
+    "MixedFaultState",
+    "MixedMachineFault",
+    "mixed_fault_initial_state",
+    "simulate_mixed_machine_fault",
+    "step_mixed_fault_state",
     "RMIN",
     "AsynchronousMachineDynamicParameters",
     "AsynchronousMotorEquivalent",
