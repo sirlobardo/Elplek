@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 from cmath import isclose as cisclose
 from cmath import rect
 from math import radians, sqrt
@@ -57,6 +58,7 @@ SOURCE = 20_000 / sqrt(3)
 TWO_MACHINE_COMPARATOR = COMPARATOR.with_name("compare_asynchronous_two_machine_fault.py")
 YD_COMPARATOR = COMPARATOR.with_name("compare_asynchronous_yd_coupled_fault.py")
 TWO_FEEDER_COMPARATOR = COMPARATOR.with_name("compare_asynchronous_two_feeder_fault.py")
+YD_TWO_MACHINE_COMPARATOR = COMPARATOR.with_name("compare_asynchronous_yd_two_machine_fault.py")
 GENERATOR = {
     "nominal_voltage_ll": 20_000.0,
     "nominal_power": 1.5e6,
@@ -68,6 +70,8 @@ GENERATOR = {
 
 
 def _load_comparator(path: Path = COMPARATOR):
+    if str(path.parent) not in sys.path:  # comparators import their siblings
+        sys.path.insert(0, str(path.parent))
     spec = importlib.util.spec_from_file_location(path.stem, path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -306,6 +310,14 @@ def test_yd_coupled_fault_matches_elplek_ctm_and_ct1_samples() -> None:
 
 def test_two_feeder_fault_matches_elplek_samples() -> None:
     comparator = _load_comparator(TWO_FEEDER_COMPARATOR)
+    for label, (current_error, angle_error) in comparator.compare().items():
+        current_limit, angle_limit = comparator.LIMITS[label]
+        assert current_error <= current_limit, label
+        assert angle_error <= angle_limit, label
+
+
+def test_machines_on_both_sides_of_yd_transformer_match_elplek_samples() -> None:
+    comparator = _load_comparator(YD_TWO_MACHINE_COMPARATOR)
     for label, (current_error, angle_error) in comparator.compare().items():
         current_limit, angle_limit = comparator.LIMITS[label]
         assert current_error <= current_limit, label

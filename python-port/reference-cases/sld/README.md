@@ -249,6 +249,31 @@ check the 6 kV result box. With T2's magnetizing branch it matches CTM within
 0.006 A and 0.044 degrees and CT1 within 6.3 A and 0.020 degrees. Without the
 magnetizing branch the CTM error was 0.5 A and 0.97 degrees.
 
+### Machines on both sides of the Y-D transformer
+
+`asm_yd_two_machine_fault.sld` is `asm_yd_coupled_fault.sld` with bus B3
+widened and the wire, current transformer CTG and induction generator Asm2 of
+`asm_two_machine_fault.sld` (20 kV, -1.2 MW) added on B3, so F1 and Asm2 are on
+the 20 kV side of T2 and Asm1 on its 6 kV side. Elplek 0.995 solved the network
+as such and ran the three-phase fault with no old initial state.
+
+| Quantity | Value |
+|---|---|
+| Prefault B3 (F1 and Asm2 result boxes) | 19946.4 V at 30.0 deg (line) |
+| Prefault F1 | 78.83 A at -71.8 deg |
+| Prefault Asm2 | 43.61 A at -142.4 deg |
+| Prefault Asm1 (6 kV result box) | 5875.5 V at -1.1 deg, 250.6 A at -68.0 deg |
+| CTM | 50.71 A at 9.5 deg at 0 s, 63.75 A at -38.4 deg at 11 s |
+| CTG | 49.76 A at 151.9 deg at 0 s, 36.5 A at -142.5 deg at 11 s |
+| Export | `exports/asm_yd_two_machine_fault_three_phase.txt` (CT1, CT7, CTM, CTG) |
+
+`../compare_asynchronous_yd_two_machine_fault.py` uses the model of the
+single-machine case with Asm2 referred to 6 kV. It matches CTM within 0.007 A
+and 0.051 deg, CTG within 0.010 A and 0.054 deg, CT7 within 0.45 A and
+0.029 deg, and CT1 within 5.6 A and 0.029 deg. F1's prefault box is 1.0 A
+above the model, almost purely reactive; Elplek warned that T1 uses a default
+magnetizing current, and the model leaves T1's magnetizing branch out.
+
 ## Synchronous generator and induction motor
 
 `asm_sync_coupled_fault.sld` starts from `earth_fault_base.sld` (generator G1,

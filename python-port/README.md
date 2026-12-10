@@ -28,8 +28,8 @@ validated for certified engineering use.
   against the source formulas and the steady-state equivalent circuit.
 - The dynamic fault contribution of one induction motor or generator that the
   fault decouples from all other sources, of one that shares a bus with one
-  feeder, of two machines and a feeder on one bus, and of a machine behind a
-  Y-D transformer, checked against Elplek CT exports; the coupling entries can
+  feeder, of two machines and a feeder on one bus, of a machine behind a
+  Y-D transformer, and of machines on both sides of that transformer, checked against Elplek CT exports; the coupling entries can
   be derived from any faulted nodal network.
 
 ## Development and validation

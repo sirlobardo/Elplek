@@ -241,8 +241,17 @@ which the transformer's -30 degree shift is left out of the network and
 applied only as a rotation of the machine-side quantities. This shows that,
 for one machine and one feeder, Elplek's `GetRelativePhase` rotations in
 `RotorDQEquations` act as a change of reference frame; how they combine with
-the `dV/dI` entries was not traced term by term, and cases with several
-machines on different sides of D-Y transformers have no reference. The
+the `dV/dI` entries was not traced term by term.
+`compare_asynchronous_yd_two_machine_fault.py` adds the 20 kV induction
+generator Asm2 on the other side of T2 (`asm_yd_two_machine_fault.sld`); the
+same model matches CTM within 0.007 A and 0.051 degrees, CTG within 0.010 A
+and 0.054 degrees, and CT7 within 0.45 A and 0.029 degrees. In that radial
+network the shift is still only a change of reference frame for the 6 kV side;
+networks in which D-Y shifts close a loop, and synchronous machines behind
+D-Y transformers, have no reference. Elplek's prefault F1 current is 1.0 A
+above the model's, almost purely reactive: T1 has no open-circuit current in
+the SLD, Elplek warns that it uses a default, and the model leaves T1's
+magnetizing branch out. The
 magnetizing branch of T2 had to be included: without it the CTM current
 differed by 0.5 A and 0.97 degrees.
 
@@ -304,9 +313,11 @@ prefault generator current.
    induction motors and induction generators. The decoupled single-machine
    case, one machine coupled to one or two feeders, two coupled machines with
    a feeder, a machine behind a Y-D transformer, one synchronous machine
-   coupled to an induction machine, two synchronous machines, and two
-   synchronous machines with an induction machine are ported and validated.
-   Elplek references for several machines across D-Y transformers remain.
+   coupled to an induction machine, two synchronous machines, two
+   synchronous machines with an induction machine, and induction machines on
+   both sides of a Y-D transformer are ported and validated. Networks whose
+   D-Y shifts close a loop and synchronous machines behind D-Y transformers
+   have no Elplek reference.
 2. Extend load flow with individual generator capability curves and bus voltage
    controls, first using analytically solved fixtures and then Elplek reference
    cases.
