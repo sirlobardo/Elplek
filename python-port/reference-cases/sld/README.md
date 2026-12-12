@@ -645,3 +645,22 @@ Repeated with "calculate initial st.", the initial values are G1 E 23850.3 V at
 32.4 deg, V 3716.1 V at 27.0 deg, 11635.7 A at -86.5 deg, CTA 326.5 A at 82.6
 deg and CT1 11860.1 A at 92.7 deg.
 `../compare_load_flow_asm_prefault_fault.py` reproduces both runs.
+
+### Unbalanced faults on the same file
+
+With the same load flow, the toolbar's "Line to earth fault", "Line To Line To
+Earth Fault" and "Line to Line Short" were run at B3 in DYN mode with "use old
+initial state" and repeated with "calculate initial st.". The phase button
+selects phase a, b or c or the positive-, negative- or zero-sequence values.
+Initial values from the load flow:
+
+| Fault, phase | G1 | F1 | CT1 | CTA (motor) |
+|---|---|---|---|---|
+| Line to earth, a | 3806.1 A at -85.3 deg | 13871.8 A at -83.5 deg | 3725.4 A at 91.0 deg | 117.4 A at 18.1 deg |
+| Line to line to earth, a | 10338.1 A at -59.9 deg | 25442.3 A at -64.6 deg | 10408.3 A at 119.9 deg | 210.6 A at 117.7 deg |
+| Line to line to earth, b | 10266.5 A at 127.9 deg | 25321.5 A at 136.8 deg | 10595.5 A at -53.4 deg | 353.8 A at -69.0 deg |
+| Line to line, b | 10238.3 A at 124.6 deg | 24850.2 A at 126.2 deg | 10586.8 A at -56.7 deg | 362.6 A at -72.0 deg |
+
+All the values read, including later times, the other phases, the sequence
+components and the runs from the nominal state, are in
+`../compare_load_flow_unbalanced_fault.py`, which reproduces them.

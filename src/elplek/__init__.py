@@ -80,6 +80,15 @@ from .elplek_prefault import (
     load_flow_prefault_state,
     load_flow_three_phase_fault,
 )
+from .elplek_unbalanced_fault import (
+    ELPLEK_UNGROUNDED_NEUTRAL,
+    SequenceState,
+    SourceSequenceImpedances,
+    UnbalancedLoadFlowFault,
+    asynchronous_machine_shunt,
+    asynchronous_negative_sequence_impedance,
+    load_flow_unbalanced_fault,
+)
 from .elplek_tap_changer import (
     ElplekTapChanger,
     ElplekTapLoadFlowResult,
@@ -201,6 +210,13 @@ __all__ = [
     "PrefaultAsynchronousMachine",
     "load_flow_fault_network",
     "load_flow_prefault_state",
+    "ELPLEK_UNGROUNDED_NEUTRAL",
+    "SequenceState",
+    "SourceSequenceImpedances",
+    "UnbalancedLoadFlowFault",
+    "asynchronous_machine_shunt",
+    "asynchronous_negative_sequence_impedance",
+    "load_flow_unbalanced_fault",
     "load_flow_three_phase_fault",
     "ElplekTapLoadFlowResult",
     "elplek_tap_limits",

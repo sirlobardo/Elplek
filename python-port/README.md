@@ -29,6 +29,9 @@ validated for certified engineering use.
   Elplek's "use old initial state" (`load_flow_prefault_state`,
   `load_flow_three_phase_fault`), checked against Elplek with one generator,
   with two generators and a tapped transformer, and with an induction motor.
+- The same for line-to-earth, line-to-line and line-to-line-to-earth faults
+  (`load_flow_unbalanced_fault`), checked against Elplek on the case with the
+  induction motor.
 - A single-machine dynamic fault path and synchronous-machine parameter
   conversion, checked against saved Elplek reference exports.
 - Elplek's steady-state asynchronous-machine equivalent impedance from motor

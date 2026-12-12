@@ -194,7 +194,21 @@ Induction machines are passed as `PrefaultAsynchronousMachine` objects in
 network; `load_flow_fault_network(...)` builds the fault network alone.
 `compare_load_flow_asm_prefault_fault.py` checks one generator with one motor:
 0.14 % at the generator and 0.4 % at the motor at t = 0, with or without the
-load-flow state. Earth faults from a load flow are not covered.
+load-flow state.
+
+`load_flow_unbalanced_fault(state, network, fault_bus_id, machines,
+fault_type=..., source_impedances=...)` does the same for the faults Elplek
+calls line to earth (`single_line_to_ground`), line to line
+(`line_to_line_ab`) and line to line to earth (`double_line_to_ground_ab`).
+The network needs zero-sequence data, and induction machines enter it through
+`asynchronous_machine_shunt`. Pass its `machines` to
+`simulate_mixed_machine_fault`; `sequence_state(sample)` then gives the
+sequence voltages and fault currents of each sample.
+`compare_load_flow_unbalanced_fault.py` checks the three faults on the case
+with the motor: at t = 0 the generator differs by up to 8.2 A and the motor by
+0.9 A beyond the resolution of the displayed angles; from 0.049 s on the
+currents read agree within it. Only a fault on one network, with Y-Y solidly
+earthed transformer neutrals and an unearthed generator, has been compared.
 
 ### Asynchronous-motor steady-state equivalent
 

@@ -330,8 +330,31 @@ reactance 0.4 % lower would reproduce most of the difference here, but it would
 worsen the case without a motor, so no such correction is made. A motor
 starting from the nominal state would give 315.4 A at 80.7 degrees.
 
-Asynchronous machines starting from a load flow (`CalcAsmotPar` with the saved
-voltage and current) are not ported.
+### Unbalanced faults from a load flow
+
+`elplek_unbalanced_fault.py` follows `EarthFault` (`earthflt.pas`) and
+`PhaseToPhaseShort` (`twoshort.pas`). Their negative- and zero-sequence
+networks are constant and have no sources, so the fault is equivalent to an
+impedance in the positive-sequence network: `Z2 + Z0` for phase A to earth,
+`Z2` for A-B, and `Z2` in parallel with `Z0` for A-B to earth. The machine
+equations are those of the three-phase fault. The third-harmonic source
+(`AdditionalVoltageSource`) is disabled in Elplek 0.995.
+
+| Element | Negative sequence | Zero sequence |
+|---|---|---|
+| Feeder | `R2 + jX2` | `R0 + jX0 + 3Zg` |
+| Generator | `Rs + jX2` | `Rs + jX0 + 3Zn`; `Zn` is `1e6 + j1e6` ohm when unearthed |
+| Asynchronous machine | equivalent circuit at slip `2 - s` (`Znegseq`) | open |
+| Load | V/I of the load flow | open |
+
+`compare_load_flow_unbalanced_fault.py` runs the three faults on
+`lf_asm_prefault_fault.sld`, from the load flow and from the nominal state.
+Beyond the resolution of the displayed angles, the vector errors at t = 0 are
+at most 8.2 A at G1 and CT1 (line currents of up to 10.6 kA), 2.4 A at F1 and
+0.9 A at the motor; from 0.049 s on none is left. As in the three-phase fault
+the difference is initial and its cause has not been identified. The case has
+an unearthed generator, so the zero-sequence current of a generator is not
+checked, and neither are D-Y transformers in this calculation.
 
 ## Dynamic asynchronous-machine path
 
@@ -564,7 +587,10 @@ prefault generator current.
    one generator, for two generators with a tapped transformer, and for one
    generator with an induction motor. Induction generators and faults fed by
    induction machines without a generator use the same code but have no Elplek
-   reference from a load flow. Earth faults are not coupled yet.
+   reference from a load flow. Line-to-earth, line-to-line and
+   line-to-line-to-earth faults are ported and validated on the case with the
+   induction motor; earthed generators and D-Y transformers have no reference
+   in them.
 4. Continue the IEC 60909 path against matching Elplek calculations, keeping its
    correction factors and initial-condition conventions explicit.
 5. Add SLD import only after documenting its format and testing it against the

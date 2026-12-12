@@ -22,6 +22,7 @@ UNCONNECTED_COMPARATOR = REFERENCE_CASES / "compare_load_flow_unconnected.py"
 PREFAULT_COMPARATOR = REFERENCE_CASES / "compare_load_flow_prefault_fault.py"
 TAP_PREFAULT_COMPARATOR = REFERENCE_CASES / "compare_load_flow_tap_prefault_fault.py"
 ASM_PREFAULT_COMPARATOR = REFERENCE_CASES / "compare_load_flow_asm_prefault_fault.py"
+UNBALANCED_COMPARATOR = REFERENCE_CASES / "compare_load_flow_unbalanced_fault.py"
 
 
 def _load_comparator(path: Path = COMPARATOR):
@@ -219,6 +220,15 @@ def test_fault_from_a_load_flow_matches_elplek_boxes(path: Path) -> None:
             magnitude_limit, angle_limit = comparator.tolerance(case, name)
             assert magnitude_error <= magnitude_limit, (case, name)
             assert angle_error <= angle_limit, (case, name)
+
+
+def test_unbalanced_faults_from_a_load_flow_match_elplek_boxes() -> None:
+    results = _load_comparator(UNBALANCED_COMPARATOR).compare()
+    assert len(results) == 6
+    for case, errors in results.items():
+        assert errors
+        for name, (error, limit) in errors.items():
+            assert error <= limit, (case, name)
 
 
 def test_tap_prefault_load_flow_matches_elplek_taps() -> None:
