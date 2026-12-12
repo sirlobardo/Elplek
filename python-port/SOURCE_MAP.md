@@ -59,9 +59,16 @@ loads; for generators the smaller of 7 % of the current of the desired
 power W at Vn and Vn/80 amperes, at least 1 A); a flagged generator with |dI/dE| <= 0.01 gets a zero right-hand
 side and a flagged load identity rows. `compare_load_flow_feeder_bus_generator.py`
 (`lf_feeder_bus_generator.sld`) matches a 1 MW generator on the feeder bus:
-Elplek shows it at 1 MW and 0 var. Loads and
-current drains get constant P and Q from `VA`, `pf`, the load multiplier and
-the scenario factors. `Feedmat` (`elplex.pas`) sets the feeder's internal
+Elplek shows it at 1 MW and 0 var. Loads get constant P and Q from `VA`,
+`pf`, the load multiplier and the scenario factors. The source also handles a
+"Load (current drain)" (`gCurr`): constant P and Q from its `VA` and `cosfii`,
+without multiplier or scenario, starting from its current Ix + jIy
+(`Drain_Mat`). Elplek 0.995 cannot use it: its palette image
+`CurrDrain_a_img` is stored with `Enabled = False` in `elplek.exe`, and
+`Skemadef.pas` builds component models, which both the palette and the SLD
+reader need, only from enabled images. A hand-written SLD record for a drain
+was missing from the diagram Elplek opened. The drain is therefore not ported:
+no Elplek reference can be produced for it. `Feedmat` (`elplex.pas`) sets the feeder's internal
 impedance to zero for `SolvingLoadFlow`, `AdjustVolt`, `TapLoad` and
 `TapVolt`, so the feeder terminal is the slack bus at its nominal voltage; its
 displayed internal voltage is computed afterwards as terminal + Z*I. There are
@@ -459,8 +466,9 @@ prefault generator current.
    calculations with given generator output voltages (with and without tap
    changers). Remaining: the terminal offsets of 0.3 to 0.5 V, the 1.7 kW
    crossing T1 in Elplek's output-voltage case, the "unconnected" flags,
-   current drains, and parallel transformers in the tap iteration. A
-   generator that cannot change its terminal voltage is ported and checked.
+   and parallel transformers in the tap iteration. A generator that cannot
+   change its terminal voltage is ported and checked. Current drains are left
+   out because Elplek 0.995 has them disabled.
 3. Couple a converged prefault load-flow state to the dynamic fault model,
    especially for constant-power loads and multiple generators.
 4. Continue the IEC 60909 path against matching Elplek calculations, keeping its

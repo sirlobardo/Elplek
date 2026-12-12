@@ -137,8 +137,9 @@ no scenario and with scenario B. A generator that cannot change its
 terminal voltage (|dU/dE| <= 0.01, such as one on the feeder bus) keeps only
 its power equation, as in Elplek; `compare_load_flow_feeder_bus_generator.py`
 checks such a generator against Elplek's boxes. Elplek's "unconnected"
-components and current drains are not ported, and the solver runs
-in double precision with its own convergence tolerance.
+components are not ported, nor are current drains, which Elplek 0.995 has
+disabled; the solver runs in double precision with its own convergence
+tolerance.
 
 `solve_elplek_tap_load_flow(network_for_taps, tap_changers, ...)` ports
 Elplek's "Load flow with tap changers": an outer Newton iteration on the taps
