@@ -695,3 +695,23 @@ For the short on B1 its box gives the fault current: 7188.5 A at -63.8 deg to
 earth (the same through G1's neutral), 43757.5 A at -88.9 deg line to line to
 earth and 42167.1 A at -87.6 deg line to line. All the values read are in
 `../compare_load_flow_yd_earthed_fault.py`.
+
+## IEC 60909 faults with a Y-D transformer
+
+Same network as in the previous section, again on the diagram open in Elplek,
+which was not saved. The mode button was set to "IEC 60909". T1's "VAn" is 1 VA
+in the diagram; 25e6 was then entered on screen, with the other parameters
+unchanged. "IEC impedance correction" (Options menu) was on except where noted,
+and was switched on again afterwards. Phase a, or b for balanced faults:
+
+| Short, T1 VAn, fault | I'' | Ip | Ib | F1 | G1 | CTA (motor) |
+|---|---|---|---|---|---|---|
+| B1, 1 VA, three-phase | 49654.8 A | 1.2581E5 A | 36936.1 A | 4995.7 A | 31775.3 A | 1263.2 A |
+| B1, 1 VA, line to earth | 7859.4 A | 19913.1 A | 7859.4 A | 456.4 A | 5972.1 A | 133.3 A |
+| B1, 25 MVA, three-phase | 50671.1 A | 1.2832E5 A | 37952.5 A | 5299.7 A | 31775.3 A | 1263.2 A |
+| B3, 25 MVA, three-phase | 32652.4 A | 80775.1 A | 32062.7 A | 28724.2 A | 12592.9 A | 500.6 A |
+| B3, 25 MVA, line to earth | 19271.2 A | 47673.0 A | 19271.2 A | 15642.2 A | 4290.2 A | 170.6 A |
+| B3, 25 MVA, three-phase, correction off | 32709.7 A | 80908.4 A | 32151.7 A | 28724.3 A | 12816.6 A | 467.5 A |
+
+All the values read, with the line-to-line and line-to-line-to-earth faults and
+the other phases, are in `../compare_iec60909_fault.py`.

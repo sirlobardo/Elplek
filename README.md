@@ -61,8 +61,8 @@ Tap magnitude ratios are supported as ideal complex taps on the from_bus side.
 Their positive- and negative-sequence Y-bus stamps are included; zero-sequence
 tap treatment follows the simplified connection model. Magnetizing branches,
 complete vector-group/terminal conventions, full transformer grounding details,
-transformer magnetizing-current effects in load flow, and complete IEC 60909
-corrections remain outside the current implementation.
+transformer magnetizing-current effects in load flow, and the IEC 60909
+correction of power stations remain outside the current implementation.
 The port is still under validation and should not yet be used as a certified
 replacement for the original program or an independently validated
 short-circuit study package.
@@ -214,6 +214,34 @@ at t = 0 the generator differs by up to 5.9 A and the motor by 1.7 A, and the
 fault and neutral currents agree within the display. For the line-to-earth
 fault on the delta side the motor still differs by 1.1 A at 8 s; the cause is
 not identified.
+
+### IEC 60909 short-circuit currents
+
+`solve_elplek_iec_fault(...)` ports Elplek's "IEC 60909" mode for feeders,
+synchronous generators, induction motors, loads and earthed-wye/delta
+transformers. It gives the initial, peak and breaking currents of the
+three-phase, line-to-earth, line-to-line and line-to-line-to-earth faults, and
+the initial current of every component:
+
+```python
+from elplek import IecFeeder, IecGenerator, solve_elplek_iec_fault
+
+result = solve_elplek_iec_fault(
+    fault_bus_id=1,
+    system_voltage=6000,
+    fault_type="three_phase",
+    feeders=[IecFeeder(1, 6000, 0.01 + 0.1j, 0.01 + 0.1j, 0.02 + 0.2j)],
+    generators=[IecGenerator(1, 6000, 5e6, 0.8, 0.002, 0.11, 0.11, 0.05)],
+)
+print(abs(result.fault.phase_currents[0]), result.peak_current, result.breaking_current)
+```
+
+It follows Elplek, not the text of the standard; the module docstring lists
+where the two may differ. `python-port/reference-cases/compare_iec60909_fault.py`
+compares 14 faults with Elplek: the fault currents differ by at most 1.9 A in
+50 kA. Power stations (a generator connected only to its step-up transformer)
+are refused, and synchronous motors, lines, parallel units and other transformer
+connections are not ported. Only system voltages above 1000 V were compared.
 
 ### Asynchronous-motor steady-state equivalent
 

@@ -375,6 +375,48 @@ smallest at t = 0 for the two faults that short phases A and B at B1. Its cause
 has not been identified and no correction is made. "+30?" = 1, D-Y (delta on the
 high side) transformers and solidly earthed generators were not compared.
 
+## IEC 60909 path
+
+`src/elplek/elplek_iec60909.py` ports Elplek's "IEC 60909" mode. The sources are
+zero and the fault is the voltage `-c Un / sqrt(3)`, so neither a load flow nor
+the initial-state setting enters. Routines and values:
+
+- `VoltageFactor`: c is 1.1 above 1000 V, 1.05 above 100 V, 1.0 otherwise.
+- Feeder: Z1, Z2 and Z0 times c of its nominal voltage; its neutral is not
+  multiplied.
+- Generator: `Kg = c (Vs/Vn) / (1 + xd'' sin phi)`. Positive sequence
+  `Kg (Rs + jXd'')`, zero sequence `Kg (Rs + jX0) + 3 Zg`. The negative sequence
+  is `Kg (Kg Rs + jX2)`: its resistance is corrected twice.
+- Transformer (`Trafoimp`, `TrafoImpedCorr`): `KT = 0.95 c / (1 + 0.6 xT)` on
+  R, X, R0 and X0, not on the no-load reactance or the neutral.
+  `CheckMagnetizingCurrent` raises the no-load current to 0.4 % of nominal, or
+  to 1 A when the nominal power is not given.
+- Induction motor: the impedance of its starting current with R/X 0.1, 0.15 or
+  0.42; the negative sequence equals the positive. Load: 1e-6 S.
+- Peak current: the 20 Hz network has 0.4 times every reactance except that of
+  the motors, and generators have R = 0.15, 0.07 or 0.05 Xd''. Unbalanced faults
+  use the factor of the three-phase fault.
+- Breaking current: at 0.1 s and for the three-phase fault only, with mu and q;
+  for the others it is the initial current.
+
+`compare_iec60909_fault.py` runs 14 faults on the Y-D network of the previous
+section: T1 with its nominal power not given and at 25 MVA, the short on B1 and
+on B3, and "IEC impedance correction" on and off. Elplek shows magnitudes only,
+so angles were not compared. The fault currents differ by at most 1.9 A in 50 kA
+and the component currents by at most 0.012 %. `Trafoimp` holds the inductances
+in single precision and takes the leakage reactance as a small difference of
+them, which can give errors of this size (0.2 to 3 A in an emulation). The
+emulation did not reproduce the values read, so the cause stays open and the
+port keeps double precision.
+
+Undoing one rule at a time (the double resistance correction, the unscaled motor
+reactance, the uncorrected neutrals of G1 and T1, KT and Kg in the zero sequence,
+the peak resistance, the no-load limit, q) makes the comparison fail. It says
+nothing about the feeder's neutral, which is zero, the exact load admittance,
+system voltages of 1000 V or less, or the other R/X classes. "Power stations"
+have their own correction in Elplek and are refused; synchronous motors, lines,
+parallel units and the other transformer connections are not ported.
+
 ## Dynamic asynchronous-machine path
 
 This section records the `Shortcir.pas` routines that couple induction motors
@@ -611,8 +653,9 @@ prefault generator current.
    induction motor, with a Y-Y transformer and with a Y-D transformer and an
    earthed generator. A small difference in the motor current has no known
    cause.
-4. Continue the IEC 60909 path against matching Elplek calculations, keeping its
-   correction factors and initial-condition conventions explicit.
+4. Continue the IEC 60909 path. Feeders, generators, induction motors and Y-D
+   transformers are ported and compared; power stations, synchronous motors,
+   lines, the other transformer connections and the low-voltage factors remain.
 5. Add SLD import only after documenting its format and testing it against the
    saved sample files.
 6. Rebuild the GUI after the numerical models and file format are stable.

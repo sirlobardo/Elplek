@@ -59,6 +59,15 @@ from .asynchronous_motor import (
     solve_asynchronous_machine_dynamic_parameters,
     solve_asynchronous_motor_equivalent,
 )
+from .elplek_iec60909 import (
+    ElplekIecFault,
+    IecFeeder,
+    IecGenerator,
+    IecInductionMotor,
+    IecTransformer,
+    iec_voltage_factor,
+    solve_elplek_iec_fault,
+)
 from .elplek_load_flow import (
     ElplekGenerator,
     ElplekLoad,
@@ -209,6 +218,13 @@ __all__ = [
     "LoadFlowPrefaultState",
     "PrefaultAsynchronousMachine",
     "load_flow_fault_network",
+    "ElplekIecFault",
+    "IecFeeder",
+    "IecGenerator",
+    "IecInductionMotor",
+    "IecTransformer",
+    "iec_voltage_factor",
+    "solve_elplek_iec_fault",
     "load_flow_prefault_state",
     "ELPLEK_UNGROUNDED_NEUTRAL",
     "SequenceState",

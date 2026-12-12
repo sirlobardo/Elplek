@@ -1,0 +1,143 @@
+import importlib.util
+from dataclasses import replace
+from math import exp, log, sqrt
+from pathlib import Path
+
+import pytest
+
+from elplek import (
+    IecFeeder,
+    IecGenerator,
+    IecInductionMotor,
+    IecTransformer,
+    iec_voltage_factor,
+    solve_elplek_iec_fault,
+)
+
+COMPARATOR = (
+    Path(__file__).resolve().parents[1]
+    / "python-port"
+    / "reference-cases"
+    / "compare_iec60909_fault.py"
+)
+
+FEEDER = IecFeeder(1, 20000, 0.04 + 0.4j, 0.04 + 0.4j, 0.16 + 1.6j, 0.5 + 0j)
+GENERATOR = IecGenerator(2, 6000, 5e6, 0.8, 0.002, 0.11, 0.12, 0.05, 0.4 + 0.2j)
+TRANSFORMER = IecTransformer(1, 2, 20000, 6000, 0.2 + 2j, 0.3 + 1.6j, 25e6, 1.0)
+MOTOR = IecInductionMotor(2, 6300, 2e6, 0.88, 0.95, 5.5)
+
+
+def test_iec_faults_match_elplek_boxes() -> None:
+    spec = importlib.util.spec_from_file_location(COMPARATOR.stem, COMPARATOR)
+    assert spec is not None and spec.loader is not None
+    comparator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(comparator)
+    results = comparator.compare()
+    assert len(results) == len(comparator.READINGS) == 14
+    for case, errors in results.items():
+        assert errors
+        for name, (error, limit) in errors.items():
+            assert error <= limit, (case, name)
+
+
+@pytest.mark.parametrize(
+    ("voltage", "factor"), [(1001, 1.1), (1000, 1.05), (101, 1.05), (100, 1.0)]
+)
+def test_voltage_factor_limits(voltage: float, factor: float) -> None:
+    assert iec_voltage_factor(voltage) == factor
+
+
+def test_feeder_voltage_factor_cancels_except_on_its_neutral() -> None:
+    def current(fault_type: str) -> float:
+        result = solve_elplek_iec_fault(
+            fault_bus_id=1, system_voltage=20000, fault_type=fault_type, feeders=[FEEDER]
+        )
+        return abs(result.fault.phase_currents[0])
+
+    phase = 20000 / sqrt(3)
+    assert current("three_phase") == pytest.approx(phase / abs(FEEDER.impedance))
+    loop = 1.1 * (FEEDER.impedance + FEEDER.negative + FEEDER.zero) + 3 * FEEDER.neutral
+    assert current("single_line_to_ground") == pytest.approx(3 * 1.1 * phase / abs(loop))
+
+
+def test_generator_alone_follows_the_hand_calculation() -> None:
+    result = solve_elplek_iec_fault(
+        fault_bus_id=2, system_voltage=6000, generators=[GENERATOR]
+    )
+    kg = 1.1 / (1 + 0.11 * 5e6 / 6000**2 * 0.6)
+    current = 1.1 * 6000 / sqrt(3) / (kg * abs(0.002 + 0.11j))
+    assert GENERATOR.correction_factor == pytest.approx(kg)
+    assert abs(result.fault.phase_currents[0]) == pytest.approx(current)
+    # 20 Hz network: R = 0.07 X'' and X = 0.4 X''.
+    factor = 1.02 + 0.98 * exp(-3 * 0.4 * 0.07 / 0.4)
+    assert result.peak_factor == pytest.approx(factor)
+    assert result.peak_current == pytest.approx(factor * sqrt(2) * current)
+
+
+def test_option_off_removes_generator_and_transformer_corrections() -> None:
+    result = solve_elplek_iec_fault(
+        fault_bus_id=2,
+        system_voltage=6000,
+        generators=[GENERATOR],
+        impedance_correction=False,
+    )
+    expected = 1.1 * 6000 / sqrt(3) / abs(0.002 + 0.11j)
+    assert abs(result.fault.phase_currents[0]) == pytest.approx(expected)
+
+
+def test_motor_alone_has_its_starting_current_and_no_zero_sequence() -> None:
+    result = solve_elplek_iec_fault(
+        fault_bus_id=2, system_voltage=6300, motors=[MOTOR], load_buses=[2]
+    )
+    initial = abs(result.motor_currents[0][0])
+    assert initial == pytest.approx(1.1 * 5.5 * MOTOR.nominal_current)
+    mu = 0.62 + 0.72 * exp(-0.32 * 1.1 * 5.5)
+    q = 0.57 + 0.12 * log(2)
+    reactance = MOTOR.impedance.imag / abs(MOTOR.impedance)
+    # The reduction is (1 - mu q) jX I / U times I.
+    angle = MOTOR.impedance / abs(MOTOR.impedance)
+    expected = initial * abs(1 - (1 - mu * q) * 1j * reactance / angle)
+    assert result.breaking_current == pytest.approx(expected, rel=1e-5)
+    earth = solve_elplek_iec_fault(
+        fault_bus_id=2,
+        system_voltage=6300,
+        fault_type="single_line_to_ground",
+        motors=[MOTOR],
+        generators=[GENERATOR],
+    )
+    assert abs(sum(earth.motor_currents[0])) == pytest.approx(0, abs=1e-6)
+
+
+def test_magnetizing_current_lower_limit() -> None:
+    nominal = 25e6 / (sqrt(3) * 20000)
+    assert TRANSFORMER.magnetizing_current == pytest.approx(0.004 * nominal)
+    assert replace(TRANSFORMER, no_load_current=5.0).magnetizing_current == 5.0
+    unknown = replace(TRANSFORMER, nominal_power=1.0, no_load_current=0.1)
+    assert unknown.magnetizing_current == 1.0
+
+
+def test_power_station_is_refused_only_with_the_correction() -> None:
+    case = dict(
+        fault_bus_id=1,
+        system_voltage=20000,
+        feeders=[FEEDER],
+        generators=[GENERATOR],
+        transformers=[TRANSFORMER],
+    )
+    with pytest.raises(ValueError, match="power station"):
+        solve_elplek_iec_fault(**case)
+    solve_elplek_iec_fault(**case, impedance_correction=False)
+    solve_elplek_iec_fault(**case, load_buses=[2])
+
+
+def test_invalid_inputs_are_refused() -> None:
+    with pytest.raises(ValueError, match="fault_type"):
+        solve_elplek_iec_fault(
+            fault_bus_id=1, system_voltage=20000, fault_type="other", feeders=[FEEDER]
+        )
+    with pytest.raises(ValueError, match="Unknown fault bus"):
+        solve_elplek_iec_fault(fault_bus_id=9, system_voltage=20000, feeders=[FEEDER])
+    with pytest.raises(ValueError, match="At least one"):
+        solve_elplek_iec_fault(fault_bus_id=1, system_voltage=20000, load_buses=[1])
+    with pytest.raises(ValueError, match="nominal_voltage"):
+        replace(FEEDER, nominal_voltage=0)
