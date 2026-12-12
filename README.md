@@ -207,8 +207,13 @@ sequence voltages and fault currents of each sample.
 `compare_load_flow_unbalanced_fault.py` checks the three faults on the case
 with the motor: at t = 0 the generator differs by up to 8.2 A and the motor by
 0.9 A beyond the resolution of the displayed angles; from 0.049 s on the
-currents read agree within it. Only a fault on one network, with Y-Y solidly
-earthed transformer neutrals and an unearthed generator, has been compared.
+currents read agree within it.
+`compare_load_flow_yd_earthed_fault.py` checks them with an earthed-wye/delta
+transformer (clock 1) and an earthed generator, with the fault on either side:
+at t = 0 the generator differs by up to 5.9 A and the motor by 1.7 A, and the
+fault and neutral currents agree within the display. For the line-to-earth
+fault on the delta side the motor still differs by 1.1 A at 8 s; the cause is
+not identified.
 
 ### Asynchronous-motor steady-state equivalent
 

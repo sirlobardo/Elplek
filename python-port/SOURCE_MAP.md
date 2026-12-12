@@ -352,9 +352,28 @@ equations are those of the three-phase fault. The third-harmonic source
 Beyond the resolution of the displayed angles, the vector errors at t = 0 are
 at most 8.2 A at G1 and CT1 (line currents of up to 10.6 kA), 2.4 A at F1 and
 0.9 A at the motor; from 0.049 s on none is left. As in the three-phase fault
-the difference is initial and its cause has not been identified. The case has
-an unearthed generator, so the zero-sequence current of a generator is not
-checked, and neither are D-Y transformers in this calculation.
+the difference is initial and its cause has not been identified.
+
+`compare_load_flow_yd_earthed_fault.py` replaces T1 by an earthed-wye/delta
+transformer and earths G1 through 0.4 + j0.2 ohm, with the short on B3 (wye
+side) and then on B1 (delta side):
+
+- `TrafoYDMat` and `TrafoYDNeg` (`elplex.pas`) with "+30?" = 0 are
+  `vector_group_clock=1`. The negative sequence shifts the opposite way.
+- `TrfYDzero` gives an earth path of `R0 + jX0 + 3*Zn` on the wye side and an
+  open delta side. Elplek also puts a 1e6 ohm resistance to earth there, which
+  is not ported.
+- `Generzero` gives G1 `Rs + jX0 + 3*Zg`. Zg is the "Grounding Impedance" whose
+  node coincides with the generator's neutral.
+
+Beyond the resolution of the displayed angles, the fault current, the neutral
+current and voltage and the 20 kV voltages agree. At t = 0 the errors are at
+most 5.9 A at G1, 3.2 A at CT1, 2.3 A at F1 and CT7 and 1.7 A at the motor. For
+the line-to-earth fault on B1 a difference stays: at the motor 1.7 A at 0.049 s
+and 1.1 A at 8 s. It is in the motor's positive-sequence current only. It is
+smallest at t = 0 for the two faults that short phases A and B at B1. Its cause
+has not been identified and no correction is made. "+30?" = 1, D-Y (delta on the
+high side) transformers and solidly earthed generators were not compared.
 
 ## Dynamic asynchronous-machine path
 
@@ -589,8 +608,9 @@ prefault generator current.
    induction machines without a generator use the same code but have no Elplek
    reference from a load flow. Line-to-earth, line-to-line and
    line-to-line-to-earth faults are ported and validated on the case with the
-   induction motor; earthed generators and D-Y transformers have no reference
-   in them.
+   induction motor, with a Y-Y transformer and with a Y-D transformer and an
+   earthed generator. A small difference in the motor current has no known
+   cause.
 4. Continue the IEC 60909 path against matching Elplek calculations, keeping its
    correction factors and initial-condition conventions explicit.
 5. Add SLD import only after documenting its format and testing it against the

@@ -664,3 +664,34 @@ Initial values from the load flow:
 All the values read, including later times, the other phases, the sequence
 components and the runs from the nominal state, are in
 `../compare_load_flow_unbalanced_fault.py`, which reproduces them.
+
+## Fault from a load flow with a Y-D transformer and an earthed generator
+
+`lf_yd_earthed_fault.sld` is `lf_asm_prefault_fault.sld` with two changes:
+
+- T1 is an earthed-wye/delta transformer: 20000/6000 V, X 2 ohm, R 0.2 ohm,
+  Io 1 A, X0 1.6 ohm, R0 0.3 ohm, neutral 0.5 + j0.5 ohm, tap 0, "+30?" 0.
+- G1 has "fi" -30 deg and X0 0.05 ohm, and is earthed through 0.4 + j0.2 ohm.
+
+The file was written by a script and **has not been opened in Elplek**. The
+values below come from the same parameters entered on screen in Elplek, in the
+open `lf_asm_prefault_fault.sld`, which was not saved. For the faults on B1 the
+short was dragged from B3 to B1; the file has it on B3.
+
+Load flow, phase b: G1 246.6 A at 142.4 deg, V1 6395.8 V at -119.1 deg, F1
+199.5 A at -136.8 deg, CT7 61.32 A at -115.1 deg, CT1 204.7 A at -144.1 deg, CTA
+170.5 A at 178.1 deg. The three unbalanced faults were then run in DYN mode with
+"use old initial state". Initial values, phase a:
+
+| Fault | G1 | F1 | CT7 | CT1 | CTA (motor) |
+|---|---|---|---|---|---|
+| B3, line to earth | 4137.9 A at -82.8 deg | 15590.3 A at -81.2 deg | 3328.5 A at 108.6 deg | 3946.6 A at 96.3 deg | 37.15 A at -26.2 deg |
+| B3, line to line to earth | 6346.9 A at -70.4 deg | 25675.6 A at -65.3 deg | 4042.9 A at 101.5 deg | 6224.5 A at 110.0 deg | 51.42 A at 132.5 deg |
+| B1, line to earth | 5706.4 A at -66.3 deg | 566.3 A at -47.1 deg | 436.2 A at -53.8 deg | 1738.0 A at -57.0 deg | 60.10 A at -77.1 deg |
+| B1, line to line to earth | 28951.2 A at -91.3 deg | 4854.2 A at -82.9 deg | 4790.2 A at -84.1 deg | 14103.3 A at -84.6 deg | 847.6 A at 97.6 deg |
+| B1, line to line | 27522.3 A at -89.6 deg | 4854.2 A at -82.9 deg | 4790.2 A at -84.1 deg | 13931.7 A at -84.1 deg | 834.3 A at 98.1 deg |
+
+For the short on B1 its box gives the fault current: 7188.5 A at -63.8 deg to
+earth (the same through G1's neutral), 43757.5 A at -88.9 deg line to line to
+earth and 42167.1 A at -87.6 deg line to line. All the values read are in
+`../compare_load_flow_yd_earthed_fault.py`.

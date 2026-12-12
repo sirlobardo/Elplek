@@ -31,7 +31,8 @@ validated for certified engineering use.
   with two generators and a tapped transformer, and with an induction motor.
 - The same for line-to-earth, line-to-line and line-to-line-to-earth faults
   (`load_flow_unbalanced_fault`), checked against Elplek on the case with the
-  induction motor.
+  induction motor, with a Y-Y transformer and an unearthed generator and with a
+  Y-D transformer and an earthed generator.
 - A single-machine dynamic fault path and synchronous-machine parameter
   conversion, checked against saved Elplek reference exports.
 - Elplek's steady-state asynchronous-machine equivalent impedance from motor
