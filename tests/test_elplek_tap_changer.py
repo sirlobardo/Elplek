@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from elplek import (
@@ -12,7 +13,7 @@ from elplek import (
     elplek_tap_limits,
     solve_elplek_tap_load_flow,
 )
-from elplek.elplek_tap_changer import VOLTAGE_TOLERANCE
+from elplek.elplek_tap_changer import VOLTAGE_TOLERANCE, _parallel_transformers
 
 
 def _network(taps: tuple[float, ...]) -> Network:
@@ -71,8 +72,8 @@ def test_tap_limits_follow_elplek_ratio_parameters() -> None:
     ("changers", "message"),
     [
         ([], "At least one"),
-        ([ElplekTapChanger(3, 1.0), ElplekTapChanger(3, 1.0)], "same bus"),
         ([ElplekTapChanger(9, 1.0)], "unknown bus"),
+        ([ElplekTapChanger(3, 1.0, primary_bus_id=9)], "unknown bus"),
     ],
 )
 def test_invalid_tap_changers_are_rejected(changers, message) -> None:
@@ -83,6 +84,8 @@ def test_invalid_tap_changers_are_rejected(changers, message) -> None:
 def test_target_voltage_must_be_positive() -> None:
     with pytest.raises(ValueError, match="target voltage"):
         ElplekTapChanger(3, 0.0)
+    with pytest.raises(ValueError, match="rated ratio"):
+        ElplekTapChanger(3, 1.0, rated_ratio=0.0)
 
 
 def test_output_voltage_mode_uses_constant_impedance_loads() -> None:
@@ -103,4 +106,64 @@ def test_output_voltage_mode_uses_constant_impedance_loads() -> None:
     with pytest.raises(ValueError, match="calculation"):
         solve_elplek_tap_load_flow(
             _network, [changer], slack_voltages={1: 1.0}, calculation="other"
+        )
+
+
+def _parallel_network(reactances: tuple[float, ...]):
+    """Transformers between buses 2 and 3, one per reactance."""
+
+    def build(taps: tuple[float, ...]) -> Network:
+        network = Network()
+        for bus_id in (1, 2, 3):
+            network.add_bus(Bus(bus_id))
+        network.add_branch(Branch(1, 2, 0.01, 0.1))
+        for reactance, tap in zip(reactances, taps):
+            network.transformers.append(
+                Transformer(2, 3, 1j * reactance, 1j * reactance, tap_ratio=1 / (1 + tap))
+            )
+        return network
+
+    return build
+
+
+def _solve_parallel(reactances: tuple[float, ...], **changer):
+    return solve_elplek_tap_load_flow(
+        _parallel_network(reactances),
+        [ElplekTapChanger(3, 1.0, primary_bus_id=2, **changer) for _ in reactances],
+        slack_voltages={1: 1.0},
+        loads=[ElplekLoad(3, complex(0.8, 0.4))],
+    )
+
+
+def test_identical_parallel_transformers_share_one_tap() -> None:
+    result = _solve_parallel((0.16, 0.16))
+    single = _solve(ElplekTapChanger(3, 1.0))  # the same 0.08 in one transformer
+    assert sum(main is None for main in result.parallel_to) == 1
+    assert result.taps[0] == pytest.approx(result.taps[1], rel=1e-6)
+    assert result.taps[0] == pytest.approx(single.taps[0], abs=1e-3)
+
+
+def test_transformer_with_the_largest_effect_leads_the_group() -> None:
+    assert _solve_parallel((0.3, 0.1, 0.2)).parallel_to == (1, None, 1)
+
+
+def test_parallel_transformers_stop_at_their_limits_together() -> None:
+    result = _solve_parallel((0.1, 0.2), minimum_ratio=0.99)
+    assert result.taps == pytest.approx((1 / 0.99 - 1, 1 / 0.99 - 1))
+    assert abs(result.load_flow.bus_voltages[3]) < 1.0
+
+
+def test_only_similar_derivative_rows_are_parallel() -> None:
+    close = np.array([[0.6, 0.4], [0.601, 0.4]])
+    apart = np.array([[0.6, 0.4], [0.62, 0.4]])
+    assert _parallel_transformers(close) == [None, 0]
+    assert _parallel_transformers(apart) == [None, None]
+
+
+def test_parallel_transformers_need_their_primary_buses() -> None:
+    with pytest.raises(ValueError, match="primary bus"):
+        solve_elplek_tap_load_flow(
+            _parallel_network((0.1, 0.2)),
+            [ElplekTapChanger(3, 1.0), ElplekTapChanger(3, 1.0)],
+            slack_voltages={1: 1.0},
         )

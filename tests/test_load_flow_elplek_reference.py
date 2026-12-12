@@ -17,6 +17,7 @@ SCALING_COMPARATOR = REFERENCE_CASES / "compare_load_flow_scaling.py"
 TAP_COMPARATOR = REFERENCE_CASES / "compare_load_flow_tap_changer.py"
 OUTPUT_COMPARATOR = REFERENCE_CASES / "compare_output_voltages.py"
 FEEDER_BUS_COMPARATOR = REFERENCE_CASES / "compare_load_flow_feeder_bus_generator.py"
+PARALLEL_TAP_COMPARATOR = REFERENCE_CASES / "compare_load_flow_parallel_tap_changers.py"
 UNCONNECTED_COMPARATOR = REFERENCE_CASES / "compare_load_flow_unconnected.py"
 
 
@@ -189,3 +190,16 @@ def test_terminal_offset_comes_from_the_unconnected_flag() -> None:
         assert round(sqrt(3) * abs(flow.bus_voltages[3]), 1) == terminal
         _, unflagged = comparator.solve_case(case, flagged=False)
         assert round(sqrt(3) * abs(unflagged.bus_voltages[3]), 1) == 6000.0
+
+
+@pytest.mark.parametrize("calculation", ["load_flow", "output_voltages"])
+def test_parallel_tap_changers_match_elplek_boxes(calculation: str) -> None:
+    comparator = _load_comparator(PARALLEL_TAP_COMPARATOR)
+    result = comparator.solve_taps(calculation)
+    assert result.parallel_to == (None, 0)
+    displayed = comparator.TAP_RATIOS_DISPLAYED[calculation].values()
+    assert [round(1 / (1 + tap), 3) for tap in result.taps] == list(displayed)
+    for name, (magnitude_error, angle_error) in comparator.compare(calculation).items():
+        magnitude_limit, angle_limit = comparator.TOLERANCES[name]
+        assert magnitude_error <= magnitude_limit, name
+        assert angle_error <= angle_limit, name

@@ -125,10 +125,7 @@ the secondary system voltage, or the rated secondary voltage), clips t to
 load flow (`TapLoad`); a tap at a limit stays there until the unlimited step
 moves it back by more than 0.001. The loop stops when the mean relative
 error before the step is below 0.005 or the mean step below 0.0005, after at
-most eight steps, and Elplek shows "not converged" otherwise. Transformers
-whose derivatives differ by less than 0.01 (`FindParallelTrafos`, read
-only in outline) are treated as parallel and kept at the same tap;
-that is not ported. `CheckMagnetizingCurrent` raises a magnetizing current
+most eight steps, and Elplek shows "not converged" otherwise. `CheckMagnetizingCurrent` raises a magnetizing current
 below 0.4 % of rated current (or below 1 A when no rated power is given) to
 that floor, and it applies to Io/(1+t), so a positive tap can change the
 magnetizing reactance. `solve_elplek_tap_load_flow` ports the iteration
@@ -136,6 +133,22 @@ magnetizing reactance. `solve_elplek_tap_load_flow` ports the iteration
 behind 0.001j ohm), and `compare_load_flow_tap_changer.py`
 (`lf_tap_changer.sld`) matches Elplek's tap of 0.946 and T1's and F1's
 boxes; without the magnetizing floor F1's power would be 1 kVA off.
+
+Transformers whose rows of dV2/dt differ by less than 1 % are parallel
+(`FindParallelTrafos`). The one with the largest own derivative, m, keeps its
+voltage equation; each other one, i, gets `dt_i - a*dt_m = b`
+(`ModifyMatrForParallelTrafos`, `ModifyRhsForParallelTrafos`), with
+`a = r_m*(V1_m + dV1_m/dt_m) / (r_i*(V1_i + dV1_i/dt_i))`,
+`b = (r_m*V1_m - r_i*V1_i) / (r_i*(V1_i + dV1_i/dt_i))` and r = V2/V1 rated.
+b is used in the first step only, from the `TapDeriv` solution; a is renewed
+when the matrix is decomposed again, that is when a tap reaches or leaves a
+limit. A following transformer is not held for a small derivative, and it
+leaves its limit together with m. So taps are equal only for equal rated
+ratios. `compare_load_flow_parallel_tap_changers.py`
+(`lf_parallel_tap_changers.sld`: T1 20/6 kV, T2 20/6.1 kV with 1.5 times the
+impedance) matches Elplek's taps of 0.949 and 0.964 and the T1, T2 and F1
+boxes, and for `TapVolt` the taps of 0.948 and 0.964 and the F1 box. Limits
+reached by parallel transformers have not been compared with Elplek.
 
 "Solve net with given generator OUTPUT voltage" (`SolveNetWithGivenOutputVoltages`
 in `genvolt.pas`, problem `AdjustVolt`) is linear. Feeders are slack buses,
@@ -480,11 +493,10 @@ prefault generator current.
    free bus are validated, and Elplek's parallel-generator iteration is
    reproduced within display resolution by `solve_elplek_load_flow`, which
    follows Elplek's internal-voltage formulation and its "unconnected" flags,
-   and so are the load
-   multiplier and load scenarios, the load flow with tap changers, and the
-   calculations with given generator output voltages (with and without tap
-   changers). Remaining: the 1.7 kW crossing T1 in Elplek's output-voltage case
-   and parallel transformers in the tap iteration. A generator that cannot
+   and so are the load multiplier and load scenarios, the load flow with tap
+   changers (parallel transformers included), and the calculations with given
+   generator output voltages (with and without tap changers). Remaining: the
+   1.7 kW crossing T1 in Elplek's output-voltage case. A generator that cannot
    change its terminal voltage is ported and checked. Current drains are left
    out because Elplek 0.995 has them disabled.
 3. Couple a converged prefault load-flow state to the dynamic fault model,

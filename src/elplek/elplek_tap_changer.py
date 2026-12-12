@@ -23,6 +23,21 @@ outer Newton iteration around the load flow of `elplek_load_flow`:
    become those of the identity) until the solution without limits moves it
    back by more than 0.001 (`RemoveConstraintsIf`).
 
+Transformers whose rows of dV/dtap differ by less than 1 % are parallel
+(`FindParallelTrafos`; in practice, the same secondary bus). In each group
+the one with the largest own derivative keeps its voltage equation. Every
+other one, i, follows it (m) instead (`ModifyMatrForParallelTrafos`,
+`ModifyRhsForParallelTrafos`):
+
+    dtap_i - a * dtap_m = b,
+    a = r_m * (V1_m + dV1_m/dtap_m) / (r_i * (V1_i + dV1_i/dtap_i)),
+    b = (r_m * V1_m - r_i * V1_i) / (r_i * (V1_i + dV1_i/dtap_i)),
+
+with V1 the primary voltage magnitudes and r the rated ratios V2/V1. Elplek
+means this to make the currents equal if the impedances are. b applies in
+the first iteration only and comes from the solution of step 1; a is
+renewed from the latest solution when a tap reaches or leaves a limit.
+
 The tap is a fraction of the secondary voltage: tap t divides the primary
 voltage, resistance, leakage reactance and magnetizing current of the
 transformer by ``1 + t``. Elplek's tap-limit parameters are relative
@@ -35,9 +50,8 @@ iteration around "Solve net with given generator OUTPUT voltage"
 (`solve_elplek_output_voltages`); pass ``calculation="output_voltages"``.
 
 The caller builds the network for given taps, so the transformer model is
-the caller's. Not ported: parallel transformers (`FindParallelTrafos`, which
-gives them the same tap), three-winding transformers (Elplek leaves them out), and Elplek's
-single-precision arithmetic. In the derivative network a generator is held
+the caller's. Not ported: three-winding transformers (Elplek leaves them
+out) and Elplek's single-precision arithmetic. In the derivative network a generator is held
 at its nominal voltage at its own bus instead of behind 0.001j ohm.
 """
 from __future__ import annotations
@@ -75,6 +89,9 @@ MAX_TAP_ITERATIONS = 8
 LIMIT_RELEASE_STEP = 0.001
 """Unlimited tap step that releases a tap from its limit (`RemoveConstraintsIf`)."""
 
+PARALLEL_TRANSFORMER_TOLERANCE = 0.01
+"""Relative difference of dV/dtap rows of parallel transformers."""
+
 
 def elplek_tap_limits(minimum_ratio: float, maximum_ratio: float) -> tuple[float, float]:
     """Return (smallest, largest) tap for Elplek's "tapmin" and "tapmax".
@@ -99,6 +116,10 @@ class ElplekTapChanger:
     rated voltage when none is given), in the network's units.
     ``minimum_ratio`` and ``maximum_ratio`` are Elplek's "tapmin" and
     "tapmax" parameters.
+
+    ``primary_bus_id`` and ``rated_ratio``, the rated voltages' V2/V1 in the
+    network's units, are used only for parallel transformers, which need the
+    primary bus.
     """
 
     bus_id: int
@@ -106,10 +127,14 @@ class ElplekTapChanger:
     minimum_ratio: float = 0.85
     maximum_ratio: float = 1.15
     name: str = ""
+    primary_bus_id: int | None = None
+    rated_ratio: float = 1.0
 
     def __post_init__(self) -> None:
         if not isfinite(self.target_voltage) or self.target_voltage <= 0:
             raise ValueError("Tap changer target voltage must be finite and positive")
+        if not isfinite(self.rated_ratio) or self.rated_ratio <= 0:
+            raise ValueError("Tap changer rated ratio must be finite and positive")
         elplek_tap_limits(self.minimum_ratio, self.maximum_ratio)
 
     @property
@@ -125,6 +150,8 @@ class ElplekTapLoadFlowResult:
     ``derivatives[i][j]`` is dV_i/dtap_j at zero taps; ``held`` flags taps
     held at zero for a small derivative; ``converged`` is False when Elplek
     would report "not converged" (the result is still the last state).
+    ``parallel_to`` gives, for each tap changer, the index of the one it
+    follows as a parallel transformer, or None.
     """
 
     taps: tuple[float, ...]
@@ -133,6 +160,7 @@ class ElplekTapLoadFlowResult:
     held: tuple[bool, ...]
     iterations: int
     converged: bool
+    parallel_to: tuple[int | None, ...] = ()
 
 
 def _derivative_network_voltages(
@@ -178,6 +206,35 @@ def _constrained(matrix: np.ndarray, rows: Sequence[bool]) -> np.ndarray:
     return result
 
 
+def _parallel_transformers(derivatives: np.ndarray) -> list[int | None]:
+    """`FindParallelTrafos`: the index each transformer follows, or None."""
+    count = len(derivatives)
+    chain: list[int | None] = [None] * count
+    for i in range(count):
+        size = np.abs(derivatives[i]).sum()
+        for j in range(i + 1, count):
+            difference = np.abs(derivatives[i] - derivatives[j]).sum()
+            if size > 0 and difference / size < PARALLEL_TRANSFORMER_TOLERANCE:
+                chain[j] = i
+                break
+    follows = chain.copy()
+    checked = [False] * count
+    for last in reversed(range(count)):
+        if checked[last] or chain[last] is None:
+            continue
+        group = [last]
+        while (earlier := chain[group[-1]]) is not None:
+            group.append(earlier)
+            checked[earlier] = True
+        main = group[0]
+        for member in group[1:]:
+            if derivatives[member, member] > derivatives[main, main]:
+                main = member
+        for member in group:
+            follows[member] = None if member == main else main
+    return follows
+
+
 def solve_elplek_tap_load_flow(
     network_for_taps: Callable[[tuple[float, ...]], Network],
     tap_changers: Sequence[ElplekTapChanger],
@@ -207,11 +264,6 @@ def solve_elplek_tap_load_flow(
     count = len(tap_changers)
     if count == 0:
         raise ValueError("At least one tap changer is required")
-    if len({changer.bus_id for changer in tap_changers}) != count:
-        raise ValueError(
-            "Tap changers controlling the same bus (Elplek's parallel transformers) "
-            "are not ported"
-        )
 
     def load_flow(taps: tuple[float, ...]) -> ElplekLoadFlowResult:
         if calculation == "output_voltages":
@@ -233,27 +285,75 @@ def solve_elplek_tap_load_flow(
         )
 
     zero = (0.0,) * count
+    known_buses = network_for_taps(zero).bus_index
     for changer in tap_changers:
-        if changer.bus_id not in network_for_taps(zero).bus_index:
-            raise ValueError(f"Tap changer references unknown bus id: {changer.bus_id}")
+        for bus_id in (changer.bus_id, changer.primary_bus_id):
+            if bus_id is not None and bus_id not in known_buses:
+                raise ValueError(f"Tap changer references unknown bus id: {bus_id}")
 
-    def magnitudes(network: Network) -> np.ndarray:
-        voltages = _derivative_network_voltages(network, slack_voltages, generators, loads)
+    def secondary(voltages: Mapping[int, complex]) -> np.ndarray:
         return np.array([abs(voltages[changer.bus_id]) for changer in tap_changers])
 
-    base = magnitudes(network_for_taps(zero))
+    def primary(voltages: Mapping[int, complex]) -> np.ndarray:
+        return np.array(
+            [
+                0.0 if changer.primary_bus_id is None
+                else abs(voltages[changer.primary_bus_id])
+                for changer in tap_changers
+            ]
+        )
+
+    def derivative_network(taps: tuple[float, ...]) -> dict[int, complex]:
+        return _derivative_network_voltages(
+            network_for_taps(taps), slack_voltages, generators, loads
+        )
+
+    initial = derivative_network(zero)
+    base, primary_base = secondary(initial), primary(initial)
     derivatives = np.zeros((count, count))
+    primary_derivatives = np.zeros(count)  # dV1_i/dtap_i
     for column in range(count):
         taps = [0.0] * count
         taps[column] = TAP_DERIVATIVE_STEP
-        derivatives[:, column] = (
-            magnitudes(network_for_taps(tuple(taps))) - base
+        moved = derivative_network(tuple(taps))
+        derivatives[:, column] = (secondary(moved) - base) / TAP_DERIVATIVE_STEP
+        primary_derivatives[column] = (
+            primary(moved)[column] - primary_base[column]
         ) / TAP_DERIVATIVE_STEP
+    parallel_to = _parallel_transformers(derivatives)
+    for i, main in enumerate(parallel_to):
+        if main is not None and (
+            tap_changers[i].primary_bus_id is None
+            or tap_changers[main].primary_bus_id is None
+        ):
+            raise ValueError("Parallel transformers need their primary bus ids")
+    ratios = np.array([changer.rated_ratio for changer in tap_changers])
+
+    def follow(matrix: np.ndarray, primary_voltages: np.ndarray) -> np.ndarray:
+        """Put the following rows into ``matrix`` and return their constants."""
+        constants = np.zeros(count)
+        expected = ratios * (primary_voltages + primary_derivatives)
+        for i, main in enumerate(parallel_to):
+            if main is not None:
+                matrix[i, :] = 0.0
+                matrix[i, i] = 1.0
+                matrix[i, main] = -expected[main] / expected[i]
+                constants[i] = (
+                    ratios[main] * primary_voltages[main]
+                    - ratios[i] * primary_voltages[i]
+                ) / expected[i]
+        return constants
+
     held = [
         not (base[row] > 0 and derivatives[row, row] / base[row] >= SMALL_DERIVATIVE_FRACTION)
         for row in range(count)
     ]
-    unlimited = _constrained(derivatives, held)
+    # a parallel transformer follows its group even if its own effect is small
+    fixed = [held[i] and parallel_to[i] is None for i in range(count)]
+    unlimited = _constrained(derivatives, fixed)
+    constants = follow(unlimited, primary_base)
+    constrained = unlimited
+    renew = True
     limits = [changer.limits for changer in tap_changers]
     targets = np.array([changer.target_voltage for changer in tap_changers])
 
@@ -269,18 +369,29 @@ def solve_elplek_tap_load_flow(
         rhs = np.array(
             [0.0 if held[i] or at_limit[i] else error[i] for i in range(count)]
         )
+        for i, main in enumerate(parallel_to):
+            if main is not None:
+                rhs[i] = constants[i] if iterations == 1 else 0.0
         try:
             gradient = np.linalg.solve(unlimited, rhs)
         except np.linalg.LinAlgError as exc:
             raise ValueError("The tap derivative matrix is singular") from exc
         for i in range(count):
-            if (at_limit[i] > 0 and gradient[i] < -LIMIT_RELEASE_STEP) or (
-                at_limit[i] < 0 and gradient[i] > LIMIT_RELEASE_STEP
+            if parallel_to[i] is None and (
+                (at_limit[i] > 0 and gradient[i] < -LIMIT_RELEASE_STEP)
+                or (at_limit[i] < 0 and gradient[i] > LIMIT_RELEASE_STEP)
             ):
+                renew = True
                 at_limit[i] = 0
-        constrained = _constrained(
-            derivatives, [held[i] or at_limit[i] != 0 for i in range(count)]
-        )
+                for j in range(count):
+                    if parallel_to[j] == i:
+                        at_limit[j] = 0
+        if renew:
+            constrained = _constrained(
+                derivatives, [fixed[i] or at_limit[i] != 0 for i in range(count)]
+            )
+            follow(constrained, primary(flow.bus_voltages))
+            renew = False
         try:
             step = np.linalg.solve(constrained, rhs)
         except np.linalg.LinAlgError as exc:
@@ -289,11 +400,13 @@ def solve_elplek_tap_load_flow(
             tap = taps[i] + float(step[i])
             if tap > largest:
                 taps[i] = largest
+                renew = renew or at_limit[i] != 1
                 at_limit[i] = 1
             elif tap > smallest:
                 taps[i] = tap
             else:
                 taps[i] = smallest
+                renew = renew or at_limit[i] != -1
                 at_limit[i] = -1
         mean_step = float(np.mean(np.abs(step)))
         flow = load_flow(tuple(taps))
@@ -307,4 +420,5 @@ def solve_elplek_tap_load_flow(
         held=tuple(held),
         iterations=iterations,
         converged=converged,
+        parallel_to=tuple(parallel_to),
     )

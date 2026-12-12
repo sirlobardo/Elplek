@@ -506,6 +506,26 @@ message, so T1's box gives Ld2's quantities.
 `../compare_load_flow_tap_changer.py` reproduces them with
 `solve_elplek_tap_load_flow`.
 
+## Parallel tap changers (load flow)
+
+`lf_parallel_tap_changers.sld` is `lf_tap_changer.sld` with bus B3 widened and
+a second transformer T2 beside T1 (ID 921 44): V2 6100 V, X 3 ohm and R
+0.3 ohm, otherwise T1's parameters. Elplek 0.995 ran "Load flow with tap
+changers" and showed taps of 0.949 (T1) and 0.964 (T2). It warned "T1,T2:
+Small magnetization current. Default used." and "inconsistent voltages in
+node 4", because the rated secondary voltages differ by more than 0.5 %.
+
+| Component | Values |
+|---|---|
+| T1 | V1 20000.0 V at 30.0 deg, V2 6300.0 V at 29.8 deg, I1 35.71 A at -38.6 deg, I2 110.9 A at -37.3 deg |
+| T2 | V1 20000.0 V at 30.0 deg, V2 6300.0 V at 29.8 deg, I1 23.54 A at -38.9 deg, I2 72.42 A at -36.9 deg |
+| F1 | internal 20081.8 V at 30.3 deg, 202.5 A at -29.6 deg, S = 7.0157 MVA at 29.6 deg |
+
+"Output voltages and tap changers" on the same file showed taps of 0.948 and
+0.964, and F1 internal 20084.7 V at 30.3 deg, 208.4 A at -29.8 deg, S = 7.2205
+MVA at 29.8 deg. `../compare_load_flow_parallel_tap_changers.py` reproduces
+both runs.
+
 ## Given generator output voltages
 
 Two more runs of Elplek 0.995, read with `../compare_output_voltages.py`.

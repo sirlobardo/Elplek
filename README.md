@@ -160,7 +160,12 @@ limits, its limit release and its stopping rule (0.5 % mean voltage error or
 for given taps. `compare_load_flow_tap_changer.py` matches Elplek's tap
 (0.946) and its transformer and feeder boxes; it also shows that Elplek
 raises a transformer's magnetizing current back to its floor when the tap
-lowers it. Parallel transformers are not ported.
+lowers it. Transformers on the same secondary bus are detected as parallel:
+the one with the largest effect regulates the voltage and the others follow
+it with Elplek's rule for matching their currents, which needs each tap
+changer's `primary_bus_id` and `rated_ratio`.
+`compare_load_flow_parallel_tap_changers.py` matches Elplek's two taps (0.949
+and 0.964) and its transformer and feeder boxes.
 
 `solve_elplek_output_voltages(network, slack_voltages=..., generators=...,
 loads=...)` ports "Solve net with given generator OUTPUT voltage": a linear

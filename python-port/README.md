@@ -21,8 +21,9 @@ validated for certified engineering use.
 - `solve_elplek_load_flow`, Elplek's internal-voltage load-flow formulation,
   including its parallel-generator condition, checked against an Elplek case
   with two generators on one bus, its "unconnected" flags
-  (`elplek_unconnected`), Elplek's load multiplier and load scenarios, its load flow with tap changers
-  (`solve_elplek_tap_load_flow`) and its calculation with given generator
+  (`elplek_unconnected`), Elplek's load multiplier and load scenarios, its
+  load flow with tap changers, parallel transformers included
+  (`solve_elplek_tap_load_flow`), and its calculation with given generator
   output voltages (`solve_elplek_output_voltages`).
 - A single-machine dynamic fault path and synchronous-machine parameter
   conversion, checked against saved Elplek reference exports.
