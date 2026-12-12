@@ -189,7 +189,12 @@ fault_bus_id, machines)` then builds a fault for
 Elplek's boxes for one generator within 0.05 % and 0.06 degrees at six times
 up to 8 s. `compare_load_flow_tap_prefault_fault.py` does the same for two
 generators and a transformer at the tap found by the load flow, within 0.8 A.
-Asynchronous machines are not covered.
+Induction machines are passed as `PrefaultAsynchronousMachine` objects in
+`asynchronous=...`, with their steady impedance as a shunt in the load-flow
+network; `load_flow_fault_network(...)` builds the fault network alone.
+`compare_load_flow_asm_prefault_fault.py` checks one generator with one motor:
+0.14 % at the generator and 0.4 % at the motor at t = 0, with or without the
+load-flow state. Earth faults from a load flow are not covered.
 
 ### Asynchronous-motor steady-state equivalent
 

@@ -21,6 +21,7 @@ PARALLEL_TAP_COMPARATOR = REFERENCE_CASES / "compare_load_flow_parallel_tap_chan
 UNCONNECTED_COMPARATOR = REFERENCE_CASES / "compare_load_flow_unconnected.py"
 PREFAULT_COMPARATOR = REFERENCE_CASES / "compare_load_flow_prefault_fault.py"
 TAP_PREFAULT_COMPARATOR = REFERENCE_CASES / "compare_load_flow_tap_prefault_fault.py"
+ASM_PREFAULT_COMPARATOR = REFERENCE_CASES / "compare_load_flow_asm_prefault_fault.py"
 
 
 def _load_comparator(path: Path = COMPARATOR):
@@ -207,7 +208,9 @@ def test_parallel_tap_changers_match_elplek_boxes(calculation: str) -> None:
         assert angle_error <= angle_limit, name
 
 
-@pytest.mark.parametrize("path", [PREFAULT_COMPARATOR, TAP_PREFAULT_COMPARATOR])
+@pytest.mark.parametrize(
+    "path", [PREFAULT_COMPARATOR, TAP_PREFAULT_COMPARATOR, ASM_PREFAULT_COMPARATOR]
+)
 def test_fault_from_a_load_flow_matches_elplek_boxes(path: Path) -> None:
     comparator = _load_comparator(path)
     for case, errors in comparator.compare().items():

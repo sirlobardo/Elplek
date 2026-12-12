@@ -75,6 +75,8 @@ from .elplek_output_voltages import (
 )
 from .elplek_prefault import (
     LoadFlowPrefaultState,
+    PrefaultAsynchronousMachine,
+    load_flow_fault_network,
     load_flow_prefault_state,
     load_flow_three_phase_fault,
 )
@@ -196,6 +198,8 @@ __all__ = [
     "elplek_nominal_load_admittance",
     "solve_elplek_output_voltages",
     "LoadFlowPrefaultState",
+    "PrefaultAsynchronousMachine",
+    "load_flow_fault_network",
     "load_flow_prefault_state",
     "load_flow_three_phase_fault",
     "ElplekTapLoadFlowResult",

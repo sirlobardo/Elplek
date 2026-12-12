@@ -616,3 +616,32 @@ CT1 starts at 17337.6 A at -84.4 deg. Repeated with "calculate initial st.",
 the initial values are F1 internal 20000.0 V at 30.0 deg, V 18137.9 V at 29.6
 deg, 2680.3 A at -80.7 deg, CT7 5210.0 A at -84.7 deg and CT8 825.1 A at 95.8
 deg. `../compare_load_flow_tap_prefault_fault.py` reproduces both runs.
+
+## Fault from a load flow with an induction motor
+
+`lf_asm_prefault_fault.sld` is `lf_prefault_fault.sld` with T1 at X 2 ohm and
+R 0.2 ohm, and the induction motor Asm1 on B1 behind the current transformer
+CTA (6300 V, 2 MW, slip 0.01, pf 0.88, efficiency 0.95, Is/In 5.5, actual power
+1.6 MW). Elplek 0.995 ran "Load Flow calculation" and then "Short Circuit
+Calculation" in DYN mode with "use old initial state".
+
+| Component | Load flow | Fault, initial values |
+|---|---|---|
+| G1 | E 6395.8 V at 30.9 deg, V 6000.0 V at 29.4 deg, 246.6 A at -67.6 deg, S = 2.5628 MVA at 67.0 deg | E 24341.0 V at 32.9 deg, V 3795.1 V at 27.5 deg, 11873.4 A at -86.0 deg |
+| Asm1 | V 6000.0 V at 29.4 deg, 170.5 A at -31.9 deg, S = 1.7714 MVA at 31.3 deg | V 3795.1 V at 27.5 deg, 327.7 A at 82.8 deg |
+| F1 | not read | internal 20053.6 V at 30.4 deg, 28801.2 A at -83.9 deg |
+
+| Time (s) | CTA (motor) | CT1 |
+|---|---|---|
+| 0 | 327.7 A at 82.8 deg | 12112.3 A at 93.2 deg |
+| 0.01 | 292.7 A at 77.9 deg | 11728.9 A at 93.0 deg |
+| 0.049149 | 183.8 A at 55.7 deg | 10838.8 A at 92.2 deg |
+| 0.127768 | 103.8 A at 5.1 deg | 10166.4 A at 91.7 deg |
+| 0.241561 | 87.35 A at -24.8 deg | 9695.8 A at 91.4 deg |
+| 1.187245 | 61.45 A at -30.1 deg | 7069.1 A at 90.9 deg |
+| 8.023367 | 28.53 A at -35.5 deg | 3198.2 A at 91.1 deg |
+
+Repeated with "calculate initial st.", the initial values are G1 E 23850.3 V at
+32.4 deg, V 3716.1 V at 27.0 deg, 11635.7 A at -86.5 deg, CTA 326.5 A at 82.6
+deg and CT1 11860.1 A at 92.7 deg.
+`../compare_load_flow_asm_prefault_fault.py` reproduces both runs.

@@ -54,7 +54,7 @@ GENERATOR_PHASE = 6_000 / sqrt(3)
 FEEDER_IMPEDANCE = complex(0.04, 0.4)
 GENERATOR_IMPEDANCE = complex(0.002, 1.0)
 T1_RESISTANCE, T1_REACTANCE = 0.8, 8.0  # 20 kV side
-T1_MAGNETIZING_REACTANCE = 11_547 - T1_REACTANCE / 2
+T1_NO_LOAD_REACTANCE = 11_547
 GENERATORS = [ElplekGenerator(B1, 1e6 / 3, GENERATOR_PHASE, GENERATOR_IMPEDANCE)]
 LOADS = [
     ElplekLoad(B3, 5e6 * complex(0.9, sqrt(0.19)) / 3, FEEDER_PHASE, name="Ld1"),
@@ -85,14 +85,14 @@ FROM_LOAD_FLOW = {
 FROM_NOMINAL_STATE = {"CT1 at 0 s": (4067.5, 93.6)}
 
 
-def network() -> Network:
+def network(resistance: float = T1_RESISTANCE, reactance: float = T1_REACTANCE) -> Network:
     """T1 as Elplek models it: all of its resistance on the primary side."""
     result = Network()
     for bus_id in (B3, MAGNETIZING, B1):
         result.add_bus(Bus(bus_id))
-    result.add_branch(Branch(B3, MAGNETIZING, T1_RESISTANCE, T1_REACTANCE / 2))
-    result.shunts.append(Shunt(MAGNETIZING, 1 / (1j * T1_MAGNETIZING_REACTANCE)))
-    secondary = 1j * T1_REACTANCE / 2 / RATIO**2
+    result.add_branch(Branch(B3, MAGNETIZING, resistance, reactance / 2))
+    result.shunts.append(Shunt(MAGNETIZING, 1 / (1j * (T1_NO_LOAD_REACTANCE - reactance / 2))))
+    secondary = 1j * reactance / 2 / RATIO**2
     result.transformers.append(
         Transformer(MAGNETIZING, B1, secondary, secondary, tap_ratio=RATIO)
     )

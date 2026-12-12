@@ -311,6 +311,25 @@ With "calculate initial st." Elplek shows 5210.0 A, which is the nominal state
 with T1 at its tap parameter, zero. `load_flow_prefault_state` takes the
 network with the tap load flow's taps.
 
+Asynchronous machines have no code of their own in `loadflow.pas`: they are the
+constant impedance of the nameplate equivalent (`ASMotmat`). In the fault,
+`PutLDCurrVolt` takes the machine's prefault voltage and current from the saved
+results, and its slip still comes from the nameplate (`AsMotLoad`).
+`load_flow_fault_network` removes the steady impedance and adds the dynamic
+machine from the load-flow voltage and current.
+
+`compare_load_flow_asm_prefault_fault.py` (`lf_asm_prefault_fault.sld`) adds a
+2 MW motor to the one-generator case, with T1 at 2 ohm. The load flow matches
+within display resolution. In the fault all currents match within 0.1 degrees.
+The motor starts 1.2 A (0.4 %) above Elplek's 327.7 A and is within 0.06 A from
+0.128 s on; CT1 starts 14.6 A (0.12 %) below Elplek's 12112.3 A and is within
+0.6 A from 1.19 s on. With "calculate initial st." the initial differences are
+the same (1.2 A and 14.4 A), so they come from the coupled-machine fault and not
+from the load-flow state. The cause has not been identified. A subtransient
+reactance 0.4 % lower would reproduce most of the difference here, but it would
+worsen the case without a motor, so no such correction is made. A motor
+starting from the nominal state would give 315.4 A at 80.7 degrees.
+
 Asynchronous machines starting from a load flow (`CalcAsmotPar` with the saved
 voltage and current) are not ported.
 
@@ -542,8 +561,10 @@ prefault generator current.
    out because Elplek 0.995 has them disabled.
 3. Couple a converged prefault load-flow state to the dynamic fault model.
    Three-phase faults with constant-power loads are ported and validated for
-   one generator, and for two generators with a tapped transformer.
-   Asynchronous machines and earth faults are not coupled yet.
+   one generator, for two generators with a tapped transformer, and for one
+   generator with an induction motor. Induction generators and faults fed by
+   induction machines without a generator use the same code but have no Elplek
+   reference from a load flow. Earth faults are not coupled yet.
 4. Continue the IEC 60909 path against matching Elplek calculations, keeping its
    correction factors and initial-condition conventions explicit.
 5. Add SLD import only after documenting its format and testing it against the
