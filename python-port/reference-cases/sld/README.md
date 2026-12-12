@@ -418,7 +418,8 @@ machine data of `sync_yd_generator_fault.sld`) on the 6 kV side of T1. Elplek
 `../compare_load_flow_generator.py` reproduces every box within its display
 resolution with `solve_load_flow` and T1's magnetizing branch, taking the
 displayed 6000.5 V as G1's set point. With 6000 V, G1's reactive power differs
-by about 17 kvar.
+by about 17 kvar. `../compare_load_flow_unconnected.py` reproduces the boxes,
+6000.5 V included, from `Vn` = 6000 V with Elplek's "unconnected" flag.
 
 ## Generator, feeder and two loads (load flow)
 
@@ -467,6 +468,8 @@ G1's 6 kV bus. Elplek 0.995 ran "Load Flow calculation".
 
 `../compare_load_flow_parallel_generators.py` reproduces Elplek's
 parallel-generator iteration; G2 is within 0.5 V and 0.1 deg of its boxes.
+`../compare_load_flow_unconnected.py` adds Elplek's "unconnected" flag and
+stopping rule and reproduces every box within its display resolution.
 
 ## Load multiplier and scenarios (load flow)
 

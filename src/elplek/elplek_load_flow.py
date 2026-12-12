@@ -46,18 +46,30 @@ power gradient. Both rows use only dI/dE of the generator's own current
 ``|dI/dE| <= 0.01`` (in the units of the call; Elplek works in amperes per
 volt), the rows become those of the identity.
 
-Not ported: Elplek's "unconnected" flag (`Unconnected`: a generator or load
-whose current in a first plain solution is below a small current), which
-zeroes the right-hand side of a generator with ``|dI/dE| <= 0.01`` and gives
-an unconnected load identity rows; current drains; the small conductance Elplek adds at load buses for numerical reasons, and Elplek's single-precision arithmetic and
-convergence criterion (the mean absolute correction compared with 1e-5 of
-the largest source).
+Before the load flow Elplek solves the network once with nominal sources and
+impedance loads and flags "unconnected" components, those with a small
+current there (`Unconnected`, here `elplek_unconnected`). A flagged load
+stays a constant nominal impedance. A flagged generator gets the two
+equations of a generator with a fixed terminal, above, and if
+``|dI/dE| <= 0.01`` also a zero right-hand side, so an isolated generator
+keeps its nominal E. The flag also catches connected generators whose nominal
+E happens to give little current. Their target is unchanged, but the second
+equation is then only an approximation of the derivative of ``|U|^2 / 2``:
+the iteration converges linearly, if at all, and where Elplek stops it the
+terminal can still be visibly away from ``Vn``. ``elplek_stop=True`` uses
+Elplek's stopping rule and so reproduces that end point. The approximation,
+the flag's currents and the 0.01 A/V limit depend on the units: to follow
+Elplek there, give the network per phase in volts, amperes and ohms.
+
+Not ported: current drains (disabled in Elplek 0.995), the conductance of
+1e-7 S Elplek adds at load buses for numerical reasons, and its
+single-precision network solution.
 """
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from math import isfinite, radians
+from math import isfinite, radians, sqrt
 
 import numpy as np
 from numpy.typing import NDArray
@@ -69,6 +81,10 @@ PARALLEL_DERIVATIVE_TOLERANCE = 1e-3
 """Elplek's `FindParallelGenerator` threshold on |dU_i/dE_i - dU_j/dE_i|."""
 FIXED_TERMINAL_TOLERANCE = 0.01
 """`SolveLoadFlow`: a generator with |dU/dE| <= 0.01 cannot change its terminal."""
+UNCONNECTED_LOAD_CURRENT = 0.01
+"""`Unconnected`: a load drawing less than this many amperes is unconnected."""
+STOP_FRACTION = 1e-5
+"""`SolveLoadFlow` stops at this mean correction, relative to the largest source."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,6 +165,114 @@ class ElplekLoadParameters:
         return complex(apparent * self.power_factor, apparent * reactive_factor)
 
 
+def elplek_nominal_load_admittance(load: ElplekLoad) -> complex:
+    """Return the constant admittance Elplek uses for a load (`NominalLoadPar`).
+
+    ``Z = Vn^2 / |S| * (pf + j*sqrt(1 - pf^2))`` with ``pf = P/|S|`` clipped
+    to [0, 1]; a load with zero power gets no admittance here (Elplek warns
+    and uses 1 VA).
+    """
+    power = complex(load.power)
+    apparent = abs(power)
+    if apparent == 0:
+        return 0j
+    power_factor = min(max(power.real / apparent, 0.0), 1.0)
+    impedance = (
+        load.nominal_voltage**2
+        / apparent
+        * complex(power_factor, (1.0 - power_factor**2) ** 0.5)
+    )
+    return 1.0 / impedance
+
+
+@dataclass(frozen=True, slots=True)
+class ElplekUnconnected:
+    """Elplek's "unconnected" flags, with the plain-solution currents behind them.
+
+    Tuples follow the order of the generators and loads given.
+    """
+
+    generators: tuple[bool, ...] = ()
+    loads: tuple[bool, ...] = ()
+    generator_currents: tuple[complex, ...] = ()
+    load_currents: tuple[complex, ...] = ()
+
+
+def elplek_unconnected(
+    network: Network,
+    *,
+    feeders: Mapping[int, tuple[complex, complex]],
+    generators: Sequence[ElplekGenerator] = (),
+    loads: Sequence[ElplekLoad] = (),
+) -> ElplekUnconnected:
+    """Flag generators and loads with a small current (`Unconnected`).
+
+    ``feeders`` gives each feeder bus its internal voltage and nonzero
+    internal impedance: unlike the load flow, the plain solution keeps the
+    impedance. Generators are nominal sources behind their impedances and
+    loads are nominal impedances.
+
+    The limits are currents in amperes, so quantities must be per phase in
+    volts, amperes, ohms and watts. A load is flagged below 0.01 A. A
+    generator is flagged below the smaller of 7 % of the current of its power
+    at its nominal voltage and ``Vn / 80`` (``Vn`` phase to phase), but that
+    limit is never less than 1 A.
+    """
+    index = network.bus_index
+    for bus_id in (*feeders, *(item.bus_id for item in (*generators, *loads))):
+        if bus_id not in index:
+            raise ValueError(f"Unknown bus id: {bus_id}")
+    matrix = build_ybus(network).astype(np.complex128)
+    sources = np.zeros(len(network.buses), dtype=np.complex128)
+    for bus_id, (voltage, impedance) in feeders.items():
+        if complex(impedance) == 0:
+            raise ValueError("Feeder impedance must be nonzero")
+        matrix[index[bus_id], index[bus_id]] += 1 / complex(impedance)
+        sources[index[bus_id]] += complex(voltage) / complex(impedance)
+    internal = [
+        generator.voltage_magnitude * np.exp(1j * radians(generator.angle_deg))
+        for generator in generators
+    ]
+    for generator, voltage in zip(generators, internal):
+        row = index[generator.bus_id]
+        matrix[row, row] += 1 / complex(generator.impedance)
+        sources[row] += voltage / complex(generator.impedance)
+    admittances = [elplek_nominal_load_admittance(load) for load in loads]
+    for load, admittance in zip(loads, admittances):
+        matrix[index[load.bus_id], index[load.bus_id]] += admittance
+    for row in range(len(matrix)):
+        if not matrix[row].any():
+            matrix[row, row] = 1.0  # `CheckUnconnectedNodes`
+    try:
+        voltages = np.linalg.solve(matrix, sources)
+    except np.linalg.LinAlgError as error:
+        raise ValueError("The network has a floating part (singular matrix)") from error
+    generator_currents = tuple(
+        complex((e - voltages[index[generator.bus_id]]) / complex(generator.impedance))
+        for generator, e in zip(generators, internal)
+    )
+    load_currents = tuple(
+        complex(voltages[index[load.bus_id]] * admittance)
+        for load, admittance in zip(loads, admittances)
+    )
+    limits = [
+        max(
+            1.0,
+            min(
+                0.07 * generator.power / generator.voltage_magnitude,
+                sqrt(3) * generator.voltage_magnitude / 80,
+            ),
+        )
+        for generator in generators
+    ]
+    return ElplekUnconnected(
+        generators=tuple(abs(i) < limit for i, limit in zip(generator_currents, limits)),
+        loads=tuple(abs(i) < UNCONNECTED_LOAD_CURRENT for i in load_currents),
+        generator_currents=generator_currents,
+        load_currents=load_currents,
+    )
+
+
 ELPLEK_LOAD_SCENARIOS = ("A", "B", "C")
 
 
@@ -214,8 +338,9 @@ def _fixed_terminal_rows(
     du_loads: NDArray,
     n_gen: int,
     generator: ElplekGenerator,
+    unconnected: bool,
 ) -> None:
-    """Rows of a generator that cannot change its terminal (`SolveLoadFlow`)."""
+    """Rows of an unconnected or fixed-terminal generator (`SolveLoadFlow`)."""
     di = admittance * (1 - du_own)  # dI/dE of the generator's own current
     if abs(di) > FIXED_TERMINAL_TOLERANCE:
         dp_der = u.real * di.real + u.imag * di.imag
@@ -236,6 +361,8 @@ def _fixed_terminal_rows(
                 + u.imag * di_load.imag + current.imag * du_unit.imag
             )
             matrix[2 * i + 1, column] = u.real * du_unit.real + u.imag * du_unit.imag
+    if unconnected and abs(di) <= FIXED_TERMINAL_TOLERANCE:
+        return  # isolated: no correction, E stays nominal
     rhs[2 * i] = generator.power - (u * current.conjugate()).real
     rhs[2 * i + 1] = 0.5 * (generator.voltage_magnitude**2 - abs(u) ** 2)
 
@@ -248,6 +375,8 @@ def solve_elplek_load_flow(
     loads: Sequence[ElplekLoad] = (),
     tolerance: float = 1e-10,
     max_iterations: int = 25,
+    unconnected: ElplekUnconnected | None = None,
+    elplek_stop: bool = False,
 ) -> ElplekLoadFlowResult:
     """Solve a load flow with Elplek's internal-voltage formulation.
 
@@ -255,6 +384,12 @@ def solve_elplek_load_flow(
     (real and imaginary parts of internal voltages and load currents);
     Elplek's own limit of 25 iterations is the default. Raises ValueError if
     the iteration does not converge.
+
+    ``unconnected`` holds the flags of `elplek_unconnected` for the same
+    generators and loads; without it nothing is flagged. With ``elplek_stop``
+    the bound is Elplek's instead of ``tolerance``: 1e-5 of the largest
+    source (slack voltage, nominal E or starting load current), or 1e-5 if
+    that source is below 1.
     """
     index = network.bus_index
     if not slack_voltages:
@@ -276,6 +411,14 @@ def solve_elplek_load_flow(
         raise ValueError("max_iterations must be a positive integer")
     if not isfinite(tolerance) or tolerance <= 0:
         raise ValueError("tolerance must be finite and positive")
+    if unconnected is None:
+        unconnected = ElplekUnconnected(
+            generators=(False,) * len(generators), loads=(False,) * len(loads)
+        )
+    if len(unconnected.generators) != len(generators) or len(
+        unconnected.loads
+    ) != len(loads):
+        raise ValueError("unconnected needs one flag per generator and load")
 
     ybus = build_ybus(network).astype(np.complex128)
     n_bus = len(network.buses)
@@ -285,6 +428,12 @@ def solve_elplek_load_flow(
     admittances = [1 / complex(generator.impedance) for generator in generators]
     for generator, admittance in zip(generators, admittances):
         ybus[index[generator.bus_id], index[generator.bus_id]] += admittance
+    nominal_admittances = [
+        elplek_nominal_load_admittance(load) if flag else 0j
+        for load, flag in zip(loads, unconnected.loads)
+    ]
+    for load, admittance in zip(loads, nominal_admittances):
+        ybus[index[load.bus_id], index[load.bus_id]] += admittance
 
     slack_vector = np.array([complex(v) for v in slack_voltages.values()])
     free_matrix = ybus[np.ix_(free_rows, free_rows)]
@@ -330,7 +479,9 @@ def solve_elplek_load_flow(
     ).reshape(n_load, n_load)
 
     fixed_terminal = [
-        abs(du_gen_de[i, i]) <= FIXED_TERMINAL_TOLERANCE for i in range(n_gen)
+        unconnected.generators[i]
+        or abs(du_gen_de[i, i]) <= FIXED_TERMINAL_TOLERANCE
+        for i in range(n_gen)
     ]
     parallel_to: list[int | None] = [None] * n_gen
     for i in range(1, n_gen):
@@ -349,9 +500,16 @@ def solve_elplek_load_flow(
         dtype=np.complex128,
     )
     drawn = np.array(
-        [complex(load.power).conjugate() / load.nominal_voltage for load in loads],
+        [
+            0j if flag else complex(load.power).conjugate() / load.nominal_voltage
+            for load, flag in zip(loads, unconnected.loads)
+        ],
         dtype=np.complex128,
     )
+    if elplek_stop:
+        tolerance = STOP_FRACTION * max(
+            1.0, *np.abs(np.concatenate([slack_vector, internal, drawn]))
+        )
 
     def bus_voltages_now() -> NDArray[np.complex128]:
         injection = np.zeros(n_bus, dtype=np.complex128)
@@ -398,7 +556,7 @@ def solve_elplek_load_flow(
             if fixed_terminal[i]:
                 _fixed_terminal_rows(matrix, rhs, i, u, current, admittance,
                                      du_gen_de[i, i], du_gen_dj[i], n_gen,
-                                     generators[i])
+                                     generators[i], unconnected.generators[i])
                 continue
             for column, du, di_own in column_blocks(du_gen_de, du_gen_dj, i, i):
                 di = di_own - du * admittance  # I = (E - U) / Z
@@ -423,6 +581,9 @@ def solve_elplek_load_flow(
         for k in range(n_load):
             u, current = load_voltage[k], drawn[k]
             row = 2 * n_gen + 2 * k
+            if unconnected.loads[k]:  # already in the network as an impedance
+                matrix[row, row] = matrix[row + 1, row + 1] = 1.0
+                continue
             for column, du, _ in column_blocks(du_load_de, du_load_dj, k, None):
                 dj = 0j
                 if column in (row, row + 1):
@@ -460,13 +621,21 @@ def solve_elplek_load_flow(
     voltages = bus_voltages_now()
     gen_voltage = voltages[gen_rows] if n_gen else np.zeros(0, np.complex128)
     gen_current = (internal - gen_voltage) * np.array(admittances)
+    for k, admittance in enumerate(nominal_admittances):
+        if unconnected.loads[k]:
+            drawn[k] = voltages[load_rows[k]] * admittance
     network_injection = build_ybus(network) @ voltages
     slack_powers = {}
     for bus_id in slack_voltages:
         row = index[bus_id]
         power = voltages[row] * complex(network_injection[row]).conjugate()
         power += sum(
-            (complex(load.power) for load in loads if load.bus_id == bus_id), 0j
+            (
+                voltages[row] * complex(current).conjugate()
+                for load, current in zip(loads, drawn)
+                if load.bus_id == bus_id
+            ),
+            0j,
         )
         for generator, u, current in zip(generators, gen_voltage, gen_current):
             if generator.bus_id == bus_id:

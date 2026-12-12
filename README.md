@@ -111,8 +111,8 @@ Three references (`compare_load_flow_generator.py`,
 Elplek's result boxes within their display resolution; the third, with a load
 on a bus whose voltage is free, confirms that Elplek's loads draw constant
 power rather than behaving as constant impedances. In the first, the generator's set point must be the
-6000.5 V that Elplek shows instead of its 6000 V `Vn`; that 0.5 V difference
-is not explained. In the second, with a load on the generator bus, Elplek
+6000.5 V that Elplek shows instead of its 6000 V `Vn`; Elplek's handling of
+"unconnected" generators, below, explains that difference. In the second, with a load on the generator bus, Elplek
 shows 6000.0 V. Parallel generators on one bus do not fit a PV-bus load
 flow: Elplek replaces the second generator's voltage equation by a condition
 on its Newton corrections, so the reactive split depends on the iteration
@@ -129,17 +129,28 @@ starts from the nominal sources and nominal load currents, as Elplek does.
 Generators on one bus are detected as parallel, and the later one gets
 Elplek's correction condition instead of a voltage equation, so the reactive
 split matches Elplek's iteration path: `compare_load_flow_parallel_generators.py`
-uses it and is within 0.5 V and 0.1 deg of Elplek's boxes.
+uses it, in per unit and without the "unconnected" flags described next, and
+is within 0.5 V and 0.1 deg of Elplek's boxes.
 `ElplekLoadParameters` and `elplek_load` apply Elplek's load parameters (VA,
 Vn, pf, m), its global load multiplier and its load scenarios A to C;
 `compare_load_flow_scaling.py` checks them against Elplek's feeder box with
 no scenario and with scenario B. A generator that cannot change its
 terminal voltage (|dU/dE| <= 0.01, such as one on the feeder bus) keeps only
 its power equation, as in Elplek; `compare_load_flow_feeder_bus_generator.py`
-checks such a generator against Elplek's boxes. Elplek's "unconnected"
-components are not ported, nor are current drains, which Elplek 0.995 has
-disabled; the solver runs in double precision with its own convergence
-tolerance.
+checks such a generator against Elplek's boxes.
+
+Elplek flags components with a small current in a first plain solution as
+"unconnected" and simplifies their equations. `elplek_unconnected` returns
+the flags and `solve_elplek_load_flow(..., unconnected=flags,
+elplek_stop=True)` applies them with Elplek's stopping rule. Isolated
+generators then keep their nominal voltage and isolated loads draw nothing.
+A connected generator can be flagged too; Elplek then stops slightly away
+from `Vn`, which is where its 6000.5 and 6000.3 V come from.
+`compare_load_flow_unconnected.py` reproduces those boxes within their display
+resolution without a set point taken from Elplek. The flags need the network
+per phase in volts, amperes and ohms. By default nothing is flagged and the
+solver uses its own, tighter tolerance, so generators end at `Vn`. Current
+drains, which Elplek 0.995 has disabled, are not ported.
 
 `solve_elplek_tap_load_flow(network_for_taps, tap_changers, ...)` ports
 Elplek's "Load flow with tap changers": an outer Newton iteration on the taps

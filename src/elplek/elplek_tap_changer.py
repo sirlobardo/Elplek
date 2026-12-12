@@ -52,6 +52,7 @@ from .elplek_load_flow import (
     ElplekGenerator,
     ElplekLoad,
     ElplekLoadFlowResult,
+    ElplekUnconnected,
     solve_elplek_load_flow,
 )
 from .elplek_output_voltages import (
@@ -187,14 +188,19 @@ def solve_elplek_tap_load_flow(
     tolerance: float = 1e-10,
     max_iterations: int = 25,
     calculation: str = "load_flow",
+    unconnected: ElplekUnconnected | None = None,
+    elplek_stop: bool = False,
 ) -> ElplekTapLoadFlowResult:
     """Solve Elplek's "Load flow with tap changers".
 
     ``network_for_taps`` returns the network for a tuple of taps, one per tap
-    changer in order. ``tolerance`` and ``max_iterations`` are passed to each
-    `solve_elplek_load_flow`. With ``calculation="output_voltages"`` each
-    network solution is `solve_elplek_output_voltages` instead ("Output
-    voltages and tap changers").
+    changer in order. ``tolerance``, ``max_iterations``, ``unconnected`` and
+    ``elplek_stop`` are passed to each `solve_elplek_load_flow`. Elplek takes
+    the unconnected flags here from its tap-derivative network (sources behind
+    0.001j ohm), which `elplek_unconnected` gives with those impedances. With
+    ``calculation="output_voltages"`` each network solution is
+    `solve_elplek_output_voltages` instead ("Output voltages and tap
+    changers"), which uses no flags.
     """
     if calculation not in ("load_flow", "output_voltages"):
         raise ValueError("calculation must be 'load_flow' or 'output_voltages'")
@@ -222,6 +228,8 @@ def solve_elplek_tap_load_flow(
             loads=loads,
             tolerance=tolerance,
             max_iterations=max_iterations,
+            unconnected=unconnected,
+            elplek_stop=elplek_stop,
         )
 
     zero = (0.0,) * count

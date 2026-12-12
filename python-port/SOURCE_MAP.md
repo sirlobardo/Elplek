@@ -56,8 +56,13 @@ other than the bus voltage the right-hand side never vanishes and the load
 flow does not converge. `Unconnected` flags generators and loads whose
 current in a first plain solution is below a small current (0.01 A for
 loads; for generators the smaller of 7 % of the current of the desired
-power W at Vn and Vn/80 amperes, at least 1 A); a flagged generator with |dI/dE| <= 0.01 gets a zero right-hand
-side and a flagged load identity rows. `compare_load_flow_feeder_bus_generator.py`
+power W at Vn and Vn/80 amperes, at least 1 A). That solution is the usual
+calculation (`AdmatOper`), with the feeder impedance, nominal sources and
+impedance loads; for "Load flow with tap changers" it is the tap-derivative
+network. A flagged load stays a nominal impedance with identity rows. A
+flagged generator gets the two rows of a generator with a fixed terminal,
+and a zero right-hand side if |dI/dE| <= 0.01. `elplek_unconnected` and the
+`unconnected` argument of `solve_elplek_load_flow` port this. `compare_load_flow_feeder_bus_generator.py`
 (`lf_feeder_bus_generator.sld`) matches a 1 MW generator on the feeder bus:
 Elplek shows it at 1 MW and 0 var. Loads get constant P and Q from `VA`,
 `pf`, the load multiplier and the scenario factors. The source also handles a
@@ -82,8 +87,8 @@ at most `1e-5` times the largest source term.
 behind a transformer (`lf_generator_load.sld`) against Elplek's result boxes.
 With T1's magnetizing branch, `solve_load_flow` reproduces every box within
 its display resolution when the generator's PV set point is the displayed
-6000.5 V; Elplek's terminal is 0.5 V above `Vn` = 6000 V, and the cause has
-not been identified. `compare_load_flow_two_loads.py` adds a constant-power
+6000.5 V; Elplek's terminal is 0.5 V above `Vn` = 6000 V because G1 is
+flagged "unconnected" (see `compare_load_flow_unconnected.py` below). `compare_load_flow_two_loads.py` adds a constant-power
 load on the generator bus (`lf_generator_two_loads.sld`); there Elplek's
 terminal is at 6000.0 V and every box matches with `Vn` as the set point.
 `compare_load_flow_parallel_generators.py` (`lf_parallel_generators.sld`)
@@ -154,12 +159,25 @@ Python solution has both terminals exactly in phase and T1 carrying only its
 magnetizing current; G1's current then differs by 0.15 A and the powers by
 about 1.5 kVA. The cause is not known; Elplek's single-precision arithmetic
 is a candidate that has not been checked.
-With the displayed 6000.3 V as set point, G1 matches its boxes and G2 is
-within 0.5 V and 0.1 deg; Elplek's G2, with half the power, absorbs more
-reactive power than G1, and the reproduction does too. Elplek's `Complex`
-type (`Compdef.pas`) has single-precision parts; this may explain the
-terminal offsets of 0.3 to 0.5 V and the residual split difference, but that
-has not been verified.
+
+In the parallel-generator case, with the displayed 6000.3 V as set point, G1
+matches its boxes and G2 is within 0.5 V and 0.1 deg; Elplek's G2, with half
+the power, absorbs more reactive power than G1, and the reproduction does
+too.
+
+`compare_load_flow_unconnected.py` explains the terminal offsets of 0.5 and
+0.3 V and that residual split difference. In the plain solution G1 carries
+14.4 A (one generator) or 12.3 A (parallel), below its limit of 20.2 A, so
+Elplek flags it although it is connected; G2's limit is 10.1 A and it is not
+flagged. G1's second row is then no longer the derivative of its voltage
+equation, the iteration converges linearly (16 and 11 iterations instead of
+3 or 4) and Elplek's stopping rule ends it at 6000.48 and 6000.34 V. Run in
+volts, amperes and ohms with that rule, `solve_elplek_load_flow` matches
+every box of both cases within display resolution, with `Vn` as the target.
+With Ld2 on the bus G1 carries 48.3 A, is not flagged, and ends at 6000.0 V,
+as Elplek shows. Isolated generators and loads are ported from the source
+and covered by unit tests, but have not been compared with Elplek.
+
 `compare_load_flow_free_bus.py` removes the generator, leaving Ld2 alone on
 the 6 kV bus (`lf_two_loads.sld`): Elplek shows 2 MVA at 5958.2 V, matched by
 a PQ load, whereas a constant impedance would give 5958.8 V and 1.973 MVA.
@@ -460,12 +478,12 @@ prefault generator current.
    slack/PV/PQ problem with the feeder terminal as slack. A generator, feeder
    and load case, a load on the generator bus and a constant-power load on a
    free bus are validated, and Elplek's parallel-generator iteration is
-   reproduced within 0.5 V and 0.1 deg by `solve_elplek_load_flow`, which
-   follows Elplek's internal-voltage formulation, and so are the load
+   reproduced within display resolution by `solve_elplek_load_flow`, which
+   follows Elplek's internal-voltage formulation and its "unconnected" flags,
+   and so are the load
    multiplier and load scenarios, the load flow with tap changers, and the
    calculations with given generator output voltages (with and without tap
-   changers). Remaining: the terminal offsets of 0.3 to 0.5 V, the 1.7 kW
-   crossing T1 in Elplek's output-voltage case, the "unconnected" flags,
+   changers). Remaining: the 1.7 kW crossing T1 in Elplek's output-voltage case
    and parallel transformers in the tap iteration. A generator that cannot
    change its terminal voltage is ported and checked. Current drains are left
    out because Elplek 0.995 has them disabled.

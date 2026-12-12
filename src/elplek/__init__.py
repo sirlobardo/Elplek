@@ -64,7 +64,9 @@ from .elplek_load_flow import (
     ElplekLoad,
     ElplekLoadFlowResult,
     ElplekLoadParameters,
+    ElplekUnconnected,
     elplek_load,
+    elplek_unconnected,
     solve_elplek_load_flow,
 )
 from .elplek_output_voltages import (
@@ -182,6 +184,8 @@ __all__ = [
     "ElplekLoad",
     "ElplekLoadFlowResult",
     "ElplekLoadParameters",
+    "ElplekUnconnected",
+    "elplek_unconnected",
     "elplek_load",
     "ElplekTapChanger",
     "elplek_nominal_load_admittance",

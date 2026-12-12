@@ -37,6 +37,7 @@ from .elplek_load_flow import (
     ElplekGenerator,
     ElplekLoad,
     ElplekLoadFlowResult,
+    elplek_nominal_load_admittance,
 )
 from .model import Network
 from .ybus import build_ybus
@@ -45,26 +46,6 @@ SMALL_SOURCE_VOLTAGE = 0.1
 """Below this nominal source magnitude Elplek keeps E (`FindInternalVoltages`).
 
 Elplek compares phase volts with 0.1; in per unit the rule is kept as is."""
-
-
-def elplek_nominal_load_admittance(load: ElplekLoad) -> complex:
-    """Return the constant admittance Elplek uses for a load (`NominalLoadPar`).
-
-    ``Z = Vn^2 / |S| * (pf + j*sqrt(1 - pf^2))`` with ``pf = P/|S|`` clipped
-    to [0, 1]; a load with zero power gets no admittance here (Elplek warns
-    and uses 1 VA).
-    """
-    power = complex(load.power)
-    apparent = abs(power)
-    if apparent == 0:
-        return 0j
-    power_factor = min(max(power.real / apparent, 0.0), 1.0)
-    impedance = (
-        load.nominal_voltage**2
-        / apparent
-        * complex(power_factor, (1.0 - power_factor**2) ** 0.5)
-    )
-    return 1.0 / impedance
 
 
 def solve_elplek_output_voltages(

@@ -23,12 +23,12 @@ that path, not a solution of a set of bus equations.
 `elplek.solve_elplek_load_flow` implements that formulation; this comparison
 runs it on the per-unit network of `compare_load_flow_generator.py`.
 
-Elplek's result boxes show the common terminal at 6000.3 V, not Vn. Its
-complex type (`Complex` in `Compdef.pas`) holds single-precision parts, which
-is a possible, unconfirmed source of that offset and of the residual
-differences in G2's split. The comparison uses the displayed 6000.3 V as the
-set point; G2's internal voltage is then 0.5 V and its current angle 0.1 deg
-from the boxes, against 1.6 V and 0.3 deg with 6000 V.
+Elplek's result boxes show the common terminal at 6000.3 V, not Vn, because
+Elplek flags G1 as "unconnected"; `compare_load_flow_unconnected.py` includes
+that flag and matches every box. This comparison leaves it out and uses the
+displayed 6000.3 V as the set point; G2's internal voltage is then 0.5 V and
+its current angle 0.1 deg from the boxes, against 1.6 V and 0.3 deg with
+6000 V.
 """
 from __future__ import annotations
 

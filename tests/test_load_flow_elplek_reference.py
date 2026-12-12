@@ -17,6 +17,7 @@ SCALING_COMPARATOR = REFERENCE_CASES / "compare_load_flow_scaling.py"
 TAP_COMPARATOR = REFERENCE_CASES / "compare_load_flow_tap_changer.py"
 OUTPUT_COMPARATOR = REFERENCE_CASES / "compare_output_voltages.py"
 FEEDER_BUS_COMPARATOR = REFERENCE_CASES / "compare_load_flow_feeder_bus_generator.py"
+UNCONNECTED_COMPARATOR = REFERENCE_CASES / "compare_load_flow_unconnected.py"
 
 
 def _load_comparator(path: Path = COMPARATOR):
@@ -164,3 +165,27 @@ def test_generator_on_feeder_bus_matches_elplek_boxes() -> None:
         magnitude_limit, angle_limit = comparator.TOLERANCES[name]
         assert magnitude_error <= magnitude_limit, name
         assert angle_error <= angle_limit, name
+
+
+@pytest.mark.parametrize("case", ["one generator", "two loads", "parallel"])
+def test_unconnected_flags_match_elplek_boxes(case: str) -> None:
+    comparator = _load_comparator(UNCONNECTED_COMPARATOR)
+    for name, (magnitude_error, angle_error) in comparator.compare(case).items():
+        magnitude_limit, angle_limit = comparator.tolerance(name)
+        assert magnitude_error <= magnitude_limit, name
+        assert angle_error <= angle_limit, name
+
+
+def test_terminal_offset_comes_from_the_unconnected_flag() -> None:
+    comparator = _load_comparator(UNCONNECTED_COMPARATOR)
+    expected = {
+        "one generator": ((True,), 6000.5),
+        "two loads": ((False,), 6000.0),
+        "parallel": ((True, False), 6000.3),
+    }
+    for case, (generators, terminal) in expected.items():
+        flags, flow = comparator.solve_case(case)
+        assert flags.generators == generators
+        assert round(sqrt(3) * abs(flow.bus_voltages[3]), 1) == terminal
+        _, unflagged = comparator.solve_case(case, flagged=False)
+        assert round(sqrt(3) * abs(unflagged.bus_voltages[3]), 1) == 6000.0

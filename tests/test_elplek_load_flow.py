@@ -7,8 +7,10 @@ from elplek import (
     Bus,
     ElplekGenerator,
     ElplekLoad,
+    ElplekUnconnected,
     Network,
     Shunt,
+    elplek_unconnected,
     solve_elplek_load_flow,
     solve_load_flow,
 )
@@ -198,4 +200,109 @@ def test_fixed_terminal_generator_with_another_voltage_does_not_converge() -> No
             _radial_network(),
             slack_voltages={1: 1.0},
             generators=[ElplekGenerator(1, 0.8, 1.05, GENERATOR_IMPEDANCE)],
+        )
+
+
+def _network_with_isolated_buses() -> Network:
+    """The radial network in ohms, plus buses 4 and 5 connected to nothing."""
+    network = _radial_network()
+    network.add_bus(Bus(4))
+    network.add_bus(Bus(5))
+    return network
+
+
+def test_isolated_generator_and_load_are_flagged_and_left_out() -> None:
+    generators = [
+        ElplekGenerator(3, 2e5, 1000.0, GENERATOR_IMPEDANCE, angle_deg=10.0),
+        ElplekGenerator(4, 1e5, 1000.0, GENERATOR_IMPEDANCE, angle_deg=20.0),
+    ]
+    loads = [
+        ElplekLoad(2, complex(1.5e5, 6e4), 1000.0),
+        ElplekLoad(5, complex(1e5, 5e4), 1000.0),
+    ]
+    flags = elplek_unconnected(
+        _network_with_isolated_buses(),
+        feeders={1: (1000.0, complex(0.001, 0.01))},
+        generators=generators,
+        loads=loads,
+    )
+    assert flags.generators == (False, True)
+    assert flags.loads == (False, True)
+    result = solve_elplek_load_flow(
+        _network_with_isolated_buses(),
+        slack_voltages={1: 1000.0},
+        generators=generators,
+        loads=loads,
+        unconnected=flags,
+        elplek_stop=True,
+    )
+    connected = solve_elplek_load_flow(
+        _radial_network(),
+        slack_voltages={1: 1000.0},
+        generators=generators[:1],
+        loads=loads[:1],
+        elplek_stop=True,
+    )
+    for bus_id in (1, 2, 3):
+        assert result.bus_voltages[bus_id] == pytest.approx(
+            connected.bus_voltages[bus_id], abs=0.01
+        )
+    assert abs(result.generator_internal_voltages[1]) == pytest.approx(1000.0)
+    assert abs(result.generator_currents[1]) == pytest.approx(0.0, abs=1e-6)
+    assert abs(result.bus_voltages[5]) == pytest.approx(0.0, abs=1e-6)
+    assert abs(result.load_currents[1]) == pytest.approx(0.0, abs=1e-6)
+
+
+def test_isolated_load_without_the_flag_has_no_solution() -> None:
+    with pytest.raises(ValueError, match="floating"):
+        solve_elplek_load_flow(
+            _network_with_isolated_buses(),
+            slack_voltages={1: 1000.0},
+            loads=[ElplekLoad(5, 1e5, 1000.0)],
+        )
+
+
+def test_flagged_connected_load_is_a_nominal_impedance() -> None:
+    load = ElplekLoad(3, complex(3.0, 4.0), nominal_voltage=1000.0)
+    result = solve_elplek_load_flow(
+        _radial_network(),
+        slack_voltages={1: 500.0},
+        loads=[load],
+        unconnected=ElplekUnconnected(loads=(True,)),
+    )
+    voltage = result.bus_voltages[3]
+    power = voltage * result.load_currents[0].conjugate()
+    assert power == pytest.approx(load.power * abs(voltage / 1000.0) ** 2)
+    assert result.iterations == 1
+
+
+@pytest.mark.parametrize(
+    ("power", "voltage", "limit"),
+    [
+        (1e6, 3000.0, 0.07 * 1e6 / 3000.0),  # 7 % of the current of W
+        (1e8, 3000.0, 3**0.5 * 3000.0 / 80),  # Vn / 80
+        (1e3, 3000.0, 1.0),  # never below 1 A
+    ],
+)
+def test_generator_flag_limit(power: float, voltage: float, limit: float) -> None:
+    network = Network()
+    network.add_bus(Bus(1))
+    for current, flagged in ((0.99 * limit, True), (1.01 * limit, False)):
+        # 1 ohm between the source and a feeder that differs by `current` volts
+        flags = elplek_unconnected(
+            network,
+            feeders={1: (voltage - current, 0.5)},
+            generators=[ElplekGenerator(1, power, voltage, 0.5)],
+        )
+        assert abs(flags.generator_currents[0]) == pytest.approx(current)
+        assert flags.generators == (flagged,)
+
+
+def test_unconnected_flags_must_match_the_components() -> None:
+    with pytest.raises(ValueError, match="one flag per generator and load"):
+        solve_elplek_load_flow(
+            _radial_network(),
+            slack_voltages={1: 1.0},
+            loads=[ElplekLoad(3, 1.0)],
+            unconnected=ElplekUnconnected(),
         )

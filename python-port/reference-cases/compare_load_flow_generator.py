@@ -18,9 +18,9 @@ slack/PV/PQ load flow, solved here with `elplek.load_flow` on a 20 kV base, T1
 being the T model of the fault comparisons (half the leakage impedance on each
 side of the magnetizing branch `0.57735*V1/Io - X/2`).
 
-Elplek's result box shows G1's terminal at 6000.5 V rather than 6000 V. The
-cause has not been identified; the comparison uses the displayed 6000.5 V as
-the PV set point.
+Elplek's result box shows G1's terminal at 6000.5 V rather than 6000 V,
+because Elplek flags G1 as "unconnected" (`compare_load_flow_unconnected.py`).
+This conventional load flow uses the displayed 6000.5 V as the PV set point.
 """
 from __future__ import annotations
 
