@@ -165,13 +165,18 @@ back to `SolveNet`, the same linear network. "Output voltages and tap
 changers" (`TapVolt`) is the tap iteration around this calculation.
 `solve_elplek_output_voltages` and `solve_elplek_tap_load_flow(...,
 calculation="output_voltages")` port them. `compare_output_voltages.py`
-matches the tap case (`lf_tap_changer.sld`, tap 0.945) within display
-resolution. In the generator case (`lf_generator_two_loads.sld`) G1's
-voltages match, but Elplek's T1 box shows about 1.7 kW crossing T1, while the
-Python solution has both terminals exactly in phase and T1 carrying only its
-magnetizing current; G1's current then differs by 0.15 A and the powers by
-about 1.5 kVA. The cause is not known; Elplek's single-precision arithmetic
-is a candidate that has not been checked.
+matches the tap case (`lf_tap_changer.sld`, tap 0.945) and the generator case
+(`lf_generator_two_loads.sld`).
+
+The generator case depends on where the transformer's resistance is.
+`Trafoimp` (`elplex.pas`) puts all of it in the primary winding (`cc11.x :=
+R1e`, `R2 := 0`) and half the leakage reactance on each side. With both
+terminals of T1 held in phase, half the 1 A magnetizing current drops 0.1 V
+across the 0.2 ohm, 8.7e-6 rad, and 1.7 kW crosses T1. Earlier comparisons
+split the resistance between the sides and missed this (0.15 A in G1's
+current, about 1.5 kVA in the powers). It is not an effect of Elplek's
+single-precision arithmetic: evaluating its equations with every stored value
+rounded to single precision moves G1's and F1's powers by about 5 VA only.
 
 In the parallel-generator case, with the displayed 6000.3 V as set point, G1
 matches its boxes and G2 is within 0.5 V and 0.1 deg; Elplek's G2, with half
@@ -495,8 +500,8 @@ prefault generator current.
    follows Elplek's internal-voltage formulation and its "unconnected" flags,
    and so are the load multiplier and load scenarios, the load flow with tap
    changers (parallel transformers included), and the calculations with given
-   generator output voltages (with and without tap changers). Remaining: the
-   1.7 kW crossing T1 in Elplek's output-voltage case. A generator that cannot
+   generator output voltages (with and without tap changers). No known
+   difference from Elplek's boxes is left in these cases. A generator that cannot
    change its terminal voltage is ported and checked. Current drains are left
    out because Elplek 0.995 has them disabled.
 3. Couple a converged prefault load-flow state to the dynamic fault model,

@@ -173,10 +173,10 @@ network with constant-impedance loads at nominal voltage, in which each
 generator's internal voltage is corrected once so that its terminal sits at
 `Vn` at its angle. `solve_elplek_tap_load_flow(...,
 calculation="output_voltages")` is "Output voltages and tap changers".
-`compare_output_voltages.py` checks both: the tap case matches Elplek's boxes,
-while the generator case shows about 1.7 kW crossing the transformer in
-Elplek that the Python solution does not have (0.15 A in the generator
-current, about 1.5 kVA in the powers), which is not explained.
+`compare_output_voltages.py` checks both against Elplek's boxes. The generator
+case shows 1.7 kW crossing a transformer whose terminals are in phase; it
+comes from Elplek's T model, which has the transformer's whole resistance on
+the primary side.
 
 ### Asynchronous-motor steady-state equivalent
 

@@ -58,12 +58,14 @@ def network() -> Network:
     result = Network()
     for bus_id in (base.SLACK, base.MAGNETIZING, base.GENERATOR):
         result.add_bus(Bus(bus_id))
-    half = base.T1_IMPEDANCE / 2
-    result.add_branch(Branch(base.SLACK, base.MAGNETIZING, half.real, half.imag))
+    primary = base.T1_PRIMARY_IMPEDANCE
+    result.add_branch(
+        Branch(base.SLACK, base.MAGNETIZING, primary.real, primary.imag)
+    )
     result.shunts.append(
         Shunt(base.MAGNETIZING, 1 / (1j * base.T1_MAGNETIZING_REACTANCE))
     )
-    secondary = half / base.RATIO**2
+    secondary = base.T1_SECONDARY_IMPEDANCE / base.RATIO**2
     result.transformers.append(
         Transformer(
             base.MAGNETIZING, base.GENERATOR, secondary, secondary, tap_ratio=base.RATIO

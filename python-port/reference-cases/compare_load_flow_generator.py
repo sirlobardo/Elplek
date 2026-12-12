@@ -15,8 +15,9 @@ In that problem Elplek sets the feeder's internal impedance to zero
 slack bus at its nominal voltage, and holds each generator's real power at W and its terminal
 voltage magnitude at Vn. Loads draw constant power. This is a conventional
 slack/PV/PQ load flow, solved here with `elplek.load_flow` on a 20 kV base, T1
-being the T model of the fault comparisons (half the leakage impedance on each
-side of the magnetizing branch `0.57735*V1/Io - X/2`).
+being Elplek's T model (`Trafoimp` in `elplex.pas`): half the leakage reactance
+on each side of the magnetizing branch `0.57735*V1/Io - X/2`, and the whole
+resistance on the primary side.
 
 Elplek's result box shows G1's terminal at 6000.5 V rather than 6000 V,
 because Elplek flags G1 as "unconnected" (`compare_load_flow_unconnected.py`).
@@ -36,6 +37,8 @@ BASE_IMPEDANCE = BASE_VOLTAGE**2 / BASE_POWER
 RATIO = 20 / 6
 FEEDER_IMPEDANCE = complex(0.04, 0.4)
 T1_IMPEDANCE = complex(0.2, 2.0)  # 20 kV side
+T1_PRIMARY_IMPEDANCE = complex(T1_IMPEDANCE.real, T1_IMPEDANCE.imag / 2)
+T1_SECONDARY_IMPEDANCE = T1_IMPEDANCE - T1_PRIMARY_IMPEDANCE  # also at 20 kV
 T1_MAGNETIZING_REACTANCE = 0.57735 * 20_000 / 1.0 - 2.0 / 2
 LOAD_POWER = 5e6 * complex(0.9, sqrt(1 - 0.9**2))
 GENERATOR_POWER = 3e6
@@ -70,9 +73,10 @@ def network() -> Network:
     result = Network()
     for bus_id in (SLACK, MAGNETIZING, GENERATOR):
         result.add_bus(Bus(bus_id))
-    half = T1_IMPEDANCE / 2 / BASE_IMPEDANCE
-    result.add_branch(Branch(SLACK, MAGNETIZING, half.real, half.imag))
-    result.add_branch(Branch(MAGNETIZING, GENERATOR, half.real, half.imag))
+    primary = T1_PRIMARY_IMPEDANCE / BASE_IMPEDANCE
+    secondary = T1_SECONDARY_IMPEDANCE / BASE_IMPEDANCE
+    result.add_branch(Branch(SLACK, MAGNETIZING, primary.real, primary.imag))
+    result.add_branch(Branch(MAGNETIZING, GENERATOR, secondary.real, secondary.imag))
     result.shunts.append(
         Shunt(MAGNETIZING, 1 / (1j * T1_MAGNETIZING_REACTANCE / BASE_IMPEDANCE))
     )

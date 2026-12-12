@@ -17,7 +17,8 @@ Everything is referred to Asm1's 6 kV base. T2's shift is applied only as a
 rotation when comparing with Elplek's 6 kV result box; in the network it is
 left out, which reproduces Elplek. T2 is modelled as Elplek's coupled
 inductors: half the leakage impedance on each side of a magnetizing branch
-`0.57735*V1/Io - X/2`. The magnetizing branch of T1 is left out; it is in the
+`0.57735*V1/Io - X/2`. (Elplek has the whole resistance on the primary side;
+here that changes CTM by only 0.0001 A.) The magnetizing branch of T1 is left out; it is in the
 fault path and changes the results by far less than the tolerances.
 """
 from __future__ import annotations

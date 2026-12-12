@@ -13,15 +13,11 @@ Two runs of Elplek 0.995:
   generator): T1's tap brings its secondary voltage to 6300 V with
   constant-impedance loads. Elplek showed the tap as 0.945.
 
-In the first run Elplek's T1 box shows 0.4978 A at -84.3 deg on the primary
-side and 1.691 A at 84.4 deg on the secondary: about 1.7 kW crosses T1,
-which with both terminals at their set voltages is an angle of about
-8.5e-6 rad. The Python solution has the terminals exactly in phase, and T1
-carries only its magnetizing current (0.5000 A at -90 deg). The difference is
-not explained (Elplek computes in single precision; that is not verified as
-the cause). It shows as 0.15 A in G1's current and about 1.5 kVA in G1's and
-F1's powers, and the tolerances below admit it. F1's power box was cut after
-"5.009E6".
+In the first run both terminals of T1 are at their set voltages, in phase, and
+yet about 1.7 kW crosses it: Elplek's T model has T1's whole resistance on the
+primary side, where half the magnetizing current drops 0.1 V, 8.7e-6 rad.
+The T1 box is sensitive to this; with the resistance split between the sides
+T1 would carry 0.5000 A at -90 deg. F1's power box was cut after "5.009E6".
 """
 from __future__ import annotations
 
@@ -52,6 +48,8 @@ DISPLAYED = {
         "F1 internal voltage": (20053.1, 30.2),
         "F1 current": (144.6, -26.0),
         "F1 power": (5.009e6, 26.0),
+        "T1 primary current": (0.4978, -84.3),
+        "T1 secondary current": (1.691, 84.4),
     },
     "tap": {
         "T1 secondary voltage": (6300.0, 29.6),
@@ -65,13 +63,15 @@ DISPLAYED = {
 TAP_RATIO_DISPLAYED = 0.945
 TOLERANCES = {  # magnitude (in the displayed unit), angle in degrees
     "generator": {
-        "G1 internal voltage": (0.1, 0.05),
+        "G1 internal voltage": (0.05, 0.05),
         "G1 terminal voltage": (0.05, 0.05),
-        "G1 current": (0.2, 0.05),
-        "G1 power": (1.5e3, 0.05),
-        "F1 internal voltage": (0.1, 0.05),
+        "G1 current": (0.05, 0.05),
+        "G1 power": (50.0, 0.05),
+        "F1 internal voltage": (0.05, 0.05),
         "F1 current": (0.05, 0.05),
-        "F1 power": (2.5e3, 0.05),
+        "F1 power": (100.0, 0.05),
+        "T1 primary current": (0.0005, 0.05),  # display resolution is 0.0001
+        "T1 secondary current": (0.0005, 0.05),
     },
     "tap": {
         "T1 secondary voltage": (0.05, 0.05),
@@ -113,12 +113,17 @@ def solve_generator() -> dict[str, complex]:
         loads=_loads(),
     )
     to_generator_volts = _SLACK_PHASE / base.RATIO * _LEAD
+    feeder = _feeder(flow)
+    load_currents = [current * _TO_AMPERES for current in flow.load_currents]
+    generator_current = flow.generator_currents[0] * _TO_AMPERES
     return {
         "G1 internal voltage": flow.generator_internal_voltages[0] * to_generator_volts,
         "G1 terminal voltage": flow.bus_voltages[base.GENERATOR] * to_generator_volts,
-        "G1 current": flow.generator_currents[0] * _TO_AMPERES * base.RATIO,
+        "G1 current": generator_current * base.RATIO,
         "G1 power": flow.generator_powers[0] * base.BASE_POWER,
-        **_feeder(flow),
+        "T1 primary current": feeder["F1 current"] - load_currents[0],
+        "T1 secondary current": (load_currents[1] - generator_current) * base.RATIO,
+        **feeder,
     }
 
 
