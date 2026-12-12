@@ -20,6 +20,7 @@ FEEDER_BUS_COMPARATOR = REFERENCE_CASES / "compare_load_flow_feeder_bus_generato
 PARALLEL_TAP_COMPARATOR = REFERENCE_CASES / "compare_load_flow_parallel_tap_changers.py"
 UNCONNECTED_COMPARATOR = REFERENCE_CASES / "compare_load_flow_unconnected.py"
 PREFAULT_COMPARATOR = REFERENCE_CASES / "compare_load_flow_prefault_fault.py"
+TAP_PREFAULT_COMPARATOR = REFERENCE_CASES / "compare_load_flow_tap_prefault_fault.py"
 
 
 def _load_comparator(path: Path = COMPARATOR):
@@ -206,11 +207,18 @@ def test_parallel_tap_changers_match_elplek_boxes(calculation: str) -> None:
         assert angle_error <= angle_limit, name
 
 
-def test_fault_from_a_load_flow_matches_elplek_boxes() -> None:
-    comparator = _load_comparator(PREFAULT_COMPARATOR)
+@pytest.mark.parametrize("path", [PREFAULT_COMPARATOR, TAP_PREFAULT_COMPARATOR])
+def test_fault_from_a_load_flow_matches_elplek_boxes(path: Path) -> None:
+    comparator = _load_comparator(path)
     for case, errors in comparator.compare().items():
         assert errors
         for name, (magnitude_error, angle_error) in errors.items():
             magnitude_limit, angle_limit = comparator.tolerance(case, name)
             assert magnitude_error <= magnitude_limit, (case, name)
             assert angle_error <= angle_limit, (case, name)
+
+
+def test_tap_prefault_load_flow_matches_elplek_taps() -> None:
+    comparator = _load_comparator(TAP_PREFAULT_COMPARATOR)
+    taps = comparator.solve_taps().taps
+    assert tuple(round(1 / (1 + tap), 3) for tap in taps) == comparator.TAP_RATIOS

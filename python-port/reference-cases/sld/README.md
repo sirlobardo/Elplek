@@ -585,3 +585,34 @@ CT1 in the same fault, with the time typed into the toolbar's time box:
 
 Repeated with "calculate initial st.", CT1 starts at 4067.5 A at 93.6 deg.
 `../compare_load_flow_prefault_fault.py` reproduces both runs.
+
+## Fault from a load flow with tap changers
+
+`lf_tap_prefault_fault.sld` is `lf_parallel_tap_changers.sld` with T2 moved to
+its own 6 kV bus (V2 6000 V, secondary system voltage 6000 V) with G1 (the
+generator of `lf_prefault_fault.sld`, W 1 MW), G2 on B3 (20 kV, Rs 0.02, X 4,
+X' 0.6, X'' 0.44, T' 0.8, T'' 0.04, Xq' 0.9, Xq'' 0.44, Tq' 0.2, Tq'' 0.03,
+W 2 MW) and a short on T1's secondary bus. Elplek 0.995 ran "Load flow with tap
+changers", showed taps of 0.946 (T1) and 1.000 (T2) and warned "T1,T2: Small
+magnetization current. Default used.". It then ran "Short Circuit Calculation"
+in DYN mode with "use old initial state".
+
+| Component | Load flow | Fault, initial values |
+|---|---|---|
+| G1 | E 5993.6 V at 32.0 deg, V 6000.9 V at 30.4 deg, 96.38 A at 3.8 deg, S = 1.0017 MVA at -3.4 deg | E 7316.7 V at 32.6 deg, V 5837.5 V at 30.3 deg, 867.0 A at -78.4 deg |
+| G2 | E 20006.0 V at 31.1 deg, V 20000.0 V at 30.0 deg, 57.74 A at 0.0 deg, S = 2 MVA at 0.0 deg | E 35283.6 V at 32.1 deg, V 18109.2 V at 29.9 deg, 2482.9 A at -85.2 deg |
+| F1 | 135.8 A at -48.7 deg, S = 4.705 MVA at 48.7 deg (internal voltage not read) | internal 20077.0 V at 30.2 deg, V 18109.2 V at 29.9 deg, 2828.6 A at -81.9 deg |
+
+| Time (s) | CT7 (T1 primary) | CT8 (T2 secondary) |
+|---|---|---|
+| 0 | 5498.0 A at -84.4 deg | 867.0 A at 101.6 deg |
+| 0.01 | 5481.4 A at -84.4 deg | 870.5 A at 101.4 deg |
+| 0.049149 | 5439.0 A at -84.4 deg | 880.9 A at 101.0 deg |
+| 0.241561 | 5373.8 A at -84.4 deg | 894.9 A at 99.9 deg |
+| 1.187245 | 5243.3 A at -84.4 deg | 845.9 A at 99.0 deg |
+| 8.023367 | 5124.5 A at -84.3 deg | 464.5 A at 103.3 deg |
+
+CT1 starts at 17337.6 A at -84.4 deg. Repeated with "calculate initial st.",
+the initial values are F1 internal 20000.0 V at 30.0 deg, V 18137.9 V at 29.6
+deg, 2680.3 A at -80.7 deg, CT7 5210.0 A at -84.7 deg and CT8 825.1 A at 95.8
+deg. `../compare_load_flow_tap_prefault_fault.py` reproduces both runs.

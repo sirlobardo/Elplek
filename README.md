@@ -187,9 +187,9 @@ load the impedance V/I of the load flow. `load_flow_three_phase_fault(state,
 fault_bus_id, machines)` then builds a fault for
 `simulate_mixed_machine_fault`. `compare_load_flow_prefault_fault.py` matches
 Elplek's boxes for one generator within 0.05 % and 0.06 degrees at six times
-up to 8 s. Several generators are covered by unit tests only; tapped
-transformers in the fault network have not been compared with Elplek, and
-asynchronous machines are not covered.
+up to 8 s. `compare_load_flow_tap_prefault_fault.py` does the same for two
+generators and a transformer at the tap found by the load flow, within 0.8 A.
+Asynchronous machines are not covered.
 
 ### Asynchronous-motor steady-state equivalent
 

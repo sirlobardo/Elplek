@@ -300,10 +300,19 @@ its cause has not been identified. The other readings of the source are ruled
 out: the nominal load impedance would give 4294.9 A for G1 and the nominal
 state 4202.2 A, where Elplek shows 4274.8 A.
 
-Several generators are covered by unit tests only. Tapped transformers carried
-into the fault have not been compared with Elplek, and asynchronous machines
-starting from a load flow (`CalcAsmotPar` with the saved voltage and current)
-are not ported.
+`compare_load_flow_tap_prefault_fault.py` (`lf_tap_prefault_fault.sld`) starts
+from "Load flow with tap changers" with two generators of different data on
+different buses, and a short behind the tapped transformer T1. The taps
+(0.946 and 1.000) and the load-flow boxes match within display resolution,
+except F1's power, which is 106 VA (0.002 %) away; that was not traced. The
+fault currents match within 0.8 A and 0.06 degrees from 0 to 8 s. T1 keeps the
+saved tap: at tap zero CT7 would carry 5228.7 A, where Elplek shows 5498.0 A.
+With "calculate initial st." Elplek shows 5210.0 A, which is the nominal state
+with T1 at its tap parameter, zero. `load_flow_prefault_state` takes the
+network with the tap load flow's taps.
+
+Asynchronous machines starting from a load flow (`CalcAsmotPar` with the saved
+voltage and current) are not ported.
 
 ## Dynamic asynchronous-machine path
 
@@ -533,8 +542,8 @@ prefault generator current.
    out because Elplek 0.995 has them disabled.
 3. Couple a converged prefault load-flow state to the dynamic fault model.
    Three-phase faults with constant-power loads are ported and validated for
-   one generator. Several generators and tapped transformers need an Elplek
-   reference; asynchronous machines and earth faults are not coupled yet.
+   one generator, and for two generators with a tapped transformer.
+   Asynchronous machines and earth faults are not coupled yet.
 4. Continue the IEC 60909 path against matching Elplek calculations, keeping its
    correction factors and initial-condition conventions explicit.
 5. Add SLD import only after documenting its format and testing it against the

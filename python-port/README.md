@@ -27,8 +27,8 @@ validated for certified engineering use.
   output voltages (`solve_elplek_output_voltages`).
 - A dynamic three-phase fault that starts from that load flow, as with
   Elplek's "use old initial state" (`load_flow_prefault_state`,
-  `load_flow_three_phase_fault`), checked against an Elplek case with one
-  generator.
+  `load_flow_three_phase_fault`), checked against Elplek with one generator and
+  with two generators and a tapped transformer.
 - A single-machine dynamic fault path and synchronous-machine parameter
   conversion, checked against saved Elplek reference exports.
 - Elplek's steady-state asynchronous-machine equivalent impedance from motor
