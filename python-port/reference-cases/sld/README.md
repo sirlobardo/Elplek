@@ -559,3 +559,29 @@ Elplek 0.995 ran "Load Flow calculation".
 | F1 | internal 20079.1 V at 30.3 deg, 177.5 A at -33.9 deg, S = 6.1503 MVA at 33.9 deg |
 
 `../compare_load_flow_feeder_bus_generator.py` reproduces them.
+
+## Fault from a load flow
+
+`lf_prefault_fault.sld` is `lf_generator_two_loads.sld` with T1 at X 8 ohm and
+R 0.8 ohm, Ld2's nominal voltage at 5500 V, G1 at W 1 MW, bus B3 widened and a
+short on it. Elplek 0.995 ran "Load Flow calculation" and then "Short Circuit
+Calculation" in DYN mode with "use old initial state".
+
+| Component | Load flow | Fault, initial values |
+|---|---|---|
+| G1 | E 6216.1 V at 30.8 deg, V 6000.0 V at 29.3 deg, 156.4 A at -52.7 deg, S = 1.6251 MVA at 52.0 deg | E 12593.2 V at 32.9 deg, V 5213.5 V at 28.6 deg, 4274.8 A at -84.0 deg |
+| F1 | not read | internal 20053.2 V at 30.3 deg, 28800.7 A at -84.0 deg |
+
+CT1 in the same fault, with the time typed into the toolbar's time box:
+
+| Time (s) | CT1 |
+|---|---|
+| 0 | 4159.9 A at 94.3 deg |
+| 0.010 | 4113.8 A at 94.2 deg |
+| 0.049149 | 4004.4 A at 93.9 deg |
+| 0.241561 | 3850.4 A at 93.2 deg |
+| 1.187245 | 3412.0 A at 92.2 deg |
+| 8.023367 | 2231.0 A at 92.3 deg |
+
+Repeated with "calculate initial st.", CT1 starts at 4067.5 A at 93.6 deg.
+`../compare_load_flow_prefault_fault.py` reproduces both runs.

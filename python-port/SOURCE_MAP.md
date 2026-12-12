@@ -273,10 +273,37 @@ As in `TraFDQPVolt` without asynchronous machines,
 comparison this reduced the CT7 error between 1 and 6 s from up to 15.6 A to
 at most 3.5 A; the largest error, 18.2 A at 0.049 s, comes before the first
 interval longer than 0.1 s and is unchanged. See `mixed_machine_fault.py` for
-several synchronous machines. Constant-power prefault loads remain out of
-scope. The
+several synchronous machines, and the next section for constant-power prefault
+loads. The
 exported `I1`/`3I2` columns are not treated as symmetrical components because
 they do not reconstruct from Elplek's exported phase currents.
+
+## Dynamic fault from a load flow
+
+`CopyPosSeqResults` (`elplex.pas`) saves every component's results after a
+load flow or output-voltage calculation, and with "use old initial state"
+`ShortCircuit` starts from them. Feeders and generators keep their internal
+voltages from the load flow behind their own impedances, `LoadImped` turns
+each load into the saved V/I, `Trafoimp` uses the saved taps, and the rotors
+start from the saved currents (`PutLDCurrVolt`). With "calculate initial st."
+Elplek solves the network with nominal sources and nominal load impedances
+instead. `src/elplek/elplek_prefault.py` ports the first option on top of
+`solve_elplek_load_flow` and `mixed_machine_fault.py`.
+
+`compare_load_flow_prefault_fault.py` (`lf_prefault_fault.sld`) checks one
+feeder, one generator and two loads. The load-flow boxes and F1's fault
+current match within display resolution. CT1 matches within 1.8 A (0.05 %) and
+0.06 degrees from 0 to 8 s, and G1's initial current within 0.6 A. The model
+is slightly above Elplek at every time that was read, also for the fault from
+the nominal state, so the difference does not come from the load-flow state;
+its cause has not been identified. The other readings of the source are ruled
+out: the nominal load impedance would give 4294.9 A for G1 and the nominal
+state 4202.2 A, where Elplek shows 4274.8 A.
+
+Several generators are covered by unit tests only. Tapped transformers carried
+into the fault have not been compared with Elplek, and asynchronous machines
+starting from a load flow (`CalcAsmotPar` with the saved voltage and current)
+are not ported.
 
 ## Dynamic asynchronous-machine path
 
@@ -504,8 +531,10 @@ prefault generator current.
    difference from Elplek's boxes is left in these cases. A generator that cannot
    change its terminal voltage is ported and checked. Current drains are left
    out because Elplek 0.995 has them disabled.
-3. Couple a converged prefault load-flow state to the dynamic fault model,
-   especially for constant-power loads and multiple generators.
+3. Couple a converged prefault load-flow state to the dynamic fault model.
+   Three-phase faults with constant-power loads are ported and validated for
+   one generator. Several generators and tapped transformers need an Elplek
+   reference; asynchronous machines and earth faults are not coupled yet.
 4. Continue the IEC 60909 path against matching Elplek calculations, keeping its
    correction factors and initial-condition conventions explicit.
 5. Add SLD import only after documenting its format and testing it against the

@@ -73,6 +73,11 @@ from .elplek_output_voltages import (
     elplek_nominal_load_admittance,
     solve_elplek_output_voltages,
 )
+from .elplek_prefault import (
+    LoadFlowPrefaultState,
+    load_flow_prefault_state,
+    load_flow_three_phase_fault,
+)
 from .elplek_tap_changer import (
     ElplekTapChanger,
     ElplekTapLoadFlowResult,
@@ -190,6 +195,9 @@ __all__ = [
     "ElplekTapChanger",
     "elplek_nominal_load_admittance",
     "solve_elplek_output_voltages",
+    "LoadFlowPrefaultState",
+    "load_flow_prefault_state",
+    "load_flow_three_phase_fault",
     "ElplekTapLoadFlowResult",
     "elplek_tap_limits",
     "solve_elplek_tap_load_flow",

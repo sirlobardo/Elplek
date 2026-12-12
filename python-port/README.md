@@ -25,6 +25,10 @@ validated for certified engineering use.
   load flow with tap changers, parallel transformers included
   (`solve_elplek_tap_load_flow`), and its calculation with given generator
   output voltages (`solve_elplek_output_voltages`).
+- A dynamic three-phase fault that starts from that load flow, as with
+  Elplek's "use old initial state" (`load_flow_prefault_state`,
+  `load_flow_three_phase_fault`), checked against an Elplek case with one
+  generator.
 - A single-machine dynamic fault path and synchronous-machine parameter
   conversion, checked against saved Elplek reference exports.
 - Elplek's steady-state asynchronous-machine equivalent impedance from motor
