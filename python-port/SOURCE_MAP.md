@@ -1062,10 +1062,16 @@ state. The limits are those of the other comparators, with the exceptions given 
 its docstring. `lf_yd_earthed_fault.sld` was written by a script; Elplek
 calculated the same parameters, drawn on its screen.
 
-The following come from the source only, without a value of Elplek's: zero sequence
-of lines, parallel transformers, D-Y and D-D in earth faults, and transformers with
-a tap in them; generators of several units; feeders with an earthing impedance; loads
-with a scenario; faults in the middle of a line; and any reading of a
+`reference-cases/compare_sld_dynamic_line_fault.py` compares 241 more values, read
+from a drawing edited on Elplek's screen that was not saved: earth faults on both
+sides of a D-Y transformer, inside and at the end of a double line and with two
+transformers in parallel at a tap of 5 %, with two generators in G1 that each
+have their own earthing impedance. No change to the code was needed. The currents
+differ by up to 5 A at the first instant, as in the other cases, and agree at 8 s.
+
+The following come from the source only, without a value of Elplek's: D-D
+transformers in earth faults, and the tap of Y-Y and Y-D transformers in them;
+feeders with an earthing impedance; loads with a scenario; and any reading of a
 current transformer between two others.
 
 Refused: the components that the load flow refuses, synchronous motors, whose

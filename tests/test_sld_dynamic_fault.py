@@ -16,6 +16,7 @@ REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "referen
 sys.path.insert(0, str(REFERENCE_CASES))
 
 import compare_sld_dynamic_fault as reference  # noqa: E402
+import compare_sld_dynamic_line_fault as line_reference  # noqa: E402
 from compare_sld_iec60909_fault import YD, _changed, _drawn, _wire  # noqa: E402
 
 LINE_TO_EARTH = "single_line_to_ground"
@@ -77,6 +78,11 @@ def test_diagrams_reproduce_elplek(kind: str) -> None:
 
 def test_diagrams_reproduce_elplek_unbalanced_boxes() -> None:
     for name, (error, limit) in reference.compare_unbalanced_boxes().items():
+        assert error <= limit, name
+
+
+def test_line_and_delta_wye_reproduce_elplek() -> None:
+    for name, (error, limit) in line_reference.compare().items():
         assert error <= limit, name
 
 

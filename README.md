@@ -329,7 +329,9 @@ for time, (a, b, c) in zip(result.times, result.currents("CT1")):
 Synchronous motors, the components that the load flow refuses, and generators with
 reactances or time constants out of order are refused.
 `python-port/reference-cases/compare_sld_dynamic_fault.py` compares the faults of
-18 saved diagrams with Elplek's exports and result boxes.
+18 saved diagrams with Elplek's exports and result boxes, and
+`compare_sld_dynamic_line_fault.py` does so for earth faults with a line and a D-Y
+transformer.
 The format and the checks are in `python-port/SLD_FORMAT.md`.
 
 ### Asynchronous-motor steady-state equivalent
