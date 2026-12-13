@@ -214,24 +214,31 @@ def load_flow_three_phase_fault(
     machines: Sequence[SynchronousMachineParameters],
     *,
     fault_impedance: complex = 0j,
+    frequency_hz: float | None = None,
 ) -> MixedMachineFault:
     """Build the dynamic fault that starts from ``state``.
 
     ``machines`` gives the generators' dynamic data in the order of the load
     flow's generators, in the units of the bus each one is connected to. In the
     result the feeders are the first voltage sources, followed by the
-    generators, and the asynchronous machines keep the order of ``state``; see ``simulate_mixed_machine_fault``.
+    generators, and the asynchronous machines keep the order of ``state``; see
+    ``simulate_mixed_machine_fault``. ``frequency_hz`` is needed only without
+    generators.
     """
     generators = state.sources[state.feeder_count :]
-    if not machines or len(machines) != len(generators):
+    if len(machines) != len(generators):
         raise ValueError("One set of machine data is required for each generator")
     for source, machine in zip(generators, machines, strict=True):
         expected = complex(machine.stator_resistance, machine.d_axis.synchronous_reactance)
         if abs(source.impedance - expected) > 1e-6 * abs(expected):
             raise ValueError("A generator's load-flow impedance must be its Rs + j*Xd")
     frequencies = {machine.frequency_hz for machine in machines}
+    if frequency_hz is not None:
+        frequencies.add(frequency_hz)
     if len(frequencies) != 1:
-        raise ValueError("Machines must share the network frequency")
+        raise ValueError(
+            "Machines must share the network frequency, which is required without machines"
+        )
 
     nodal = load_flow_fault_network(
         state,

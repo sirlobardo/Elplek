@@ -309,9 +309,27 @@ print(result["G1"])
 
 It finds the voltage levels, the earthing of the generators and the power stations from
 the drawing. Series impedances, capacitors, mutual impedances and a few other components
-are refused. The dynamic faults are not yet built from a diagram.
+are refused.
 `python-port/reference-cases/compare_sld_iec60909_fault.py` compares 168 faults with
 Elplek; most of the diagrams are the saved one with changes made in the script.
+
+`solve_sld_dynamic_fault(...)` calculates the dynamic fault in the same way, from the
+nominal state or, with `load_flow=`, from a load flow of the diagram:
+
+```python
+from elplek import read_sld, solve_sld_dynamic_fault, solve_sld_load_flow
+
+diagram = read_sld("python-port/reference-cases/sld/lf_yd_earthed_fault.sld")
+flow = solve_sld_load_flow(diagram)
+result = solve_sld_dynamic_fault(diagram, "single_line_to_ground", load_flow=flow)
+for time, (a, b, c) in zip(result.times, result.currents("CT1")):
+    print(time, abs(a), abs(b), abs(c))
+```
+
+Synchronous motors, the components that the load flow refuses, and generators with
+reactances or time constants out of order are refused.
+`python-port/reference-cases/compare_sld_dynamic_fault.py` compares the faults of
+18 saved diagrams with Elplek's exports and result boxes.
 The format and the checks are in `python-port/SLD_FORMAT.md`.
 
 ### Asynchronous-motor steady-state equivalent

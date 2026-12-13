@@ -168,10 +168,6 @@ def load_flow_unbalanced_fault(
     ``single_line_to_ground`` (phase A), ``line_to_line_ab`` or
     ``double_line_to_ground_ab``, the phases Elplek uses.
     """
-    if fault_type not in _FAULT_TYPES:
-        raise ValueError(f"fault_type must be one of {', '.join(_FAULT_TYPES)}")
-    if fault_bus_id not in state.bus_index:
-        raise ValueError(f"Unknown fault bus id: {fault_bus_id}")
     if network.bus_index != state.bus_index:
         raise ValueError("network does not match the prefault state")
     if len(source_impedances) != len(state.sources):
@@ -183,6 +179,40 @@ def load_flow_unbalanced_fault(
     for source, impedances in zip(state.sources, source_impedances, strict=True):
         negative[source.node, source.node] += 1 / complex(impedances.negative)
         zero[source.node, source.node] += 1 / complex(impedances.zero)
+    return load_flow_sequence_fault(
+        state,
+        fault_bus_id,
+        machines,
+        fault_type=fault_type,
+        negative=negative,
+        zero=zero,
+        fault_impedance=fault_impedance,
+    )
+
+
+def load_flow_sequence_fault(
+    state: LoadFlowPrefaultState,
+    fault_bus_id: int,
+    machines: Sequence[SynchronousMachineParameters],
+    *,
+    fault_type: FaultType,
+    negative: np.ndarray,
+    zero: np.ndarray | None = None,
+    fault_impedance: complex = 0j,
+    frequency_hz: float | None = None,
+) -> UnbalancedLoadFlowFault:
+    """`load_flow_unbalanced_fault` with complete sequence matrices.
+
+    ``negative`` and ``zero`` are ordered as ``state.bus_index`` and include the
+    sources, the loads and the asynchronous machines. ``zero`` is not used for a
+    fault without earth, and ``frequency_hz`` is needed only without generators.
+    """
+    if fault_type not in _FAULT_TYPES:
+        raise ValueError(f"fault_type must be one of {', '.join(_FAULT_TYPES)}")
+    if fault_bus_id not in state.bus_index:
+        raise ValueError(f"Unknown fault bus id: {fault_bus_id}")
+    if zero is None and fault_type != "line_to_line_ab":
+        raise ValueError("An earth fault needs the zero-sequence matrix")
 
     node = state.bus_index[fault_bus_id]
     unit = np.zeros(len(state.bus_index), dtype=complex)
@@ -212,7 +242,11 @@ def load_flow_unbalanced_fault(
     positive[node, node] += 1 / equivalent
     return UnbalancedLoadFlowFault(
         machines=load_flow_three_phase_fault(
-            state, fault_bus_id, machines, fault_impedance=equivalent
+            state,
+            fault_bus_id,
+            machines,
+            fault_impedance=equivalent,
+            frequency_hz=frequency_hz,
         ),
         fault_type=fault_type,
         fault_bus_id=fault_bus_id,

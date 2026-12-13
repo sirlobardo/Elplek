@@ -371,8 +371,9 @@ current and voltage and the 20 kV voltages agree. At t = 0 the errors are at
 most 5.9 A at G1, 3.2 A at CT1, 2.3 A at F1 and CT7 and 1.7 A at the motor. For
 the line-to-earth fault on B1 a difference stays: at the motor 1.7 A at 0.049 s
 and 1.1 A at 8 s. It is in the motor's positive-sequence current only. It is
-smallest at t = 0 for the two faults that short phases A and B at B1. Its cause
-has not been identified and no correction is made. "+30?" = 1, D-Y (delta on the
+smallest at t = 0 for the two faults that short phases A and B at B1. The one at
+8 s comes from the phase shift left in this hand-made network, see "Dynamic faults
+from a diagram"; the cause of the one at first has not been identified. "+30?" = 1, D-Y (delta on the
 high side) transformers and solidly earthed generators were not compared.
 
 ## IEC 60909 path
@@ -1032,6 +1033,46 @@ checked" are not saved in the file; the first two are arguments and the third is
 taken as off. `ex3.sld`, Elplek's own IEC 60909 example, has its short circuit at a
 power station with an auxiliary transformer and is refused for that reason.
 
+### Dynamic faults from a diagram
+
+`solve_sld_dynamic_fault` (`src/elplek/sld_dynamic_fault.py`) builds the sequence
+networks, the machines and the initial state from the components and runs
+`mixed_machine_fault` on them. The positive sequence is the network of the load
+flow; the module docstring has the rules of the other two. The dynamic model takes
+networks without generators or without induction machines, so that all diagrams go
+the same way. The current of a current transformer, which is a plain connection in
+the network, is the sum of what everything on its first side gives out.
+
+In `RotorDQEquations` Elplek sets small components of the impedances between
+machines to zero and reports negative ones, and takes the phase shifts of the
+transformers out first (``GetRelativePhase``, ``DetermineRelativePhase`` in
+`nodes.pas`). The same is done here for every bus. Without it a diagram with
+machines on both sides of a Y-D transformer stops at a negative resistance, or
+loses part of an impedance. The hand-made network of
+`compare_load_flow_yd_earthed_fault.py` still has the shift, which explains the
+difference of 1.2 A that its motor keeps at 8 s in the line-to-earth fault on B1:
+here it is 0.05 A. At 0.049 s the motor's difference halves, but those of CT1 and
+CT7 rise by 0.2 and 0.1 A, to 5.0 A of 2032 A and 1.4 A of 507 A. The difference in
+the first moments of these faults stays without a known cause.
+
+`reference-cases/compare_sld_dynamic_fault.py` compares 404 values or maxima with
+Elplek: 19 exports of 28 times with three phases, which start from the nominal
+state, and the result boxes of 4 diagrams, from a load flow and from the nominal
+state. The limits are those of the other comparators, with the exceptions given in
+its docstring. `lf_yd_earthed_fault.sld` was written by a script; Elplek
+calculated the same parameters, drawn on its screen.
+
+The following come from the source only, without a value of Elplek's: zero sequence
+of lines, parallel transformers, D-Y and D-D in earth faults, and transformers with
+a tap in them; generators of several units; feeders with an earthing impedance; loads
+with a scenario; faults in the middle of a line; and any reading of a
+current transformer between two others.
+
+Refused: the components that the load flow refuses, synchronous motors, whose
+dynamic model was never compared, and generator reactances or time constants out of
+order, which Elplek replaces after a warning. "Ideal transformer" is not
+saved in the file and is taken as off.
+
 ## Next development stages
 
 1. Couple asynchronous-machine states to the dynamic fault path, including
@@ -1074,8 +1115,8 @@ power station with an auxiliary transformer and is refused for that reason.
 5. Continue the SLD import. The format is documented in `SLD_FORMAT.md`, and
    `src/elplek/sld.py` reads the saved files, with the components, their
    parameters and their nodes, and `src/elplek/sld_load_flow.py` runs the load
-   flow from them and `src/elplek/sld_iec60909.py` the IEC 60909 faults. The
-   dynamic faults still need networks given by hand. Mutual impedances and relays are not covered.
+   flow from them and `src/elplek/sld_iec60909.py` the IEC 60909 faults. `src/elplek/sld_dynamic_fault.py`
+   runs the dynamic faults. Mutual impedances and relays are not covered.
 6. Rebuild the GUI after the numerical models and file format are stable.
 
 ## Important engineering distinction

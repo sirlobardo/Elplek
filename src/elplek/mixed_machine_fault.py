@@ -29,7 +29,7 @@ voltages.
 The synchronous machines are sources among the network's voltage-specified
 sources (``feeder_*`` entries of ``AsynchronousFaultNetwork``), each named by
 its ``index``; their listed voltages are ignored. The network may have no
-asynchronous machines.
+machines of one kind, or only feeders.
 """
 
 from __future__ import annotations
@@ -93,8 +93,6 @@ class MixedMachineFault:
     synchronous: tuple[SynchronousSource, ...]
 
     def __post_init__(self) -> None:
-        if not self.synchronous:
-            raise AsynchronousMotorError("at least one synchronous machine is required")
         indices = [item.index for item in self.synchronous]
         if len(set(indices)) != len(indices):
             raise AsynchronousMotorError("synchronous indices must be distinct")

@@ -110,11 +110,19 @@ def test_decoupled_asynchronous_rows_match_network_model() -> None:
     np.testing.assert_allclose(stepped.asynchronous_states, expected, rtol=1e-10)
 
 
+def test_network_without_synchronous_machines() -> None:
+    """It is then the simulation of the asynchronous machines alone."""
+    fault = replace(_decoupled_fault(_load_comparator()), synchronous=())
+    times = [0.0, 0.01, 0.05, 1.0]
+    expected = simulate_asynchronous_network_fault(fault.network, times)
+    samples = simulate_mixed_machine_fault(fault, times)
+    for sample, currents in zip(samples, expected, strict=True):
+        np.testing.assert_allclose(sample.asynchronous_currents, currents, rtol=1e-9)
+
+
 def test_invalid_inputs_are_rejected() -> None:
     fault = _decoupled_fault(_load_comparator())
     generator = fault.synchronous[0]
-    with pytest.raises(AsynchronousMotorError):
-        replace(fault, synchronous=())
     with pytest.raises(AsynchronousMotorError):
         replace(fault, synchronous=(replace(generator, index=1),))
     with pytest.raises(AsynchronousMotorError):

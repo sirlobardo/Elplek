@@ -44,7 +44,10 @@ from math import pi, radians, sqrt, tan
 
 import numpy as np
 
-from .asynchronous_motor import solve_asynchronous_motor_equivalent
+from .asynchronous_motor import (
+    AsynchronousMotorEquivalent,
+    solve_asynchronous_motor_equivalent,
+)
 from .elplek_load_flow import (
     ELPLEK_LOAD_SCENARIOS,
     ElplekGenerator,
@@ -327,6 +330,18 @@ def _capacitor_admittance(component: SldComponent, frequency: float) -> float:
     return 2 * pi * frequency * capacitance * units
 
 
+def _motor_equivalent(component: SldComponent) -> AsynchronousMotorEquivalent:
+    return solve_asynchronous_motor_equivalent(
+        nominal_voltage_ll=_value(component, "Vn"),
+        nominal_power=_value(component, "Pn"),
+        nominal_slip=_value(component, "sn"),
+        nominal_power_factor=_value(component, "pf"),
+        efficiency=_value(component, "eff"),
+        locked_rotor_current_ratio=_value(component, "IsIn"),
+        output_power=_value(component, "P"),
+    )
+
+
 def _motor_admittance(component: SldComponent) -> complex:
     """`ASMotmat` and `GetSMotEqpar` outside a fault."""
     if component.kind == "Synch.Motor":
@@ -338,15 +353,7 @@ def _motor_admittance(component: SldComponent) -> complex:
         if load <= 0 or voltage <= 0:
             return 0j
         return load / voltage**2 * complex(1, tan(radians(angle)))
-    return 1 / solve_asynchronous_motor_equivalent(
-        nominal_voltage_ll=_value(component, "Vn"),
-        nominal_power=_value(component, "Pn"),
-        nominal_slip=_value(component, "sn"),
-        nominal_power_factor=_value(component, "pf"),
-        efficiency=_value(component, "eff"),
-        locked_rotor_current_ratio=_value(component, "IsIn"),
-        output_power=_value(component, "P"),
-    ).impedance
+    return 1 / _motor_equivalent(component).impedance
 
 
 def _load_parameters(values: Sequence[float]) -> ElplekLoadParameters:
@@ -407,12 +414,9 @@ def sld_load_flow_network(
     feeders = []
     for index in of_kind("Feeder"):
         feeder = components[index]
-        bus = int(nodes[index][0] or 0)
-        if bus in [other for other, _, _ in feeders]:
-            raise SldError(f"feeder {feeder.label} is on the bus of another feeder")
         feeders.append(
             (
-                bus,
+                int(nodes[index][0] or 0),
                 rect(_value(feeder, "Vpp") / _SQRT3, radians(_value(feeder, "fi"))),
                 complex(max(_value(feeder, "R1"), 0.0), max(_value(feeder, "X1"), 0.0)),
             )
@@ -599,6 +603,12 @@ def solve_sld_load_flow(
     )
     if not data.feeders:
         raise SldError("the load flow needs a feeder")
+    taken: set[int] = set()
+    for (bus, _, _), index in zip(data.feeders, data.feeder_indices, strict=True):
+        if bus in taken:
+            label = diagram.components[index].label
+            raise SldError(f"feeder {label} is on the bus of another feeder")
+        taken.add(bus)
     if calculation == "load_flow" and not (data.generators or data.loads):
         raise SldError("the load flow needs a generator or a load")
     if tap_changers:

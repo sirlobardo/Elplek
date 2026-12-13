@@ -141,6 +141,8 @@ impedances (`mutual8`) are not ported and are refused.
   `SOURCE_MAP.md`.
 - `reference-cases/compare_sld_iec60909_fault.py` does the same for IEC 60909
   faults on `lf_yd_earthed_fault.sld` and on copies of it changed in the script.
+- `reference-cases/compare_sld_dynamic_fault.py` does the same for dynamic faults
+  on 18 of the diagrams.
 
 The check of `beispiel.sld` found two errors in the transcription. X1 and R0 of
 the lines had changed places; with them in order the voltage angles agree within 0.04

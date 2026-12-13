@@ -415,7 +415,9 @@ def _fault_bus(
     else:
         component = diagram.find(fault_at)
         place = next(i for i, c in enumerate(components) if c is component)
-        count = _TERMINALS.get(component.kind, 2 if component.kind == "bus" else 1)
+        count = _TERMINALS.get(
+            component.kind, 2 if component.kind in ("bus", "Impedance", "Capacitor") else 1
+        )
         found = set(nodes[place][:count])
     if len(found) != 1:
         raise SldError(f"{fault_at} is connected to more than one bus")

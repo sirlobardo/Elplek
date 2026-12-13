@@ -58,7 +58,8 @@ validated for certified engineering use.
 - Elplek's load flow directly from a diagram (`solve_sld_load_flow`), with tap
   changers, load scenarios and given output voltages.
 - Elplek's IEC 60909 faults directly from a diagram (`solve_sld_iec_fault`).
-  Dynamic faults are not yet calculated from a diagram.
+- Elplek's dynamic faults directly from a diagram (`solve_sld_dynamic_fault`),
+  from the nominal state or from a load flow.
 
 ## Development and validation
 

@@ -1,0 +1,433 @@
+from __future__ import annotations
+
+import sys
+from dataclasses import replace
+from math import sqrt
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from elplek.sld import SldComponent, SldDiagram, SldError, read_sld
+from elplek.sld_dynamic_fault import _relative_phases, solve_sld_dynamic_fault
+from elplek.sld_load_flow import solve_sld_load_flow
+
+REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
+sys.path.insert(0, str(REFERENCE_CASES))
+
+import compare_sld_dynamic_fault as reference  # noqa: E402
+from compare_sld_iec60909_fault import YD, _changed, _drawn, _wire  # noqa: E402
+
+LINE_TO_EARTH = "single_line_to_ground"
+FEEDER = {
+    "Vpp": 20000, "R1": 0.04, "X1": 0.4, "R0": 0.16, "X0": 1.6, "R2": 0.06, "X2": 0.5,
+}  # fmt: skip
+GENERATOR = {
+    "Vn": 6000, "Rs": 0.002, "X": 1.0, "X'": 0.2, 'X"': 0.11, "T'": 0.8, 'T"': 0.04,
+    "Xq'": 0.3, 'Xq"': 0.12, "Tq'": 0.2, 'Tq"': 0.03, "X0": 0.05, "X2": 0.13, "P": 1e6,
+}  # fmt: skip
+MOTOR = {"Vn": 6000, "Pn": 1e6, "sn": 0.01, "pf": 0.88, "eff": 0.95, "IsIn": 5.5, "P": 8e5}
+EMF = 20000 / sqrt(3)
+X, Y = 160, 160
+
+
+def drawn(symbol: str, label: str, x: int, y: int, **parameters: float) -> SldComponent:
+    """A component with its first terminal at (x, y)."""
+    return _drawn(symbol, label, (x, y), parameters)
+
+
+def diagram(*components: SldComponent) -> SldDiagram:
+    return replace(reference.read_diagram("lf_yd_earthed_fault"), components=components)
+
+
+def feeder(**changes: float) -> SldComponent:
+    return drawn("feeder_d", "F1", X, Y, **{**FEEDER, **changes})
+
+
+def short(y: int = Y) -> SldComponent:
+    return drawn("Short_d", "", X, y)
+
+
+def station(*added: SldComponent, generator: dict | None = None, **transformer) -> SldDiagram:
+    """F1 - T1 (Y-D) - G1, with the short circuit on the feeder's bus."""
+    return diagram(
+        feeder(),
+        drawn("TrafoYD_d", "T1", X, Y, **{**YD, **transformer}),
+        drawn("Gener_u", "G1", X, Y + 32, **{**GENERATOR, **(generator or {})}),
+        short(),
+        *added,
+    )
+
+
+def first(drawing: SldDiagram, fault_type: str = "three_phase", **options):
+    return solve_sld_dynamic_fault(drawing, fault_type, times=[0.0], **options)
+
+
+def close(value: complex, expected: complex, tolerance: float = 1e-6) -> bool:
+    return abs(value - expected) <= tolerance * max(abs(expected), 1.0)
+
+
+@pytest.mark.parametrize("kind", ["exports", "boxes"])
+def test_diagrams_reproduce_elplek(kind: str) -> None:
+    compare = {"exports": reference.compare_exports, "boxes": reference.compare_boxes}[kind]
+    for name, (current, angle, limit, angle_limit) in compare().items():
+        assert current <= limit, name
+        assert angle <= angle_limit, name
+
+
+def test_diagrams_reproduce_elplek_unbalanced_boxes() -> None:
+    for name, (error, limit) in reference.compare_unbalanced_boxes().items():
+        assert error <= limit, name
+
+
+def test_feeder_alone() -> None:
+    """Without machines the four faults are those of the sequence impedances."""
+    line = {"R": 0.1, "X": 0.35, "len": 5, "R0": 0.25, "X0": 1.2, "parall": 2}
+    drawing = diagram(
+        feeder(Rg=0.2, Xg=0.1), drawn("Trline_d", "TL1", X, Y, **line), short(Y + 32)
+    )
+    positive = 0.04 + 0.4j + (0.1 + 0.35j) * 2.5
+    negative = 0.06 + 0.5j + (0.1 + 0.35j) * 2.5
+    zero = 0.16 + 1.6j + 3 * (0.2 + 0.1j) + (0.25 + 1.2j) * 2.5
+    expected = {
+        "three_phase": EMF / positive,
+        LINE_TO_EARTH: 3 * EMF / (positive + negative + zero),
+        "line_to_line_ab": None,
+        "double_line_to_ground_ab": None,
+    }
+    for fault_type, current in expected.items():
+        result = first(drawing, fault_type)
+        phases = result.fault_currents[0]
+        for value, there in zip(phases, result.currents("TL1", 1)[0], strict=True):
+            assert close(value, there)
+        if current is not None:
+            assert close(phases[0], current)
+        else:
+            assert close(phases[2], 0)
+        if fault_type == "line_to_line_ab":
+            assert close(abs(phases[0]), sqrt(3) * EMF / abs(positive + negative))
+            assert close(phases[0], -phases[1])
+        if fault_type == "double_line_to_ground_ab":
+            earth = -3 * EMF * negative / (positive * negative + negative * zero + zero * positive)
+            assert close(abs(sum(phases)), abs(earth))
+
+
+def test_faulted_phases_have_no_voltage() -> None:
+    result = first(station(), "double_line_to_ground_ab")
+    a, b, c = result.voltages("F1")[0]
+    assert abs(a) < 1e-3 and abs(b) < 1e-3 and abs(c) > 1000
+    assert abs(first(station(), "three_phase").voltages("F1")[0][0]) < 1e-3
+
+
+@pytest.mark.parametrize(
+    "fault_type", ["three_phase", LINE_TO_EARTH, "line_to_line_ab", "double_line_to_ground_ab"]
+)
+def test_currents_add_up_at_every_bus(fault_type: str) -> None:
+    added = (
+        drawn("Load_r", "Ld1", X, Y + 32, VA=2e6, Vn=6000, pf=0.8, m=1),
+        drawn("Asmot_l", "M1", X, Y + 32, **MOTOR),
+    )
+    result = solve_sld_dynamic_fault(station(*added), fault_type)
+    assert len(result.times) == 28
+    given = np.array(result.currents("G1")) + np.array(result.currents("T1", 1))
+    taken = np.array(result.currents("Ld1")) + np.array(result.currents("M1"))
+    assert np.abs(given - taken).max() < 1e-6 * np.abs(given).max()
+    high = np.array(result.currents("F1")) - np.array(result.currents("T1"))
+    assert np.abs(high - np.array(result.fault_currents)).max() < 1e-6 * np.abs(high).max()
+
+
+def test_steady_network_keeps_its_load_flow() -> None:
+    """The components have the load flow's currents until the fault is felt."""
+    far = replace(
+        station(drawn("imped_r", "Z1", X, Y, R=1e9, X=0), drawn("Short_d", "far", X + 32, Y)),
+    )
+    components = tuple(
+        replace(c, in_use=False) if c.kind == "Short Circuit" and not c.label else c
+        for c in far.components
+    )
+    far = replace(far, components=components)
+    flow = solve_sld_load_flow(far)
+    result = solve_sld_dynamic_fault(far, load_flow=flow)
+    generator = flow.load_flow.generator_currents[0]
+    feeder_bus = flow.data.feeders[0][0]
+    supplied = (
+        flow.load_flow.slack_powers[feeder_bus] / flow.load_flow.bus_voltages[feeder_bus]
+    ).conjugate()
+    for sample in (0, -1):
+        assert close(result.currents("G1")[sample][0], generator, 1e-3)
+        assert close(result.currents("F1")[sample][0], supplied, 1e-3)
+
+
+def test_parallel_units_are_one_larger_generator() -> None:
+    """The neutral impedance is also that of each unit."""
+    impedances = ("Rs", "X", "X'", 'X"', "Xq'", 'Xq"', "X0", "X2")
+    double = {name: GENERATOR[name] / 2 for name in impedances}
+    # at G1's third point
+    point = station().find("G1").points[2]
+    one = drawn("GrImped_a", "Zn", *point, R=0.4, X=0.2)
+    half = drawn("GrImped_a", "Zn", *point, R=0.2, X=0.1)
+    units = solve_sld_dynamic_fault(
+        station(one, generator={"paral": 2}), LINE_TO_EARTH, fault_at="G1"
+    )
+    single = solve_sld_dynamic_fault(
+        station(half, generator=double), LINE_TO_EARTH, fault_at="G1"
+    )
+    np.testing.assert_allclose(units.currents("G1"), single.currents("G1"), rtol=1e-9)
+
+
+def test_neutral_needs_an_earthing_impedance_at_its_point() -> None:
+    point = station().find("G1").points[2]
+    earthing = drawn("GrImped_a", "Zn", *point, R=0.4, X=0.2)
+    elsewhere = drawn("GrImped_a", "Zn", point[0] + 64, point[1], R=0.4, X=0.2)
+    earthed = first(station(earthing), LINE_TO_EARTH, fault_at="G1")
+    open_neutral = first(station(elsewhere), LINE_TO_EARTH, fault_at="G1")
+    assert abs(earthed.fault_currents[0][0]) > 5000
+    assert abs(open_neutral.fault_currents[0][0]) < 1
+    zero = earthed.sequence_currents("G1")[0][2]
+    voltage = earthed.sequence_voltages("G1")[0][2]
+    assert close(-voltage / zero, 0.002 + 0.05j + 3 * (0.4 + 0.2j))
+
+
+def test_negative_sequence_of_generators() -> None:
+    def impedance(**changes: float) -> complex:
+        result = first(station(generator=changes), "line_to_line_ab")
+        return -result.sequence_voltages("G1")[0][1] / result.sequence_currents("G1")[0][1]
+
+    assert close(impedance(), 0.002 + 0.13j)
+    assert close(impedance(X2=-1), 0.002 + 0.11j)  # X"
+
+
+def test_loads_and_motors_carry_no_zero_sequence() -> None:
+    result = first(
+        station(
+            drawn("Load_r", "Ld1", X, Y, VA=2e6, Vn=20000, pf=0.8, m=1),
+            drawn("Asmot_l", "M1", X, Y + 32, **MOTOR),
+        ),
+        LINE_TO_EARTH,
+    )
+    assert abs(result.sequence_voltages("Ld1")[0][2]) > 1000
+    assert result.sequence_currents("Ld1")[0][2] == 0
+    assert result.sequence_currents("M1")[0][2] == 0
+
+
+def test_zero_sequence_ends_at_a_delta() -> None:
+    result = first(station(), LINE_TO_EARTH)
+    assert abs(result.sequence_currents("T1")[0][2]) > 10
+    assert abs(result.sequence_currents("T1", 1)[0][2]) < 1e-2
+    admittance = result.sequence_currents("T1")[0][2] / result.sequence_voltages("T1")[0][2]
+    neutral = complex(YD["Rg1"], YD["Xg1"])
+    expected = complex(YD["R0"], YD["X0"]) + 3 * neutral
+    assert close(1 / admittance, expected, 1e-3)
+
+
+def test_zero_sequence_follows_the_tap() -> None:
+    plain = first(station(), LINE_TO_EARTH)
+    tapped = first(station(tap=10), LINE_TO_EARTH)
+    neutral = 3 * complex(YD["Rg1"], YD["Xg1"])
+
+    def leakage(result) -> complex:
+        voltage = result.sequence_voltages("T1")[0][2]
+        current = result.sequence_currents("T1")[0][2]
+        return voltage / current - neutral
+
+    assert close(leakage(plain) / leakage(tapped), 1.1, 1e-3)
+
+
+def test_relative_phases_follow_the_transformers() -> None:
+    from elplek.sld_dynamic_fault import _passive_part
+    from elplek.sld_load_flow import sld_load_flow_network
+
+    for lead, degrees in ((0, 30), (1, -30), (11, 30), (5, -150)):
+        drawing = station(**{"+30?": lead})
+        data = sld_load_flow_network(drawing, generator_powers=False)
+        rows = {bus: row for row, bus in enumerate(data.buses)}
+        place = data.transformer_indices[0]
+        parts = {place: _passive_part(data, place, 0.0, rows, False)}
+        high, low = data._terminals(place)
+        phases = _relative_phases(data, parts, rows, low)
+        assert phases[rows[low]] == 1
+        assert close(phases[rows[high]], np.exp(1j * np.radians(degrees)))
+        # without them the matrix is the one of a transformer without a shift
+        matrix = parts[place].positive
+        turn = phases[list(parts[place].rows)]
+        straight = turn.conj()[:, None] * matrix * turn
+        assert np.abs(straight.imag[0, 2]) > 0
+        assert np.abs(straight - straight.T).max() < 1e-9 * np.abs(straight).max()
+
+
+def test_clock_turns_only_the_other_side() -> None:
+    """The simulation does not see a transformer's shift."""
+    generator = {"fi": -30}
+    lag = solve_sld_dynamic_fault(station(generator=generator, **{"+30?": 0}))
+    lead = solve_sld_dynamic_fault(station(generator={"fi": 30}, **{"+30?": 1}))
+    np.testing.assert_allclose(lag.currents("F1"), lead.currents("F1"), rtol=1e-9, atol=1e-6)
+    turn = np.exp(1j * np.pi / 3)
+    for one, other in zip(lag.currents("G1"), lead.currents("G1"), strict=True):
+        assert close(one[0] * turn, other[0])
+    for one, other in zip(
+        lag.internal_voltages["G1"], lead.internal_voltages["G1"], strict=True
+    ):
+        assert close(one * turn, other)
+
+
+def test_current_transformers() -> None:
+    def measured(symbol: str, *added: SldComponent) -> complex:
+        return first(
+            diagram(
+                feeder(),
+                drawn(symbol, "CT1", X, Y if symbol.endswith("_d") else Y + 32),
+                drawn("imped_d", "Z1", X, Y + 32, R=1, X=2),
+                short(Y + 64),
+                *added,
+            )
+        ).currents("CT1")[0][0]
+
+    expected = EMF / (1.04 + 2.4j)
+    assert close(measured("CurrTrafo_d"), expected)
+    assert close(measured("CurrTrafo_u"), -expected)
+    # the same bus reached another way
+    around = (
+        _wire((X, Y), (X + 64, Y)),
+        _wire((X + 64, Y), (X + 64, Y + 32)),
+        _wire((X, Y + 32), (X + 64, Y + 32)),
+    )
+    with pytest.raises(SldError, match="CT1 is bridged"):
+        measured("CurrTrafo_d", *around)
+
+
+def test_current_transformers_in_series() -> None:
+    result = first(
+        diagram(
+            feeder(),
+            drawn("CurrTrafo_d", "CT1", X, Y),
+            drawn("CurrTrafo_d", "CT2", X, Y + 32),
+            short(Y + 64),
+        )
+    )
+    assert close(result.currents("CT1")[0][0], EMF / (0.04 + 0.4j))
+    assert close(result.currents("CT2")[0][0], EMF / (0.04 + 0.4j))
+
+
+def test_current_transformer_not_in_use() -> None:
+    drawing = reference.read_diagram("earth_fault_base")
+    components = tuple(
+        replace(c, in_use=False) if c.label == "CT7" else c for c in drawing.components
+    )
+    with pytest.raises((KeyError, SldError)):
+        solve_sld_dynamic_fault(replace(drawing, components=components)).currents("CT7")
+
+
+def test_branch_to_earth() -> None:
+    """The earthed end of a component returns the current of the other one."""
+    result = first(
+        diagram(
+            feeder(),
+            drawn("imped_d", "Z1", X, Y, R=10, X=20),
+            drawn("ground_a", "", X, Y + 32),
+            drawn("imped_r", "Z2", X, Y, R=1, X=1),
+            drawn("Short_d", "", X + 32, Y),
+        )
+    )
+    inward = result.currents("Z1")[0][0]
+    assert close(inward, result.voltages("Z1")[0][0] / (10 + 20j))
+    assert close(result.currents("Z1", 1)[0][0], inward)
+    assert result.voltages("Z1", 1)[0] == (0, 0, 0)
+
+
+def test_fault_at_a_component() -> None:
+    drawing = station()
+    moved = replace(drawing, components=(*drawing.components[:3], short(Y + 32)))
+    expected = first(moved, LINE_TO_EARTH)
+    assert first(drawing, LINE_TO_EARTH, fault_at="G1").currents("G1") == expected.currents("G1")
+    for label, kind in (("T1", "station"), ("Z1", "impedance")):
+        target = station(drawn("imped_r", "Z1", X, Y, R=1, X=1)) if kind == "impedance" else drawing
+        with pytest.raises(SldError, match="more than one bus"):
+            first(target, fault_at=label)
+
+
+@pytest.mark.parametrize(
+    "changes", [{"X'": 2}, {'X"': 0.3}, {'X"': 0}, {"Xq'": 1}, {'Xq"': 0.3}, {'T"': 1}, {"Tq'": 0}]
+)
+def test_machine_data_that_elplek_replaces(changes: dict[str, float]) -> None:
+    with pytest.raises(SldError, match="generator G1 needs"):
+        first(station(generator=changes))
+
+
+def test_refused_diagrams() -> None:
+    with pytest.raises(NotImplementedError, match="Synch.Motor M1"):
+        first(station(drawn("Moto_l", "M1", X, Y + 32)))
+    with pytest.raises(ValueError, match="fault_type"):
+        first(station(), "two_phase")
+    with pytest.raises(ValueError, match="another diagram"):
+        first(station(), load_flow=solve_sld_load_flow(station(R=5)))
+    with pytest.raises(SldError, match="feeder or a generator"):
+        first(diagram(drawn("imped_r", "Z1", X, Y, R=1, X=1), short()))
+    with pytest.raises(SldError, match="not"):
+        first(diagram(*station().components[:3]))
+    with pytest.raises(KeyError):
+        first(station()).currents("G1", 1 + 1)
+
+
+def test_saved_diagram_is_not_changed() -> None:
+    drawing = read_sld(REFERENCE_CASES / "sld" / "earth_fault_base.sld")
+    kept = replace(drawing)
+    solve_sld_dynamic_fault(drawing, LINE_TO_EARTH).currents("CT7")
+    assert drawing == kept
+    assert _changed(drawing.find("T1")) == drawing.find("T1")
+
+
+def test_branch_whose_first_end_is_earthed() -> None:
+    result = first(
+        diagram(
+            feeder(),
+            drawn("imped_u", "Z1", X, Y + 32, R=10, X=20),
+            drawn("ground_a", "", X, Y + 32),
+            drawn("imped_r", "Z2", X, Y, R=1, X=1),
+            drawn("Short_d", "", X + 32, Y),
+        )
+    )
+    outward = result.currents("Z1")[0][0]
+    assert close(outward, -result.voltages("Z1", 1)[0][0] / (10 + 20j))
+    assert close(result.currents("Z1", 1)[0][0], outward)
+
+
+def test_fault_inside_a_line() -> None:
+    """A component at the middle of a line is at s1 of its length."""
+    line = {"R": 0.1, "X": 0.35, "len": 5, "R0": 0.25, "X0": 1.2, "s1": 0.3}
+    result = first(
+        diagram(feeder(), drawn("Trline_d", "TL1", X, Y, **line), short(Y + 16)), LINE_TO_EARTH
+    )
+    total = 0.1 + 0.9j + 0.16 + 1.6j + 1.5 * (2 * (0.1 + 0.35j) + 0.25 + 1.2j)
+    assert close(result.fault_currents[0][0], 3 * EMF / total)
+    assert abs(result.currents("TL1", 1)[0][0]) < 1e-3
+
+
+def test_parallel_transformers_are_one_larger_transformer() -> None:
+    values = ("X", "R", "X0", "R0", "Rg1", "Xg1")
+    half = {name: YD[name] / 2 for name in values}
+    units = first(station(parall=2), LINE_TO_EARTH)
+    single = first(station(**half, Io1=2 * YD["Io1"]), LINE_TO_EARTH)
+    np.testing.assert_allclose(units.currents("T1"), single.currents("T1"), rtol=1e-9)
+
+
+def test_components_with_both_ends_on_one_bus() -> None:
+    def around(x: int) -> tuple[SldComponent, ...]:
+        return (
+            _wire((x, Y), (x + 64, Y)),
+            _wire((x + 64, Y), (x + 64, Y + 32)),
+            _wire((x, Y + 32), (x + 64, Y + 32)),
+        )
+
+    with pytest.raises(SldError, match="both sides on one bus"):
+        first(diagram(feeder(), drawn("TrafoYD_d", "T1", X, Y, **YD), short(), *around(X)))
+    result = first(
+        diagram(
+            feeder(),
+            drawn("imped_d", "Z1", X, Y, R=1, X=1),
+            *around(X),
+            drawn("CurrTrafo_d", "CT1", X, Y + 32),
+            short(Y + 64),
+        )
+    )
+    with pytest.raises(SldError, match="Z1 has two ends"):
+        result.currents("CT1")

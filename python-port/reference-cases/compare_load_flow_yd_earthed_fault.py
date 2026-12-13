@@ -24,7 +24,9 @@ voltage values leave nothing. At t = 0 G1 differs by up to 5.9 A, CT1 by 3.2 A,
 F1 and CT7 by 2.3 A, the motor by 1.7 A and G1's voltage by 0.4 V. Unlike in
 the Y-Y case, the line-to-earth fault on B1 keeps a difference later: 1.7 A at
 the motor at 0.049 s and 1.1 A at 8 s. It is in the motor's positive-sequence
-current, and its cause is not identified.
+current. The one at 8 s comes from T1's phase shift, which this network keeps in
+the impedances between machines; `compare_sld_dynamic_fault.py` takes it out as
+Elplek does and leaves 0.05 A. The cause of the one at first is not identified.
 """
 from __future__ import annotations
 
