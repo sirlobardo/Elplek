@@ -15,6 +15,8 @@ In IEC mode Elplek sets every source to zero and puts the voltage
 * three-winding transformer: a KT for each of its three reactances, all with
   ``xT`` at the voltage of side 1;
 * line: its series impedance, without capacitance or correction;
+* mutually coupled lines: two pi sections each, with their susceptance and, in the
+  zero sequence, the mutual impedances (see ``IecCoupledLines``);
 * synchronous motor: as a generator with power factor 0.8, an isolated neutral
   and the negative-sequence reactance ``(Xd'' + Xq'') / 2``;
 * induction motor: the impedance of its starting current, with a fixed R/X;
@@ -27,7 +29,8 @@ and the breaking current at 0.1 s.
 Where Elplek departs from a plain reading of the method, the port follows
 Elplek:
 
-* in the 20 Hz network an induction motor keeps its 50 Hz reactance;
+* in the 20 Hz network an induction motor keeps its 50 Hz reactance, and so do
+  autotransformers and coupled lines;
 * the negative-sequence resistance of a synchronous machine has its correction applied
   twice (``Kg^2 Rs``), because Elplek corrects the already corrected matrix;
 * neutral impedances are not corrected;
@@ -57,9 +60,9 @@ Elplek:
   fault to earth there draws a large current even if nothing is earthed. A wye
   tertiary does not get its rated voltage at no load (see ``IecAutotransformer``).
 
-Not ported: mutually coupled lines and ideal transformers. A
-fault on the bus of a power station that also has an auxiliary transformer is
-refused, because Elplek's factor then depends on how the diagram is drawn.
+Not ported: ideal transformers. A fault on the bus of a power station that also has
+an auxiliary transformer is refused, because Elplek's factor then depends on how the
+diagram is drawn.
 """
 from __future__ import annotations
 
@@ -693,6 +696,84 @@ class IecLine:
 
 
 @dataclass(frozen=True, slots=True)
+class IecCoupledLines:
+    """Parallel lines with mutual impedances, Elplek's "Mutual impedance".
+
+    ``lines`` have the total values of ``IecLine``. ``mutual`` has the total
+    zero-sequence impedance of each pair in Elplek's order: 1-2, 1-3, 2-3, 1-4,
+    2-4, 3-4 and so on. Every line has a middle node at ``middle``, the same share of
+    its length from ``from_bus``; ``middle_buses`` gives these nodes a bus, for a
+    fault along a line. Half of the susceptance is at the middle node and the
+    other half at the ends, in proportion to the sections.
+
+    Unlike ``IecLine``, the susceptance takes part in the calculation, in every
+    sequence, and the reactances stay at 50 Hz in the 20 Hz network.
+    """
+
+    lines: tuple[IecLine, ...]
+    mutual: tuple[complex, ...]
+    middle: float = 0.5
+    middle_buses: tuple[int, ...] = ()
+
+    def __post_init__(self) -> None:
+        count = len(self.lines)
+        if not 2 <= count <= 8:
+            raise ValueError("There must be two to eight coupled lines")
+        if len(self.mutual) != count * (count - 1) // 2:
+            raise ValueError("mutual must have one value for each pair of lines")
+        if not all(isfinite(abs(value)) for value in self.mutual):
+            raise ValueError("mutual impedances must be finite")
+        if not 0 < self.middle < 1:
+            raise ValueError("middle must be between 0 and 1")
+        if self.middle_buses:
+            if len(self.middle_buses) != count:
+                raise ValueError("middle_buses must have one bus for each line")
+            ends = {bus for line in self.lines for bus in (line.from_bus, line.to_bus)}
+            if len(set(self.middle_buses) - ends) != count:
+                raise ValueError("middle_buses must differ from each other and from the ends")
+
+    @property
+    def buses(self) -> tuple[int, ...]:
+        """The bus of every row of ``admittance``."""
+        return (
+            *(line.from_bus for line in self.lines),
+            *(line.to_bus for line in self.lines),
+            *self.middle_buses,
+        )
+
+    def admittance(self, sequence: str) -> np.ndarray:
+        """Currents into the group per volt, for all first ends, then all second
+        ends, then the middle nodes if they have buses."""
+        count = len(self.lines)
+        zero = sequence == "zero"
+        impedance = np.diag([line.zero if zero else line.impedance for line in self.lines])
+        if zero:
+            pairs = ((i, j) for i in range(count) for j in range(i))
+            for (i, j), value in zip(pairs, self.mutual, strict=True):
+                impedance[i, j] = impedance[j, i] = value
+        try:
+            series = np.linalg.inv(impedance)
+        except np.linalg.LinAlgError as exc:
+            raise ValueError("The coupled lines have a singular impedance matrix") from exc
+        first, second = series / self.middle, series / (1 - self.middle)
+        half = np.diag([0.5j * line.susceptance for line in self.lines])
+        empty = np.zeros_like(series)
+        result = np.block(
+            [
+                [first + half * self.middle, empty, -first],
+                [empty, second + half * (1 - self.middle), -second],
+                [-first, -second, first + second + half],
+            ]
+        )
+        if self.middle_buses:
+            return result
+        ends = 2 * count
+        return result[:ends, :ends] - result[:ends, ends:] @ np.linalg.solve(
+            result[ends:, ends:], result[ends:, :ends]
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class IecInductionMotor:
     """An induction motor; ``nominal_power`` is its mechanical power."""
 
@@ -765,6 +846,7 @@ class ElplekIecFault:
     motor_currents: tuple[PhaseCurrents, ...]
     line_currents: tuple[tuple[PhaseCurrents, PhaseCurrents], ...] = ()
     synchronous_motor_currents: tuple[PhaseCurrents, ...] = ()
+    coupled_line_currents: tuple[tuple[tuple[PhaseCurrents, PhaseCurrents], ...], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -783,6 +865,7 @@ class _Equipment:
     three_winding_factors: tuple[tuple[float, float, float], ...]
     single_transformers: tuple[IecTransformer, ...]
     autotransformers: tuple[IecAutotransformer, ...]
+    coupled_lines: tuple[IecCoupledLines, ...]
 
     @property
     def buses(self) -> set[int]:
@@ -793,8 +876,8 @@ class _Equipment:
         result.update(self.load_buses)
         for item in (*self.transformers, *self.lines):
             result.update((item.from_bus, item.to_bus))
-        for transformer in (*self.three_windings, *self.autotransformers):
-            result.update(transformer.buses)
+        for group in (*self.three_windings, *self.autotransformers, *self.coupled_lines):
+            result.update(group.buses)
         return result
 
     def power_stations(self) -> list[tuple[int, int, list[int]]]:
@@ -804,7 +887,8 @@ class _Equipment:
             item.bus_id for item in (*self.feeders, *self.motors, *self.synchronous_motors)
         )
         others.update(bus for item in self.lines for bus in (item.from_bus, item.to_bus))
-        others.update(bus for item in self.autotransformers for bus in item.buses)
+        for group in (*self.autotransformers, *self.coupled_lines):
+            others.update(group.buses)
         result = []
         for bus in dict.fromkeys(item.bus_id for item in self.generators):
             if bus in others:
@@ -932,6 +1016,11 @@ class _Equipment:
         for unit, factors in zip(self.three_windings, self.three_winding_factors, strict=True):
             ends = [index[bus] for bus in unit.buses]
             admittance[np.ix_(ends, ends)] += unit.admittance(sequence, factors, peak, shifted)
+        for group in self.coupled_lines:
+            part = group.admittance(sequence)
+            ends = [index[bus] for bus in group.buses]
+            # Lines may share a bus, so the same place can occur more than once.
+            np.add.at(admittance, np.ix_(ends, ends), part)
         # The currents of the autotransformers are further unknowns.
         size = len(index)
         total = size + 3 * len(self.autotransformers)
@@ -966,6 +1055,7 @@ def solve_elplek_iec_fault(
     synchronous_motors: Sequence[IecSynchronousMotor] = (),
     three_winding_transformers: Sequence[IecThreeWindingTransformer] = (),
     autotransformers: Sequence[IecAutotransformer] = (),
+    coupled_lines: Sequence[IecCoupledLines] = (),
     impedance_correction: bool = True,
 ) -> ElplekIecFault:
     """Calculate a fault as Elplek does in IEC mode.
@@ -998,6 +1088,7 @@ def solve_elplek_iec_fault(
         ((1.0, 1.0, 1.0),) * len(three_winding_transformers),
         tuple(transformers),
         tuple(autotransformers),
+        tuple(coupled_lines),
     )
     if fault_bus_id not in equipment.buses:
         raise ValueError(f"Unknown fault bus id: {fault_bus_id}")
@@ -1056,6 +1147,29 @@ def solve_elplek_iec_fault(
             )
         )
 
+    coupled_currents = []
+    for group in equipment.coupled_lines:
+        flows = {
+            name: group.admittance(name)
+            @ np.array([-transfer[index[bus]] * current for bus in group.buses])
+            for name, transfer, current in sequences
+        }
+        count = len(group.lines)
+        # As for single lines: into the first end, out of the second.
+        coupled_currents.append(
+            tuple(
+                tuple(
+                    sequence_to_phase_currents(
+                        sign * complex(flows["zero"][row]),
+                        sign * complex(flows["positive"][row]),
+                        sign * complex(flows["negative"][row]),
+                    )
+                    for sign, row in ((1, position), (-1, count + position))
+                )
+                for position in range(count)
+            )
+        )
+
     peak_transfer, _ = equipment.transfer(fault_bus_id, "positive", peak=True)
     peak_impedance = complex(peak_transfer[node])
     ratio = _FREQUENCY_RATIO * abs(peak_impedance.real / peak_impedance.imag)
@@ -1078,6 +1192,7 @@ def solve_elplek_iec_fault(
         motor_currents=tuple(currents[first_motor:first_synchronous]),
         line_currents=tuple(line_currents),
         synchronous_motor_currents=tuple(currents[first_synchronous:]),
+        coupled_line_currents=tuple(coupled_currents),
     )
 
 

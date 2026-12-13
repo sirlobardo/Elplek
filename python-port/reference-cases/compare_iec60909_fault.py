@@ -53,6 +53,12 @@ tertiary, connected in delta and then in wye, and shorts on all three buses. The
 meter CTA beside the induction motor then showed more than that motor's own box
 and is not used; the cause was not looked for.
 
+A network of its own then tested "Mutual impedance", lines with zero-sequence
+coupling: two 20 kV feeders F8 and F9 joined by two and then three parallel lines of
+different length, with middle nodes at 30 %. The shorts were at the middle of line 1,
+at the middle of line 2 and on F9's bus, also with the far end of line 3 open. The
+meters were at the ends toward F9; the currents at F8's end were not read per line.
+
 In this mode Elplek shows current magnitudes only, without angles or voltages,
 so this compares magnitudes and cannot see an angle error. "Ip" and "Ib" are
 the peak current and the breaking current at 0.1 s.
@@ -75,6 +81,7 @@ from dataclasses import replace
 from elplek.elplek_iec60909 import (
     ElplekIecFault,
     IecAutotransformer,
+    IecCoupledLines,
     IecFeeder,
     IecGenerator,
     IecInductionMotor,
@@ -943,6 +950,118 @@ def solve_autotransformer(tertiary: str, bus: int, fault_type: str) -> ElplekIec
     )
 
 
+F8_BUS, F9_BUS, LINE3_END = 21, 22, 23
+MIDDLE_1, MIDDLE_2, MIDDLE_3 = 31, 32, 33
+COUPLED_FEEDERS = (
+    IecFeeder(F8_BUS, 20000, 0.04 + 0.4j, 0.04 + 0.4j, 0.16 + 1.6j),
+    IecFeeder(F9_BUS, 20000, 0.2 + 2j, 0.2 + 2j, 0.3 + 3j),
+)
+# Length in km, then per km: impedance, zero-sequence impedance, susceptance.
+COUPLED_LINES = (
+    (5, 0.1 + 0.35j, 0.25 + 1.2j, 1e-3),
+    (6, 0.15 + 0.4j, 0.3 + 1.3j, 5e-4),
+    (7, 0.2 + 0.45j, 0.35 + 1.4j, 2e-4),
+)
+# Pairs 1-2, 1-3 and 2-3: "LengthP" times rm0 + j xm0.
+MUTUAL = (5 * (0.15 + 0.8j), 4 * (0.12 + 0.5j), 3 * (0.1 + 0.6j))
+
+# (Number of lines, line 3 connected to F9, bus of the short, fault type). "line 1"
+# to "line 3" are the meters CT29, CT28 and CT30.
+COUPLED_READINGS = {
+    (2, True, MIDDLE_1, _3PH): {
+        "a": {"fault": 16633.3, "Ip": 40543, "Ib": 16633.3, "F8": 13281.7, "F9": 3422.1,
+              "line 1": 4073.4, "line 2": 656.6},
+    },
+    (2, True, MIDDLE_1, _LG): {
+        "a": {"fault": 9536.1, "Ip": 23243.7, "Ib": 9536.1, "F8": 7254.3, "F9": 2351.6,
+              "line 1": 2569.6, "line 2": 219.9},
+        "b": {"fault": 0, "F8": 360.9, "F9": 390.8, "line 1": 234.4, "line 2": 156.6},
+        "c": {"fault": 0, "F8": 360.9, "F9": 390.8, "line 1": 234.4, "line 2": 156.6},
+    },
+    (2, True, MIDDLE_1, _LL): {
+        "a": {"fault": 14404.9, "Ip": 35111.3, "Ib": 14404.9, "F8": 11502.3,
+              "F9": 2963.6, "line 1": 3527.6, "line 2": 568.6},
+    },
+    (2, True, MIDDLE_1, _LLG): {
+        "a": {"fault": 14687.3, "Ip": 35799.8, "Ib": 14687.3, "F8": 11665.3,
+              "F9": 3108.9, "line 1": 3638, "line 2": 570.1},
+        "b": {"fault": 14886.8, "Ip": 35799.8, "Ib": 14687.3, "F8": 11840.5,
+              "F9": 3122, "line 1": 3685.7, "line 2": 568},
+        "c": {"fault": 0, "F8": 253, "F9": 273.9, "line 1": 164.3, "line 2": 109.8},
+    },
+    (2, True, F9_BUS, _3PH): {
+        "a": {"fault": 14123.2, "Ip": 34424.5, "Ib": 14123.2, "F8": 8481.5,
+              "F9": 5744.9, "line 1": 4924.2, "line 2": 3499.7},
+    },
+    (2, True, F9_BUS, _LG): {
+        "a": {"fault": 9324.8, "Ip": 22728.7, "Ib": 9324.8, "F8": 4732.7, "F9": 4672.3,
+              "line 1": 2801.4, "line 2": 1870.7},
+        "b": {"fault": 0, "F8": 867.2, "F9": 888.1, "line 1": 450, "line 2": 440.1},
+    },
+    (3, True, F9_BUS, _3PH): {
+        "a": {"fault": 15812.4, "Ip": 38302.1, "Ib": 15812.4, "F8": 10190.5,
+              "F9": 5744.9, "line 1": 4520.8, "line 2": 3213.3, "line 3": 2393.9},
+    },
+    (3, True, F9_BUS, _LG): {
+        "a": {"fault": 10073.5, "Ip": 24400.9, "Ib": 10073.5, "F8": 5526.8,
+              "F9": 4642.7, "line 1": 2435.7, "line 2": 1655.2, "line 3": 1365},
+    },
+    (3, True, F9_BUS, _LLG): {
+        "a": {"fault": 13972.4, "Ip": 33844.9, "Ib": 13972.4, "F8": 8881.4,
+              "F9": 5378.2, "line 1": 3957.5, "line 2": 2784.8, "line 3": 2083.1},
+        "b": {"fault": 14391.2, "Ip": 33844.9, "Ib": 13972.4, "F8": 9082.2,
+              "F9": 5394.3, "line 1": 4007.7, "line 2": 2857, "line 3": 2155.8},
+        "c": {"fault": 0, "F8": 707.8, "F9": 727.6, "line 1": 326.4, "line 2": 287.6,
+              "line 3": 118},
+    },
+    (3, True, MIDDLE_2, _3PH): {
+        "a": {"fault": 13911.3, "Ip": 32783.9, "Ib": 13911.3, "F8": 11209.6,
+              "F9": 2765.4, "line 1": 630.7, "line 2": 3728.6, "line 3": 336.7},
+    },
+    (3, True, MIDDLE_2, _LG): {
+        "a": {"fault": 8129.9, "Ip": 19159.3, "Ib": 8129.9, "F8": 6220.9, "F9": 1976.1,
+              "line 1": 206, "line 2": 2289.4, "line 3": 108.7},
+        "b": {"fault": 0, "F8": 330.8, "F9": 360.8, "line 1": 162.6, "line 2": 110.6,
+              "line 3": 88.08},
+    },
+    (3, False, MIDDLE_2, _3PH): {
+        "a": {"fault": 13874.2, "Ip": 32702, "Ib": 13874.2, "F8": 11082.8, "F9": 2854.8,
+              "line 1": 768.2, "line 2": 3622},
+    },
+    (3, False, MIDDLE_2, _LG): {
+        "a": {"fault": 8120.2, "Ip": 19139.6, "Ib": 8120.2, "F8": 6183.1, "F9": 2004.1,
+              "line 1": 249.3, "line 2": 2253.1},
+        "b": {"fault": 0, "F8": 304, "F9": 334.2, "line 1": 200.4, "line 2": 134},
+    },
+}  # fmt: skip
+
+
+def solve_coupled(count: int, third: bool, bus: int, fault_type: str) -> ElplekIecFault:
+    lines = tuple(
+        IecLine(
+            F8_BUS,
+            F9_BUS if third or number < 2 else LINE3_END,
+            impedance=length * impedance,
+            zero=length * zero,
+            susceptance=length * susceptance,
+        )
+        for number, (length, impedance, zero, susceptance) in enumerate(COUPLED_LINES[:count])
+    )
+    group = IecCoupledLines(
+        lines,
+        MUTUAL[: count * (count - 1) // 2],
+        middle=0.3,
+        middle_buses=(MIDDLE_1, MIDDLE_2, MIDDLE_3)[:count],
+    )
+    return solve_elplek_iec_fault(
+        fault_bus_id=bus,
+        system_voltage=20000,
+        fault_type=fault_type,
+        feeders=COUPLED_FEEDERS,
+        coupled_lines=[group],
+    )
+
+
 def line_sections(parallel: int, position: float) -> list[IecLine]:
     """Return TL1 split where the short is."""
     sections = []
@@ -1015,6 +1134,17 @@ def box_values(result: ElplekIecFault, bus: int, phase: str) -> dict[str, float]
     """Return the port's magnitudes for the boxes of one phase."""
     index = "abc".index(phase)
     fault = result.fault.phase_currents[index]
+    if result.coupled_line_currents:
+        values = {
+            "fault": abs(fault),
+            "Ip": result.peak_current,
+            "Ib": result.breaking_current,
+            "F8": abs(result.feeder_currents[0][index]),
+            "F9": abs(result.feeder_currents[1][index]),
+        }
+        for number, (_, far_end) in enumerate(result.coupled_line_currents[0], 1):
+            values[f"line {number}"] = abs(far_end[index])
+        return values
     feeder = result.feeder_currents[0][index]
     generator = result.generator_currents[0][index]
     motors = result.motor_currents or result.synchronous_motor_currents
@@ -1119,6 +1249,13 @@ def compare() -> dict[str, dict[str, tuple[float, float]]]:
         case = f"autotransformer, {tertiary} tertiary, {fault_type} on {place}"
         remainder_scales[case] = 0.05
         cases.append((case, bus, phases, solve_autotransformer(*key)))
+    for key, phases in COUPLED_READINGS.items():
+        count, third, bus, fault_type = key
+        place = {MIDDLE_1: "line 1", MIDDLE_2: "line 2", F9_BUS: "F9's bus"}[bus]
+        case = f"{count} coupled lines{'' if third else ', line 3 open'}, {fault_type} on {place}"
+        # Room for single precision only: 3e-7 of the current.
+        remainder_scales[case] = 0.005
+        cases.append((case, bus, phases, solve_coupled(*key)))
     errors: dict[str, dict[str, tuple[float, float]]] = {}
     for case, bus, phases, result in cases:
         errors[case] = {}

@@ -414,8 +414,7 @@ reactance, the uncorrected neutrals of G1 and T1, KT and Kg in the zero sequence
 the peak resistance, the no-load limit, q) makes the comparison fail. It says
 nothing about the feeder's neutral, which is zero, or the exact load admittance.
 System voltages of 1000 V or less and the other R/X classes have their own cases,
-under "Low voltage" below. Mutually coupled lines and ideal
-transformers are not ported.
+under "Low voltage" below. Ideal transformers are not ported.
 
 ### Synchronous motors
 
@@ -623,6 +622,39 @@ rule at a time (11 variants) makes the comparison fail in 4 to 18 cases.
 
 Not compared: a tertiary without a bus, V2 >= V1 (Elplek warns; the port refuses
 it), a negative neutral reactance, and several voltage levels in one group.
+
+### Mutually coupled lines
+
+`MutualMat` with `Mutualres` (`elplex.pas`) and `Mutualzero` (`earthflt.pas`; in both
+files two later versions are commented out) are ported as `IecCoupledLines`. Two to
+eight lines each have an upstream, a middle and a downstream node:
+
+- every line is two pi sections, split at `s1`, the share of the length from the
+  upstream end. Half of B is at the middle node, the rest at the ends in proportion
+  to the sections. B takes part in the calculation in all sequences, while Elplek leaves
+  that of an ordinary line out;
+- the mutual impedance, `LengthP (rm0 + j xm0)` for each pair, exists in the zero
+  sequence only and is divided over the sections like the lines. The pairs come in the
+  order 1-2, 1-3, 2-3, 1-4 and so on;
+- the reactances stay at 50 Hz in the 20 Hz network of the peak current, because
+  `MutualMat` does not look at the type of problem. Those of an ordinary line are
+  multiplied by 0.4;
+- with one line only, Elplek keeps the positive-sequence impedance in the zero
+  sequence. The port refuses fewer than two lines;
+- the currents at the ends include the charging currents.
+
+The comparator runs 13 faults on a network of its own, two feeders joined by two or
+three lines of different data with `s1` 0.3: at the middle of line 1, at the middle of
+line 2 and on the downstream bus, also with the downstream end of line 3 open. The values
+were calculated and saved before Elplek was read, and nothing was changed afterwards.
+All agree to the last digit shown, apart from one peak current 0.0006 A beyond its
+rounding in 35.8 kA. Undoing one rule at a time (10 variants) makes the comparison fail
+in 4 to 13 cases.
+
+Not compared: more than three lines, the current of each line at its upstream end
+(only their sum, the feeder's current), a negative mutual impedance, and lines between
+different voltage levels. That coupled lines end a power station
+(`FindPowerStations`) comes from the source only.
 
 ### Transformer connections
 
@@ -912,8 +944,8 @@ prefault generator current.
 4. Continue the IEC 60909 path. Feeders, generators, induction motors, lines
    and two-winding transformers are ported and compared, with Y-D also as power
    stations, and so are synchronous motors, three-winding transformers and the
-   low-voltage rules, parallel units and autotransformers; ideal transformers
-   and coupled lines remain.
+   low-voltage rules, parallel units, autotransformers and mutually coupled
+   lines; ideal transformers remain.
 5. Add SLD import only after documenting its format and testing it against the
    saved sample files.
 6. Rebuild the GUI after the numerical models and file format are stable.

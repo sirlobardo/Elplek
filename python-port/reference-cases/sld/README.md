@@ -885,3 +885,34 @@ Phase a:
 The comparator has the other faults and phases. CTA, the meter beside the induction
 motor, showed far more than the motor's own box (59631.2 A against 4210.8 A in the
 first row); the motor's box was used. The diagram was not saved.
+
+### Mutually coupled lines
+
+A separate network in the free part of the same diagram, 20 kV, not connected to the
+rest. From the palette: "Mutual impedance", a bus on its upper and one on its lower
+ends, feeder F8 on the upper and F9 on the lower bus, and a current meter between each
+line and the lower bus (CT29 on line 1, CT28 on line 2, CT30 on line 3). The component
+has no result box of its own.
+
+F8: Vpp 20e3, R1 = R2 0.04, X1 = X2 0.4, R0 0.16, X0 1.6. F9: Vpp 20e3, R1 = R2 0.2,
+X1 = X2 2, R0 0.3, X0 3. Lines, s1 0.3:
+
+| Line | LengthT | R | X | R0 | X0 | B |
+|---|---|---|---|---|---|---|
+| 1 | 5 | 0.1 | 0.35 | 0.25 | 1.2 | 1e-3 |
+| 2 | 6 | 0.15 | 0.4 | 0.3 | 1.3 | 5e-4 |
+| 3 | 7 | 0.2 | 0.45 | 0.35 | 1.4 | 2e-4 |
+
+Button "Mutual", LengthP/rm0/xm0: 1-2 5/0.15/0.8, 1-3 4/0.12/0.5, 2-3 3/0.1/0.6.
+IEC 60909 mode, phase a:
+
+| Lines, short, fault | I'' | Ip | Ib | F8 | F9 | CT29 | CT28 | CT30 |
+|---|---|---|---|---|---|---|---|---|
+| 2, middle of line 1, three-phase | 16633.3 A | 40543.0 A | 16633.3 A | 13281.7 A | 3422.1 A | 4073.4 A | 656.6 A | - |
+| 2, middle of line 1, line to earth | 9536.1 A | 23243.7 A | 9536.1 A | 7254.3 A | 2351.6 A | 2569.6 A | 219.9 A | - |
+| 2, lower bus, line to earth | 9324.8 A | 22728.7 A | 9324.8 A | 4732.7 A | 4672.3 A | 2801.4 A | 1870.7 A | - |
+| 3, lower bus, line to earth | 10073.5 A | 24400.9 A | 10073.5 A | 5526.8 A | 4642.7 A | 2435.7 A | 1655.2 A | 1365.0 A |
+| 3, middle of line 2, line to earth | 8129.9 A | 19159.3 A | 8129.9 A | 6220.9 A | 1976.1 A | 206.0 A | 2289.4 A | 108.7 A |
+| 3, line 3 open at the lower end, middle of line 2, line to earth | 8120.2 A | 19139.6 A | 8120.2 A | 6183.1 A | 2004.1 A | 249.3 A | 2253.1 A | 0 |
+
+The comparator has the other faults and phases. The diagram was not saved.

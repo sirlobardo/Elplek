@@ -7,6 +7,7 @@ import pytest
 
 from elplek import (
     IecAutotransformer,
+    IecCoupledLines,
     IecFeeder,
     IecGenerator,
     IecInductionMotor,
@@ -47,8 +48,9 @@ def test_iec_faults_match_elplek_boxes() -> None:
         comparator.LOW_VOLTAGE_READINGS,
         comparator.PARALLEL_READINGS,
         comparator.AUTOTRANSFORMER_READINGS,
+        comparator.COUPLED_READINGS,
     )
-    assert len(results) == sum(map(len, readings)) == 135
+    assert len(results) == sum(map(len, readings)) == 148
     for case, errors in results.items():
         assert errors
         for name, (error, limit) in errors.items():
@@ -504,6 +506,74 @@ def test_autotransformer_on_the_generator_bus_ends_a_power_station() -> None:
 def test_invalid_autotransformers_are_refused(changes: dict, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         replace(AUTOTRANSFORMER, **changes)
+
+
+COUPLED = IecCoupledLines(
+    (IecLine(1, 2, 0.5 + 1.75j, 1.25 + 6j, 2e-3), IecLine(1, 2, 0.9 + 2.4j, 1.8 + 7.8j, 1e-3)),
+    (0.75 + 4j,),
+    middle=0.3,
+)
+
+
+def _coupled_fault(fault_type: str, **options):
+    case = dict(fault_bus_id=2, system_voltage=20000, feeders=[FEEDER])
+    return solve_elplek_iec_fault(fault_type=fault_type, **{**case, **options})
+
+
+@pytest.mark.parametrize("fault_type", ["three_phase", "single_line_to_ground"])
+def test_uncoupled_lines_equal_single_lines(fault_type: str) -> None:
+    lines = tuple(replace(line, susceptance=0.0) for line in COUPLED.lines)
+    group = replace(COUPLED, lines=lines, mutual=(0j,))
+    grouped = _coupled_fault(fault_type, coupled_lines=[group])
+    single = _coupled_fault(fault_type, lines=lines)
+    assert grouped.fault.phase_currents == pytest.approx(single.fault.phase_currents, abs=1e-6)
+    for left, right in zip(grouped.coupled_line_currents[0], single.line_currents, strict=True):
+        for end in (0, 1):
+            assert left[end] == pytest.approx(right[end], abs=1e-6)
+
+
+def test_mutual_impedance_of_equal_lines() -> None:
+    """Two equal lines in parallel have the zero-sequence impedance ``(Z0 + Zm) / 2``."""
+    line = IecLine(1, 2, 0.5 + 1.75j, 1.25 + 6j)
+    group = IecCoupledLines((line, line), (0.75 + 4j,))
+    result = _coupled_fault("single_line_to_ground", coupled_lines=[group])
+    equivalent = IecLine(1, 2, (0.5 + 1.75j) / 2, (2 + 10j) / 2)
+    expected = _coupled_fault("single_line_to_ground", lines=[equivalent])
+    assert result.fault.phase_currents[0] == pytest.approx(expected.fault.phase_currents[0])
+
+
+def test_middle_nodes_with_and_without_buses() -> None:
+    reduced = _coupled_fault("single_line_to_ground", coupled_lines=[COUPLED])
+    group = replace(COUPLED, middle_buses=(5, 6))
+    full = _coupled_fault("single_line_to_ground", coupled_lines=[group])
+    assert reduced.fault.phase_currents == pytest.approx(full.fault.phase_currents, abs=1e-6)
+
+
+def test_coupled_lines_on_the_generator_bus_end_a_power_station() -> None:
+    """From ``FindPowerStations``; not read in Elplek."""
+    lines = tuple(IecLine(2, 3, 0.1 + 0.3j, 0.3 + 1j) for _ in range(2))
+    with_lines = _station(coupled_lines=[IecCoupledLines(lines, (0.1 + 0.5j,))])
+    with_load = _station(load_buses=[2])
+    assert with_lines.fault.phase_currents[0] == pytest.approx(
+        with_load.fault.phase_currents[0], rel=1e-6
+    )
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"lines": COUPLED.lines[:1], "mutual": ()}, "two to eight"),
+        ({"mutual": (1j, 1j)}, "each pair"),
+        ({"mutual": (complex("nan"),)}, "finite"),
+        ({"middle": 1.0}, "between 0 and 1"),
+        ({"middle_buses": (5,)}, "one bus for each line"),
+        ({"middle_buses": (5, 5)}, "differ"),
+        ({"middle_buses": (5, 2)}, "differ"),
+    ],
+)
+def test_invalid_coupled_lines_are_refused(changes: dict, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        replace(COUPLED, **changes)
 
 
 def test_delta_wye_is_the_mirrored_wye_delta() -> None:
