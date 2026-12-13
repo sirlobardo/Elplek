@@ -1,0 +1,634 @@
+"""Elplek's load flow directly from a single-line diagram.
+
+`sld_load_flow_network` turns the components of an ``.sld`` file into the
+network, feeders, generators, loads and tap changers of `elplek_load_flow` and
+`elplek_tap_changer`. `solve_sld_load_flow` solves it and gives the voltages
+and currents of every component, as Elplek's result boxes do.
+
+The rules are those of the matrix procedures of ``elplex.pas``. Everything is
+per phase in volts, amperes and ohms, each bus at its own voltage, because
+Elplek's flags for unconnected components depend on the units:
+
+* Impedances, lines and capacitors are series elements; a line has half its
+  susceptance at each end, and parallel lines are combined (`AdmTrl`).
+* A two-winding transformer is a T equivalent on the primary side: resistance
+  and half the leakage reactance X, the magnetizing reactance, and the other
+  half of X (`Trafoimp`). The no-load current is at least 0.4 % of the nominal
+  current, or 1 A when the nominal power is not given
+  (`CheckMagnetizingCurrent`); a negative one is taken without this check.
+* Elplek's equations for a Y-Y transformer have the whole X between no load
+  and load, so its secondary half is larger by X/2 * X/(2*X0), with X0 the
+  no-load reactance. Those of a D-Y transformer have the resistance in the
+  secondary. Those of a D-D transformer use the resistance once in one
+  equation and three times in the other; here it is in the primary.
+* The tap parameter is a percentage of the secondary voltage or, from 80 % of
+  V1 on, the primary voltage (`TrafoTap`). It is not used by the calculations
+  with tap changers, which start from zero.
+* Asynchronous and synchronous motors are constant impedances (`ASMotmat`,
+  `GetSMotEqpar`).
+
+Short circuits, earthing impedances, measuring transformers, relays and open
+breakers have no effect on these calculations. Three-winding transformers,
+autotransformers, ideal Y-D transformers, mutual impedances, isolating and
+sequence impedances, unsymmetrical loads, current drains, terminating stars and
+open-line faults are refused, as is Elplek's button for ideal transformers,
+which is not in the file.
+"""
+
+from __future__ import annotations
+
+from cmath import rect
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from math import pi, radians, sqrt, tan
+
+import numpy as np
+
+from .asynchronous_motor import solve_asynchronous_motor_equivalent
+from .elplek_load_flow import (
+    ELPLEK_LOAD_SCENARIOS,
+    ElplekGenerator,
+    ElplekLoad,
+    ElplekLoadFlowResult,
+    ElplekLoadParameters,
+    elplek_load,
+    elplek_unconnected,
+    solve_elplek_load_flow,
+)
+from .elplek_output_voltages import solve_elplek_output_voltages
+from .elplek_tap_changer import (
+    ElplekTapChanger,
+    ElplekTapLoadFlowResult,
+    solve_elplek_tap_load_flow,
+)
+from .model import Branch, Bus, Network, Shunt, Transformer
+from .sld import SldComponent, SldDiagram, SldError, connect_sld
+from .ybus import build_ybus
+
+_SQRT3 = sqrt(3)
+_LINE = rect(_SQRT3, radians(30))  # phase-to-phase voltage, as displayed
+_MAGNETIZING_FRACTION = 0.004  # `CheckMagnetizingCurrent`
+_SMALLEST_IMPEDANCE = 1e-4  # ``rmin``
+_SHORTEST_SECTION = 1e-3  # ``gssmin``
+_STIFF_FEEDER = 1e-6j  # in place of a feeder impedance of zero
+_TAP_SOURCE_IMPEDANCE = 0.001j  # sources of the `TapDeriv` network
+
+_TRANSFORMERS = {
+    "Transformator": ("wye", "wye"),
+    "Transformator Y D": ("wye", "delta"),
+    "Transformator D Y": ("delta", "wye"),
+    "Transformator D D": ("delta", "delta"),
+}
+_SERIES = ("Impedance", "Transmission line/km", "Capacitor")
+_MOTORS = ("Asynchronous Motor or Generator", "Synch.Motor")
+_TERMINALS = {
+    **dict.fromkeys(_TRANSFORMERS, 2),
+    **dict.fromkeys(_SERIES, 2),
+    **dict.fromkeys((*_MOTORS, "Feeder", "Generator", "Load"), 1),
+}
+_NOT_PORTED = (
+    "Three-winding transformer",
+    "Autotrafo",
+    "Ideal 1:1 YD transformer",
+    "Isolating impedance",
+    "Sequence Impedance",
+    "Unsymmetrical load",
+    "Load (current drain)",
+    "Terminating Star",
+    "Open line fault",
+)
+
+
+@dataclass(frozen=True)
+class SldLoadFlowNetwork:
+    """The data of a load flow, per phase in volts, amperes, ohms and watts.
+
+    Buses have the node numbers of `connect_sld`; the numbers after the last
+    node are the internal points of the transformers. ``feeder_indices``,
+    ``generator_indices``, ``load_indices`` and ``transformer_indices`` are
+    places in ``diagram.components``, in the order of ``feeders`` (bus,
+    voltage, impedance), ``generators``, ``loads`` and ``tap_changers``.
+    ``taps`` has the fixed taps of the transformers' parameters.
+    """
+
+    diagram: SldDiagram
+    nodes: tuple[tuple[int | None, ...], ...]
+    buses: tuple[int, ...]
+    feeders: tuple[tuple[int, complex, complex], ...]
+    feeder_indices: tuple[int, ...]
+    generators: tuple[ElplekGenerator, ...]
+    generator_indices: tuple[int, ...]
+    loads: tuple[ElplekLoad, ...]
+    load_indices: tuple[int, ...]
+    tap_changers: tuple[ElplekTapChanger, ...]
+    transformer_indices: tuple[int, ...]
+    passive_indices: tuple[int, ...]
+    taps: tuple[float, ...]
+
+    @property
+    def slack_voltages(self) -> dict[int, complex]:
+        return {bus: voltage for bus, voltage, _ in self.feeders}
+
+    def network(self, taps: Sequence[float] | None = None) -> Network:
+        """The passive network, with the transformers' own taps by default."""
+        taps = self.taps if taps is None else taps
+        if len(taps) != len(self.transformer_indices):
+            raise ValueError("one tap per two-winding transformer is required")
+        network = Network(buses=[Bus(node) for node in self.buses])
+        for tap, index in zip(taps, self.transformer_indices, strict=True):
+            self._add(network, index, tap)
+        for index in self.passive_indices:
+            self._add(network, index)
+        return network
+
+    def component_network(self, index: int, tap: float = 0.0) -> Network:
+        """One transformer, series component or motor by itself."""
+        buses = {node for node in self._terminals(index) if node}
+        if index in self.transformer_indices:
+            buses.add(self._internal_bus(index))
+        elif len(self.nodes[index]) == 3 and index in self.passive_indices:
+            middle = self.nodes[index][2]
+            if self.diagram.components[index].kind == "Transmission line/km" and middle:
+                buses.add(middle)
+        network = Network(buses=[Bus(node) for node in sorted(buses)])
+        self._add(network, index, tap)
+        return network
+
+    def _terminals(self, index: int) -> tuple[int, ...]:
+        count = _TERMINALS[self.diagram.components[index].kind]
+        return tuple(int(node or 0) for node in self.nodes[index][:count])
+
+    def _internal_bus(self, index: int) -> int:
+        position = self.transformer_indices.index(index)
+        return self.buses[len(self.buses) - len(self.transformer_indices) + position]
+
+    def _add(self, network: Network, index: int, tap: float = 0.0) -> None:
+        component = self.diagram.components[index]
+        terminals = self._terminals(index)
+        if component.kind in _TRANSFORMERS:
+            _add_transformer(network, component, terminals, self._internal_bus(index), tap)
+        elif component.kind == "Transmission line/km":
+            _add_line(network, component, tuple(int(n or 0) for n in self.nodes[index]))
+        elif component.kind in _MOTORS:
+            admittance = _motor_admittance(component)
+            if admittance:
+                network.add_shunt(Shunt(terminals[0], admittance, component.label))
+        elif component.kind == "Impedance":
+            network.add_branch(
+                Branch(*terminals, max(_value(component, "R"), 0.0), _value(component, "X"))
+            )
+        else:
+            admittance = _capacitor_admittance(component, self.diagram.frequency)
+            if admittance:
+                network.add_branch(Branch(*terminals, 0.0, -1 / admittance))
+
+
+def _value(component: SldComponent, name: str) -> float:
+    value = component[name]
+    if isinstance(value, str):
+        raise SldError(f"{component.kind} {component.label}: {name} is not a number")
+    return value
+
+
+def _parallel(component: SldComponent, name: str) -> float:
+    """Number of units; Elplek takes one when it is not positive."""
+    count = _value(component, name)
+    return count if count > 0 else 1.0
+
+
+def _fixed_tap(component: SldComponent) -> float:
+    """`TrafoTap`: the tap parameter as a fraction of the secondary voltage."""
+    primary = max(_value(component, "V1"), 1.0)
+    tap = _value(component, "tap")
+    if tap >= 0.8 * primary:
+        return (primary - tap) / tap
+    return 0.01 * tap if -20 < tap <= 20 else 0.0
+
+
+def _add_transformer(
+    network: Network,
+    component: SldComponent,
+    terminals: tuple[int, ...],
+    internal: int,
+    tap: float,
+) -> None:
+    """`Trafoimp` and the matrix procedures of the two-winding transformers."""
+    name = f"transformer {component.label}"
+    units = _parallel(component, "parall")
+    scale = 1 + tap
+    primary_voltage = max(_value(component, "V1"), 1.0) / scale
+    secondary_voltage = _value(component, "V2") if _value(component, "V2") > 0 else 1.0
+    ratio = secondary_voltage / primary_voltage
+    resistance = max(_value(component, "R") / units / scale, 0.0)
+    leakage = _value(component, "X") / units / scale
+    no_load = abs(_value(component, "Io1")) * units / scale
+    if _value(component, "Io1") > 0:
+        nominal_power = _value(component, "VAn")
+        if primary_voltage > 99 and nominal_power > 99:
+            smallest = _MAGNETIZING_FRACTION * nominal_power / (_SQRT3 * primary_voltage)
+        else:
+            smallest = 1.0
+        no_load = max(no_load, smallest)
+    if no_load == 0:
+        raise SldError(f"{name}: the no-load current is zero")
+    open_circuit = primary_voltage / _SQRT3 / no_load
+    if open_circuit <= resistance:
+        raise SldError(f"{name}: the resistance is too large for the no-load current")
+    no_load_reactance = sqrt(open_circuit**2 - resistance**2)
+    if leakage / 2 >= no_load_reactance:
+        raise SldError(f"{name}: the reactance is too large for the no-load current")
+    primary = complex(resistance, leakage / 2)
+    secondary = 1j * leakage / 2
+    if component.kind == "Transformator":
+        secondary *= 1 + leakage / (2 * no_load_reactance)
+    elif component.kind == "Transformator D Y":
+        primary, secondary = 1j * leakage / 2, primary
+    secondary *= ratio**2
+
+    clock = 0
+    connections = _TRANSFORMERS[component.kind]
+    if connections[0] != connections[1]:
+        # "+30?" is 0 for a lag of 30 degrees and n for a lead of n * 30
+        lead = _value(component, "+30?")
+        clock = 1 if lead <= 0 else (12 - lead) % 12
+        if clock % 2 != 1:
+            raise SldError(f"{name}: {lead} is not a phase shift of a wye-delta transformer")
+    names = {"wye": "grounded_wye", "delta": "delta"}
+    network.add_branch(Branch(terminals[0], internal, primary.real, primary.imag))
+    network.add_shunt(Shunt(internal, 1 / (1j * (no_load_reactance - leakage / 2))))
+    network.add_transformer(
+        Transformer(
+            internal,
+            terminals[1],
+            secondary,
+            secondary,
+            name=component.label,
+            from_connection=names[connections[0]],
+            to_connection=names[connections[1]],
+            vector_group_clock=int(clock),
+            tap_ratio=1 / ratio,
+        )
+    )
+
+
+def _add_line(network: Network, component: SldComponent, nodes: tuple[int, ...]) -> None:
+    """`AdmTrl` and `TrSmat`, with the line in two parts for a middle node."""
+    units = _parallel(component, "parall")
+    length = max(_value(component, "len"), 0.001)
+    resistance = max(_value(component, "R"), 0.0) / units * length
+    reactance = max(_value(component, "X"), 0.0) / units * length
+    size = abs(complex(resistance, reactance))
+    if size == 0:
+        resistance = _SMALLEST_IMPEDANCE
+    elif size <= _SMALLEST_IMPEDANCE:
+        resistance *= _SMALLEST_IMPEDANCE / size
+        reactance *= _SMALLEST_IMPEDANCE / size
+    susceptance = max(_value(component, "S"), 0.0) * units * length
+    parts = [(nodes[0], nodes[1], 1.0)]
+    if len(nodes) == 3:
+        first = min(max(_value(component, "s1"), _SHORTEST_SECTION), 1 - _SHORTEST_SECTION)
+        parts = [(nodes[0], nodes[2], first), (nodes[2], nodes[1], 1 - first)]
+    for start, end, part in parts:
+        if start or end:
+            network.add_branch(
+                Branch(
+                    start,
+                    end,
+                    resistance * part,
+                    reactance * part,
+                    name=component.label,
+                    shunt_admittance=1j * susceptance * part,
+                )
+            )
+
+
+def _capacitor_admittance(component: SldComponent, frequency: float) -> float:
+    """`AdmCap`: the susceptance of the bank."""
+    capacitance = max(_value(component, "C"), 0.0)
+    units = _parallel(component, "Np") / _parallel(component, "Ns")
+    return 2 * pi * frequency * capacitance * units
+
+
+def _motor_admittance(component: SldComponent) -> complex:
+    """`ASMotmat` and `GetSMotEqpar` outside a fault."""
+    if component.kind == "Synch.Motor":
+        voltage = _value(component, "Vn") / _SQRT3
+        angle = _value(component, "fi")
+        if abs(angle) > 90:
+            angle = 0.0
+        load = _value(component, "Load") / 3 / min(max(_value(component, "ef"), 0.1), 1.0)
+        if load <= 0 or voltage <= 0:
+            return 0j
+        return load / voltage**2 * complex(1, tan(radians(angle)))
+    return 1 / solve_asynchronous_motor_equivalent(
+        nominal_voltage_ll=_value(component, "Vn"),
+        nominal_power=_value(component, "Pn"),
+        nominal_slip=_value(component, "sn"),
+        nominal_power_factor=_value(component, "pf"),
+        efficiency=_value(component, "eff"),
+        locked_rotor_current_ratio=_value(component, "IsIn"),
+        output_power=_value(component, "P"),
+    ).impedance
+
+
+def _load_parameters(values: Sequence[float]) -> ElplekLoadParameters:
+    """Per phase, from VA, Vn, pf and m."""
+    power, voltage, power_factor, multiplier = values
+    return ElplekLoadParameters(power / 3, voltage / _SQRT3, power_factor, multiplier)
+
+
+def _load_scenarios(component: SldComponent) -> dict[str, ElplekLoadParameters]:
+    """Lines A, B and C of a load; `GetLoadParam` skips one it cannot read."""
+    scenarios = {}
+    for name, line in zip(ELPLEK_LOAD_SCENARIOS, component.sections):
+        try:
+            values = [float(word.replace(",", ".")) for word in line.split()[:4]]
+        except ValueError:
+            continue
+        if len(values) == 4:
+            scenarios[name] = _load_parameters(values)
+    return scenarios
+
+
+def sld_load_flow_network(
+    diagram: SldDiagram, *, scenario: str | None = None, generator_powers: bool = True
+) -> SldLoadFlowNetwork:
+    """Build the data of Elplek's load flow from a diagram.
+
+    ``scenario`` selects the load scenario "A", "B" or "C"; the file does not
+    say which one Elplek has active. The load multiplier is the file's.
+    ``generator_powers=False`` accepts generators without a power, as the
+    calculation with given output voltages does.
+    """
+    nodes = connect_sld(diagram)
+    components = diagram.components
+    in_use = [i for i, component in enumerate(components) if component.in_use]
+    for index in in_use:
+        if components[index].kind in _NOT_PORTED:
+            raise NotImplementedError(
+                f"{components[index].kind} {components[index].label} is not ported"
+            )
+    electrical = [i for i in in_use if components[i].kind in _TERMINALS]
+    terminals = {i: nodes[i][: _TERMINALS[components[i].kind]] for i in electrical}
+    for index in electrical:
+        if components[index].kind not in _SERIES and 0 in terminals[index]:
+            label = f"{components[index].kind} {components[index].label}"
+            raise SldError(f"{label} has an earthed terminal")
+    electrical = [i for i in electrical if any(terminals[i])]  # not from ground to ground
+
+    def of_kind(*kinds: str) -> tuple[int, ...]:
+        return tuple(i for i in electrical if components[i].kind in kinds)
+
+    used = {node for i in electrical for node in terminals[i] if node}
+    for index in of_kind("Transmission line/km"):
+        used.update(node for node in nodes[index][2:] if node)
+    transformer_indices = of_kind(*_TRANSFORMERS)
+    last = max(used, default=0)
+    buses = (*sorted(used), *range(last + 1, last + 1 + len(transformer_indices)))
+
+    feeders = []
+    for index in of_kind("Feeder"):
+        feeder = components[index]
+        bus = int(nodes[index][0] or 0)
+        if bus in [other for other, _, _ in feeders]:
+            raise SldError(f"feeder {feeder.label} is on the bus of another feeder")
+        feeders.append(
+            (
+                bus,
+                rect(_value(feeder, "Vpp") / _SQRT3, radians(_value(feeder, "fi"))),
+                complex(max(_value(feeder, "R1"), 0.0), max(_value(feeder, "X1"), 0.0)),
+            )
+        )
+
+    generators = []
+    for index in of_kind("Generator"):
+        generator = components[index]
+        units = max(_value(generator, "paral"), 1.0)
+        power = _value(generator, "P")
+        if power <= 0:
+            if generator_powers:
+                raise SldError(f"generator {generator.label} has no positive power P")
+            power = 1.0  # not used by the calculation with given voltages
+        generators.append(
+            ElplekGenerator(
+                int(nodes[index][0] or 0),
+                units * power / 3,
+                _value(generator, "Vn") / _SQRT3,
+                complex(max(_value(generator, "Rs"), 0.0), max(_value(generator, "X"), 0.0))
+                / units,
+                angle_deg=_value(generator, "fi"),
+                name=generator.label,
+            )
+        )
+
+    loads = tuple(
+        elplek_load(
+            int(nodes[index][0] or 0),
+            _load_parameters([_value(components[index], name) for name in ("VA", "Vn", "pf", "m")]),
+            load_multiplier=diagram.load_multiplier,
+            scenario=scenario,
+            scenarios=_load_scenarios(components[index]),
+            name=components[index].label,
+        )
+        for index in of_kind("Load")
+    )
+
+    tap_changers = []
+    for index in transformer_indices:
+        transformer = components[index]
+        secondary = _value(transformer, "V2")
+        target = _value(transformer, "Vs2")
+        tap_changers.append(
+            ElplekTapChanger(
+                int(nodes[index][1] or 0),
+                (target if target > 1 else secondary) / _SQRT3,
+                _value(transformer, "tmin"),
+                _value(transformer, "tmax"),
+                transformer.label,
+                primary_bus_id=int(nodes[index][0] or 0),
+                rated_ratio=secondary / _value(transformer, "V1"),
+            )
+        )
+
+    return SldLoadFlowNetwork(
+        diagram=diagram,
+        nodes=nodes,
+        buses=buses,
+        feeders=tuple(feeders),
+        feeder_indices=of_kind("Feeder"),
+        generators=tuple(generators),
+        generator_indices=of_kind("Generator"),
+        loads=loads,
+        load_indices=of_kind("Load"),
+        tap_changers=tuple(tap_changers),
+        transformer_indices=transformer_indices,
+        passive_indices=of_kind(*_SERIES, *_MOTORS),
+        taps=tuple(_fixed_tap(components[index]) for index in transformer_indices),
+    )
+
+
+@dataclass(frozen=True)
+class SldComponentState:
+    """Voltages and currents of one component, by terminal.
+
+    Voltages are phase to phase (V), with the 30 degrees that Elplek displays;
+    currents are in amperes and ``powers`` in VA, for the three phases. Feeders
+    and generators give out current, loads and motors take it. Components with
+    two terminals take it at the first and give it out at the second.
+    ``internal_voltage`` is that of a feeder or a generator.
+    """
+
+    voltages: tuple[complex, ...]
+    currents: tuple[complex, ...]
+    internal_voltage: complex | None = None
+
+    @property
+    def powers(self) -> tuple[complex, ...]:
+        return tuple(
+            3 * voltage / _LINE * current.conjugate()
+            for voltage, current in zip(self.voltages, self.currents, strict=True)
+        )
+
+
+@dataclass(frozen=True)
+class SldLoadFlowResult:
+    """A solved diagram.
+
+    ``states`` follows ``data.diagram.components`` and has ``None`` for the
+    components without a part in the calculation; ``result["T1"]`` finds one
+    by its label. ``taps`` follows ``data.tap_changers``. ``tap_load_flow`` is
+    the full result of a calculation with tap changers.
+    """
+
+    data: SldLoadFlowNetwork
+    load_flow: ElplekLoadFlowResult
+    taps: tuple[float, ...]
+    states: tuple[SldComponentState | None, ...]
+    tap_load_flow: ElplekTapLoadFlowResult | None = None
+
+    def __getitem__(self, label: str) -> SldComponentState:
+        component = self.data.diagram.find(label)
+        # `is`, because equal components may be drawn twice
+        index = next(i for i, c in enumerate(self.data.diagram.components) if c is component)
+        state = self.states[index]
+        if state is None:
+            raise KeyError(f"{component.kind} {label} has no result")
+        return state
+
+
+def _component_states(
+    data: SldLoadFlowNetwork, flow: ElplekLoadFlowResult, taps: Sequence[float]
+) -> tuple[SldComponentState | None, ...]:
+    voltages: Mapping[int, complex] = {0: 0j, **flow.bus_voltages}
+    states: list[SldComponentState | None] = [None] * len(data.diagram.components)
+
+    def line(*nodes: int) -> tuple[complex, ...]:
+        return tuple(complex(voltages[node] * _LINE) for node in nodes)
+
+    for index, (bus, voltage, impedance) in zip(data.feeder_indices, data.feeders, strict=True):
+        current = complex(flow.slack_powers[bus] / voltage).conjugate()
+        states[index] = SldComponentState(
+            line(bus), (current,), (voltages[bus] + impedance * current) * _LINE
+        )
+    for place, index in enumerate(data.generator_indices):
+        states[index] = SldComponentState(
+            line(data.generators[place].bus_id),
+            (complex(flow.generator_currents[place]),),
+            complex(flow.generator_internal_voltages[place] * _LINE),
+        )
+    for place, index in enumerate(data.load_indices):
+        states[index] = SldComponentState(
+            line(data.loads[place].bus_id), (complex(flow.load_currents[place]),)
+        )
+    tap_of = dict(zip(data.transformer_indices, taps, strict=True))
+    for index in (*data.transformer_indices, *data.passive_indices):
+        network = data.component_network(index, tap_of.get(index, 0.0))
+        rows = network.bus_index
+        inward = build_ybus(network) @ np.array([voltages[bus.id] for bus in network.buses])
+        terminals = data._terminals(index)
+        currents = [complex(inward[rows[node]]) if node else None for node in terminals]
+        if len(currents) == 2:
+            first, second = currents
+            # an earthed end returns the current of the other one
+            if first is None:
+                first = -second if second is not None else 0j
+            currents = [first, first if second is None else -second]
+        states[index] = SldComponentState(
+            line(*terminals), tuple(current or 0j for current in currents)
+        )
+    return tuple(states)
+
+
+def solve_sld_load_flow(
+    diagram: SldDiagram,
+    *,
+    tap_changers: bool = False,
+    calculation: str = "load_flow",
+    scenario: str | None = None,
+) -> SldLoadFlowResult:
+    """Run one of Elplek's load-flow calculations on a diagram.
+
+    ``calculation`` is "load_flow" or "output_voltages" ("Solve net with given
+    generator OUTPUT voltage"); ``tap_changers`` selects the forms with tap
+    changers. The unconnected components and the end of the iteration follow
+    Elplek. Raises ValueError where Elplek refuses the network or the
+    iteration does not converge.
+    """
+    if calculation not in ("load_flow", "output_voltages"):
+        raise ValueError("calculation must be 'load_flow' or 'output_voltages'")
+    data = sld_load_flow_network(
+        diagram, scenario=scenario, generator_powers=calculation == "load_flow"
+    )
+    if not data.feeders:
+        raise SldError("the load flow needs a feeder")
+    if calculation == "load_flow" and not (data.generators or data.loads):
+        raise SldError("the load flow needs a generator or a load")
+    if tap_changers:
+        stiff = [replace(g, impedance=_TAP_SOURCE_IMPEDANCE) for g in data.generators]
+        zero = (0.0,) * len(data.tap_changers)
+        flags = elplek_unconnected(
+            data.network(zero),
+            feeders={bus: (voltage, _TAP_SOURCE_IMPEDANCE) for bus, voltage, _ in data.feeders},
+            generators=stiff,
+            loads=data.loads,
+        )
+        tapped = solve_elplek_tap_load_flow(
+            data.network,
+            data.tap_changers,
+            slack_voltages=data.slack_voltages,
+            generators=data.generators,
+            loads=data.loads,
+            calculation=calculation,
+            unconnected=flags,
+            elplek_stop=True,
+        )
+        flow, taps = tapped.load_flow, tapped.taps
+    else:
+        tapped, taps = None, data.taps
+        network = data.network()
+        if calculation == "output_voltages":
+            flow = solve_elplek_output_voltages(
+                network,
+                slack_voltages=data.slack_voltages,
+                generators=data.generators,
+                loads=data.loads,
+            )
+        else:
+            flags = elplek_unconnected(
+                network,
+                feeders={
+                    bus: (voltage, impedance or _STIFF_FEEDER)
+                    for bus, voltage, impedance in data.feeders
+                },
+                generators=data.generators,
+                loads=data.loads,
+            )
+            flow = solve_elplek_load_flow(
+                network,
+                slack_voltages=data.slack_voltages,
+                generators=data.generators,
+                loads=data.loads,
+                unconnected=flags,
+                elplek_stop=True,
+            )
+    return SldLoadFlowResult(data, flow, taps, _component_states(data, flow, taps), tapped)

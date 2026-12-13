@@ -279,8 +279,22 @@ for component, nodes in zip(diagram.components, connect_sld(diagram)):
     print(component.kind, component.label, nodes)
 ```
 
-It does not yet build the networks of the solvers. The format and the checks are in
-`python-port/SLD_FORMAT.md`.
+`solve_sld_load_flow(...)` runs Elplek's load flow on a diagram and gives the voltages,
+currents and powers of each component:
+
+```python
+from elplek import solve_sld_load_flow
+
+result = solve_sld_load_flow(diagram, tap_changers=True)
+print(abs(result["T1"].currents[0]), result["G1"].powers[0], result.taps)
+```
+
+`calculation="output_voltages"` selects "Solve net with given generator OUTPUT voltage",
+and `scenario="A"` a load scenario. Three-winding transformers, autotransformers,
+unsymmetrical loads and a few other components are refused, and so is a feeder on the bus
+of another one. Other calculations are not yet built from a diagram.
+`python-port/reference-cases/compare_sld_load_flow.py` compares 13 diagrams with Elplek.
+The format and the checks are in `python-port/SLD_FORMAT.md`.
 
 ### Asynchronous-motor steady-state equivalent
 

@@ -54,8 +54,10 @@ validated for certified engineering use.
   Y-D transformer.
 
 - A reader for Elplek's single-line diagrams (`read_sld`, `connect_sld`):
-  components, parameters and nodes, see `SLD_FORMAT.md`. The networks of the
-  solvers are not yet built from a diagram.
+  components, parameters and nodes, see `SLD_FORMAT.md`.
+- Elplek's load flow directly from a diagram (`solve_sld_load_flow`), with tap
+  changers, load scenarios and given output voltages. Faults are not yet
+  calculated from a diagram.
 
 ## Development and validation
 

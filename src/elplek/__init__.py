@@ -68,6 +68,13 @@ from .sld import (
     read_sld,
     sld_fault_position,
 )
+from .sld_load_flow import (
+    SldComponentState,
+    SldLoadFlowNetwork,
+    SldLoadFlowResult,
+    sld_load_flow_network,
+    solve_sld_load_flow,
+)
 from .elplek_iec60909 import (
     ElplekIecFault,
     IecAutotransformer,
@@ -252,6 +259,11 @@ __all__ = [
     "parse_sld",
     "read_sld",
     "sld_fault_position",
+    "SldComponentState",
+    "SldLoadFlowNetwork",
+    "SldLoadFlowResult",
+    "sld_load_flow_network",
+    "solve_sld_load_flow",
     "solve_elplek_iec_fault",
     "load_flow_prefault_state",
     "ELPLEK_UNGROUNDED_NEUTRAL",

@@ -964,6 +964,39 @@ prefault generator current.
 `DetermineNodes` (`nodes.pas`). `SLD_FORMAT.md` documents the format, the
 connections and the checks.
 
+### Load flow from a diagram
+
+`sld_load_flow_network` and `solve_sld_load_flow` (`src/elplek/sld_load_flow.py`)
+build the load flow from the components, with the rules of `Trafoimp`,
+`CheckMagnetizingCurrent`, `TrafoTap`, `TrafoYYMat` to `TrafoDDMat`, `AdmTrl`,
+`TrSmat`, `AdmImp`, `AdmCap`, `GetACSpar`, `ASMotmat` and `GetSMotEqpar`
+(`elplex.pas`). The module docstring lists them.
+
+`reference-cases/compare_sld_load_flow.py` runs 17 calculations on 13 diagrams
+with nothing but the file as input and compares 125 values with the result
+boxes of the hand-made cases. All agree to about half of the last displayed
+digit, except:
+
+- 0.0006 A in the 72.42 A of one of two parallel transformers. With the
+  transformers' inductances rounded to single precision the value is displayed
+  as Elplek's.
+- 0.15 V in 65.7 kV and 0.015 % of the feeder's power in `beispiel.sld`, whose
+  cause was not examined further.
+
+In `beispiel.sld` the feeder's and the generator's reactive powers were 0.66 and
+0.16 MVAr off in `calpos_beispiel_load_flow.py`; here they are within 0.005
+MVAr. The transcription leaves out the no-load currents of the transformers.
+
+The following come from the source only, without a reference from Elplek: D-Y
+and D-D transformers, "+30?" other than 0, fixed taps, parallel units, lines
+with a node at the middle, capacitors, synchronous motors and generators in
+parallel units. `distDemo.sld` does not converge in 25 iterations; whether
+Elplek solves it is not known.
+
+Refused: three-winding transformers, autotransformers, ideal Y-D transformers,
+mutual, isolating and sequence impedances, unsymmetrical loads, current drains,
+terminating stars, open-line faults and two feeders on one bus.
+
 ## Next development stages
 
 1. Couple asynchronous-machine states to the dynamic fault path, including
@@ -1005,8 +1038,9 @@ connections and the checks.
    and ideal transformers. What is not compared is listed under each heading.
 5. Continue the SLD import. The format is documented in `SLD_FORMAT.md`, and
    `src/elplek/sld.py` reads the saved files, with the components, their
-   parameters and their nodes. Building the networks of the solvers from a
-   diagram is next. Mutual impedances and relays are not covered.
+   parameters and their nodes, and `src/elplek/sld_load_flow.py` runs the load
+   flow from them. The IEC 60909 and dynamic faults still need networks given
+   by hand. Mutual impedances and relays are not covered.
 6. Rebuild the GUI after the numerical models and file format are stable.
 
 ## Important engineering distinction

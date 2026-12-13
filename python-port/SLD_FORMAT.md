@@ -136,9 +136,12 @@ impedances (`mutual8`) are not ported and are refused.
   motors, two sources) has the same connections and data as the case in
   `calpos_beispiel_load_flow.py`, which was transcribed earlier and agrees with
   Elplek's load flow.
+- `reference-cases/compare_sld_load_flow.py` runs the load flow of 13 diagrams
+  with the file as the only input and compares it with Elplek, see
+  `SOURCE_MAP.md`.
 
-The last check found two errors in the transcription. X1 and R0 of the lines
-had changed places; with them in order the voltage angles agree within 0.04
+The check of `beispiel.sld` found two errors in the transcription. X1 and R0 of
+the lines had changed places; with them in order the voltage angles agree within 0.04
 degrees, where one was 1.4 degrees off. And the 1 that had been taken for
 "+30?" of the Y-D transformers is `VAn`; "+30?" is 0, which is the shift the
 case already used.
