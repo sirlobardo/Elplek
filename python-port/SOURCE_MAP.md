@@ -997,6 +997,41 @@ Refused: three-winding transformers, autotransformers, ideal Y-D transformers,
 mutual, isolating and sequence impedances, unsymmetrical loads, current drains,
 terminating stars, open-line faults and two feeders on one bus.
 
+### IEC 60909 faults from a diagram
+
+`sld_iec_network` and `solve_sld_iec_fault` (`src/elplek/sld_iec60909.py`) build
+the arguments of `solve_elplek_iec_fault` from the components. The diagram also
+gives what has to be found by hand otherwise: the system voltage of a bus
+(`TVoltComp`, `nodes.pas`), the earthing of a generator (`FindZg`) and what is
+connected to its bus (`FindPowerStations`). The module docstring has the rules.
+For the last one `solve_elplek_iec_fault` has the argument `other_buses`: in
+Elplek a voltmeter on the generator's bus is enough to end a power station.
+
+`reference-cases/compare_sld_iec60909_fault.py` runs 168 faults and compares 1915
+values with the readings of `compare_iec60909_fault.py`, within the same limits.
+Those readings were made with the diagram edited on the screen and not saved.
+Only `lf_yd_earthed_fault.sld` is a file of Elplek: 4 faults are on it with
+nothing changed but the place of the short circuit, and the other 164 are on
+copies changed by the script, with Elplek's parameters and symbols but not its
+drawing. The 13 faults with mutual impedances are not among them.
+
+The following come from the source only: the choice between transformers that
+give a level different voltages, levels without a transformer, voltmeters and
+open breakers on a generator's bus, synchronous-motor reactances out of order,
+and negative or missing values.
+
+Elplek goes on with the first voltage found when the transformers of a level
+differ by more than 0.5 %, after a warning; this is refused here, because the
+result would depend on the order of the drawing. Induction-motor data that Elplek
+replaces after a warning are refused too.
+
+Refused components: impedances, capacitors, mutual, isolating and sequence
+impedances, unsymmetrical loads, current drains, terminating stars and open-line
+faults. "IEC impedance correction", "ideal transformer" and "3w trafo impedances
+checked" are not saved in the file; the first two are arguments and the third is
+taken as off. `ex3.sld`, Elplek's own IEC 60909 example, has its short circuit at a
+power station with an auxiliary transformer and is refused for that reason.
+
 ## Next development stages
 
 1. Couple asynchronous-machine states to the dynamic fault path, including
@@ -1039,8 +1074,8 @@ terminating stars, open-line faults and two feeders on one bus.
 5. Continue the SLD import. The format is documented in `SLD_FORMAT.md`, and
    `src/elplek/sld.py` reads the saved files, with the components, their
    parameters and their nodes, and `src/elplek/sld_load_flow.py` runs the load
-   flow from them. The IEC 60909 and dynamic faults still need networks given
-   by hand. Mutual impedances and relays are not covered.
+   flow from them and `src/elplek/sld_iec60909.py` the IEC 60909 faults. The
+   dynamic faults still need networks given by hand. Mutual impedances and relays are not covered.
 6. Rebuild the GUI after the numerical models and file format are stable.
 
 ## Important engineering distinction

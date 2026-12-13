@@ -964,6 +964,7 @@ class _Equipment:
     coupled_lines: tuple[IecCoupledLines, ...]
     ideal_units: tuple[IecIdealTransformer, ...]
     ideal: bool
+    other_buses: tuple[int, ...] = ()
 
     @property
     def buses(self) -> set[int]:
@@ -985,7 +986,7 @@ class _Equipment:
 
     def power_stations(self) -> list[tuple[int, int, list[int]]]:
         """(bus, transformer index, generator indices) of every power station."""
-        others = set(self.load_buses)
+        others = {*self.load_buses, *self.other_buses}
         others.update(
             item.bus_id for item in (*self.feeders, *self.motors, *self.synchronous_motors)
         )
@@ -1170,6 +1171,7 @@ def solve_elplek_iec_fault(
     autotransformers: Sequence[IecAutotransformer] = (),
     coupled_lines: Sequence[IecCoupledLines] = (),
     ideal_units: Sequence[IecIdealTransformer] = (),
+    other_buses: Sequence[int] = (),
     impedance_correction: bool = True,
     ideal_transformers: bool = False,
 ) -> ElplekIecFault:
@@ -1185,6 +1187,8 @@ def solve_elplek_iec_fault(
     ``ideal_transformers=True`` is Elplek's button "ideal transformer": every two-
     and three-winding transformer, not the autotransformers, keeps only its ratio,
     phase shift and neutral impedances. ``ideal_units`` are components of their own.
+    ``other_buses`` have a component without any current, such as a voltmeter, which
+    still keeps a generator there from forming a power station.
     """
     if fault_type not in _FAULT_TYPES:
         raise ValueError(f"fault_type must be one of {', '.join(_FAULT_TYPES)}")
@@ -1209,6 +1213,7 @@ def solve_elplek_iec_fault(
         tuple(coupled_lines),
         tuple(ideal_units),
         ideal_transformers,
+        tuple(other_buses),
     )
     if fault_bus_id not in equipment.buses:
         raise ValueError(f"Unknown fault bus id: {fault_bus_id}")

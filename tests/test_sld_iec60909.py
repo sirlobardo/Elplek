@@ -1,0 +1,234 @@
+from __future__ import annotations
+
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from elplek.elplek_iec60909 import IecFeeder, IecGenerator, IecTransformer, solve_elplek_iec_fault
+from elplek.sld import SldComponent, SldDiagram, SldError
+from elplek.sld_iec60909 import sld_iec_network, solve_sld_iec_fault
+
+REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
+sys.path.insert(0, str(REFERENCE_CASES))
+
+import compare_sld_iec60909_fault as reference  # noqa: E402
+
+FEEDER = {"Vpp": 20000, "R1": 0.04, "X1": 0.4, "R0": 0.16, "X0": 1.6, "R2": 0.04, "X2": 0.4}
+GENERATOR = {"Vn": 6000, "Rs": 0.002, 'X"': 0.11, "X0": 0.05, "X2": 0.11, "VAn": 5e6}
+
+
+def drawn(symbol: str, label: str, x: int, y: int, **parameters: float) -> SldComponent:
+    """A component with its first terminal at (x, y)."""
+    return reference._drawn(symbol, label, (x, y), parameters)
+
+
+def diagram(*components: SldComponent) -> SldDiagram:
+    return replace(reference.SAVED, components=components)
+
+
+def station(*added: SldComponent, **transformer: float) -> SldDiagram:
+    """F1 - T1 - G1, with the short circuit on the feeder's bus."""
+    values = {**reference.YD, **transformer}
+    return diagram(
+        drawn("feeder_d", "F1", 160, 160, **FEEDER),
+        drawn("TrafoYD_d", "T1", 160, 160, **values),
+        drawn("Gener_u", "G1", 160, 192, **GENERATOR),
+        drawn("Short_d", "", 160, 160),
+        *added,
+    )
+
+
+def current(drawing: SldDiagram, **options) -> float:
+    return abs(solve_sld_iec_fault(drawing, **options).solution.fault.phase_currents[0])
+
+
+@pytest.mark.parametrize("name", reference.CASES)
+def test_diagram_reproduces_elplek(name: str) -> None:
+    for box, (error, limit) in reference.CASES[name].errors().items():
+        assert error <= limit, box
+
+
+def test_fault_at_a_component() -> None:
+    """The label gives the same fault as moving the short circuit."""
+    moved = reference.drawing(short_circuit=reference.SHORT_CIRCUIT[reference.B1], unused=())
+    expected = solve_sld_iec_fault(moved).solution
+    assert solve_sld_iec_fault(reference.SAVED, fault_at="G1").solution == expected
+    at_bus = solve_sld_iec_fault(reference.SAVED, fault_at="B3").solution
+    assert at_bus == solve_sld_iec_fault(reference.SAVED).solution
+    with pytest.raises(SldError, match="more than one bus"):
+        sld_iec_network(reference.SAVED, fault_at="T1")
+
+
+def test_component_currents() -> None:
+    line = drawn("Trline_r", "TL1", *reference.B3_RIGHT, **reference.LINE_DATA, s1=0.3)
+    short = (reference.B3_RIGHT[0] + 16, reference.B3_RIGHT[1])
+    result = solve_sld_iec_fault(reference.drawing(short_circuit=short, added=(line,)))
+    solution = result.solution
+    assert result["F1"] == solution.feeder_currents
+    assert result["G1"] == solution.generator_currents
+    assert result["Asm1"] == solution.motor_currents
+    into, out = result["TL1"]
+    assert into == solution.line_currents[0][0]
+    assert abs(into[0]) == pytest.approx(abs(solution.fault.phase_currents[0]))
+    assert abs(out[0]) == pytest.approx(0, abs=1e-6)
+    with pytest.raises(KeyError, match="no result"):
+        result["T1"]
+
+
+def test_neutral_needs_an_earthing_impedance_at_its_point() -> None:
+    data = sld_iec_network(station())
+    assert data.generators[0].neutral is None
+    x, y = data.diagram.find("G1").points[2]
+    earthing = drawn("GrImped_a", "", x, y, R=-1, X=-0.3)
+    assert sld_iec_network(station(earthing)).generators[0].neutral == -0.3j
+    assert sld_iec_network(station(replace(earthing, in_use=False))).generators[0].neutral is None
+    elsewhere = replace(earthing, left=earthing.left - 16)
+    assert sld_iec_network(station(elsewhere)).generators[0].neutral is None
+
+
+@pytest.mark.parametrize(
+    ("symbol", "ends"),
+    [("VoltMeter_a", True), ("CurrTrafo_d", False), ("Relay_a", False), ("bush_a", False)],
+)
+def test_what_ends_a_power_station(symbol: str, ends: bool) -> None:
+    joined = station(drawn(symbol, "X", 160, 192))
+    generator = IecGenerator(2, 6000, 5e6, 0.8, 0.002, 0.11, 0.11, 0.05)
+    transformer = IecTransformer(
+        1, 2, 20000, 6000, 0.2 + 2j, 0.3 + 1.6j, 25e6, 1, neutral=0.5 + 0.5j
+    )
+    feeder = IecFeeder(1, 20000, 0.04 + 0.4j, 0.04 + 0.4j, 0.16 + 1.6j)
+    alone = solve_elplek_iec_fault(
+        fault_bus_id=1,
+        system_voltage=20000,
+        feeders=[feeder],
+        generators=[generator],
+        transformers=[transformer],
+        other_buses=[2] if ends else [],
+    )
+    assert current(joined) == pytest.approx(abs(alone.fault.phase_currents[0]), rel=1e-12)
+    assert (current(joined) == pytest.approx(current(station()), rel=1e-9)) is not ends
+
+
+def test_open_breaker_ends_a_power_station() -> None:
+    breaker = drawn("symbolv_a", "Q1", 160, 192)
+    bus = sld_iec_network(station(), fault_at="G1").fault_bus_id
+    assert sld_iec_network(station()).other_buses == ()
+    assert sld_iec_network(station(breaker)).other_buses == ()
+    opened = station(replace(breaker, status="open"))
+    assert bus in sld_iec_network(opened).other_buses
+
+
+def test_feeder_earthing_and_zero_sequence() -> None:
+    def feeder(**values: float) -> IecFeeder:
+        short = drawn("Short_d", "", 160, 160)
+        source = drawn("feeder_d", "F1", 160, 160, **{**FEEDER, **values})
+        return sld_iec_network(diagram(source, short)).feeders[0]
+
+    assert feeder(Rg=2, Xg=3).neutral == 2 + 3j
+    assert feeder(Rg=-2, Xg=-3).neutral == -3j
+    assert feeder().zero == 0.16 + 1.6j
+    assert feeder(R0=0, X0=-1).zero == 1e-4
+
+
+def test_short_circuit_that_is_not_in_use() -> None:
+    other = replace(drawn("Short_d", "", 160, 192), in_use=False)
+    assert sld_iec_network(station(other)).fault_bus_id == sld_iec_network(station()).fault_bus_id
+
+
+def test_autotransformer_without_a_tertiary_voltage() -> None:
+    values = {**reference.AUTOTRANSFORMER, "V3": 0}
+    unit = drawn("Autotrafo_a", "AT1", 480, 160, **values)
+    assert sld_iec_network(station(unit)).autotransformers[0].voltages == (20000, 6000, 1)
+
+
+def test_system_voltage_comes_from_the_transformer() -> None:
+    assert sld_iec_network(station()).system_voltage == 20000
+    assert sld_iec_network(station(Vs1=21000)).system_voltage == 21000
+    assert sld_iec_network(station(Vs2=6300), fault_at="G1").system_voltage == 6300
+
+
+def test_system_voltage_crosses_lines() -> None:
+    line = drawn("Trline_r", "TL1", 160, 160, **reference.LINE_DATA)
+    motor = drawn("Moto_r", "MS1", 192, 160, **{**reference.SYNCHRONOUS_MOTOR, "Vn": 20000})
+    data = sld_iec_network(station(line, motor, Vs1=21000))
+    assert data.synchronous_motors[0].system_voltage == 21000
+
+
+def test_first_source_gives_the_level_without_a_transformer() -> None:
+    feeder = drawn("feeder_d", "F1", 160, 160, **FEEDER)
+    generator = drawn("Gener_u", "G1", 160, 160, **{**GENERATOR, "Vs": 19000})
+    short = drawn("Short_d", "", 160, 160)
+    assert sld_iec_network(diagram(feeder, generator, short)).system_voltage == 20000
+    assert sld_iec_network(diagram(generator, feeder, short)).system_voltage == 19000
+    motor = drawn("Asmot_d", "M1", 160, 160, Vn=6000, Pn=1e6)
+    with pytest.raises(SldError, match="system voltage"):
+        sld_iec_network(diagram(motor, short))
+
+
+def test_transformers_must_agree_on_the_level() -> None:
+    def second(voltage: float) -> SldDiagram:
+        return station(
+            drawn("TrafoYD_d", "T2", 160, 160, **{**reference.YD, "V1": voltage}),
+            # the generator's bus is not part of the faulted level
+            drawn("Asmot_d", "M1", 160, 192, Vn=6000, Pn=1e6),
+        )
+
+    assert sld_iec_network(second(20090)).system_voltage == 20000
+    with pytest.raises(SldError, match="T1 and T2 .* 20000 V and 20200 V"):
+        sld_iec_network(second(20200))
+
+
+def test_synchronous_motor_reactances_out_of_order() -> None:
+    """`ReadSMotReact` and `ReadSMotqPar` replace them."""
+
+    def quadrature(**values: float) -> float:
+        motor = drawn("Moto_d", "MS1", 160, 160, **{**reference.SYNCHRONOUS_MOTOR, **values})
+        return sld_iec_network(station(motor)).synchronous_motors[0].quadrature_subtransient_reactance
+
+    assert quadrature() == 2.6
+    assert quadrature(**{'Xq"': 6}) == 2.5
+    assert quadrature(**{"Xq'": 30, 'Xq"': 0}) == 5
+    # X' = 1.5 X" = 3 and Xd = 1.5 X' = 4.5, so that Xq' = 5 becomes 2.25
+    assert quadrature(**{"X'": 1, "Xd": 1}) == 1.125
+
+
+@pytest.mark.parametrize(
+    ("values", "message"),
+    [({"eff": 0.5}, "efficiency"), ({"eff": 0.99}, "efficiency"), ({"pf": 1}, "power factor"),
+     ({"IsIn": 1.2}, "starting current")],
+)  # fmt: skip
+def test_motor_values_that_elplek_replaces(values: dict[str, float], message: str) -> None:
+    motor = drawn("Asmot_d", "M1", 160, 160, **{"Vn": 20000, "Pn": 1e6, "sn": 0.02, **values})
+    with pytest.raises(SldError, match=f"M1: .*{message}"):
+        sld_iec_network(station(motor))
+
+
+@pytest.mark.parametrize("kind", ["Imped_d", "Cap_d", "Drain_d", "Unsymm_d", "Star_d"])
+def test_components_that_are_not_ported(kind: str) -> None:
+    symbols = {
+        "Imped_d": "Impedance", "Cap_d": "Capacitor", "Drain_d": "Load (current drain)",
+        "Unsymm_d": "Unsymmetrical load", "Star_d": "Terminating Star",
+    }  # fmt: skip
+    component = replace(drawn("Load_d", "X", 160, 160), kind=symbols[kind])
+    with pytest.raises(NotImplementedError, match="X is not ported"):
+        sld_iec_network(station(component))
+    assert sld_iec_network(station(replace(component, in_use=False)))
+
+
+def test_wrong_diagrams() -> None:
+    with pytest.raises(SldError, match="2 short circuits"):
+        sld_iec_network(station(drawn("Short_d", "", 160, 192)))
+    with pytest.raises(SldError, match="T1: .*no-load current"):
+        sld_iec_network(station(Io1=-1))
+    with pytest.raises(SldError, match="phase shift"):
+        sld_iec_network(station(**{"+30?": 2}))
+    with pytest.raises(SldError, match="T1: reactance must be"):
+        sld_iec_network(station(X=0))
+    with pytest.raises(SldError, match="F2: a feeder without impedance"):
+        sld_iec_network(station(drawn("feeder_d", "F2", 160, 160, Vpp=20000, R1=0, X1=0)))
+    with pytest.raises(SldError, match="Ld1 has an earthed terminal"):
+        sld_iec_network(
+            station(drawn("ground_a", "", 320, 320), drawn("Load_d", "Ld1", 320, 320))
+        )

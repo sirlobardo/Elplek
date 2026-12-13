@@ -205,6 +205,17 @@ def _fixed_tap(component: SldComponent) -> float:
     return 0.01 * tap if -20 < tap <= 20 else 0.0
 
 
+def _clock(component: SldComponent) -> int:
+    """The clock number; "+30?" is 0 for a lag of 30 degrees and n for a lead of n * 30."""
+    lead = _value(component, "+30?")
+    clock = 1 if lead <= 0 else (12 - lead) % 12
+    if clock % 2 != 1:
+        raise SldError(
+            f"transformer {component.label}: {lead} is not a phase shift of a wye-delta transformer"
+        )
+    return int(clock)
+
+
 def _add_transformer(
     network: Network,
     component: SldComponent,
@@ -248,11 +259,7 @@ def _add_transformer(
     clock = 0
     connections = _TRANSFORMERS[component.kind]
     if connections[0] != connections[1]:
-        # "+30?" is 0 for a lag of 30 degrees and n for a lead of n * 30
-        lead = _value(component, "+30?")
-        clock = 1 if lead <= 0 else (12 - lead) % 12
-        if clock % 2 != 1:
-            raise SldError(f"{name}: {lead} is not a phase shift of a wye-delta transformer")
+        clock = _clock(component)
     names = {"wye": "grounded_wye", "delta": "delta"}
     network.add_branch(Branch(terminals[0], internal, primary.real, primary.imag))
     network.add_shunt(Shunt(internal, 1 / (1j * (no_load_reactance - leakage / 2))))
@@ -265,37 +272,48 @@ def _add_transformer(
             name=component.label,
             from_connection=names[connections[0]],
             to_connection=names[connections[1]],
-            vector_group_clock=int(clock),
+            vector_group_clock=clock,
             tap_ratio=1 / ratio,
         )
     )
 
 
+def _line_impedance(component: SldComponent, resistance: str, reactance: str) -> complex:
+    """`LineImped` and `LineZeroImped`: ohms of the whole line, not below the minimum."""
+    length = max(_value(component, "len"), 0.001) / _parallel(component, "parall")
+    impedance = length * complex(
+        max(_value(component, resistance), 0.0), max(_value(component, reactance), 0.0)
+    )
+    if impedance == 0:
+        return complex(_SMALLEST_IMPEDANCE)
+    return impedance * max(_SMALLEST_IMPEDANCE / abs(impedance), 1.0)
+
+
+def _line_susceptance(component: SldComponent) -> float:
+    length = max(_value(component, "len"), 0.001)
+    return max(_value(component, "S"), 0.0) * _parallel(component, "parall") * length
+
+
+def _line_parts(component: SldComponent, nodes: Sequence[int]) -> list[tuple[int, int, float]]:
+    """The line's sections and their share of it: two with a node in its middle."""
+    if len(nodes) < 3:
+        return [(nodes[0], nodes[1], 1.0)]
+    first = min(max(_value(component, "s1"), _SHORTEST_SECTION), 1 - _SHORTEST_SECTION)
+    return [(nodes[0], nodes[2], first), (nodes[2], nodes[1], 1 - first)]
+
+
 def _add_line(network: Network, component: SldComponent, nodes: tuple[int, ...]) -> None:
     """`AdmTrl` and `TrSmat`, with the line in two parts for a middle node."""
-    units = _parallel(component, "parall")
-    length = max(_value(component, "len"), 0.001)
-    resistance = max(_value(component, "R"), 0.0) / units * length
-    reactance = max(_value(component, "X"), 0.0) / units * length
-    size = abs(complex(resistance, reactance))
-    if size == 0:
-        resistance = _SMALLEST_IMPEDANCE
-    elif size <= _SMALLEST_IMPEDANCE:
-        resistance *= _SMALLEST_IMPEDANCE / size
-        reactance *= _SMALLEST_IMPEDANCE / size
-    susceptance = max(_value(component, "S"), 0.0) * units * length
-    parts = [(nodes[0], nodes[1], 1.0)]
-    if len(nodes) == 3:
-        first = min(max(_value(component, "s1"), _SHORTEST_SECTION), 1 - _SHORTEST_SECTION)
-        parts = [(nodes[0], nodes[2], first), (nodes[2], nodes[1], 1 - first)]
-    for start, end, part in parts:
+    impedance = _line_impedance(component, "R", "X")
+    susceptance = _line_susceptance(component)
+    for start, end, part in _line_parts(component, nodes):
         if start or end:
             network.add_branch(
                 Branch(
                     start,
                     end,
-                    resistance * part,
-                    reactance * part,
+                    impedance.real * part,
+                    impedance.imag * part,
                     name=component.label,
                     shunt_admittance=1j * susceptance * part,
                 )

@@ -139,6 +139,8 @@ impedances (`mutual8`) are not ported and are refused.
 - `reference-cases/compare_sld_load_flow.py` runs the load flow of 13 diagrams
   with the file as the only input and compares it with Elplek, see
   `SOURCE_MAP.md`.
+- `reference-cases/compare_sld_iec60909_fault.py` does the same for IEC 60909
+  faults on `lf_yd_earthed_fault.sld` and on copies of it changed in the script.
 
 The check of `beispiel.sld` found two errors in the transcription. X1 and R0 of
 the lines had changed places; with them in order the voltage angles agree within 0.04

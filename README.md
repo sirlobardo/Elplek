@@ -292,8 +292,26 @@ print(abs(result["T1"].currents[0]), result["G1"].powers[0], result.taps)
 `calculation="output_voltages"` selects "Solve net with given generator OUTPUT voltage",
 and `scenario="A"` a load scenario. Three-winding transformers, autotransformers,
 unsymmetrical loads and a few other components are refused, and so is a feeder on the bus
-of another one. Other calculations are not yet built from a diagram.
+of another one.
 `python-port/reference-cases/compare_sld_load_flow.py` compares 13 diagrams with Elplek.
+
+`solve_sld_iec_fault(...)` calculates the IEC 60909 fault at the diagram's short circuit,
+or at the bus of the component named with `fault_at`:
+
+```python
+from elplek import read_sld, solve_sld_iec_fault
+
+diagram = read_sld("python-port/reference-cases/sld/lf_yd_earthed_fault.sld")
+result = solve_sld_iec_fault(diagram, "three_phase", fault_at="B3")
+print(abs(result.solution.fault.phase_currents[0]), result.solution.peak_current)
+print(result["G1"])
+```
+
+It finds the voltage levels, the earthing of the generators and the power stations from
+the drawing. Series impedances, capacitors, mutual impedances and a few other components
+are refused. The dynamic faults are not yet built from a diagram.
+`python-port/reference-cases/compare_sld_iec60909_fault.py` compares 168 faults with
+Elplek; most of the diagrams are the saved one with changes made in the script.
 The format and the checks are in `python-port/SLD_FORMAT.md`.
 
 ### Asynchronous-motor steady-state equivalent

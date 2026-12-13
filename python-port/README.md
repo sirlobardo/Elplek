@@ -56,8 +56,9 @@ validated for certified engineering use.
 - A reader for Elplek's single-line diagrams (`read_sld`, `connect_sld`):
   components, parameters and nodes, see `SLD_FORMAT.md`.
 - Elplek's load flow directly from a diagram (`solve_sld_load_flow`), with tap
-  changers, load scenarios and given output voltages. Faults are not yet
-  calculated from a diagram.
+  changers, load scenarios and given output voltages.
+- Elplek's IEC 60909 faults directly from a diagram (`solve_sld_iec_fault`).
+  Dynamic faults are not yet calculated from a diagram.
 
 ## Development and validation
 

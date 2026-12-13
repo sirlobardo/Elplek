@@ -1374,6 +1374,25 @@ def box_values(result: ElplekIecFault, bus: int, phase: str) -> dict[str, float]
     return values
 
 
+def box_errors(
+    result: ElplekIecFault, bus: int, phases: dict[str, dict[str, float]], scale: float = 1.0
+) -> dict[str, tuple[float, float]]:
+    """Return the error and its limit in amperes for every box of one fault."""
+    errors = {}
+    for phase, boxes in phases.items():
+        values = box_values(result, bus, phase)
+        for name, expected in boxes.items():
+            # Half a displayed digit, then the unexplained remainder.
+            display = 50.0 if expected >= 1e6 else 5.0 if expected >= 1e5 else 0.05
+            remainder = {"CT7": 1.2e-4, "CT1": 1.2e-4, "G1": 1.2e-4, "F1": 1.2e-4,
+                         "motor": 1.2e-4}.get(name, 6e-5)  # fmt: skip
+            errors[f"{name} {phase}"] = (
+                abs(values[name] - expected),
+                display + remainder * scale * expected,
+            )
+    return errors
+
+
 def compare() -> dict[str, dict[str, tuple[float, float]]]:
     """Return the error and its limit in amperes for every value read."""
     cases = []
@@ -1463,21 +1482,10 @@ def compare() -> dict[str, dict[str, tuple[float, float]]]:
         # Room for single precision only, as for the coupled lines.
         remainder_scales[case] = 0.005
         cases.append((case, bus, phases, solve_ideal(*key)))
-    errors: dict[str, dict[str, tuple[float, float]]] = {}
-    for case, bus, phases, result in cases:
-        errors[case] = {}
-        for phase, boxes in phases.items():
-            values = box_values(result, bus, phase)
-            for name, expected in boxes.items():
-                # Half a displayed digit, then the unexplained remainder.
-                display = 50.0 if expected >= 1e6 else 5.0 if expected >= 1e5 else 0.05
-                remainder = {"CT7": 1.2e-4, "CT1": 1.2e-4, "G1": 1.2e-4, "F1": 1.2e-4,
-                             "motor": 1.2e-4}.get(name, 6e-5)  # fmt: skip
-                errors[case][f"{name} {phase}"] = (
-                    abs(values[name] - expected),
-                    display + remainder * remainder_scales.get(case, 1.0) * expected,
-                )
-    return errors
+    return {
+        case: box_errors(result, bus, phases, remainder_scales.get(case, 1.0))
+        for case, bus, phases, result in cases
+    }
 
 
 def main() -> None:
