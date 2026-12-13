@@ -11,6 +11,10 @@ faults (``earthflt.pas``, ``twoshort.pas``). The fault starts, as in Elplek,
 * from a load flow ("use old initial state"), from the internal voltages of its
   feeders and generators, the impedances V/I of its loads and its taps.
 
+A synchronous motor is an impedance until the fault and then a machine like the
+generators, with the internal voltage of its current before the fault (``SMotmat``,
+``SMotRes``).
+
 The positive-sequence network is the one of `sld_load_flow`. The others differ:
 
 * Feeders have R2 + jX2 and R0 + jX0, with three times Rg + jXg (``FeedNeg``,
@@ -27,9 +31,11 @@ The positive-sequence network is the one of `sld_load_flow`. The others differ:
 * Lines with mutual impedances have them in the zero sequence only (``Mutualzero``).
 * Loads and asynchronous machines carry no zero sequence; the machines have their
   equivalent circuit at the slip 2 - s in the negative one (``ASMotNeg``).
+* Synchronous motors have Rs + j(X" + Xq")/2 in the negative sequence and carry no
+  zero sequence (``SMotNeg2``, ``Smotzero``).
 
-Refused are the components that `sld_load_flow` refuses, synchronous motors, and
-generators whose reactances or time constants Elplek replaces after a warning.
+Refused are the components that `sld_load_flow` refuses, and generators and
+synchronous motors whose reactances or time constants Elplek replaces after a warning.
 """
 
 from __future__ import annotations
@@ -37,6 +43,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
+from math import inf
 
 import numpy as np
 
@@ -74,6 +81,7 @@ from .sld_load_flow import (
     _line_impedance,
     _line_parts,
     _line_susceptance,
+    _motor_admittance,
     _motor_equivalent,
     _terminal_nodes,
     _three_winding,
@@ -92,6 +100,8 @@ _FAULT_TYPES = (
 )
 _LINE = "Transmission line/km"
 _INDUCTION_MACHINE = "Asynchronous Motor or Generator"
+_SYNCHRONOUS_MOTOR = "Synch.Motor"
+_SHORTEST_MOTOR_TIME_CONSTANT = 0.01  # s, of T' (``GetSMotPar``)
 _CURRENT_TRANSFORMERS = ("Current Transformer", "Sum Current Transformer")
 _BOLTED_ADMITTANCE = 1e9  # of the largest one, as in `load_flow_fault_network`
 _FELT_CHANGE = 0.0025  # of the current before the fault, or A below 1 A
@@ -331,19 +341,24 @@ def _passive_part(
 def _machine(
     component: SldComponent, units: float, frequency: float
 ) -> SynchronousMachineParameters:
-    """`GetGenPar`, without its replacements for data out of order."""
+    """`GetGenPar` and `GetSMotPar`, without their replacements for data out of order."""
+    is_motor = component.kind == _SYNCHRONOUS_MOTOR
+    steady = "Xd" if is_motor else "X"
     for names in (
-        ("X", "X'", 'X"'),
-        ("X", "Xq'", 'Xq"'),
+        (steady, "X'", 'X"'),
+        (steady, "Xq'", 'Xq"'),
         ("T'", 'T"'),
         ("Tq'", 'Tq"'),
     ):
         values = [_value(component, name) for name in names]
         if not all(a > b for a, b in zip(values, (*values[1:], 0.0), strict=True)):
             raise SldError(
-                f"generator {component.label} needs {' > '.join(names)} > 0 in a dynamic fault"
+                f"{'motor' if is_motor else 'generator'} {component.label} needs "
+                f"{' > '.join(names)} > 0 in a dynamic fault"
             )
-    reactance = _value(component, "X") / units
+    if is_motor and _value(component, "T'") <= _SHORTEST_MOTOR_TIME_CONSTANT:
+        raise SldError(f"motor {component.label} needs T' > {_SHORTEST_MOTOR_TIME_CONSTANT} s")
+    reactance = _value(component, steady) / units
     return SynchronousMachineParameters(
         stator_resistance=max(_value(component, "Rs"), 0.0) / units,
         d_axis=AxisReactanceData(
@@ -381,8 +396,19 @@ def _generator_impedances(
     )
 
 
+def _synchronous_motors(data: SldLoadFlowNetwork) -> list[int]:
+    components = data.diagram.components
+    return [i for i in data.passive_indices if components[i].kind == _SYNCHRONOUS_MOTOR]
+
+
+def _synchronous_motor_impedances(component: SldComponent) -> tuple[complex, complex]:
+    """`SMotNeg2` and `Smotzero`: the neutral is not earthed."""
+    negative = (_value(component, 'X"') + _value(component, 'Xq"')) / 2
+    return complex(max(_value(component, "Rs"), 0.0), negative), complex(inf)
+
+
 def _source_impedances(data: SldLoadFlowNetwork) -> list[tuple[complex, complex]]:
-    """Negative and zero sequence, of the feeders and then the generators."""
+    """Negative and zero sequence, of the feeders, the generators and the motors."""
     components = data.diagram.components
     earthings: dict[tuple[int, int], SldComponent] = {}
     for component in components:
@@ -399,6 +425,7 @@ def _source_impedances(data: SldLoadFlowNetwork) -> list[tuple[complex, complex]
         component = components[place]
         units = max(_value(component, "paral"), 1.0)
         result.append(_generator_impedances(component, units, earthings.get(component.points[2])))
+    result += [_synchronous_motor_impedances(components[i]) for i in _synchronous_motors(data)]
     return result
 
 
@@ -409,7 +436,12 @@ def _prefault_state(
     load_admittances: Sequence[complex],
     rows: dict[int, int],
 ) -> LoadFlowPrefaultState:
-    """The sources and the asynchronous machines before the fault."""
+    """The sources and the asynchronous machines before the fault.
+
+    ``admittance`` is without the synchronous motors. They are impedances until the
+    fault and then sources like the generators, with the internal voltage of their
+    current before the fault (``SMotRes``), after which Elplek's results are the same.
+    """
     admittance = admittance.copy()
     for load, value in zip(data.loads, load_admittances, strict=True):
         admittance[rows[load.bus_id], rows[load.bus_id]] += value
@@ -445,7 +477,31 @@ def _prefault_state(
         feeder_count=len(data.feeders),
         asynchronous=machines,
     )
-    voltages = state.bus_voltages() if load_flow is None else load_flow.load_flow.bus_voltages
+    motors = []
+    running = admittance.copy()
+    for place in _synchronous_motors(data):
+        component = data.diagram.components[place]
+        (bus,) = data._terminals(place)
+        steady = _motor_admittance(component)
+        running[rows[bus], rows[bus]] += steady
+        motors.append((bus, steady, complex(_value(component, "Rs"), _value(component, "Xd"))))
+    if load_flow is None:
+        voltages = replace(state, node_admittance=running).bus_voltages()
+    else:
+        voltages = load_flow.load_flow.bus_voltages
+    buses += [bus for bus, _, _ in motors]
+    state = replace(
+        state,
+        sources=(
+            *state.sources,
+            *(
+                NodalFeeder(
+                    rows[bus], impedance, complex(voltages[bus] * (1 - impedance * steady))
+                )
+                for bus, steady, impedance in motors
+            ),
+        ),
+    )
     return replace(
         state,
         source_currents=tuple(
@@ -647,7 +703,7 @@ def _results(
     ):
         row = rows[load.bus_id]
         into[place] = {0: voltages[:, :, row] * np.array([admittance, admittance, 0])}
-    places = (*data.feeder_indices, *data.generator_indices)
+    places = (*data.feeder_indices, *data.generator_indices, *_synchronous_motors(data))
     for number, (place, source) in enumerate(zip(places, state.sources, strict=True)):
         current = np.zeros((count, 3), dtype=complex)
         turn = phases[source.node]
@@ -714,11 +770,6 @@ def solve_sld_dynamic_fault(
             for load, current in zip(data.loads, load_flow.load_flow.load_currents, strict=True)
         ]
     components = diagram.components
-    for place in data.passive_indices:
-        if components[place].kind == "Synch.Motor":
-            raise NotImplementedError(
-                f"Synch.Motor {components[place].label} is not ported in dynamic faults"
-            )
     if not (data.feeders or data.generators):
         raise SldError("the fault needs a feeder or a generator")
     fault_bus = _fault_bus(diagram, data.nodes, fault_at)
@@ -736,6 +787,7 @@ def solve_sld_dynamic_fault(
     parts = {
         place: _passive_part(data, place, tap_of.get(place, 0.0), rows, earth)
         for place in (*data.transformer_indices, *data.passive_indices)
+        if components[place].kind != _SYNCHRONOUS_MOTOR
     }
     sequences = _source_impedances(data)
     size = len(rows)
@@ -759,6 +811,9 @@ def solve_sld_dynamic_fault(
         machines = [
             _machine(component, max(_value(component, "paral"), 1.0), diagram.frequency)
             for component in (components[place] for place in data.generator_indices)
+        ] + [
+            _machine(components[place], 1.0, diagram.frequency)
+            for place in _synchronous_motors(data)
         ]
         options = {"frequency_hz": diagram.frequency}
         if fault_type == "three_phase":

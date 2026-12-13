@@ -997,7 +997,7 @@ opposite sign.
 
 The following come from the source only, without a reference from Elplek: D-Y
 and D-D transformers, "+30?" other than 0, fixed taps, parallel units, lines
-with a node at the middle, capacitors, synchronous motors and generators in
+with a node at the middle, capacitors and generators in
 parallel units. `distDemo.sld` does not converge in 25 iterations; whether
 Elplek solves it is not known.
 
@@ -1132,10 +1132,24 @@ from 48 to 6 with D-D; with Y-D and the fault on B3 up to 175 were left, and wit
 D-Y transformers in parallel up to 305. The zero-sequence equations were not rounded in
 the trial. The port keeps double precision.
 
-Refused: the components that the load flow refuses, synchronous motors, whose
-dynamic model was never compared, and generator reactances or time constants out of
-order, which Elplek replaces after a warning. "Ideal transformer" is not
-saved in the file and is taken as off.
+Synchronous motors are impedances until the fault (`GetSMotEqpar`). In the fault
+`SMotmat` makes them sources behind Rs + jXd, and `GetSMotPar` gives them the dynamic
+data of a generator. Their internal voltage is the one of the current before the fault
+(`SMotRes`). In the negative sequence they have Rs + j(X" + Xq")/2 (`SMotNeg2`), and the
+neutral is not earthed (`Smotzero`).
+
+`reference-cases/compare_sld_synchronous_motor_fault.py` compares eight faults and two
+load flows on the network of `compare_sld_mutual_fault.py` with a synchronous motor
+added, read in the same way: beside a generator and an induction motor, and as the only
+machine. The faults are of all types, from the nominal state or from a load flow, on two
+buses. All 198 values, up to 0.5 s, are within the display, and the port was not changed
+after Elplek was read. Undoing one rule at a time makes the comparison fail for seven of
+eight changes; the eighth is the refusal of a T' of 0.01 s or less, which a test
+detects. Not compared: a motor behind a transformer and more than one synchronous motor.
+
+Refused: the components that the load flow refuses, and reactances or time constants of
+generators and synchronous motors out of order, which Elplek replaces after a warning.
+"Ideal transformer" is not saved in the file and is taken as off.
 
 ## Next development stages
 
@@ -1179,8 +1193,7 @@ saved in the file and is taken as off.
    `src/elplek/sld.py` reads the saved files, with the components, their
    parameters and their nodes, and `src/elplek/sld_load_flow.py` runs the load
    flow from them and `src/elplek/sld_iec60909.py` the IEC 60909 faults. `src/elplek/sld_dynamic_fault.py`
-   runs the dynamic faults. Synchronous motors in dynamic faults and relays are not
-   covered.
+   runs the dynamic faults. Relays are not covered.
 6. Rebuild the GUI after the numerical models and file format are stable.
 
 ## Important engineering distinction

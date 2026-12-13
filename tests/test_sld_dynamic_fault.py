@@ -19,6 +19,7 @@ import compare_sld_dynamic_connection_fault as connection_reference  # noqa: E40
 import compare_sld_dynamic_fault as reference  # noqa: E402
 import compare_sld_dynamic_line_fault as line_reference  # noqa: E402
 import compare_sld_mutual_fault as mutual_reference  # noqa: E402
+import compare_sld_synchronous_motor_fault as motor_reference  # noqa: E402
 import compare_sld_three_winding_fault as winding_reference  # noqa: E402
 from compare_sld_iec60909_fault import YD, _changed, _drawn, _wire  # noqa: E402
 
@@ -102,6 +103,46 @@ def test_three_winding_and_other_transformers_reproduce_elplek() -> None:
 def test_coupled_lines_reproduce_elplek() -> None:
     for name, (error, limit) in mutual_reference.compare().items():
         assert error <= limit, name
+
+
+def test_synchronous_motors_reproduce_elplek() -> None:
+    for name, (error, limit) in motor_reference.compare().items():
+        assert error <= limit, name
+
+
+@pytest.mark.parametrize("from_load_flow", [False, True])
+def test_synchronous_motor_before_the_fault(from_load_flow: bool) -> None:
+    """A fault behind 1 Mohm changes nothing: the motor takes its nominal admittance's current."""
+    diagram = motor_reference.drawing()
+    x, y = motor_reference.DOWNSTREAM[0]
+    far = drawn("imped_l", "Z1", x, y, R=1e6, X=0)
+    fault = drawn("Short_d", "", *far.points[1])
+    diagram = replace(diagram, components=(*diagram.components, far, fault))
+    flow = solve_sld_load_flow(diagram) if from_load_flow else None
+    result = first(diagram, load_flow=flow)
+    (voltage,), (current,) = (
+        np.array(values)[:, 0] for values in (result.voltages("Ms3"), result.currents("Ms3"))
+    )
+    power = 3e6 / 0.95 * (1 - 1j * np.tan(np.radians(-20)))
+    assert close(current, voltage * power.conjugate() / 20000**2, 2e-3)
+    if flow is not None:
+        assert close(current, flow["Ms3"].currents[0], 2e-3)
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"X'": 10}, "motor Ms3 needs Xd > X' > X\""),
+        ({"Xq'": 95}, "motor Ms3 needs Xd > Xq'"),
+        ({'T"': 0.7}, "motor Ms3 needs T' >"),
+        ({"T'": 0.01, 'T"': 0.005}, "motor Ms3 needs T' > 0.01 s"),
+    ],
+)
+def test_synchronous_motor_data_that_elplek_replaces(changes: dict, message: str) -> None:
+    diagram = motor_reference.drawing(motor_reference.END)
+    parts = [_changed(c, **changes) if c.label == "Ms3" else c for c in diagram.components]
+    with pytest.raises(SldError, match=message):
+        first(replace(diagram, components=tuple(parts)))
 
 
 def test_currents_of_coupled_lines() -> None:
@@ -405,8 +446,6 @@ def test_machine_data_that_elplek_replaces(changes: dict[str, float]) -> None:
 
 
 def test_refused_diagrams() -> None:
-    with pytest.raises(NotImplementedError, match="Synch.Motor M1"):
-        first(station(drawn("Moto_l", "M1", X, Y + 32)))
     with pytest.raises(ValueError, match="fault_type"):
         first(station(), "two_phase")
     with pytest.raises(ValueError, match="another diagram"):

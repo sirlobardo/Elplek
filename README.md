@@ -325,14 +325,15 @@ for time, (a, b, c) in zip(result.times, result.currents("CT1")):
     print(time, abs(a), abs(b), abs(c))
 ```
 
-Synchronous motors, the components that the load flow refuses, and generators with
-reactances or time constants out of order are refused.
+The components that the load flow refuses, and generators and synchronous motors with
+reactances or time constants out of order, are refused.
 `python-port/reference-cases/compare_sld_dynamic_fault.py` compares the faults of
 18 saved diagrams with Elplek's exports and result boxes, and
 `compare_sld_dynamic_line_fault.py`, `compare_sld_dynamic_connection_fault.py`,
 `compare_sld_three_winding_fault.py` and `compare_sld_mutual_fault.py` do so for faults
 with a line, with the other transformer connections, with the other transformers and with
-lines coupled by mutual impedances. A load scenario is given to the
+lines coupled by mutual impedances. `compare_sld_synchronous_motor_fault.py` adds a
+synchronous motor. A load scenario is given to the
 load flow or, without one, as `scenario`. Where Elplek shows "negative resistance !?" or
 "capacitive impedance !?" and goes on, the port gives a `MachineCouplingWarning`.
 The format and the checks are in `python-port/SLD_FORMAT.md`.
