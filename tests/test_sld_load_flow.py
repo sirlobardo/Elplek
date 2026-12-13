@@ -208,6 +208,51 @@ def test_line_with_a_component_at_its_middle() -> None:
     assert total in [pytest.approx(value) for value in ends]
 
 
+def coupled(count: int = 2, middle: float = 0.25, mutual: str = "1 0 0") -> str:
+    """Lines of 10 km with 0.1 + j0.4 ohm and 4 uS per km, from (16, 16) to (48, 16)."""
+    values = [count, *mutual.split(), *[0] * (90 - 1 - 1 - 3), middle]
+    for _ in range(8):
+        values += [10, 0.1, 0.4, 0.2, 1.2, 4e-6, 0]
+    return component("mutual8_r", 16, 16, " ".join(map(str, values)), "MU1")
+
+
+def test_coupled_lines_with_their_ends_on_one_bus() -> None:
+    """In the positive sequence two parallel lines, whatever their mutual impedance."""
+    data = sld_load_flow_network(diagram(feeder(), coupled(mutual="10 0.1 0.6")))
+    mutual = next(i for i, c in enumerate(data.diagram.components) if c.label == "MU1")
+    (block,) = data.component_network(mutual).blocks
+    positive, zero = block.positive, block.zero
+    series = 1 / (1 + 4j)
+    assert len(block.buses) == 6
+    # upstream end, downstream end and middle of each line
+    assert positive[0, 2] == pytest.approx(-series / 0.25)
+    assert positive[1, 2] == pytest.approx(-series / 0.75)
+    assert positive[0, 0] == pytest.approx(series / 0.25 + 0.25 * 2e-5j)
+    assert positive[0, 5] == pytest.approx(0)
+    assert abs(zero[0, 5]) > 0.01
+
+
+def test_coupled_line_with_an_earthed_end() -> None:
+    ground = component("ground_a", 16, 48, label="")
+    line = coupled()
+    drawing = diagram(feeder(), line, ground)
+    x, y = drawing.find("MU1").points[5]  # upstream end of line 2
+    ground_x, ground_y = drawing.components[-1].points[0]
+    ground = component("ground_a", 16 + x - ground_x, 48 + y - ground_y, label="")
+    data = sld_load_flow_network(diagram(feeder(), line, ground, load(32, left=0)))
+    state = solve_sld_load_flow(data.diagram)["MU1"]
+    assert state.voltages[3] == 0
+    assert 0 in data.component_network(1).blocks[0].buses
+
+
+def test_errors_of_coupled_lines() -> None:
+    for count in (1, 9):
+        with pytest.raises(SldError, match="MU1: there must be two to eight lines"):
+            sld_load_flow_network(diagram(feeder(), coupled(count))).network()
+    with pytest.raises(SldError, match="MU1"):
+        sld_load_flow_network(diagram(feeder(), coupled(middle=0))).network()
+
+
 def test_capacitor_to_ground_takes_its_susceptance() -> None:
     parameters = "1e-5 3 2 1 1 0 0 0 0"
     for frequency in (50, 60):

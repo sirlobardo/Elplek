@@ -19,14 +19,15 @@ comes from the drawing here, with the rules of the Delphi source:
   station (``FindPowerStations``). Buses, current transformers and relays do not
   count.
 * A line with something connected to its middle has two sections.
+* Lines with mutual impedances always have a node in their middle. Their ends and
+  middles count as connected, so that all have the same voltage level.
 
 The tap parameters are not used. Two settings of Elplek are not in the file and
 are arguments: "IEC impedance correction" and the button "ideal transformer".
 The option "3w trafo impedances checked" is taken as off.
 
 Impedances, capacitors, isolating and sequence impedances, unsymmetrical loads,
-current drains, terminating stars, open-line faults and mutual impedances are
-refused.
+current drains, terminating stars and open-line faults are refused.
 """
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ from functools import partial
 from .elplek_iec60909 import (
     ElplekIecFault,
     IecAutotransformer,
+    IecCoupledLines,
     IecFeeder,
     IecGenerator,
     IecIdealTransformer,
@@ -51,8 +53,10 @@ from .elplek_iec60909 import (
 from .sequence import FaultType
 from .sld import SldComponent, SldDiagram, SldError, connect_sld
 from .sld_load_flow import (
+    _MUTUAL,
     _autotransformer,
     _clock,
+    _coupled_lines,
     _earthing,
     _ideal_transformer,
     _line_impedance,
@@ -60,9 +64,11 @@ from .sld_load_flow import (
     _line_susceptance,
     _parallel,
     _system_voltage,
+    _terminal_nodes,
     _three_winding,
     _value,
 )
+from .sld_load_flow import _TERMINALS as _LOAD_FLOW_TERMINALS
 from .symmetrical_components import PhaseCurrents
 
 _CONNECTIONS = {
@@ -81,6 +87,7 @@ _TERMINALS = {
     "Autotrafo": 3,
     _IDEAL: 2,
     _LINE: 2,
+    _MUTUAL: 0,  # three for each line
     **dict.fromkeys(("Feeder", "Generator", "Load", _INDUCTION_MOTOR, "Synch.Motor"), 1),
 }
 _NOT_PORTED = (
@@ -120,6 +127,7 @@ class SldIecNetwork:
     three_winding_transformers: tuple[IecThreeWindingTransformer, ...]
     autotransformers: tuple[IecAutotransformer, ...]
     ideal_units: tuple[IecIdealTransformer, ...]
+    coupled_lines: tuple[IecCoupledLines, ...]
     other_buses: tuple[int, ...]
 
     def solve(
@@ -153,8 +161,9 @@ class SldIecFault:
         """The initial phase currents of a component, by its label.
 
         Feeders, generators and motors have one entry, the current into their
-        bus. Lines have two, into the first end and out of the second. The
-        currents of transformers are not calculated.
+        bus. Lines have two, into the first end and out of the second, and a
+        mutual impedance has these two for each of its lines. The currents of
+        transformers are not calculated.
         """
         component = self.data.diagram.find(label)
         currents = {
@@ -168,6 +177,11 @@ class SldIecFault:
             for place, value in zip(self.data.places[name], values, strict=True):
                 if components[place] is component:
                     return (value,)
+        for place, group in zip(
+            self.data.places["coupled_lines"], self.solution.coupled_line_currents, strict=True
+        ):
+            if components[place] is component:
+                return tuple(current for ends in group for current in ends)
         sections = [
             value
             for place, value in zip(
@@ -367,10 +381,10 @@ def _fault_bus(
     else:
         component = diagram.find(fault_at)
         place = next(i for i, c in enumerate(components) if c is component)
-        count = _TERMINALS.get(
-            component.kind, 2 if component.kind in ("bus", "Impedance", "Capacitor") else 1
-        )
-        found = set(nodes[place][:count])
+        if component.kind in _LOAD_FLOW_TERMINALS:
+            found = set(_terminal_nodes(component, nodes[place]))
+        else:
+            found = set(nodes[place][: 2 if component.kind == "bus" else 1])
     if len(found) != 1:
         raise SldError(f"{fault_at} is connected to more than one bus")
     bus = found.pop()
@@ -403,8 +417,8 @@ def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldI
         if component.kind not in _TERMINALS:
             continue
         # a line may have a third node, in its middle
-        count = 3 if component.kind == _LINE else _TERMINALS[component.kind]
-        terminals = tuple(int(node or 0) for node in nodes[place][:count])
+        own = nodes[place] if component.kind == _LINE else _terminal_nodes(component, nodes[place])
+        terminals = tuple(int(node or 0) for node in own)
         if 0 in terminals:
             raise SldError(f"{component.kind} {component.label} has an earthed terminal")
         buses[place] = terminals
@@ -458,6 +472,7 @@ def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldI
         ),
         autotransformers=build("autotransformers", _autotransformer, "Autotrafo"),
         ideal_units=build("ideal_units", _ideal_transformer, _IDEAL),
+        coupled_lines=build("coupled_lines", _coupled_lines, _MUTUAL),
         other_buses=tuple(others),
     )
 

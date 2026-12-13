@@ -24,6 +24,7 @@ The positive-sequence network is the one of `sld_load_flow`. The others differ:
 * Sequence impedances have R2 + jX2 and R0 + jX0 (``Z012Neg``, ``Z012Zero``).
 * Lines have R0 + jX0 and the same susceptance in the zero sequence
   (``Trlinzero``). Impedances and capacitors are the same in all sequences.
+* Lines with mutual impedances have them in the zero sequence only (``Mutualzero``).
 * Loads and asynchronous machines carry no zero sequence; the machines have their
   equivalent circuit at the slip 2 - s in the negative one (``ASMotNeg``).
 
@@ -57,21 +58,24 @@ from .mixed_machine_fault import (
     MixedMachineFault,
     simulate_mixed_machine_fault,
 )
-from .model import Branch, Network
+from .model import AdmittanceBlock, Branch, Network
 from .sequence import FaultType
 from .sld import SldComponent, SldDiagram, SldError, connect_sld
 from .sld_iec60909 import _fault_bus, _feeder, _transformer
 from .sld_load_flow import (
+    _MUTUAL,
     _THREE_WINDING,
     _TRANSFORMERS,
     SldLoadFlowNetwork,
     SldLoadFlowResult,
     _clock,
     _earthing,
+    _gives_out,
     _line_impedance,
     _line_parts,
     _line_susceptance,
     _motor_equivalent,
+    _terminal_nodes,
     _three_winding,
     _value,
     sld_load_flow_network,
@@ -101,6 +105,7 @@ class _Part:
     positive: np.ndarray
     negative: np.ndarray
     zero: np.ndarray | None
+    block: AdmittanceBlock | None = None  # with a row for every terminal
 
 
 def _ends(data: SldLoadFlowNetwork, place: int) -> tuple[int, ...]:
@@ -140,7 +145,7 @@ class SldDynamicFault:
     _fault_place: int = field(repr=False)
     _rows: dict[int, int] = field(repr=False)
     _voltages: np.ndarray = field(repr=False)  # time, sequence, row
-    _into: dict[int, dict[int, np.ndarray]] = field(repr=False)  # place, row: time, sequence
+    _into: dict[int, dict[int, np.ndarray]] = field(repr=False)  # place, end: time, sequence
     _fault: np.ndarray = field(repr=False)  # time, sequence
 
     @property
@@ -152,7 +157,9 @@ class SldDynamicFault:
 
         Feeders and generators give out current, loads and motors take it.
         Transformers, lines and other components with two or three terminals take
-        it at ``terminal`` 0 and give it out at the others. A current transformer has the
+        it at ``terminal`` 0 and give it out at the others. A mutual impedance has
+        three terminals for each line: the upstream end, which takes the current, the
+        downstream end and the middle. A current transformer has the
         current from its first terminal to its second one.
         """
         return _phases(self._component_currents(label, terminal))
@@ -197,14 +204,12 @@ class SldDynamicFault:
         if place not in self._into:
             raise KeyError(f"{component.kind} {label} has no current")
         into = self._into[place]
-        nodes = self._terminals(place, terminal)
-        node = nodes[terminal]
-        if node == 0:
+        self._terminals(place, terminal)  # raises for a terminal that does not exist
+        if terminal not in into:
             # an earthed end returns the current of the other one
-            return into[self._rows[nodes[1 - terminal]]] * (1 if terminal else -1)
-        current = into[self._rows[node]]
-        outward = terminal > 0 or component.kind in ("Feeder", "Generator")
-        return -current if outward else current
+            return into[1 - terminal] * (1 if terminal else -1)
+        current = into[terminal]
+        return -current if _gives_out(component, terminal) else current
 
     def _measured(self, place: int) -> np.ndarray:
         """The current through a current transformer, a plain wire in the network.
@@ -234,14 +239,16 @@ class SldDynamicFault:
             total = total - self._fault
         for other, values in self._into.items():
             ends = _ends(self.data, other)
-            at = [end for end in range(len(ends)) if nodes[other][end] in side]
+            component = diagram.components[other]
+            own = nodes[other]
+            if component.kind == _MUTUAL:
+                own = _terminal_nodes(component, own)
+            at = [end for end in range(len(ends)) if own[end] in side]
             for end in at:
-                if ends.count(ends[end]) > 1:
-                    raise SldError(
-                        f"{diagram.components[other].label} has two ends on the bus of {label}"
-                    )
-                if ends[end]:
-                    total = total - values[self._rows[ends[end]]]
+                if ends.count(ends[end]) > 1 and component.kind != _MUTUAL:
+                    raise SldError(f"{component.label} has two ends on the bus of {label}")
+                if end in values:
+                    total = total - values[end]
         return total
 
 
@@ -313,7 +320,11 @@ def _passive_part(
     elif earth and component.kind in _TRANSFORMERS:
         zero = _transformer_zero(component, len(network.buses), tap)
     return _Part(
-        tuple(rows[bus.id] for bus in network.buses), positive, negative, zero if earth else None
+        tuple(rows[bus.id] for bus in network.buses),
+        positive,
+        negative,
+        zero if earth else None,
+        network.blocks[0] if network.blocks else None,
     )
 
 
@@ -537,6 +548,21 @@ def _is_felt(
     return bool((np.abs(after - before) > limits).any())
 
 
+def _block_currents(
+    block: AdmittanceBlock, voltages: np.ndarray, rows: dict[int, int], earth: bool
+) -> dict[int, np.ndarray]:
+    """The currents into every terminal; several may be on one bus."""
+    at = np.zeros((*voltages.shape[:2], len(block.buses)), dtype=complex)
+    for end, bus in enumerate(block.buses):
+        if bus:
+            at[:, :, end] = voltages[:, :, rows[bus]]
+    currents = np.zeros_like(at)
+    matrices = (block.positive, block.negative, block.zero)
+    for sequence, matrix in enumerate(matrices if earth else matrices[:2]):
+        currents[:, sequence] = at[:, sequence] @ np.asarray(matrix).T
+    return {end: currents[:, :, end] for end in range(len(block.buses))}
+
+
 def _results(
     data: SldLoadFlowNetwork,
     fault_type: FaultType,
@@ -594,24 +620,33 @@ def _results(
 
     into: dict[int, dict[int, np.ndarray]] = {}
     for place, part in parts.items():
+        if part.block is not None:
+            into[place] = _block_currents(part.block, voltages, rows, part.zero is not None)
+            continue
         currents = np.zeros((count, 3, len(part.rows)), dtype=complex)
         for sequence, matrix in enumerate((part.positive, part.negative, part.zero)):
             if matrix is not None:
                 currents[:, sequence] = voltages[:, sequence][:, part.rows] @ matrix.T
-        into[place] = {row: currents[:, :, i] for i, row in enumerate(part.rows)}
+        into[place] = {
+            end: currents[:, :, part.rows.index(rows[node])]
+            for end, node in enumerate(_ends(data, place))
+            if node
+        }
     machines = [
         place
         for place in data.passive_indices
         if data.diagram.components[place].kind == _INDUCTION_MACHINE
     ]
     for number, place in enumerate(machines):
-        ((row, current),) = into[place].items()
-        current[:, 0] = [sample.asynchronous_currents[number] * phases[row] for sample in samples]
+        (row,) = parts[place].rows
+        into[place][0][:, 0] = [
+            sample.asynchronous_currents[number] * phases[row] for sample in samples
+        ]
     for place, load, admittance in zip(
         data.load_indices, data.loads, load_admittances, strict=True
     ):
         row = rows[load.bus_id]
-        into[place] = {row: voltages[:, :, row] * np.array([admittance, admittance, 0])}
+        into[place] = {0: voltages[:, :, row] * np.array([admittance, admittance, 0])}
     places = (*data.feeder_indices, *data.generator_indices)
     for number, (place, source) in enumerate(zip(places, state.sources, strict=True)):
         current = np.zeros((count, 3), dtype=complex)
@@ -619,7 +654,7 @@ def _results(
         current[:, 0] = [-sample.feeder_currents[number] * turn for sample in samples]
         for sequence, impedance in enumerate(sequences[number], start=1):
             current[:, sequence] = voltages[:, sequence, source.node] / impedance
-        into[place] = {source.node: current}
+        into[place] = {0: current}
     internal = {}
     for number, (place, source) in enumerate(zip(places, state.sources, strict=True)):
         machine = number - state.feeder_count

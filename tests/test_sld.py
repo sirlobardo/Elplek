@@ -252,7 +252,39 @@ def test_errors_are_not_hidden(text: str, message: str) -> None:
         parse_sld("?\nversion 0.95\n" + (text or ";\n"))
 
 
-def test_mutual_impedances_are_refused() -> None:
-    result = diagram(component("mutual8_r", 0, 0, status="Mutual impedance"))
-    with pytest.raises(NotImplementedError, match="mutual"):
-        connect_sld(result)
+def coupled(direction: str, lines: float = 2) -> str:
+    parameters = " ".join(str(value) for value in (lines, *[0] * 145))
+    return component(
+        f"mutual8_{direction}", 0, 0, parameters=parameters, status="Mutual impedance"
+    )
+
+
+@pytest.mark.parametrize(
+    ("direction", "first", "second"),
+    [
+        ("r", ((0, 0), (32, 0), (16, 0)), ((0, 32), (32, 32), (16, 32))),
+        ("l", ((32, 0), (0, 0), (16, 0)), ((32, 32), (0, 32), (16, 32))),
+        ("d", ((0, 0), (0, 32), (0, 16)), ((32, 0), (32, 32), (32, 16))),
+        ("u", ((0, 32), (0, 0), (0, 16)), ((32, 32), (32, 0), (32, 16))),
+    ],
+)
+def test_ends_and_middle_of_coupled_lines(direction: str, first: tuple, second: tuple) -> None:
+    (lines,) = diagram(coupled(direction)).components
+    left, top = (min(point[i] for point in lines.points[:3]) for i in (0, 1))
+    places = [(x - left, y - top) for x, y in lines.points]
+    assert len(places) == 10
+    assert tuple(places[0:3]) == first
+    assert tuple(places[5:8]) == second
+
+
+@pytest.mark.parametrize(("lines", "count"), [(0, 2), (2, 2), (3, 3), (8, 8), (9, 8)])
+def test_each_coupled_line_has_five_nodes(lines: int, count: int) -> None:
+    (nodes,) = connect_sld(diagram(coupled("r", lines)))
+    assert len(nodes) == 5 * count
+    assert len(set(nodes)) == 5 * count
+
+
+def test_old_symbol_of_mutual_impedances_is_refused() -> None:
+    symbol = component("mutual_a", 0, 0, status="Mutual impedance")
+    with pytest.raises(NotImplementedError, match="old symbol"):
+        connect_sld(diagram(symbol))

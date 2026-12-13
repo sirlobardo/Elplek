@@ -982,6 +982,12 @@ In `beispiel.sld` the feeder's and the generator's reactive powers were 0.66 and
 0.16 MVAr off in `calpos_beispiel_load_flow.py`; here they are within 0.005
 MVAr. The transcription leaves out the no-load currents of the transformers.
 
+Lines with mutual impedances are the block of `IecCoupledLines`, with the parameters in
+the order of `GetMutualLinePar` and `Mutualzero`: the number of lines, length, rm0 and
+xm0 of every pair, and from the 90th on `s1` and seven values for each line. The middle
+of a line is always a node. `compare_sld_mutual_fault.py` has a load flow with three
+such lines, whose values agree within the display.
+
 `reference-cases/compare_sld_three_winding_fault.py` has two load flows with the
 five other components, a three-winding transformer (Y-Y-D and Y-Y-Y), an
 autotransformer (delta and star tertiary), an ideal Y-D transformer (both phase
@@ -995,7 +1001,7 @@ with a node at the middle, capacitors, synchronous motors and generators in
 parallel units. `distDemo.sld` does not converge in 25 iterations; whether
 Elplek solves it is not known.
 
-Refused: mutual impedances, unsymmetrical loads, current drains, terminating
+Refused: unsymmetrical loads, current drains, terminating
 stars, open-line faults and two feeders on one bus. Unsymmetrical loads have no
 part in Elplek's load flow and dynamic faults either; they have a calculation of
 their own (`UnsymmLoad2`, `allshort.pas`), which is not ported.
@@ -1010,13 +1016,14 @@ connected to its bus (`FindPowerStations`). The module docstring has the rules.
 For the last one `solve_elplek_iec_fault` has the argument `other_buses`: in
 Elplek a voltmeter on the generator's bus is enough to end a power station.
 
-`reference-cases/compare_sld_iec60909_fault.py` runs 168 faults and compares 1915
+`reference-cases/compare_sld_iec60909_fault.py` runs 181 faults and compares 2063
 values with the readings of `compare_iec60909_fault.py`, within the same limits.
 Those readings were made with the diagram edited on the screen and not saved.
 Only `lf_yd_earthed_fault.sld` is a file of Elplek: 4 faults are on it with
-nothing changed but the place of the short circuit, and the other 164 are on
-copies changed by the script, with Elplek's parameters and symbols but not its
-drawing. The 13 faults with mutual impedances are not among them.
+nothing changed but the place of the short circuit, and the other 177 are on
+diagrams made by the script, with Elplek's parameters and symbols but not its
+drawing. The 13 faults with mutual impedances use the symbols of the four directions
+in turn; the order of their points comes from the source only (`GetNnod`).
 
 The following come from the source only: the choice between transformers that
 give a level different voltages, levels without a transformer, voltmeters and
@@ -1028,7 +1035,7 @@ differ by more than 0.5 %, after a warning; this is refused here, because the
 result would depend on the order of the drawing. Induction-motor data that Elplek
 replaces after a warning are refused too.
 
-Refused components: impedances, capacitors, mutual, isolating and sequence
+Refused components: impedances, capacitors, isolating and sequence
 impedances, unsymmetrical loads, current drains, terminating stars and open-line
 faults. "IEC impedance correction", "ideal transformer" and "3w trafo impedances
 checked" are not saved in the file; the first two are arguments and the third is
@@ -1101,17 +1108,29 @@ the calculated times. Three rules of the source matter here:
   delta voltage in the zero-sequence equations of `Trafo3WMat`, although no voltage
   drives the delta there. It is kept as it is in Elplek.
 
-In the two comparisons before this one the values with a Y-Y transformer agree within the display,
-but for 0.2 A in one current of 13 kA.
-With a delta winding currents differ by up to 0.04 %, most with a tap. `Trafoimp`
-holds L11, L22 and L12 in single precision and `TrafoYDMat`, `TrafoDYMat` and
-`TrafoDDMat` take the leakage reactance as `L11*L22 - L12*L12`; for the transformers
-drawn here the rounding changes it by 59 to 413 parts per million. In a trial with
-these three values rounded, the largest relative difference of the faults on B1 fell
-from 340 to below 5 parts per million with Y-D and from 48 to 6 with D-D; with Y-D and
-the fault on B3 up to 175 were left, and with two D-Y transformers in parallel up to
-305. The zero-sequence equations were not rounded in the trial. The port keeps double
-precision.
+`reference-cases/compare_sld_mutual_fault.py` compares eight faults and a load flow on a
+network with three lines coupled by mutual impedances (`mutual8_d`), read in the same
+way. The faults are in the middle of line 2 and at the downstream ends of lines 1 and 2,
+from the nominal state or from a load flow, with all fault types between them; a load is
+connected to the middle of line 3. The 191 values of phases and sequences, up to 0.1 s,
+are all within the display. The port was not changed after Elplek was read. Elplek shows
+no current of the lines themselves; those of line 1 follow from the two current
+transformers beside it. Undoing one rule at a time makes that comparison fail for eleven
+of fourteen changes, and the tests detect the other three: the side that a middle gives
+its current to, the order of the points and an earthed end. Not compared: the other
+directions of the symbol, more than three lines, and lines between different voltage
+levels or with an earthed end.
+
+In the comparisons of two-winding transformers the values with a Y-Y transformer agree
+within the display, but for 0.2 A in one current of 13 kA. With a delta winding currents
+differ by up to 0.04 %, most with a tap. `Trafoimp` holds L11, L22 and L12 in single
+precision and `TrafoYDMat`, `TrafoDYMat` and `TrafoDDMat` take the leakage reactance as
+`L11*L22 - L12*L12`; for the transformers drawn here the rounding changes it by 59 to
+413 parts per million. In a trial with these three values rounded, the largest relative
+difference of the faults on B1 fell from 340 to below 5 parts per million with Y-D and
+from 48 to 6 with D-D; with Y-D and the fault on B3 up to 175 were left, and with two
+D-Y transformers in parallel up to 305. The zero-sequence equations were not rounded in
+the trial. The port keeps double precision.
 
 Refused: the components that the load flow refuses, synchronous motors, whose
 dynamic model was never compared, and generator reactances or time constants out of
@@ -1160,7 +1179,8 @@ saved in the file and is taken as off.
    `src/elplek/sld.py` reads the saved files, with the components, their
    parameters and their nodes, and `src/elplek/sld_load_flow.py` runs the load
    flow from them and `src/elplek/sld_iec60909.py` the IEC 60909 faults. `src/elplek/sld_dynamic_fault.py`
-   runs the dynamic faults. Mutual impedances and relays are not covered.
+   runs the dynamic faults. Synchronous motors in dynamic faults and relays are not
+   covered.
 6. Rebuild the GUI after the numerical models and file format are stable.
 
 ## Important engineering distinction

@@ -287,11 +287,12 @@ print(abs(result["T1"].currents[0]), result["G1"].powers[0], result.taps)
 ```
 
 `calculation="output_voltages"` selects "Solve net with given generator OUTPUT voltage",
-and `scenario="A"` a load scenario. Mutual impedances, unsymmetrical loads and a few other
+and `scenario="A"` a load scenario. Unsymmetrical loads and a few other
 components are refused, and so is a feeder on the bus of another one.
 `python-port/reference-cases/compare_sld_load_flow.py` compares 13 diagrams with Elplek,
 and `compare_sld_three_winding_fault.py` a network with a three-winding transformer, an
-autotransformer, an ideal Y-D transformer and sequence and isolating impedances.
+autotransformer, an ideal Y-D transformer and sequence and isolating impedances. Lines with
+mutual impedances are compared in `compare_sld_mutual_fault.py`.
 
 `solve_sld_iec_fault(...)` calculates the IEC 60909 fault at the diagram's short circuit,
 or at the bus of the component named with `fault_at`:
@@ -306,9 +307,9 @@ print(result["G1"])
 ```
 
 It finds the voltage levels, the earthing of the generators and the power stations from
-the drawing. Series impedances, capacitors, mutual impedances and a few other components
-are refused.
-`python-port/reference-cases/compare_sld_iec60909_fault.py` compares 168 faults with
+the drawing. Series impedances, capacitors and a few other components are
+refused.
+`python-port/reference-cases/compare_sld_iec60909_fault.py` compares 181 faults with
 Elplek; most of the diagrams are the saved one with changes made in the script.
 
 `solve_sld_dynamic_fault(...)` calculates the dynamic fault in the same way, from the
@@ -328,9 +329,10 @@ Synchronous motors, the components that the load flow refuses, and generators wi
 reactances or time constants out of order are refused.
 `python-port/reference-cases/compare_sld_dynamic_fault.py` compares the faults of
 18 saved diagrams with Elplek's exports and result boxes, and
-`compare_sld_dynamic_line_fault.py`, `compare_sld_dynamic_connection_fault.py` and
-`compare_sld_three_winding_fault.py` do so for faults with a line, with the other
-transformer connections and with the other transformers. A load scenario is given to the
+`compare_sld_dynamic_line_fault.py`, `compare_sld_dynamic_connection_fault.py`,
+`compare_sld_three_winding_fault.py` and `compare_sld_mutual_fault.py` do so for faults
+with a line, with the other transformer connections, with the other transformers and with
+lines coupled by mutual impedances. A load scenario is given to the
 load flow or, without one, as `scenario`. Where Elplek shows "negative resistance !?" or
 "capacitive impedance !?" and goes on, the port gives a `MachineCouplingWarning`.
 The format and the checks are in `python-port/SLD_FORMAT.md`.

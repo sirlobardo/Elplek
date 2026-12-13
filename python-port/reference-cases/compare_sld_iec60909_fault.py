@@ -13,9 +13,9 @@ the motor, and the line TL1. Only the place of the added symbols is ours. A
 few cases are the saved diagram with nothing changed but the place of the short
 circuit; they are named "saved diagram".
 
-The 13 faults on lines with mutual impedance are missing, because the connections
-of that component are not read from diagrams. The limits are those of the other
-comparison.
+The faults on lines with mutual impedances have a diagram of their own, with the
+components drawn in one of the four directions in turn. The limits are those of the
+other comparison.
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import compare_iec60909_fault as readings  # noqa: E402
+from elplek.elplek_iec60909 import IecFeeder  # noqa: E402
 from elplek.sld import SldComponent, SldDiagram, read_sld  # noqa: E402
 from elplek.sld_iec60909 import solve_sld_iec_fault  # noqa: E402
 from elplek.sld_symbols import SLD_PARAMETERS, SLD_SYMBOLS  # noqa: E402
@@ -174,6 +175,57 @@ TERTIARY_SIDE = (
     _wire((352, 320), B1_LEFT),
     _drawn("Moto_d", "MS2", TERTIARY_POINT, TERTIARY_MOTOR),
 )
+
+
+COUPLED_PLACES = {
+    readings.F9_BUS: "F9's bus",
+    readings.MIDDLE_1: "line 1",
+    readings.MIDDLE_2: "line 2",
+}
+
+
+def coupled(count: int, third: bool, bus: int, direction: str) -> SldDiagram:
+    """F8 and F9 with two or three lines between them, drawn like `mutual8`."""
+    values = {"p1": count, "p90": 0.3}
+    for pair, (length, impedance) in enumerate(readings.MUTUAL_DATA):
+        data = (length, impedance.real, impedance.imag)
+        values |= {f"p{2 + 3 * pair + i}": value for i, value in enumerate(data)}
+    for line, (length, impedance, zero, susceptance) in enumerate(readings.COUPLED_LINES):
+        data = (length, impedance.real, impedance.imag, zero.real, zero.imag, susceptance)
+        values |= {f"p{91 + 7 * line + i}": value for i, value in enumerate(data)}
+    lines = _drawn(f"mutual8_{direction}", "MU1", (320, 320), values)
+
+    def point(line: int, place: int) -> tuple[int, int]:
+        """``place`` is 0 for the upstream end, 1 for the downstream one, 2 for the middle."""
+        return lines.points[5 * line + place]
+
+    def bar(place: int, last: int) -> SldComponent:
+        return _wire(point(0, place), point(last, place))
+
+    def feeder(label: str, at: tuple[int, int], data: IecFeeder) -> SldComponent:
+        impedances = (("1", data.impedance), ("2", data.negative), ("0", data.zero))
+        parameters = {"Vpp": data.nominal_voltage}
+        for name, value in impedances:
+            parameters |= {f"R{name}": value.real, f"X{name}": value.imag}
+        return _drawn("feeder_d", label, at, parameters)
+
+    first, second = readings.COUPLED_FEEDERS
+    place = {
+        readings.F9_BUS: point(0, 1),
+        readings.MIDDLE_1: point(0, 2),
+        readings.MIDDLE_2: point(1, 2),
+    }[bus]
+    return replace(
+        SAVED,
+        components=(
+            _drawn("Short_d", "", place, {}),
+            lines,
+            bar(0, count - 1),
+            bar(1, count - 1 if third else 1),
+            feeder("F8", point(0, 0), first),
+            feeder("F9", point(0, 1), second),
+        ),
+    )
 
 
 def _place(bus: int) -> str:
@@ -324,6 +376,15 @@ def cases() -> Iterator[tuple[str, Case]]:
         yield (
             f"ideal {kind}, {fault_type} on {_place(bus)}",
             Case(diagram, fault_type, bus, phases, options, scale=0.005),
+        )
+
+    for number, (key, phases) in enumerate(readings.COUPLED_READINGS.items()):
+        count, third, bus, fault_type = key
+        direction = "drul"[number % 4]
+        yield (
+            f"{count} coupled lines ({direction}){'' if third else ', line 3 open'}, "
+            f"{fault_type} on {COUPLED_PLACES[bus]}",
+            Case(coupled(count, third, bus, direction), fault_type, bus, phases, scale=0.005),
         )
 
 

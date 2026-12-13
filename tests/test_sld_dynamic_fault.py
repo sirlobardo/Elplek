@@ -18,6 +18,7 @@ sys.path.insert(0, str(REFERENCE_CASES))
 import compare_sld_dynamic_connection_fault as connection_reference  # noqa: E402
 import compare_sld_dynamic_fault as reference  # noqa: E402
 import compare_sld_dynamic_line_fault as line_reference  # noqa: E402
+import compare_sld_mutual_fault as mutual_reference  # noqa: E402
 import compare_sld_three_winding_fault as winding_reference  # noqa: E402
 from compare_sld_iec60909_fault import YD, _changed, _drawn, _wire  # noqa: E402
 
@@ -96,6 +97,24 @@ def test_other_transformers_and_scenario_reproduce_elplek() -> None:
 def test_three_winding_and_other_transformers_reproduce_elplek() -> None:
     for name, (error, limit) in winding_reference.compare().items():
         assert error <= limit, name
+
+
+def test_coupled_lines_reproduce_elplek() -> None:
+    for name, (error, limit) in mutual_reference.compare().items():
+        assert error <= limit, name
+
+
+def test_currents_of_coupled_lines() -> None:
+    """Line 2 feeds the fault in its middle from both ends."""
+    diagram = mutual_reference.drawing(mutual_reference.MIDDLE[1])
+    result = solve_sld_dynamic_fault(diagram, LINE_TO_EARTH, times=[0.0])
+    upstream, downstream, middle = (
+        np.array(result.currents("M2", terminal)[0]) for terminal in (3, 4, 5)
+    )
+    np.testing.assert_allclose(middle, result.fault_currents[0], atol=1e-6)
+    assert abs(upstream[0] - downstream[0]) == pytest.approx(abs(middle[0]), rel=0.01)
+    with pytest.raises(KeyError, match="no terminal 9"):
+        result.currents("M2", 9)
 
 
 def test_scenario_of_the_nominal_state() -> None:

@@ -53,6 +53,9 @@ _CURRENT_TRANSFORMERS = (
     "Summing Current Transformer",
 )
 _WIRES = ("wire", "bus", "breaker-2", *_RELAYS)
+_MUTUAL = "Mutual impedance"
+_MUTUAL_NODES = 5  # ``gMutu_nOne``: upstream, downstream, middle, two for currents
+_MUTUAL_INTERNAL = (1, 2, 3, 4, 6, 7, 100, 9)  # places of the last two
 # Lines that this reader keeps without interpreting them: coordination lists of
 # relays, conditions for their parameter groups, drawing elements, equations.
 _UNINTERPRETED = "}\xa4\x80]^\xbd"
@@ -122,11 +125,30 @@ class SldComponent:
             left = _nearest_grid(self.left + snap_x) - snap_x
             top = _nearest_grid(self.top + snap_y) - snap_y
         points = []
-        for x, y in shape.points:
+        for x, y in _mutual_points(self) if self.kind == _MUTUAL else shape.points:
             extra_x = width - shape.width if shape.stretch_horizontal and x > 0 else snap_x
             extra_y = height - shape.height if shape.stretch_vertical and y > 0 else snap_y
             points.append((left + x + extra_x, top + y + extra_y))
         return tuple(points)
+
+
+def _mutual_points(component: SldComponent) -> list[tuple[int, int]]:
+    """The points of "Mutual impedance" (``GetNnod``), which depend on its number of lines.
+
+    The lines are 32 apart, below each other in the symbols to the right and to
+    the left and beside each other in those that go down and up.
+    """
+    direction = component.symbol.removesuffix("_img")[-1]
+    if direction not in "rldu":
+        raise NotImplementedError(f"the old symbol {component.symbol} is not ported")
+    lines = min(max(round(float(component["p1"])), 2), len(_MUTUAL_INTERNAL))
+    ends = (0, 32) if direction in "rd" else (32, 0)
+    points: list[tuple[int, int]] = []
+    for line, internal in zip(range(lines), _MUTUAL_INTERNAL, strict=False):
+        along = [(position, 32 * line) for position in (*ends, 16)]
+        points += along if direction in "rl" else [(x, y) for y, x in along]
+        points += [(4, internal), (5, internal)]
+    return points
 
 
 @dataclass(frozen=True)
@@ -453,7 +475,8 @@ def connect_sld(
     before secondary), the next ones belong to Elplek's internal nodes, such
     as a neutral point to which an earthing impedance can be connected. Ground
     is node 0. A transmission line has a third entry when something is
-    connected to its middle.
+    connected to its middle. A mutual impedance has five for each of its lines:
+    the upstream end, the downstream end, the middle and two internal nodes.
 
     ``None`` is a point without a node: those of a component that is not in
     use, of a wire that reaches no component, and the third point of a current
@@ -464,9 +487,6 @@ def connect_sld(
     ``through_current_transformers=False`` gives those nodes.
     """
     components = diagram.components
-    for component in components:
-        if component.in_use and component.kind == "Mutual impedance":
-            raise NotImplementedError("the connections of mutual impedances are not ported")
     kinds = _WIRES + (_CURRENT_TRANSFORMERS if through_current_transformers else ())
     wires = _wires(components, kinds)
     groups = _wire_groups(wires)

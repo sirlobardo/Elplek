@@ -967,8 +967,9 @@ COUPLED_LINES = (
     (6, 0.15 + 0.4j, 0.3 + 1.3j, 5e-4),
     (7, 0.2 + 0.45j, 0.35 + 1.4j, 2e-4),
 )
-# Pairs 1-2, 1-3 and 2-3: "LengthP" times rm0 + j xm0.
-MUTUAL = (5 * (0.15 + 0.8j), 4 * (0.12 + 0.5j), 3 * (0.1 + 0.6j))
+# Pairs 1-2, 1-3 and 2-3: "LengthP", and rm0 + j xm0 per km.
+MUTUAL_DATA = ((5, 0.15 + 0.8j), (4, 0.12 + 0.5j), (3, 0.1 + 0.6j))
+MUTUAL = tuple(length * impedance for length, impedance in MUTUAL_DATA)
 
 # (Number of lines, line 3 connected to F9, bus of the short, fault type). "line 1"
 # to "line 3" are the meters CT29, CT28 and CT30.

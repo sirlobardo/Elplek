@@ -121,8 +121,13 @@ The points of a component begin with its terminals, primary before secondary.
 The next ones are internal nodes. A grounding impedance or a ground current
 transformer is connected by lying on the neutral point of the component.
 
-A component that is not in use has no nodes. The connections of mutual
-impedances (`mutual8`) are not ported and are refused.
+A mutual impedance (`mutual8`) has five points for each of its lines, in this order:
+the upstream end, the downstream end, the middle and two internal nodes for currents.
+Their number comes from the first parameter, not from the symbol (`GetNnod`). The
+lines are 32 apart, below each other in the symbols to the right and left and beside
+each other in those that go down and up. The old symbol `mutual_a` is refused.
+
+A component that is not in use has no nodes.
 
 ## Checks
 

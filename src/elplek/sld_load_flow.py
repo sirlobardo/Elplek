@@ -32,11 +32,14 @@ Elplek's flags for unconnected components depend on the units:
 * A sequence impedance is its positive one here, any value as it is (`Z012Mat`).
 * An isolating impedance feeds its second terminal from the voltage of the first,
   which carries no current for it (`Isolmat`).
+* Lines with mutual impedances have the equations of `IecCoupledLines` (`MutualMat`).
+  Their terminals are, line by line, the upstream end, the downstream end and the
+  middle.
 
 Short circuits, earthing impedances, measuring transformers, relays and open
-breakers have no effect on these calculations. Mutual impedances, unsymmetrical
-loads, current drains, terminating stars and open-line faults are refused, as is
-Elplek's button for ideal transformers, which is not in the file.
+breakers have no effect on these calculations. Unsymmetrical loads, current drains,
+terminating stars and open-line faults are refused, as is Elplek's button for ideal
+transformers, which is not in the file.
 """
 
 from __future__ import annotations
@@ -54,7 +57,9 @@ from .asynchronous_motor import (
 )
 from .elplek_iec60909 import (
     IecAutotransformer,
+    IecCoupledLines,
     IecIdealTransformer,
+    IecLine,
     IecThreeWindingTransformer,
 )
 from .elplek_load_flow import (
@@ -75,7 +80,7 @@ from .elplek_tap_changer import (
 )
 from .impedance import impedance_admittance
 from .model import AdmittanceBlock, Branch, Bus, Network, Shunt, Transformer
-from .sld import SldComponent, SldDiagram, SldError, connect_sld
+from .sld import _MUTUAL_NODES, SldComponent, SldDiagram, SldError, connect_sld
 from .ybus import build_ybus
 
 _SQRT3 = sqrt(3)
@@ -97,6 +102,9 @@ _THREE_WINDING = "Three-winding transformer"
 _AUTOTRANSFORMER = "Autotrafo"
 _IDEAL = "Ideal 1:1 YD transformer"
 _ISOLATING = "Isolating impedance"
+_MUTUAL = "Mutual impedance"
+_MUTUAL_FIRST_LINE = 91  # ``gMutuStrt``: the number of the first line's length
+_MUTUAL_LINE_VALUES = 7  # length, R, X, R0, X0, B and a spare one
 _BLOCKS = {_THREE_WINDING: 3, _AUTOTRANSFORMER: 3, _IDEAL: 2, _ISOLATING: 2}
 _MOTORS = ("Asynchronous Motor or Generator", "Synch.Motor")
 _TERMINALS = {
@@ -104,6 +112,7 @@ _TERMINALS = {
     **dict.fromkeys(_SERIES, 2),
     **_BLOCKS,
     **dict.fromkeys((*_MOTORS, "Feeder", "Generator", "Load"), 1),
+    _MUTUAL: 0,  # three for each line
 }
 _NOT_PORTED = (
     "Unsymmetrical load",
@@ -169,8 +178,8 @@ class SldLoadFlowNetwork:
         return network
 
     def _terminals(self, index: int) -> tuple[int, ...]:
-        count = _TERMINALS[self.diagram.components[index].kind]
-        return tuple(int(node or 0) for node in self.nodes[index][:count])
+        nodes = _terminal_nodes(self.diagram.components[index], self.nodes[index])
+        return tuple(int(node or 0) for node in nodes)
 
     def _internal_bus(self, index: int) -> int:
         position = self.transformer_indices.index(index)
@@ -183,6 +192,8 @@ class SldLoadFlowNetwork:
             _add_transformer(network, component, terminals, self._internal_bus(index), tap)
         elif component.kind in _BLOCKS:
             _add_block(network, component, terminals)
+        elif component.kind == _MUTUAL:
+            _add_coupled_lines(network, component, terminals)
         elif component.kind == "Sequence Impedance":
             _add_sequence_impedance(network, component, terminals)
         elif component.kind == "Transmission line/km":
@@ -206,6 +217,22 @@ def _value(component: SldComponent, name: str) -> float:
     if isinstance(value, str):
         raise SldError(f"{component.kind} {component.label}: {name} is not a number")
     return value
+
+
+def _terminal_nodes(
+    component: SldComponent, nodes: Sequence[int | None]
+) -> tuple[int | None, ...]:
+    """The nodes of a component's terminals, without its internal ones."""
+    if component.kind == _MUTUAL:
+        return tuple(node for i, node in enumerate(nodes) if i % _MUTUAL_NODES < 3)
+    return tuple(nodes[: _TERMINALS[component.kind]])
+
+
+def _gives_out(component: SldComponent, terminal: int) -> bool:
+    """Whether the current of a terminal is counted out of the component."""
+    if component.kind == _MUTUAL:
+        return terminal % 3 > 0
+    return terminal > 0 or component.kind in ("Feeder", "Generator")
 
 
 def _parallel(component: SldComponent, name: str) -> float:
@@ -391,6 +418,61 @@ def _add_block(network: Network, component: SldComponent, terminals: tuple[int, 
     network.add_block(AdmittanceBlock(terminals, positive, component.label, negative, zero))
 
 
+def _coupled_lines(component: SldComponent, buses: Sequence[int]) -> IecCoupledLines:
+    """The lines of "Mutual impedance"; ``buses`` has three for each of them.
+
+    Elplek makes no changes to the values, unlike those of an ordinary line.
+    """
+    count = round(_value(component, "p1"))
+
+    def values(first: int, number: int) -> list[float]:
+        return [_value(component, f"p{first + i}") for i in range(number)]
+
+    if not 2 <= count <= 8:
+        raise ValueError("there must be two to eight lines")
+    lines = []
+    for line in range(count):
+        length, r, x, r0, x0, susceptance = values(
+            _MUTUAL_FIRST_LINE + _MUTUAL_LINE_VALUES * line, 6
+        )
+        lines.append(
+            IecLine(
+                *buses[3 * line : 3 * line + 2],
+                length * complex(r, x),
+                length * complex(r0, x0),
+                length * susceptance,
+            )
+        )
+    mutual = []
+    for pair in range(count * (count - 1) // 2):
+        length, r, x = values(2 + 3 * pair, 3)
+        mutual.append(length * complex(r, x))
+    return IecCoupledLines(
+        tuple(lines),
+        tuple(mutual),
+        middle=_value(component, f"p{_MUTUAL_FIRST_LINE - 1}"),
+        middle_buses=tuple(buses[2::3]),
+    )
+
+
+def _add_coupled_lines(
+    network: Network, component: SldComponent, terminals: tuple[int, ...]
+) -> None:
+    """`MutualMat` and `Mutualzero`. Several lines may end on one bus."""
+    own = range(1, len(terminals) + 1)  # a bus of its own for every terminal
+    try:
+        unit = _coupled_lines(component, own)
+        order = np.ix_(*(np.argsort(unit.buses),) * 2)
+        positive, negative, zero = (
+            unit.admittance(sequence)[order] for sequence in ("positive", "negative", "zero")
+        )
+    except SldError:
+        raise
+    except ValueError as exc:
+        raise SldError(f"{component.kind} {component.label}: {exc}") from exc
+    network.add_block(AdmittanceBlock(terminals, positive, component.label, negative, zero))
+
+
 def _add_sequence_impedance(
     network: Network, component: SldComponent, terminals: tuple[int, ...]
 ) -> None:
@@ -518,9 +600,9 @@ def sld_load_flow_network(
                 f"{components[index].kind} {components[index].label} is not ported"
             )
     electrical = [i for i in in_use if components[i].kind in _TERMINALS]
-    terminals = {i: nodes[i][: _TERMINALS[components[i].kind]] for i in electrical}
+    terminals = {i: _terminal_nodes(components[i], nodes[i]) for i in electrical}
     for index in electrical:
-        if components[index].kind not in _SERIES and 0 in terminals[index]:
+        if components[index].kind not in (*_SERIES, _MUTUAL) and 0 in terminals[index]:
             label = f"{components[index].kind} {components[index].label}"
             raise SldError(f"{label} has an earthed terminal")
     electrical = [i for i in electrical if any(terminals[i])]  # not from ground to ground
@@ -608,7 +690,7 @@ def sld_load_flow_network(
         load_indices=of_kind("Load"),
         tap_changers=tuple(tap_changers),
         transformer_indices=transformer_indices,
-        passive_indices=of_kind(*_SERIES, *_BLOCKS, *_MOTORS),
+        passive_indices=of_kind(*_SERIES, *_BLOCKS, _MUTUAL, *_MOTORS),
         taps=tuple(_fixed_tap(components[index]) for index in transformer_indices),
     )
 
@@ -620,7 +702,9 @@ class SldComponentState:
     Voltages are phase to phase (V), with the 30 degrees that Elplek displays;
     currents are in amperes and ``powers`` in VA, for the three phases. Feeders
     and generators give out current, loads and motors take it. Components with
-    two terminals take it at the first and give it out at the second.
+    two or three terminals take it at the first and give it out at the others. A
+    mutual impedance has three terminals for each line, the upstream end, which takes
+    the current, the downstream end and the middle.
     ``internal_voltage`` is that of a feeder or a generator.
     """
 
@@ -689,6 +773,18 @@ def _component_states(
     tap_of = dict(zip(data.transformer_indices, taps, strict=True))
     for index in (*data.transformer_indices, *data.passive_indices):
         network = data.component_network(index, tap_of.get(index, 0.0))
+        if network.blocks:
+            (block,) = network.blocks  # may have several terminals on one bus
+            component = data.diagram.components[index]
+            into = block.positive @ np.array([voltages[bus] for bus in block.buses])
+            states[index] = SldComponentState(
+                line(*block.buses),
+                tuple(
+                    complex(-current if _gives_out(component, terminal) else current)
+                    for terminal, current in enumerate(into)
+                ),
+            )
+            continue
         rows = network.bus_index
         inward = build_ybus(network) @ np.array([voltages[bus.id] for bus in network.buses])
         terminals = data._terminals(index)

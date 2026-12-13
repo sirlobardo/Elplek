@@ -77,6 +77,17 @@ def test_component_currents() -> None:
         result["T1"]
 
 
+def test_currents_of_coupled_lines() -> None:
+    result = solve_sld_iec_fault(reference.coupled(3, True, reference.readings.MIDDLE_2, "r"))
+    currents = result["MU1"]
+    assert len(currents) == 6  # both ends of each line
+    (group,) = result.solution.coupled_line_currents
+    assert currents == tuple(current for ends in group for current in ends)
+    into, out = currents[2:4]
+    fault = result.solution.fault.phase_currents[0]
+    assert abs(into[0] - out[0]) == pytest.approx(abs(fault), rel=0.01)
+
+
 def test_neutral_needs_an_earthing_impedance_at_its_point() -> None:
     data = sld_iec_network(station())
     assert data.generators[0].neutral is None
