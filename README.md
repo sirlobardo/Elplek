@@ -330,8 +330,9 @@ Synchronous motors, the components that the load flow refuses, and generators wi
 reactances or time constants out of order are refused.
 `python-port/reference-cases/compare_sld_dynamic_fault.py` compares the faults of
 18 saved diagrams with Elplek's exports and result boxes, and
-`compare_sld_dynamic_line_fault.py` does so for earth faults with a line and a D-Y
-transformer.
+`compare_sld_dynamic_line_fault.py` and `compare_sld_dynamic_connection_fault.py` do
+so for earth faults with a line and with the other transformer connections. A load
+scenario is given to the load flow or, without one, as `scenario`.
 The format and the checks are in `python-port/SLD_FORMAT.md`.
 
 ### Asynchronous-motor steady-state equivalent

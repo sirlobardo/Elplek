@@ -603,6 +603,7 @@ def solve_sld_dynamic_fault(
     *,
     load_flow: SldLoadFlowResult | None = None,
     fault_at: str | None = None,
+    scenario: str | None = None,
     times: Sequence[float] | None = None,
 ) -> SldDynamicFault:
     """Calculate a dynamic fault of a diagram as Elplek does.
@@ -610,16 +611,19 @@ def solve_sld_dynamic_fault(
     ``load_flow`` is a result of `solve_sld_load_flow` for the same diagram, for
     "use old initial state"; without it the fault starts from the nominal state.
     The fault is at the diagram's only short circuit in use or, with
-    ``fault_at``, on the bus of the component with that label. ``times`` starts
-    at zero; by default it is Elplek's grid of 28 times up to 11 s.
+    ``fault_at``, on the bus of the component with that label. ``scenario`` is the
+    load scenario "A", "B" or "C" of the nominal state; a load flow brings its own.
+    ``times`` starts at zero; by default it is Elplek's grid of 28 times up to 11 s.
     """
     if fault_type not in _FAULT_TYPES:
         raise ValueError(f"fault_type must be one of {', '.join(_FAULT_TYPES)}")
     if load_flow is None:
-        data = sld_load_flow_network(diagram, generator_powers=False)
+        data = sld_load_flow_network(diagram, scenario=scenario, generator_powers=False)
         taps: Sequence[float] = data.taps
         load_admittances = [elplek_nominal_load_admittance(load) for load in data.loads]
     else:
+        if scenario is not None:
+            raise ValueError("give the scenario to the load flow")
         data, taps = load_flow.data, load_flow.taps
         if data.diagram != diagram:
             raise ValueError("the load flow is of another diagram")

@@ -15,6 +15,7 @@ from elplek.sld_load_flow import solve_sld_load_flow
 REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
 sys.path.insert(0, str(REFERENCE_CASES))
 
+import compare_sld_dynamic_connection_fault as connection_reference  # noqa: E402
 import compare_sld_dynamic_fault as reference  # noqa: E402
 import compare_sld_dynamic_line_fault as line_reference  # noqa: E402
 from compare_sld_iec60909_fault import YD, _changed, _drawn, _wire  # noqa: E402
@@ -84,6 +85,24 @@ def test_diagrams_reproduce_elplek_unbalanced_boxes() -> None:
 def test_line_and_delta_wye_reproduce_elplek() -> None:
     for name, (error, limit) in line_reference.compare().items():
         assert error <= limit, name
+
+
+def test_other_transformers_and_scenario_reproduce_elplek() -> None:
+    for name, (error, limit) in connection_reference.compare().items():
+        assert error <= limit, name
+
+
+def test_scenario_of_the_nominal_state() -> None:
+    case = connection_reference.CASES["Y-D, line to earth on B3"]
+    drawing = case.diagram()
+    own = solve_sld_dynamic_fault(drawing, LINE_TO_EARTH, times=[0.0]).currents("CTM")
+    given = solve_sld_dynamic_fault(drawing, LINE_TO_EARTH, scenario="A", times=[0.0])
+    # 8 MVA times 1.5 in the scenario, 5 MVA in the load's own data
+    ratio = np.abs(given.currents("CTM")[0]) / np.abs(own[0])
+    np.testing.assert_allclose(ratio, 2.4, rtol=0.02)
+    flow = solve_sld_load_flow(drawing, scenario="A")
+    with pytest.raises(ValueError, match="scenario to the load flow"):
+        solve_sld_dynamic_fault(drawing, LINE_TO_EARTH, load_flow=flow, scenario="A")
 
 
 def test_feeder_alone() -> None:

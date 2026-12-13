@@ -1069,10 +1069,21 @@ transformers in parallel at a tap of 5 %, with two generators in G1 that each
 have their own earthing impedance. No change to the code was needed. The currents
 differ by up to 5 A at the first instant, as in the other cases, and agree at 8 s.
 
-The following come from the source only, without a value of Elplek's: D-D
-transformers in earth faults, and the tap of Y-Y and Y-D transformers in them;
-feeders with an earthing impedance; loads with a scenario; and any reading of a
-current transformer between two others.
+`reference-cases/compare_sld_dynamic_connection_fault.py` compares 283 more
+values, read in the same way: line-to-earth faults on both sides of Y-D, D-D and
+Y-Y transformers with a tap of 5 %, and at the end of a line behind a Y-D one. The
+feeder has an earthing impedance, the load has a scenario and three current
+transformers are in a row. The scenario counts in the nominal state as well
+(`GetLoadParam` in `NominalLoadPar`, `elplex.pas`); that was missing here and is
+now the argument `scenario`. Nothing else had to be changed. At the first instant
+of the faults on B1 the machine currents differ more than in the other cases: G1
+by up to 18 A of 16591 A and 7.7 A of 2004 A, the motor by up to 2.0 A of 143 A. Nearly all of the
+motor's difference is in the positive sequence. A reading some milliseconds late
+does not explain it, and at 8 s it is gone; the cause is not known.
+
+The following have no value of Elplek's: D-D and Y-Y transformers with a tap in
+faults that start from a load flow, and two-line-to-earth faults with a tap or with
+an earthing impedance in the feeder.
 
 Refused: the components that the load flow refuses, synchronous motors, whose
 dynamic model was never compared, and generator reactances or time constants out of

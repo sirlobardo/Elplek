@@ -316,6 +316,14 @@ def calculated(fault: SldDynamicFault, name: str, component: str, time: float) -
 INITIAL_LIMITS = {"F1": 1.6, "CT7": 1.6, "CT1": 5.2, "G1": 3.9, "CTA": 1.4}
 
 
+def limit(
+    name: str, magnitude: float, time: float, initial: dict[str, float] = INITIAL_LIMITS
+) -> float:
+    """Allowed vector error: a fixed part plus the display's 0.05 degrees."""
+    fixed = initial.get(name, 0.1) if time == 0 else 0.1
+    return fixed + radians(0.05) * magnitude
+
+
 def compare() -> dict[str, tuple[float, float]]:
     """The vector error and its limit for every value read in Elplek."""
     result = {}
@@ -324,19 +332,18 @@ def compare() -> dict[str, tuple[float, float]]:
         for (time, component), box in entry.boxes.items():
             for name, (magnitude, angle) in box.items():
                 value = calculated(fault, name, component, time)
-                fixed = INITIAL_LIMITS.get(name, 0.1) if time == 0 else 0.1
                 result[f"{case}: {name} {component} at {time:g} s"] = (
                     abs(value - rect(magnitude, radians(angle))),
-                    fixed + radians(0.05) * magnitude,
+                    limit(name, magnitude, time),
                 )
     return result
 
 
 def main() -> None:
     errors = compare()
-    for name, (error, limit) in errors.items():
-        print(f"{name}: error {error:.4g} (limit {limit:.4g})")
-    failed = [name for name, (error, limit) in errors.items() if not error <= limit]
+    for name, (error, allowed) in errors.items():
+        print(f"{name}: error {error:.4g} (limit {allowed:.4g})")
+    failed = [name for name, (error, allowed) in errors.items() if not error <= allowed]
     assert not failed, failed
 
 
