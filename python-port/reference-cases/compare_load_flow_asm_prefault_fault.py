@@ -14,10 +14,8 @@ The motor is a constant impedance in the load flow and starts the fault from
 the load flow's voltage and current. Starting it from the nominal state instead
 would give 315.4 A at 80.7 degrees.
 
-The load flow matches within display resolution. During the first 0.3 s of the
-fault G1 and CT1 differ by up to 0.14 % and the motor by up to 0.4 %. The
-difference at t = 0 is the same with both initial states, so it does not come
-from the load flow; its cause was not identified.
+The load flow and the motor's currents match within display resolution, G1 and
+CT1 within 0.5 A in 12 kA.
 """
 from __future__ import annotations
 
@@ -208,14 +206,8 @@ def tolerance(case: str, name: str) -> tuple[float, float]:
     if name.endswith("power"):
         return 100.0, 0.06
     if case != "load flow":
-        if name == "G1 internal voltage":
-            return 33.0, 0.1  # 0.14 %
-        if name == "G1 terminal voltage":
-            return 5.0, 0.1
         if name.startswith(("G1", "CT1")):
-            return 17.0, 0.1  # 0.14 % of the initial current
-        if name.startswith("motor"):
-            return 1.3, 0.1  # 0.4 % of the initial current
+            return 0.6, 0.06
     return 0.06, 0.06
 
 

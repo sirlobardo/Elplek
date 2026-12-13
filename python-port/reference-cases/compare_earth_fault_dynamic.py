@@ -10,6 +10,10 @@ side through T1's 11:1 ratio; CT7 currents are checked on the generator side.
 The exported ``I1``/``3I2`` columns do not equal the symmetrical components
 reconstructed from the exported phase currents, so this comparison uses the
 direct phase and residual measurements.
+
+This hand-made network leaves out the no-load current of T1, which is why up to
+0.02 % remain here; `compare_sld_dynamic_fault.py` has it and repeats these cases
+within half of the last printed digit.
 """
 from __future__ import annotations
 
@@ -47,8 +51,8 @@ DYNAMIC_SEQUENCE_IMPEDANCES = (
 )
 INITIAL_SEQUENCE_IMPEDANCES = DYNAMIC_SEQUENCE_IMPEDANCES
 MAX_COMPARISON_TIME_S = 11.032
-MAGNITUDE_TOLERANCE_A = 2.5
-ANGLE_TOLERANCE_DEG = 0.25
+MAGNITUDE_TOLERANCE_A = 1.3  # 2.2 for line-to-line-to-earth; at CT7 times 11
+ANGLE_TOLERANCE_DEG = 0.1
 
 
 def phase_angle(value: complex) -> float:
@@ -164,17 +168,11 @@ def compare_case(
         else ("Ia", "Ib", "Ic", "Isum")
     )
     magnitude_tolerance = (
-        4.0
+        2.2
         if fault_type.startswith("double_line_to_ground")
         else MAGNITUDE_TOLERANCE_A
     )
-    angle_tolerance = (
-        0.35
-        if fault_type.startswith("double_line_to_ground") or fault_type == "three_phase"
-        else 0.30
-        if fault_type.startswith("line_to_line")
-        else ANGLE_TOLERANCE_DEG
-    )
+    angle_tolerance = ANGLE_TOLERANCE_DEG
     overall_max_magnitude_error = 0.0
     overall_max_angle_error = 0.0
     for ct_label, samples in samples_by_ct.items():

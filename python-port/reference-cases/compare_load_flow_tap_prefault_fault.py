@@ -288,7 +288,7 @@ def tolerance(case: str, name: str) -> tuple[float, float]:
         return 100.0, 0.06
     if case == "load flow":
         return 0.06, 0.06
-    return 1.0, 0.06
+    return 0.8, 0.06
 
 
 def main() -> None:

@@ -12,8 +12,9 @@ step (``TGenMot.RotorDQEquations``):
   with ``G(I) = 1.5*sqrt(2)*(-Mf*Im I, -Md*Im I, Mq*Re I, Mp*Re I)``, ``I`` in
   machine ``k``'s frame, and the machine current
   ``Ik = sum_j Hkj*Vj(ij) + Hkf*Vf + Hka*Ia`` from the hybrid ``dI/dIV``
-  entries (``GetdIdV``/``GetdIdIVp`` and ``GetdIdI``), ``Vj(ij)`` the internal
-  voltage of machine ``j``'s rotor currents;
+  entries (``GetdIdIVp`` and ``GetdIdI``; ``GetdIdV`` is the same without
+  asynchronous machines), ``Vj(ij)`` the internal voltage of machine ``j``'s
+  rotor currents;
 * asynchronous rows: the self, machine and feeder terms of
   ``asynchronous_fault.step_asynchronous_network_state``, with each
   synchronous machine entered as a source (``jdir = -1``) whose current is
@@ -184,14 +185,32 @@ def _asynchronous_constants(network: AsynchronousFaultNetwork):
     return coupling, rotor, emf, prefault
 
 
+def _admittance_at_fixed_machine_voltages(network: AsynchronousFaultNetwork) -> np.ndarray:
+    """``GetdIdV`` between the sources: the asynchronous machines keep their voltages.
+
+    ``feeder_admittance`` has the hybrid ``GetdIdIV`` entries instead, for which the
+    asynchronous machines keep their currents.
+    """
+    if not len(network.machines):
+        return network.feeder_admittance
+    machine_response = np.linalg.solve(network.impedance, network.feeder_transfer)
+    feedback = np.eye(len(network.feeder_voltage)) - network.feeder_current_ratio @ machine_response
+    return np.linalg.solve(feedback, network.feeder_admittance)
+
+
 def mixed_fault_initial_state(fault: MixedMachineFault) -> MixedFaultState:
     """Initial synchronous voltage changes and asynchronous currents.
 
     The synchronous rows are Elplek's ``ConstrVoltEq``, including the
     machine-to-machine ``dIdV`` and the asynchronous ``dIdI`` terms:
     ``dVd = -(Xd - Xd'')*Im(I - Ild)`` and ``dVq = (Xd - Xq'')*Re(I - Ild)`` in
-    each machine's frame, with the faulted currents ``I`` from the hybrid
-    entries. The asynchronous rows extend
+    each machine's frame. In the faulted currents ``I``, and in the sources'
+    currents of the asynchronous rows, Elplek multiplies the voltage changes by
+    ``GetdIdV``, the asynchronous machines at constant voltage, but adds the
+    changes of their currents as well. The entries that belong together,
+    ``GetdIdIV``, are commented out beside it in ``ConstrVoltEq`` and
+    ``ConstrCurrEq``; the steps after the first instant use them. This mixture
+    is kept, because Elplek's values show it. The asynchronous rows extend
     ``asynchronous_network_initial_currents`` with the synchronous machines as
     sources, ``(Z - j*Xk)*x - Zav*Iv = -j*(Xk*Io + 1.5*omega*Msr*J)``. All are
     solved together. Like the asynchronous initial currents, this combination
@@ -209,11 +228,13 @@ def mixed_fault_initial_state(fault: MixedMachineFault) -> MixedFaultState:
     size = 2 * k + 2 * n
     # Voltage-source currents Iv = Iv_fixed + rows @ unknowns.
     iv_fixed = network.feeder_admittance @ fixed_voltages
+    # not the admittance of the line above: see the docstring
+    voltage_admittance = _admittance_at_fixed_machine_voltages(network)
     iv_rows = np.zeros((m, 2, size))
     for v in range(m):
         for s, item in enumerate(fault.synchronous):
             iv_rows[v, :, 2 * s : 2 * s + 2] = _complex_matrix(
-                network.feeder_admittance[v, item.index] * item.unit
+                voltage_admittance[v, item.index] * item.unit
             )
         for j in range(n):
             iv_rows[v, :, 2 * k + 2 * j : 2 * k + 2 * j + 2] = _complex_matrix(

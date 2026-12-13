@@ -10,10 +10,13 @@ cases have two transformers in parallel with a tap of 5 %. Elplek calculated the
 same parameters, drawn on its screen over ``lf_asm_prefault_fault.sld``; that
 drawing was not saved. CTA stands for the current in the box of the motor, Asm1.
 
-Boxes give line-to-line voltages. The vector errors are compared with a fixed
-part per quantity, set from what was found, plus the display's 0.05 degrees.
-The differences of up to 5 A at the first instant have the size of those in the
-other dynamic cases and likewise no known cause. At 8 s there is none to see.
+Boxes give line-to-line voltages. The limit of the vector errors has the display's
+0.05 degrees and 0.02 % more. Elplek takes the leakage reactance of a transformer
+with a delta winding as a small difference of inductances in single precision
+(``L11*L22 - L12*L12``), which misses it by up to 0.04 % with these transformers.
+In a trial, rounding the same three inductances in the port removed the differences
+of the D-D transformer and those of the Y-D one in faults on B1, and reduced most
+of the others. The port keeps double precision.
 """
 from __future__ import annotations
 
@@ -312,16 +315,12 @@ def calculated(fault: SldDynamicFault, name: str, component: str, time: float) -
     return values[place]
 
 
-# Fixed parts in amperes at the first instant. All else, and all later, has 0.1.
-INITIAL_LIMITS = {"F1": 1.6, "CT7": 1.6, "CT1": 5.2, "G1": 3.9, "CTA": 1.4}
+def limit(magnitude: float) -> float:
+    """Allowed vector error; see the module docstring.
 
-
-def limit(
-    name: str, magnitude: float, time: float, initial: dict[str, float] = INITIAL_LIMITS
-) -> float:
-    """Allowed vector error: a fixed part plus the display's 0.05 degrees."""
-    fixed = initial.get(name, 0.1) if time == 0 else 0.1
-    return fixed + radians(0.05) * magnitude
+    The fixed part is for small currents that are differences of large ones.
+    """
+    return 0.2 + (radians(0.05) + 2e-4) * magnitude
 
 
 def compare() -> dict[str, tuple[float, float]]:
@@ -334,7 +333,7 @@ def compare() -> dict[str, tuple[float, float]]:
                 value = calculated(fault, name, component, time)
                 result[f"{case}: {name} {component} at {time:g} s"] = (
                     abs(value - rect(magnitude, radians(angle))),
-                    limit(name, magnitude, time),
+                    limit(magnitude),
                 )
     return result
 

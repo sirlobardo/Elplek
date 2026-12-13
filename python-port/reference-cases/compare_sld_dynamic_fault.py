@@ -5,8 +5,7 @@ Run from the repository root after installing the Python package:
 
 The other dynamic comparators enter their networks by hand. Here every network,
 its machines and its initial state come from the ``.sld`` file through
-`solve_sld_dynamic_fault`. The references and, unless noted, the limits are
-those of the other comparators:
+`solve_sld_dynamic_fault`. The references are those of the other comparators:
 
 * the exported currents of the current transformers, three phases over Elplek's
   28 times, for faults that start from the nominal state;
@@ -17,13 +16,11 @@ In the Y-D case of `compare_load_flow_yd_earthed_fault.py` the motor and the
 generator stand on one side and the feeder on the other. That comparator leaves
 the phase shift in the impedances between machines, whereas Elplek takes it out
 (``GetRelativePhase`` in ``RotorDQEquations``) before it compares them with its
-limits, and so does `solve_sld_dynamic_fault`. This explains the motor's
-difference at 8 s in the line-to-earth fault on B1: 1.2 A there, 0.05 A here. At
-0.049 s the motor's halves, to 0.8 A, but CT1 and CT7 differ by 0.2 and 0.1 A
-more than there, which needs limits of 3.3 and 1.0 A in place of 3.0 and 0.9 A.
-The difference that all of these cases have in their first moments stays
-without a known cause. The angle limit of the line-to-earth exports is 0.26
-degrees in place of 0.25, for phase a of CT7.
+limits, and so does `solve_sld_dynamic_fault`. This explains the differences of
+0.9 and 1.2 A that the motor keeps there after the first instant.
+
+The limits are half of the last digit that Elplek shows, and a little more:
+exports have four significant digits, boxes one decimal, angles 0.1 degrees.
 
 Nothing new was read in Elplek for this comparison. Parameters that are changed
 here are those that the reference case had changed on screen.
@@ -53,17 +50,18 @@ ROOT = Path(__file__).resolve().parent
 _LEAD = prefault._LEAD  # line voltages, as displayed
 _PHASES = "abc"
 
-_ASYNCHRONOUS = {"CTM": (0.05, 0.1), "CT7": (1.0, 0.1), "CT1": (10.0, 0.1)}
-_EARTH = {"CT1": (2.5, 0.26), "CT7": (27.5, 0.26)}
+_ANGLE = 0.055
+_ASYNCHRONOUS = {"CTM": (0.006, _ANGLE), "CT7": (0.6, _ANGLE), "CT1": (6.0, _ANGLE)}
+_EARTH = {"CT1": (0.6, _ANGLE), "CT7": (6.0, _ANGLE)}
 # diagram, export, fault, changed parameters, limits in amperes and degrees
 EXPORTS = {
     "motor": (
         "asm_motor_fault", "asm_motor_fault_three_phase", "three_phase", {},
-        _ASYNCHRONOUS | {"CTM": (0.3, 0.15)},
+        _ASYNCHRONOUS | {"CTM": (0.2, _ANGLE)},
     ),
     "induction generator": (
         "asm_motor_fault", "asm_generator_fault_three_phase", "three_phase",
-        {"Asm1": {"P": -1.5e6}}, _ASYNCHRONOUS | {"CTM": (0.3, 0.15)},
+        {"Asm1": {"P": -1.5e6}}, _ASYNCHRONOUS | {"CTM": (0.2, _ANGLE)},
     ),
     "coupled motor": (
         "asm_coupled_fault", "asm_coupled_motor_fault_three_phase", "three_phase",
@@ -79,7 +77,7 @@ EXPORTS = {
     ),
     "two induction machines": (
         "asm_two_machine_fault", "asm_two_machine_fault_three_phase", "three_phase", {},
-        _ASYNCHRONOUS | {"CTG": (0.05, 0.1)},
+        _ASYNCHRONOUS | {"CTG": (0.006, _ANGLE)},
     ),
     "motor behind Y-D": (
         "asm_yd_coupled_fault", "asm_yd_coupled_fault_three_phase", "three_phase", {},
@@ -87,23 +85,23 @@ EXPORTS = {
     ),
     "induction machines on both sides of Y-D": (
         "asm_yd_two_machine_fault", "asm_yd_two_machine_fault_three_phase", "three_phase", {},
-        _ASYNCHRONOUS | {"CTG": (0.05, 0.1)},
+        _ASYNCHRONOUS | {"CTG": (0.006, _ANGLE)},
     ),
     "generator and motor": (
         "asm_sync_coupled_fault", "asm_sync_coupled_fault_three_phase", "three_phase", {},
-        {"CTM": (2.0, 0.2), "CT7": (25.0, 0.35), "CT1": (3.0, 0.35)},
+        {"CTM": (0.6, _ANGLE), "CT7": (0.6, _ANGLE), "CT1": (0.06, _ANGLE)},
     ),
     "two generators": (
         "sync_two_generator_fault", "sync_two_generator_fault_three_phase", "three_phase", {},
-        {"CT7": (40.0, 0.3), "CT1": (4.0, 0.3)},
+        _EARTH,
     ),
     "two generators and a motor": (
         "sync_two_generator_asm_fault", "sync_two_generator_asm_fault_three_phase",
-        "three_phase", {}, {"CTM": (3.0, 0.2), "CT7": (25.0, 0.3), "CT1": (2.5, 0.3)},
+        "three_phase", {}, _EARTH | {"CTM": (0.6, _ANGLE)},
     ),
     "generator behind Y-D": (
         "sync_yd_generator_fault", "sync_yd_generator_fault_three_phase", "three_phase", {},
-        {"CTM": (1.0, 0.2), "CT7": (1.0, 0.1), "CT1": (10.0, 0.1)},
+        _ASYNCHRONOUS | {"CTM": (0.08, _ANGLE)},
     ),
     "line to earth": (
         "earth_fault_base", "earth_fault_base", "single_line_to_ground", {}, _EARTH,
@@ -119,15 +117,15 @@ EXPORTS = {
     ),
     "line to line": (
         "earth_fault_base", "fault_line_to_line", "line_to_line_ab", {},
-        {"CT1": (2.5, 0.30), "CT7": (27.5, 0.30)},
+        {"CT1": (0.06, _ANGLE), "CT7": (0.6, _ANGLE)},
     ),
     "line to line to earth": (
         "earth_fault_base", "fault_line_to_line_to_earth", "double_line_to_ground_ab", {},
-        {"CT1": (4.0, 0.35), "CT7": (44.0, 0.35)},
+        _EARTH,
     ),
     "three-phase, generator alone": (
         "earth_fault_base", "fault_three_phase", "three_phase", {},
-        {"CT1": (2.5, 0.35), "CT7": (27.5, 0.35)},
+        {"CT1": (0.06, _ANGLE), "CT7": (0.6, _ANGLE)},
     ),
 }  # fmt: skip
 # Elplek prints no useful angle for the smallest currents.
@@ -167,7 +165,6 @@ def compare_exports() -> dict[str, tuple[float, float, float, float]]:
     return result
 
 
-_YD_LATER_LIMITS = {"CT7": 1.0, "CT1": 3.3, "motor": 0.8}
 _MOTOR = "CTA"  # the current transformer of the motor in the result boxes
 
 
@@ -232,10 +229,7 @@ def compare_boxes() -> dict[str, tuple[float, float, float, float]]:
             fault = solve_sld_dynamic_fault(diagram, load_flow=initial)
             values = {quantity: _three_phase_value(fault, quantity) for quantity in boxes}
             for quantity, errors in module.errors_against(values, boxes).items():
-                result[f"{name}, {case}: {quantity}"] = (
-                    *errors,
-                    *module.tolerance(case, quantity),
-                )
+                result[f"{name}, {case}: {quantity}"] = (*errors, 0.06, _ANGLE)
     return result
 
 
@@ -243,13 +237,13 @@ def compare_unbalanced_boxes() -> dict[str, tuple[float, float]]:
     """Vector errors of the unbalanced boxes and their limits."""
     result = {}
 
-    def add(case: str, fault: SldDynamicFault, boxes, limit) -> None:
+    def add(case: str, fault: SldDynamicFault, boxes) -> None:
         for (time, component), box in boxes.items():
             for name, (magnitude, angle) in box.items():
                 value = _unbalanced_value(fault, name, component, time)
                 error = abs(value - rect(magnitude, radians(angle)))
                 key = f"{case}: {name} {component} at {time:.8g} s"
-                result[key] = (error, limit(name, magnitude, time))
+                result[key] = (error, unbalanced.tolerance(magnitude))
 
     diagram = read_diagram("lf_asm_prefault_fault")
     flow = solve_sld_load_flow(diagram)
@@ -259,18 +253,14 @@ def compare_unbalanced_boxes() -> dict[str, tuple[float, float]]:
     ):
         for fault_type, boxes in cases.items():
             fault = solve_sld_dynamic_fault(diagram, fault_type, load_flow=initial)
-            add(f"Y-Y from the {start}, {fault_type}", fault, boxes, unbalanced.tolerance)
-
-    def yd_limit(name: str, magnitude: float, time: float) -> float:
-        fixed = yd_earthed.INITIAL_LIMITS if time == 0 else _YD_LATER_LIMITS
-        return fixed[name] + radians(0.05) * magnitude
+            add(f"Y-Y from the {start}, {fault_type}", fault, boxes)
 
     diagram = read_diagram("lf_yd_earthed_fault")
     flow = solve_sld_load_flow(diagram)
     for (bus, fault_type), boxes in yd_earthed.FAULT_BOXES.items():
         label = "B3" if bus == yd_earthed.B3 else "G1"
         fault = solve_sld_dynamic_fault(diagram, fault_type, load_flow=flow, fault_at=label)
-        add(f"Y-D, {fault_type} on {label}", fault, boxes, yd_limit)
+        add(f"Y-D, {fault_type} on {label}", fault, boxes)
     return result
 
 

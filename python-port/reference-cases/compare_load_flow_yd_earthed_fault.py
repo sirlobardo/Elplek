@@ -19,14 +19,11 @@ G1's earthing impedance and "fault" the box of the short circuit, which Elplek
 fills in here only for the short on B1; the port's fault current had not been
 compared from a load flow before.
 
-Beyond the 0.05 degrees of the displayed angles, the fault, neutral and 20 kV
-voltage values leave nothing. At t = 0 G1 differs by up to 5.9 A, CT1 by 3.2 A,
-F1 and CT7 by 2.3 A, the motor by 1.7 A and G1's voltage by 0.4 V. Unlike in
-the Y-Y case, the line-to-earth fault on B1 keeps a difference later: 1.7 A at
-the motor at 0.049 s and 1.1 A at 8 s. It is in the motor's positive-sequence
-current. The one at 8 s comes from T1's phase shift, which this network keeps in
-the impedances between machines; `compare_sld_dynamic_fault.py` takes it out as
-Elplek does and leaves 0.05 A. The cause of the one at first is not identified.
+All agree within the 0.05 degrees of the displayed angles except the motor after
+the first instant of the line-to-earth fault on B1: 0.9 A at 0.049 s and 1.2 A at
+8 s. This comes from T1's phase shift, which this network keeps in the impedances
+between machines; `compare_sld_dynamic_fault.py` takes it out as Elplek does and
+leaves nothing.
 """
 from __future__ import annotations
 
@@ -377,12 +374,8 @@ def compare_load_flow(flow) -> dict[str, tuple[float, float]]:
 
 
 # Fixed part of the allowed vector error, beyond the 0.05 degrees of the
-# displayed angles.
-INITIAL_LIMITS = {
-    "G1 V": 0.5, "F1 V": 0.1, "G1": 6.0, "F1": 2.3, "CT7": 2.3, "CT1": 3.2,
-    "motor": 1.7, "fault": 0.1, "neutral": 0.1, "neutral V": 0.1,
-}
-LATER_LIMITS = {"CT7": 0.9, "CT1": 3.0, "motor": 1.7}
+# displayed angles: 0.1, and more for the motor after the first instant.
+MOTOR_LATER_LIMIT = 1.2
 
 
 def compare() -> dict[str, dict[str, tuple[float, float]]]:
@@ -393,12 +386,12 @@ def compare() -> dict[str, dict[str, tuple[float, float]]]:
         values = simulate(flow, bus, fault_type)
         case = errors[f"{fault_type} on {'B3' if bus == B3 else 'B1'}"] = {}
         for (time, component), box in boxes.items():
-            fixed = INITIAL_LIMITS if time == 0 else LATER_LIMITS
             for name, (magnitude, angle) in box.items():
                 error = abs(values[time, component][name] - rect(magnitude, radians(angle)))
+                fixed = MOTOR_LATER_LIMIT if name == "motor" and time > 0 else 0.1
                 case[f"{name} {component} at {time:.8g} s"] = (
                     error,
-                    fixed[name] + radians(0.05) * magnitude,
+                    fixed + radians(0.05) * magnitude,
                 )
     return errors
 

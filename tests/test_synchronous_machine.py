@@ -25,6 +25,54 @@ def _machine():
     return parameters, solve_synchronous_machine_parameters(parameters)
 
 
+def _winding_matrices(winding, reactance, omega):
+    """Flux per rotor current with the stator shorted, resistances and stator mutuals."""
+    mutual = np.array([winding.main_to_stator_mutual, winding.damping_to_stator_mutual])
+    inductance = np.array(
+        [
+            [winding.main_inductance, winding.mutual_inductance],
+            [winding.mutual_inductance, winding.damping_inductance],
+        ]
+    )
+    return (
+        inductance - 1.5 * omega * np.outer(mutual, mutual) / reactance,
+        np.diag([winding.main_resistance, winding.damping_resistance]),
+        mutual,
+    )
+
+
+def test_windings_give_the_standard_short_circuit_current():
+    """`SolveInductances`: I/V = 1/X + (1/X'-1/X)*exp(-t/T') + (1/X"-1/X')*exp(-t/T").
+
+    Checked without the equations of the port: the two windings of each axis keep
+    their flux when the stator of a machine alone is shorted.
+    """
+    parameters, physical = _machine()
+    omega = physical.angular_frequency
+    for data, winding in (
+        (parameters.d_axis, physical.d_axis),
+        (parameters.q_axis, physical.q_axis),
+    ):
+        assert not winding.used_fallback
+        x = data.synchronous_reactance
+        inductance, resistance, mutual = _winding_matrices(winding, x, omega)
+        rates, modes = np.linalg.eig(-np.linalg.solve(inductance, resistance))
+        order = np.argsort(rates)[::-1]  # the slow one first
+        rates, modes = rates[order], modes[:, order]
+        times = (data.transient_time_constant, data.subtransient_time_constant)
+        np.testing.assert_allclose(-1 / rates, times, rtol=1e-6)
+
+        # The stator current I = omega*mutual@i/(sqrt(2)*x) for rotor currents i. Its change
+        # at t = 0 leaves the flux as it was: inductance@i = -1.5*sqrt(2)*mutual*V/x.
+        start = np.linalg.solve(inductance, 1.5 * np.sqrt(2) * mutual / x)
+        parts = omega / (np.sqrt(2) * x) * (mutual @ modes) * np.linalg.solve(modes, start)
+        expected = (
+            1 / data.transient_reactance - 1 / x,
+            1 / data.subtransient_reactance - 1 / data.transient_reactance,
+        )
+        np.testing.assert_allclose(parts, expected, rtol=1e-6)
+
+
 def test_rotor_initialization_at_zero_voltage_change_is_steady_state():
     parameters, physical = _machine()
     prefault_voltage = 12_000 * np.exp(1j * 0.3)

@@ -18,6 +18,7 @@ from elplek.asynchronous_fault import (
 )
 from elplek.asynchronous_motor import AsynchronousMotorError
 from elplek.mixed_machine_fault import (
+    _admittance_at_fixed_machine_voltages,
     MixedMachineFault,
     SynchronousSource,
     mixed_fault_initial_state,
@@ -146,6 +147,25 @@ def test_simulation_returns_one_sample_per_time() -> None:
     for item in samples:
         assert item.synchronous_currents[0] == item.feeder_currents[0]
 
+
+
+def test_admittance_at_fixed_machine_voltages() -> None:
+    """`GetdIdV` has everything at constant voltage, `GetdIdIV` the motors at constant current."""
+    network = _load_comparator(TWO_GENERATOR_ASM_COMPARATOR).build_fault().network
+    impedance = np.block(
+        [
+            [network.impedance, network.feeder_transfer],
+            [
+                np.linalg.solve(network.feeder_admittance, network.feeder_current_ratio),
+                np.linalg.inv(network.feeder_admittance),
+            ],
+        ]
+    )
+    machines = len(network.machines)
+    expected = np.linalg.inv(impedance)[machines:, machines:]
+    admittance = _admittance_at_fixed_machine_voltages(network)
+    np.testing.assert_allclose(admittance, expected, rtol=1e-9)
+    assert not np.allclose(admittance, network.feeder_admittance, rtol=1e-5, atol=0)
 
 
 def test_two_generator_fault_matches_elplek_samples() -> None:

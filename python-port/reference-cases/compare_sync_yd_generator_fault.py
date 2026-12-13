@@ -69,10 +69,10 @@ GENERATOR_VOLTAGE = rect(6_000 / sqrt(3), radians(SLD_ANGLE_DEG - T2_SHIFT_DEG))
 DISPLAYED_TERMINAL_VOLTAGE = (5787.0, 11.2)  # G2, 6 kV frame
 DISPLAYED_CURRENT = (1696.5, -8.3)
 DISPLAYED_INITIAL_CURRENT = (1765.6, -46.9)
-LIMITS = {  # amperes, degrees
-    "CTM": (1.0, 0.2),
-    "CT7": (1.0, 0.1),
-    "CT1": (10.0, 0.1),  # printed with four significant digits
+LIMITS = {  # amperes, degrees; printed with four significant digits and 0.1 degrees
+    "CTM": (0.1, 0.06),
+    "CT7": (0.6, 0.06),
+    "CT1": (6.0, 0.06),
 }
 
 

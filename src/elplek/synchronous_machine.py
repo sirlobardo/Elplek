@@ -384,7 +384,7 @@ def _inductances_for_mm(
     ido = 1.5 * (-lff * md + lfd * mf) / (
         data.subtransient_reactance * determinant
     )
-    y1o = main_resistance * ifo + k2 * damping_resistance * ido
+    y1o = main_resistance * ifo + k1 * damping_resistance * ido
     if k2 == k1:
         raise ValueError("Singular diagonalized rotor coefficient")
     c1 = (
@@ -473,78 +473,45 @@ def _solve_inductances(
         return None
 
     omega = 2 * pi * frequency_hz
-    t1, t2 = data.transient_time_constant, data.subtransient_time_constant
-    ld = data.synchronous_reactance / omega
-    ldpp = data.subtransient_reactance / omega
-    dd = (
-        (t1 - t2) * data.synchronous_reactance / data.transient_reactance
-        + t2 * data.synchronous_reactance / data.subtransient_reactance
-    )
-    apu = 1.5 * (1 / main_resistance + 1 / damping_resistance) / ld
-    apv = dd + t1 * t2 * ld / (dd * ldpp) - (t1 + t2)
-    mm_guess = apv / apu if apu > 0 and apv > 0 else 0.001
-    trial = 1.5 * omega * mm_guess * mm_guess / data.synchronous_reactance
 
-    def evaluate(mm: float, b1: float, b2: float, forced_disc: float | None = None):
-        a1c, a2c, b1c, b2c, disc = _discriminant_coefficients(
-            data, main_resistance, damping_resistance, mm
+    def evaluate(mm: float, b1: float, b2: float):
+        """Inductances at an edge, where the discriminant is zero."""
+        return _inductances_for_mm(
+            data, main_resistance, damping_resistance, omega, a1, a2, b1, b2, 0.0, mm
         )
-        if forced_disc is not None:
-            disc = forced_disc
-        if disc < 0:
-            return None
+
+    def evaluate_inside(mm: float):
+        coefficients = _discriminant_coefficients(data, main_resistance, damping_resistance, mm)
         return _inductances_for_mm(
             data,
             main_resistance,
             damping_resistance,
             omega,
-            a1c,
-            a2c,
-            b1,
-            b2,
-            disc,
+            *coefficients[:4],
+            max(coefficients[4], 0.0),
             mm,
         )
 
-    edge1 = evaluate(mm1, b11, b12, 0.0)
-    edge2 = evaluate(mm2, b21, b22, 0.0)
-    if edge1 is None or edge2 is None or edge1[-1] * edge2[-1] >= 0:
+    c11 = evaluate(mm1, b11, b12)[-1]
+    c21 = evaluate(mm2, b21, b22)[-1]
+    if c11 * c21 >= 0:
         return None
 
-    lo, hi = (mm1, mm2) if mm1 < mm2 else (mm2, mm1)
-    f_lo, f_hi = (edge1[-1], edge2[-1]) if mm1 < mm2 else (edge2[-1], edge1[-1])
-    best = None
+    # Elplek would start from a guess if it were between mm1 and mm2 in this order,
+    # but mm1 is always the larger one. So mm1 and mm2 start as the positive and the
+    # negative side, whatever their signs.
+    fp, xp, fm, xm = c11, mm1, c21, mm2
     for _ in range(10):
-        denom = f_hi - f_lo
-        mm = (f_hi * lo - f_lo * hi) / denom if denom else 0.5 * (lo + hi)
-        a1c, a2c, b1c, b2c, disc = _discriminant_coefficients(
-            data, main_resistance, damping_resistance, mm
-        )
-        if disc < 0:
-            disc = 0.0
-        values = _inductances_for_mm(
-            data,
-            main_resistance,
-            damping_resistance,
-            omega,
-            a1c,
-            a2c,
-            b1c,
-            b2c,
-            disc,
-            mm,
-        )
-        best = values
-        f_mid = values[-1]
-        if f_mid == 0 or abs(hi - lo) < 1e-5 * mm:
-            break
-        if f_mid * f_lo > 0:
-            lo, f_lo = mm, f_mid
+        difference = fp - fm
+        mm = (fp * xm - fm * xp) / difference if difference else 0.5 * (xp + xm)
+        best = evaluate_inside(mm)
+        if best[-1] > 0:
+            fp, xp = best[-1], mm
         else:
-            hi, f_hi = mm, f_mid
+            fm, xm = best[-1], mm
+        if abs(xm - xp) < 1e-5 * mm:
+            break
 
-    if best is None:
-        return None
     return AxisWindingParameters(
         main_inductance=best[0],
         damping_inductance=best[1],

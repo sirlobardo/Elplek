@@ -187,15 +187,15 @@ become their load-flow internal voltages behind their own impedances, and each
 load the impedance V/I of the load flow. `load_flow_three_phase_fault(state,
 fault_bus_id, machines)` then builds a fault for
 `simulate_mixed_machine_fault`. `compare_load_flow_prefault_fault.py` matches
-Elplek's boxes for one generator within 0.05 % and 0.06 degrees at six times
+Elplek's boxes for one generator within 0.02 % and 0.05 degrees at six times
 up to 8 s. `compare_load_flow_tap_prefault_fault.py` does the same for two
 generators and a transformer at the tap found by the load flow, within 0.8 A.
 Induction machines are passed as `PrefaultAsynchronousMachine` objects in
 `asynchronous=...`, with their steady impedance as a shunt in the load-flow
 network; `load_flow_fault_network(...)` builds the fault network alone.
 `compare_load_flow_asm_prefault_fault.py` checks one generator with one motor:
-0.14 % at the generator and 0.4 % at the motor at t = 0, with or without the
-load-flow state.
+within 0.5 A in 12 kA at the generator and within the display at the motor, with or
+without the load-flow state.
 
 `load_flow_unbalanced_fault(state, network, fault_bus_id, machines,
 fault_type=..., source_impedances=...)` does the same for the faults Elplek
@@ -206,15 +206,12 @@ The network needs zero-sequence data, and induction machines enter it through
 `simulate_mixed_machine_fault`; `sequence_state(sample)` then gives the
 sequence voltages and fault currents of each sample.
 `compare_load_flow_unbalanced_fault.py` checks the three faults on the case
-with the motor: at t = 0 the generator differs by up to 8.2 A and the motor by
-0.9 A beyond the resolution of the displayed angles; from 0.049 s on the
-currents read agree within it.
+with the motor; all values agree within the resolution of the displayed angles.
 `compare_load_flow_yd_earthed_fault.py` checks them with an earthed-wye/delta
-transformer (clock 1) and an earthed generator, with the fault on either side:
-at t = 0 the generator differs by up to 5.9 A and the motor by 1.7 A, and the
-fault and neutral currents agree within the display. For the line-to-earth
-fault on the delta side the motor still differs by 1.1 A at 8 s; the cause is
-not identified.
+transformer (clock 1) and an earthed generator, with the fault on either side.
+All values agree within the display, except that the motor differs by 1.2 A at 8 s
+for the line-to-earth fault on the delta side. `solve_sld_dynamic_fault`, below,
+treats the transformer's phase shift as Elplek does and has no such difference.
 
 ### IEC 60909 short-circuit currents
 
@@ -375,14 +372,11 @@ transformer within 0.010 A and 0.054 degrees, and a case with two feeders at dif
 voltages within 0.005 A and 0.053 degrees. `simulate_mixed_machine_fault(...)`
 (`elplek.mixed_machine_fault`) couples synchronous machines, each with its
 four rotor windings, to each other and to the induction machines in the same
-step. For a generator and a motor on one bus it matches Elplek within 1.2 A and
-0.13 degrees at the motor and 14 A and 0.30 degrees in the fault path (about
-0.15% of the current); for two generators with different data and internal
-voltage angles it matches the fault-path current within 32 A (0.17%) and
-0.23 degrees, and with an induction motor added to those two generators within
-20 A and 0.24 degrees in the fault path and 2.2 A and 0.12 degrees at the
-motor. A generator behind a Y-D transformer matches within 0.72 A and 0.13
-degrees at the transformer and 0.62 A and 0.05 degrees in the fault path.
+step. For a generator and a motor on one bus, for two generators with different
+data and internal voltage angles, with and without an induction motor, and for a
+generator behind a Y-D transformer it matches Elplek's exports, printed with four
+significant digits and 0.1 degrees, nearly within their rounding: 5.8 A in currents
+printed to 10 A, and 0.05 degrees.
 
 
 ### Nominal-pi line model
@@ -441,12 +435,10 @@ baseline, T1 R/X doubled, Z1 R/X doubled, and Z1 resistance-only earth faults,
 the three phase-current channels for an A-B line-to-line fault, and all phase
 and residual channels for an A-B-to-earth fault, plus three phase-current
 channels for a three-phase fault, by
-`python-port/reference-cases/compare_earth_fault_dynamic.py`. EarthShort
-errors stay below 2.0 A and 0.24 degrees at CT1; the line-to-line case stays
-below 1.30 A and 0.27 degrees, and the line-to-line-to-earth case below 3.32 A and
-0.33 degrees; the three-phase case stays below 1.69 A and 0.33 degrees. The
-same cases are compared at CT7 after applying T1's 11:1 current ratio; the
-largest CT7 error is below 34.5 A and 0.33 degrees. The
+`python-port/reference-cases/compare_earth_fault_dynamic.py`. Errors
+stay below 1.2 A at CT1, or 1.8 A for the line-to-line-to-earth case, and 0.08
+degrees. The same cases are compared at CT7 after applying T1's 11:1 current ratio,
+with errors below 13 A and 23 A. The
 exported `I1` and
 `3I2` columns are not used because they do not equal the symmetrical components
 reconstructed from the exported phase currents. Multiple-machine coupling

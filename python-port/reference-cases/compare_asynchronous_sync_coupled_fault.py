@@ -76,10 +76,10 @@ LOAD_BRANCH = (
 DISPLAYED_VOLTAGE = (4157.6, -8.6)
 DISPLAYED_GENERATOR_CURRENT = (2205.3, -73.4)
 DISPLAYED_MOTOR_CURRENT = (390.6, -67.0)
-LIMITS = {  # amperes, degrees
-    "CTM": (2.0, 0.2),
-    "CT7": (25.0, 0.35),  # the synchronous-only reference reaches 18 A, 0.33 deg
-    "CT1": (3.0, 0.35),  # printed with four significant digits
+LIMITS = {  # amperes, degrees; printed with four significant digits and 0.1 degrees
+    "CTM": (0.6, 0.06),
+    "CT7": (1.0, 0.06),
+    "CT1": (0.1, 0.06),
 }
 
 

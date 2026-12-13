@@ -219,7 +219,13 @@ path is:
   the reactances and short-circuit time constants into the physical winding
   parameters used by the dynamic equations. `SolveGenPar` uses source defaults
   `Mdp/Mf=0.5`, `Rf=0.3`, `Rd=0.1`, `Rq=0.2`, and `Rp=0.1`; these winding
-  resistances are not SLD inputs.
+  resistances are not SLD inputs. `SolveInductances` finds the mutual inductance
+  with which the short-circuit current of the machine alone has the amplitude
+  `1/X' - 1/X` for `Td'`; `SolvePhysPar`, with `Mdp/Mf=0.5`, is only for data
+  without such a solution. Until this was corrected the port had `k2` in place of
+  `k1` in `y1o := Rf*ifo+k1*Rd*ido` of `inductances`, found no solution and always
+  used `SolvePhysPar`. This gave errors of up to 0.2 % and 0.35 degrees in the
+  first second of every fault with a synchronous machine.
 - `earthflt.pas`: the fault is solved through the positive-, negative-, and
   zero-sequence networks, then the resulting sequence currents are converted
   and combined for phase and residual-current outputs.
@@ -256,11 +262,10 @@ CT1 samples for phase currents `Ia`, `Ib`, `Ic` and residual current `Isum` in
 the baseline, T1 R/X doubled, Z1 R/X doubled, and Z1 resistance-only cases;
 it also compares CT1/CT7 phase currents for A-B line-to-line and three-phase
 faults, and phase and residual currents for an A-B-to-earth fault. At CT1,
-EarthShort errors stay below 2.0 A and 0.24 degrees; line-to-line errors stay
-below 1.30 A and 0.27 degrees; line-to-line-to-earth errors stay below 3.32 A
-and 0.33 degrees; three-phase errors stay below 1.69 A and 0.33 degrees. CT7
-is compared using T1's 11:1 current ratio, with maximum error below 34.5 A and
-0.33 degrees. A separate steady-state residual comparison covers all four
+errors stay below 1.2 A, or 1.8 A for line-to-line-to-earth, and 0.08 degrees. CT7
+is compared using T1's 11:1 current ratio, with errors below 13 A and 23 A. This
+network leaves out the no-load current of T1; `compare_sld_dynamic_fault.py` has it
+and agrees within half of the last printed digit. A separate steady-state residual comparison covers all four
 EarthShort cases and matches within 0.08%. For this
 EarthShort path, Elplek uses the normal
 generator impedance Xd for both the initial fault network and later steps;
@@ -269,10 +274,7 @@ selected by that path. The prefault current is calculated from the explicit
 linear-admittance network when no precomputed load-flow state is supplied.
 As in `TraFDQPVolt` without asynchronous machines,
 `simulate_coupled_rotor_steps` splits every grid interval longer than
-`maxalldt = 0.1` s into `int(dt/0.1) + 1` local steps. In the three-phase
-comparison this reduced the CT7 error between 1 and 6 s from up to 15.6 A to
-at most 3.5 A; the largest error, 18.2 A at 0.049 s, comes before the first
-interval longer than 0.1 s and is unchanged. See `mixed_machine_fault.py` for
+`maxalldt = 0.1` s into `int(dt/0.1) + 1` local steps. See `mixed_machine_fault.py` for
 several synchronous machines, and the next section for constant-power prefault
 loads. The
 exported `I1`/`3I2` columns are not treated as symmetrical components because
@@ -292,11 +294,9 @@ instead. `src/elplek/elplek_prefault.py` ports the first option on top of
 
 `compare_load_flow_prefault_fault.py` (`lf_prefault_fault.sld`) checks one
 feeder, one generator and two loads. The load-flow boxes and F1's fault
-current match within display resolution. CT1 matches within 1.8 A (0.05 %) and
-0.06 degrees from 0 to 8 s, and G1's initial current within 0.6 A. The model
-is slightly above Elplek at every time that was read, also for the fault from
-the nominal state, so the difference does not come from the load-flow state;
-its cause has not been identified. The other readings of the source are ruled
+current match within display resolution, CT1 and G1 within 1.0 A (0.02 %) and
+0.05 degrees from 0 to 8 s; from the diagram all of them match within display
+resolution (`compare_sld_dynamic_fault.py`). The other readings of the source are ruled
 out: the nominal load impedance would give 4294.9 A for G1 and the nominal
 state 4202.2 A, where Elplek shows 4274.8 A.
 
@@ -320,15 +320,8 @@ machine from the load-flow voltage and current.
 
 `compare_load_flow_asm_prefault_fault.py` (`lf_asm_prefault_fault.sld`) adds a
 2 MW motor to the one-generator case, with T1 at 2 ohm. The load flow matches
-within display resolution. In the fault all currents match within 0.1 degrees.
-The motor starts 1.2 A (0.4 %) above Elplek's 327.7 A and is within 0.06 A from
-0.128 s on; CT1 starts 14.6 A (0.12 %) below Elplek's 12112.3 A and is within
-0.6 A from 1.19 s on. With "calculate initial st." the initial differences are
-the same (1.2 A and 14.4 A), so they come from the coupled-machine fault and not
-from the load-flow state. The cause has not been identified. A subtransient
-reactance 0.4 % lower would reproduce most of the difference here, but it would
-worsen the case without a motor, so no such correction is made. A motor
-starting from the nominal state would give 315.4 A at 80.7 degrees.
+within display resolution, and in the fault so does the motor; G1 and CT1 are
+within 0.5 A in 12 kA. A motor starting from the nominal state would give 315.4 A at 80.7 degrees.
 
 ### Unbalanced faults from a load flow
 
@@ -349,10 +342,7 @@ equations are those of the three-phase fault. The third-harmonic source
 
 `compare_load_flow_unbalanced_fault.py` runs the three faults on
 `lf_asm_prefault_fault.sld`, from the load flow and from the nominal state.
-Beyond the resolution of the displayed angles, the vector errors at t = 0 are
-at most 8.2 A at G1 and CT1 (line currents of up to 10.6 kA), 2.4 A at F1 and
-0.9 A at the motor; from 0.049 s on none is left. As in the three-phase fault
-the difference is initial and its cause has not been identified.
+All vector errors are within the resolution of the displayed angles.
 
 `compare_load_flow_yd_earthed_fault.py` replaces T1 by an earthed-wye/delta
 transformer and earths G1 through 0.4 + j0.2 ohm, with the short on B3 (wye
@@ -366,15 +356,11 @@ side) and then on B1 (delta side):
 - `Generzero` gives G1 `Rs + jX0 + 3*Zg`. Zg is the "Grounding Impedance" whose
   node coincides with the generator's neutral.
 
-Beyond the resolution of the displayed angles, the fault current, the neutral
-current and voltage and the 20 kV voltages agree. At t = 0 the errors are at
-most 5.9 A at G1, 3.2 A at CT1, 2.3 A at F1 and CT7 and 1.7 A at the motor. For
-the line-to-earth fault on B1 a difference stays: at the motor 1.7 A at 0.049 s
-and 1.1 A at 8 s. It is in the motor's positive-sequence current only. It is
-smallest at t = 0 for the two faults that short phases A and B at B1. The one at
-8 s comes from the phase shift left in this hand-made network, see "Dynamic faults
-from a diagram"; the cause of the one at first has not been identified. "+30?" = 1, D-Y (delta on the
-high side) transformers and solidly earthed generators were not compared.
+All values agree within the resolution of the displayed angles, except the motor
+in the line-to-earth fault on B1 after the first instant: 0.9 A at 0.049 s and
+1.2 A at 8 s. This comes from the phase shift left in this hand-made network, see
+"Dynamic faults from a diagram". "+30?" = 1, D-Y (delta on the high side)
+transformers and solidly earthed generators were not compared here.
 
 ## IEC 60909 path
 
@@ -898,8 +884,7 @@ T2 (`sync_yd_generator_fault.sld`). Elplek's result boxes show that the
 generator's SLD angle (10 degrees) is taken in the 6 kV frame, so in the
 unshifted network its internal voltage is at 40 degrees; with that the
 prefault and initial generator boxes are reproduced, and `mixed_machine_fault`
-matches CTM within 0.72 A and 0.13 degrees and CT7 within 0.62 A and 0.05
-degrees. Elplek's prefault F1 current is 1.0 A
+matches CTM and CT7 within the printed digits. Elplek's prefault F1 current is 1.0 A
 above the model's, almost purely reactive: T1 has no open-circuit current in
 the SLD, Elplek warns that it uses a default, and the model leaves T1's
 magnetizing branch out. The
@@ -924,13 +909,20 @@ mutual inductances; the port solves the unknowns together instead of
 assembling `paa` term by term. The initial state solves `ConstrVoltEq`'s
 synchronous rows, including its `dIdI` terms
 (`dVd = -(Xd - Xd'')*Im(I - Ild)`, `dVq = (Xd - Xq'')*Re(I - Ild)` in the
-machine frame), together with the asynchronous Thevenin-extended expression;
+machine frame), together with the asynchronous Thevenin-extended expression.
+For the synchronous machines' voltage changes `ConstrVoltEq` and `ConstrCurrEq`
+(`shortcir.pas`) use `GetdIdV`, for which the asynchronous machines keep their
+internal voltages, and then add the effect of their changed currents through
+`dIdI` as well. `GetdIdIV`, which goes with that term and is used by
+`RotorDQEquations` in the steps that follow, is commented out beside it. The port
+repeats this; with `GetdIdIV` the first instant was wrong by up to 18 A in 16.6 kA
+at a generator and 2 A in 143 A at a motor. The difference exists only with
+synchronous and asynchronous machines together;
 as for the feeders, this combination was checked against Elplek rather than
 derived from `ConstrCurrEq` term by term.
 `compare_asynchronous_sync_coupled_fault.py` validates one synchronous machine
-with an induction machine against `asm_sync_coupled_fault.sld`. The remaining
-CT7 error (14 A at 9400 A, 0.30 degrees) is of the same size as in the
-synchronous-only three-phase comparison; its cause has not been identified.
+with an induction machine against `asm_sync_coupled_fault.sld`, within 0.9 A at
+9400 A and 0.05 degrees.
 
 The same module handles several synchronous machines. `Find_dIdV` perturbs
 each machine's internal voltage along its prefault direction and projects the
@@ -942,15 +934,12 @@ machine's unit voltage `u`. `TraFDQPVolt` splits every grid interval longer
 than its local limit into `int(dt/limit) + 1` steps; without asynchronous
 machines the limit is `maxalldt = 0.1` s. `compare_sync_two_generator_fault.py`
 validates two generators with different data and a 10 degree difference in
-internal voltage (`sync_two_generator_fault.sld`): CT7 within 31.8 A (0.17%)
-and 0.23 degrees. Without the 0.1 s local steps the error reached 45 A between
-2 and 6 s. The one-generator path in `synchronous_machine.py` uses the same
+internal voltage (`sync_two_generator_fault.sld`): CT7 within 5.3 A and 0.05
+degrees, with exports rounded to 10 A. The one-generator path in `synchronous_machine.py` uses the same
 local steps. `compare_sync_two_generator_asm_fault.py` adds Asm1 of
 `asm_sync_coupled_fault.sld` to the two generators
-(`sync_two_generator_asm_fault.sld`): CTM within 2.2 A and 0.12 degrees, CT7
-within 20.0 A and 0.24 degrees. The initial G1 current differs from Elplek's
-result box by 8.8 A (0.09%), against 0.6 A without the motor, although the
-prefault state matches every box; the cause has not been identified.
+(`sync_two_generator_asm_fault.sld`): CTM within 0.7 A and CT7 within 5.2 A,
+both within 0.05 degrees.
 
 The comparison also exposed a difference in the steady-state generator
 equivalent: `AsMotPar` fits the equivalent circuit with the nominal current
@@ -1050,40 +1039,42 @@ transformers out first (``GetRelativePhase``, ``DetermineRelativePhase`` in
 machines on both sides of a Y-D transformer stops at a negative resistance, or
 loses part of an impedance. The hand-made network of
 `compare_load_flow_yd_earthed_fault.py` still has the shift, which explains the
-difference of 1.2 A that its motor keeps at 8 s in the line-to-earth fault on B1:
-here it is 0.05 A. At 0.049 s the motor's difference halves, but those of CT1 and
-CT7 rise by 0.2 and 0.1 A, to 5.0 A of 2032 A and 1.4 A of 507 A. The difference in
-the first moments of these faults stays without a known cause.
+differences of 0.9 and 1.2 A that its motor has after the first instant of the
+line-to-earth fault on B1; here there is none.
 
 `reference-cases/compare_sld_dynamic_fault.py` compares 404 values or maxima with
 Elplek: 19 exports of 28 times with three phases, which start from the nominal
 state, and the result boxes of 4 diagrams, from a load flow and from the nominal
-state. The limits are those of the other comparators, with the exceptions given in
-its docstring. `lf_yd_earthed_fault.sld` was written by a script; Elplek
+state. All of them agree within half of the last digit that Elplek shows, or
+barely more. `lf_yd_earthed_fault.sld` was written by a script; Elplek
 calculated the same parameters, drawn on its screen.
 
 `reference-cases/compare_sld_dynamic_line_fault.py` compares 241 more values, read
 from a drawing edited on Elplek's screen that was not saved: earth faults on both
 sides of a D-Y transformer, inside and at the end of a double line and with two
 transformers in parallel at a tap of 5 %, with two generators in G1 that each
-have their own earthing impedance. No change to the code was needed. The currents
-differ by up to 5 A at the first instant, as in the other cases, and agree at 8 s.
+have their own earthing impedance.
 
-`reference-cases/compare_sld_dynamic_connection_fault.py` compares 283 more
-values, read in the same way: line-to-earth faults on both sides of Y-D, D-D and
-Y-Y transformers with a tap of 5 %, and at the end of a line behind a Y-D one. The
-feeder has an earthing impedance, the load has a scenario and three current
+`reference-cases/compare_sld_dynamic_connection_fault.py` compares 611 more
+values, read in the same way: line-to-earth and two-line-to-earth faults on both
+sides of Y-D, D-D and Y-Y transformers with a tap of 5 %, from the nominal state and,
+for the first kind, from a load flow (not for Y-Y on B3), and at the end of a line
+behind a Y-D one. The feeder has an earthing impedance, the load has a scenario and three current
 transformers are in a row. The scenario counts in the nominal state as well
 (`GetLoadParam` in `NominalLoadPar`, `elplex.pas`); that was missing here and is
-now the argument `scenario`. Nothing else had to be changed. At the first instant
-of the faults on B1 the machine currents differ more than in the other cases: G1
-by up to 18 A of 16591 A and 7.7 A of 2004 A, the motor by up to 2.0 A of 143 A. Nearly all of the
-motor's difference is in the positive sequence. A reading some milliseconds late
-does not explain it, and at 8 s it is gone; the cause is not known.
+now the argument `scenario`.
 
-The following have no value of Elplek's: D-D and Y-Y transformers with a tap in
-faults that start from a load flow, and two-line-to-earth faults with a tap or with
-an earthing impedance in the feeder.
+In these two comparisons the values with a Y-Y transformer agree within the display,
+but for 0.2 A in one current of 13 kA.
+With a delta winding currents differ by up to 0.04 %, most with a tap. `Trafoimp`
+holds L11, L22 and L12 in single precision and `TrafoYDMat`, `TrafoDYMat` and
+`TrafoDDMat` take the leakage reactance as `L11*L22 - L12*L12`; for the transformers
+drawn here the rounding changes it by 59 to 413 parts per million. In a trial with
+these three values rounded, the largest relative difference of the faults on B1 fell
+from 340 to below 5 parts per million with Y-D and from 48 to 6 with D-D; with Y-D and
+the fault on B3 up to 175 were left, and with two D-Y transformers in parallel up to
+305. The zero-sequence equations were not rounded in the trial. The port keeps double
+precision.
 
 Refused: the components that the load flow refuses, synchronous motors, whose
 dynamic model was never compared, and generator reactances or time constants out of
@@ -1122,8 +1113,7 @@ saved in the file and is taken as off.
    reference from a load flow. Line-to-earth, line-to-line and
    line-to-line-to-earth faults are ported and validated on the case with the
    induction motor, with a Y-Y transformer and with a Y-D transformer and an
-   earthed generator. A small difference in the motor current has no known
-   cause.
+   earthed generator.
 4. Continue the IEC 60909 path. Feeders, generators, induction motors, lines
    and two-winding transformers are ported and compared, with Y-D also as power
    stations, and so are synchronous motors, three-winding transformers and the

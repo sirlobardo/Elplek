@@ -188,7 +188,7 @@ def tolerance(case: str, name: str) -> tuple[float, float]:
     if name == "G1 power":
         return 100.0, 0.06
     if case != "load flow" and name.startswith(("G1", "CT1")):
-        return 2.0, 0.06  # 0.05 %, as in the other synchronous-machine cases
+        return 1.0, 0.06
     return 0.06, 0.06
 
 

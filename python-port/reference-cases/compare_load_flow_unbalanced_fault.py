@@ -11,11 +11,8 @@ line-to-line faults with "use old initial state", and all three again with
 selected with the toolbar's phase button.
 
 Values are compared as vectors, because the currents of the healthy phases are
-small differences of large sequence currents. Beyond the 0.05 degrees of the
-displayed angles, G1 and CT1 differ by up to 8.2 A, F1 by 2.4 A and the motor
-by 0.9 A at t = 0; from 0.049 s on nothing is left. The three-phase fault of
-this case also differs only at first, for a cause not identified (see
-`compare_load_flow_asm_prefault_fault.py`). The fault current itself is not
+small differences of large sequence currents. All of them agree within the
+0.05 degrees of the displayed angles. The fault current itself is not
 displayed by Elplek and was not compared. Elplek's "internal voltage" of G1 is
 left out of these boxes.
 """
@@ -248,13 +245,9 @@ def simulate(
     return results
 
 
-INITIAL_LIMITS = {"G1 V": 1.5, "F1 V": 0.1, "G1": 9.0, "F1": 2.5, "CT1": 9.0, "motor": 0.9}
-
-
-def tolerance(name: str, magnitude: float, time: float) -> float:
-    """Allowed vector error: a fixed part plus the display's 0.05 degrees."""
-    fixed = INITIAL_LIMITS[name] if time == 0 else 0.1
-    return fixed + radians(0.05) * magnitude
+def tolerance(magnitude: float) -> float:
+    """Allowed vector error: 0.1 plus the display's 0.05 degrees."""
+    return 0.1 + radians(0.05) * magnitude
 
 
 def compare() -> dict[str, dict[str, tuple[float, float]]]:
@@ -281,7 +274,7 @@ def compare() -> dict[str, dict[str, tuple[float, float]]]:
             errors[f"{fault_type} {label}"] = {
                 f"{name} {component} at {time:.8g} s": (
                     abs(values[time, component][name] - rect(magnitude, radians(angle))),
-                    tolerance(name, magnitude, time),
+                    tolerance(magnitude),
                 )
                 for (time, component), box in boxes.items()
                 for name, (magnitude, angle) in box.items()

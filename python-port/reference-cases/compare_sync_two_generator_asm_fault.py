@@ -59,10 +59,10 @@ DISPLAYED_VOLTAGE = (6741.5, 7.9)
 DISPLAYED_CURRENTS = ((1519.5, -66.1), (2090.1, -50.2))
 DISPLAYED_MOTOR_CURRENT = (633.3, -50.5)
 DISPLAYED_G1_INITIAL_CURRENT = (9629.3, -103.2)
-LIMITS = {  # amperes, degrees
-    "CTM": (3.0, 0.2),
-    "CT7": (25.0, 0.3),
-    "CT1": (2.5, 0.3),  # printed with four significant digits
+LIMITS = {  # amperes, degrees; printed with four significant digits and 0.1 degrees
+    "CTM": (0.7, 0.06),
+    "CT7": (6.0, 0.06),
+    "CT1": (0.6, 0.06),
 }
 
 

@@ -73,9 +73,9 @@ LOAD_BRANCH = (
 DISPLAYED_VOLTAGE = (7337.1, 11.4)
 DISPLAYED_CURRENTS = ((1344.6, -65.0), (1899.4, -47.5))
 DISPLAYED_G1_INITIAL_CURRENT = (10674.9, -101.2)
-LIMITS = {  # amperes, degrees; the one-generator references have errors of the same size
-    "CT7": (40.0, 0.3),
-    "CT1": (4.0, 0.3),  # printed with four significant digits
+LIMITS = {  # amperes, degrees; printed with four significant digits and 0.1 degrees
+    "CT7": (6.0, 0.06),
+    "CT1": (0.6, 0.06),
 }
 
 
