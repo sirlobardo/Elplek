@@ -264,6 +264,24 @@ port does not follow it (see `SOURCE_MAP.md`). Low voltage was compared at 400 V
 100 V; there the line-to-line-to-earth fault next to a Y-Y-D transformer can differ
 by a few amperes, because of rounding in Elplek.
 
+### Single-line diagrams
+
+`read_sld(...)` reads Elplek's `.sld` files and `connect_sld(...)` finds the nodes
+from the drawing, as Elplek does:
+
+```python
+from elplek import connect_sld, read_sld
+
+diagram = read_sld("python-port/reference-cases/sld/lf_tap_prefault_fault.sld")
+transformer = diagram.find("T1")
+print(transformer["V1"], transformer["X"])
+for component, nodes in zip(diagram.components, connect_sld(diagram)):
+    print(component.kind, component.label, nodes)
+```
+
+It does not yet build the networks of the solvers. The format and the checks are in
+`python-port/SLD_FORMAT.md`.
+
 ### Asynchronous-motor steady-state equivalent
 
 `solve_asynchronous_motor_equivalent(...)` ports Elplek's steady-state

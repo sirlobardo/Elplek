@@ -957,6 +957,13 @@ equivalent: `AsMotPar` fits the equivalent circuit with the nominal current
 motor. The Python equivalent now follows this, which reproduces Elplek's
 prefault generator current.
 
+## Single-line diagram files
+
+`read_sld` and `connect_sld` (`src/elplek/sld.py`) port `ReadDiagram`
+(`Skemproc.pas`), `ReadAndRestoreComp` (`Skemadef.pas`) and the node search of
+`DetermineNodes` (`nodes.pas`). `SLD_FORMAT.md` documents the format, the
+connections and the checks.
+
 ## Next development stages
 
 1. Couple asynchronous-machine states to the dynamic fault path, including
@@ -996,8 +1003,10 @@ prefault generator current.
    stations, and so are synchronous motors, three-winding transformers and the
    low-voltage rules, parallel units, autotransformers, mutually coupled lines
    and ideal transformers. What is not compared is listed under each heading.
-5. Add SLD import only after documenting its format and testing it against the
-   saved sample files.
+5. Continue the SLD import. The format is documented in `SLD_FORMAT.md`, and
+   `src/elplek/sld.py` reads the saved files, with the components, their
+   parameters and their nodes. Building the networks of the solvers from a
+   diagram is next. Mutual impedances and relays are not covered.
 6. Rebuild the GUI after the numerical models and file format are stable.
 
 ## Important engineering distinction

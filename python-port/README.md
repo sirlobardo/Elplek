@@ -53,6 +53,10 @@ validated for certified engineering use.
   generators and a motor, a generator and a motor, and a generator behind a
   Y-D transformer.
 
+- A reader for Elplek's single-line diagrams (`read_sld`, `connect_sld`):
+  components, parameters and nodes, see `SLD_FORMAT.md`. The networks of the
+  solvers are not yet built from a diagram.
+
 ## Development and validation
 
 Install the package and test dependencies, then run the suite:

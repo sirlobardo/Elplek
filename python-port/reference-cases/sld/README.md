@@ -151,7 +151,9 @@ replaced by current transformer CTM, and Ld1 by asynchronous machine Asm1
 (6 kV, 2 MW, nominal slip 0.018, pf 0.8, efficiency 0.94, locked-rotor current
 ratio 5). The ground impedance and neutral current transformers of G1 were
 removed. The three-phase fault is at the node shared by CTM and CT1, so it
-decouples Asm1 from the feeder.
+decouples Asm1 from the feeder. The saved file had a damaged line in CTM
+(`\r` for the `\` that continues it), corrected when the SLD reader was added;
+the exports include CTM, so they were not made from the damaged file.
 
 Elplek 0.995 calculated both cases in DYN mode with the initial-state option
 off. Elplek's load-flow button refuses this network because it has no

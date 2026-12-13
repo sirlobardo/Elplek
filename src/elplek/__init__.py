@@ -59,6 +59,15 @@ from .asynchronous_motor import (
     solve_asynchronous_machine_dynamic_parameters,
     solve_asynchronous_motor_equivalent,
 )
+from .sld import (
+    SldComponent,
+    SldDiagram,
+    SldError,
+    connect_sld,
+    parse_sld,
+    read_sld,
+    sld_fault_position,
+)
 from .elplek_iec60909 import (
     ElplekIecFault,
     IecAutotransformer,
@@ -236,6 +245,13 @@ __all__ = [
     "IecThreeWindingTransformer",
     "IecTransformer",
     "iec_voltage_factor",
+    "SldComponent",
+    "SldDiagram",
+    "SldError",
+    "connect_sld",
+    "parse_sld",
+    "read_sld",
+    "sld_fault_position",
     "solve_elplek_iec_fault",
     "load_flow_prefault_state",
     "ELPLEK_UNGROUNDED_NEUTRAL",
