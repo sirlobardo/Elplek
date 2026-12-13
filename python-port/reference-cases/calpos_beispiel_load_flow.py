@@ -36,7 +36,8 @@ V_BASE_LL = {
     13: 8_500.0,
 }
 
-# from bus, to bus, R1/km, B/km, R0/km, length/km, X1/km, X0/km
+# from bus, to bus, then the parameters in the file's order:
+# R1/km, B/km, X1/km, length/km, R0/km, X0/km
 LINE_DATA = (
     ("TL1", 2, 3, 0.103, 2.827e-6, 0.403, 0.590, 0.140, 1.599),
     ("TL2", 2, 4, 0.103, 2.827e-6, 0.403, 1.160, 0.140, 1.499),
@@ -50,7 +51,7 @@ LINE_DATA = (
     ("TL10", 6, 7, 0.066, 3.142e-6, 0.382, 1.612, 0.085, 1.459),
 )
 
-# name, primary bus, secondary bus, R (ohm), X (ohm), encoded +30 flag
+# name, primary bus, secondary bus, R (ohm), X (ohm), Y-D or not
 TRANSFORMER_DATA = (
     ("T1", 1, 2, 1.210, 21.750, False),
     ("T2", 6, 13, 0.000, 8.450, True),
@@ -71,9 +72,8 @@ LOAD_POWER_PU = complex(
     2.829e6 * (1 - 0.707**2) ** 0.5,
 ) / S_BASE_VA
 
-# Elplek stores the YD phase flag as 1. With the primary/secondary ordering
-# below, this clock position reproduces the reported terminal angles. Treat
-# this as a case-specific mapping until other YD orientations are compared.
+# "+30?" is 0 in all four Y-D transformers: the delta side lags by 30 degrees,
+# which is clock 1 and reproduces the reported terminal angles.
 ELPLEK_YD_CLOCK = 1
 
 
@@ -83,7 +83,7 @@ def build_calpos_example() -> Network:
     for bus_id in V_BASE_LL:
         network.add_bus(Bus(bus_id, f"B{bus_id}"))
 
-    for name, from_bus, to_bus, r1, b1, r0, length, x1, x0 in LINE_DATA:
+    for name, from_bus, to_bus, r1, b1, x1, length, r0, x0 in LINE_DATA:
         z_base = V_BASE_LL[from_bus] ** 2 / S_BASE_VA
         z1_pu = complex(r1 * length, x1 * length) / z_base
         z0_pu = complex(r0 * length, x0 * length) / z_base
@@ -103,10 +103,10 @@ def build_calpos_example() -> Network:
             )
         )
 
-    for name, primary, secondary, resistance, reactance, yd_plus30 in TRANSFORMER_DATA:
+    for name, primary, secondary, resistance, reactance, wye_delta in TRANSFORMER_DATA:
         z_base = V_BASE_LL[primary] ** 2 / S_BASE_VA
         z_pu = complex(resistance, reactance) / z_base
-        clock = ELPLEK_YD_CLOCK if yd_plus30 else 0
+        clock = ELPLEK_YD_CLOCK if wye_delta else 0
         network.add_transformer(
             Transformer(
                 primary,
@@ -115,8 +115,8 @@ def build_calpos_example() -> Network:
                 z_pu,
                 name=name,
                 vector_group_clock=clock,
-                from_connection="grounded_wye" if yd_plus30 else None,
-                to_connection="delta" if yd_plus30 else None,
+                from_connection="grounded_wye" if wye_delta else None,
+                to_connection="delta" if wye_delta else None,
             )
         )
 

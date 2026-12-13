@@ -44,8 +44,8 @@ def test_calpos_beispiel_reconstructed_load_flow_matches_terminal_voltages() -> 
     for bus_id, (expected_voltage, expected_angle) in expected.items():
         voltage = result.bus_voltages[bus_id]
         calculated_voltage = abs(voltage) * V_BASE_LL[bus_id]
-        assert isclose(calculated_voltage, expected_voltage, rel_tol=0.003)
-        assert abs(_shown_angle(voltage) - expected_angle) < 1.5
+        assert isclose(calculated_voltage, expected_voltage, rel_tol=0.001)
+        assert abs(_shown_angle(voltage) - expected_angle) < 0.06
 
 
 def test_calpos_beispiel_reconstructed_source_power_is_close_to_elplek() -> None:
@@ -53,10 +53,10 @@ def test_calpos_beispiel_reconstructed_source_power_is_close_to_elplek() -> None
     f1 = result.bus_power_injections[1] * S_BASE_VA / 1e6
     g1 = result.bus_power_injections[13] * S_BASE_VA / 1e6
 
-    assert abs(f1.real - (-24.7858)) < 0.1
-    assert abs(f1.imag - 8.5344) < 3.0
+    assert abs(f1.real - (-24.7858)) < 0.02
+    assert abs(f1.imag - 8.5344) < 0.7
     assert abs(g1.real - 39.9994) < 0.01
-    assert abs(g1.imag - 10.4937) < 0.8
+    assert abs(g1.imag - 10.4937) < 0.2
 
 
 def test_calpos_beispiel_motor_equivalents_match_elplek_terminal_powers() -> None:
