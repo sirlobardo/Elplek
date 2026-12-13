@@ -10,6 +10,7 @@ from elplek import (
     IecGenerator,
     IecInductionMotor,
     IecLine,
+    IecSynchronousMotor,
     IecTransformer,
     iec_voltage_factor,
     solve_elplek_iec_fault,
@@ -39,8 +40,9 @@ def test_iec_faults_match_elplek_boxes() -> None:
         comparator.STATION_READINGS,
         comparator.LINE_READINGS,
         comparator.CONNECTION_READINGS,
+        comparator.SYNCHRONOUS_READINGS,
     )
-    assert len(results) == sum(map(len, readings)) == 54
+    assert len(results) == sum(map(len, readings)) == 65
     for case, errors in results.items():
         assert errors
         for name, (error, limit) in errors.items():
@@ -235,6 +237,46 @@ def test_line_on_the_generator_bus_ends_the_power_station() -> None:
         GENERATOR.correction_factor, TRANSFORMER.correction_factor, lines=[line]
     )
     assert _same_fault(_station(lines=[line]), expected)
+
+
+def test_synchronous_motor_feeds_the_fault_like_a_corrected_generator() -> None:
+    motor = IecSynchronousMotor(1, 6300, 3e6, 0.03, 2.0, 2.6, 6000)
+    factor = 1.1 * (6000 / 6300) / (1 + 2.0 * 3e6 / 6300**2 * 0.6)
+    assert motor.correction_factor == pytest.approx(factor)
+    voltage = 1.1 * 6000 / sqrt(3)
+
+    def fault(fault_type: str, **options):
+        return solve_elplek_iec_fault(
+            fault_bus_id=1,
+            system_voltage=6000,
+            fault_type=fault_type,
+            synchronous_motors=[motor],
+            **options,
+        )
+
+    result = fault("three_phase")
+    current = voltage / (factor * abs(0.03 + 2j))
+    assert abs(result.fault.phase_currents[0]) == pytest.approx(current)
+    assert abs(result.synchronous_motor_currents[0][0]) == pytest.approx(current)
+    assert result.motor_currents == ()
+    # mu of IEC 60909 at 0.1 s; the whole current comes from the motor.
+    ratio = current / (3e6 / (sqrt(3) * 6300))
+    mu = 0.62 + 0.72 * exp(-0.32 * ratio)
+    assert result.breaking_current == pytest.approx(current * mu, rel=1e-3)
+    assert result.peak_factor == pytest.approx(1.02 + 0.98 * exp(-3 * 0.07))
+
+    plain = fault("line_to_line_ab", impedance_correction=False)
+    expected = sqrt(3) * voltage / abs(0.06 + 4.3j)
+    assert abs(plain.fault.phase_currents[0]) == pytest.approx(expected)
+    with pytest.raises(ValueError, match="quadrature"):
+        replace(motor, quadrature_subtransient_reactance=0)
+
+
+def test_synchronous_motor_on_the_generator_bus_ends_the_power_station() -> None:
+    motor = IecSynchronousMotor(2, 6300, 3e6, 0.03, 2.0, 2.6, 6000)
+    with_motor = _station(synchronous_motors=[motor])
+    # A load on the same bus already ends it, so adding one changes nothing.
+    assert _same_fault(with_motor, _station(synchronous_motors=[motor], load_buses=[2]))
 
 
 def test_delta_wye_is_the_mirrored_wye_delta() -> None:

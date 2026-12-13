@@ -34,6 +34,9 @@ data, 25 MVA, the motor in use and the load on B1 not in use. The neutrals on
 B1's side are earthed through 0.05 + j0.05 ohm; the D-Y transformer was also read
 with "+30?" = 1.
 
+With the D-D transformer, the induction motor was also replaced by a synchronous
+motor MS1, its reactances and "VAn" different from the generator's.
+
 In this mode Elplek shows current magnitudes only, without angles or voltages,
 so this compares magnitudes and cannot see an angle error. "Ip" and "Ib" are
 the peak current and the breaking current at 0.1 s.
@@ -57,6 +60,7 @@ from elplek.elplek_iec60909 import (
     IecGenerator,
     IecInductionMotor,
     IecLine,
+    IecSynchronousMotor,
     IecTransformer,
     solve_elplek_iec_fault,
 )
@@ -370,6 +374,69 @@ CONNECTION_READINGS = {
 }  # fmt: skip
 
 
+# The D-D transformer, with the synchronous motor instead of the induction motor:
+# (impedance correction, faulted bus, fault type). "motor" is the synchronous one.
+SYNCHRONOUS_MOTOR = IecSynchronousMotor(
+    B1,
+    nominal_voltage=6300,
+    nominal_power=3e6,
+    resistance=0.03,
+    subtransient_reactance=2.0,
+    quadrature_subtransient_reactance=2.6,
+    system_voltage=6000,
+)
+SYNCHRONOUS_READINGS = {
+    (True, B1, _3PH): {
+        "a": {"fault": 51395.3, "Ip": 1.3015e5, "Ib": 38711.9, "F1": 5300.7, "CT7": 5300.7,
+              "CT1": 17675.4, "G1": 31775.3, "motor": 1983.4, "neutral": 0},
+    },
+    (True, B1, _LL): {
+        "a": {"fault": 44397.6, "Ip": 1.1243e5, "Ib": 44397.6, "F1": 4592.0, "CT7": 4592.0,
+              "CT1": 15312.2, "G1": 27513.5, "motor": 1608.2, "neutral": 0},
+    },
+    (True, B1, _LG): {
+        "a": {"fault": 7875.9, "Ip": 19943.9, "Ib": 7875.9, "F1": 542.9, "CT7": 542.9,
+              "CT1": 1810.3, "G1": 5879.1, "motor": 189.9, "neutral": 7875.9},
+    },
+    (True, B1, _LLG): {
+        "a": {"fault": 46151.9, "Ip": 1.1687e5, "Ib": 46151.9, "F1": 4652.1, "CT7": 4652.1,
+              "CT1": 15512.3, "G1": 29066.3, "motor": 1631.2, "neutral": 4127.1},
+        "c": {"fault": 0, "F1": 138.1, "CT7": 138.1, "CT1": 460.4, "G1": 573.2,
+              "motor": 158.0, "neutral": 4127.1},
+    },
+    (True, B3, _3PH): {
+        "a": {"fault": 32686.7, "Ip": 80856.0, "Ib": 32125.1, "F1": 28724.3, "CT7": 3964.3,
+              "CT1": 13206.9, "G1": 12430.9, "motor": 775.9, "neutral": 0},
+    },
+    (True, B3, _LL): {
+        "a": {"fault": 28302.3, "Ip": 70010.5, "Ib": 28302.3, "F1": 24876.4, "CT7": 3427.6,
+              "CT1": 11418.9, "G1": 10788.8, "motor": 630.6, "neutral": 0},
+    },
+    (True, B3, _LG): {
+        "a": {"fault": 14966.1, "Ip": 37021.1, "Ib": 14966.1, "F1": 13758.2, "CT7": 1208.4,
+              "CT1": 4025.9, "G1": 3804.0, "motor": 221.9, "neutral": 0},
+    },
+    (True, B3, _LLG): {
+        "a": {"fault": 28732.4, "Ip": 71074.4, "Ib": 28732.4, "F1": 25311.6, "CT7": 3434.5,
+              "CT1": 11442.0, "G1": 10805.2, "motor": 637.3, "neutral": 0},
+        "c": {"fault": 0, "F1": 397.2, "CT7": 397.2, "CT1": 1323.3, "G1": 1202.4,
+              "motor": 120.9, "neutral": 0},
+    },
+    (False, B3, _3PH): {
+        "a": {"fault": 32735.9, "Ip": 80969.7, "Ib": 32203.5, "F1": 28724.2, "CT7": 4013.2,
+              "CT1": 13370.2, "G1": 12673.2, "motor": 697.1, "neutral": 0},
+    },
+    (False, B1, _3PH): {
+        "a": {"fault": 53771.5, "Ip": 1.3628e5, "Ib": 40038.4, "F1": 5179.2, "CT7": 5179.2,
+              "CT1": 17270.3, "G1": 34635.3, "motor": 1905.0, "neutral": 0},
+    },
+    (False, B1, _LLG): {
+        "a": {"fault": 48223.8, "Ip": 1.2222e5, "Ib": 48223.8, "F1": 4541.8, "CT7": 4541.8,
+              "CT1": 15144.9, "G1": 31570.6, "motor": 1565.3, "neutral": 4136.2},
+    },
+}  # fmt: skip
+
+
 def line_sections(parallel: int, position: float) -> list[IecLine]:
     """Return TL1 split where the short is."""
     sections = []
@@ -400,6 +467,7 @@ def solve(
     from_system_voltage: float | None = None,
     lines: Sequence[IecLine] = (),
     connection: str | None = None,
+    synchronous: bool = False,
 ) -> ElplekIecFault:
     transformer = IecTransformer(
         B3,
@@ -425,7 +493,8 @@ def solve(
         feeders=[FEEDER],
         generators=[GENERATOR],
         transformers=[transformer],
-        motors=[] if power_station else [MOTOR],
+        motors=[] if power_station or synchronous else [MOTOR],
+        synchronous_motors=[SYNCHRONOUS_MOTOR] if synchronous else [],
         lines=lines,
         load_buses=[B3] if power_station or connection else [B3, B1],
         impedance_correction=correction,
@@ -438,7 +507,8 @@ def box_values(result: ElplekIecFault, bus: int, phase: str) -> dict[str, float]
     fault = result.fault.phase_currents[index]
     feeder = result.feeder_currents[0][index]
     generator = result.generator_currents[0][index]
-    motor = result.motor_currents[0][index] if result.motor_currents else 0j
+    motors = result.motor_currents or result.synchronous_motor_currents
+    motor = motors[0][index] if motors else 0j
     # CT7 and CT1 carry T1's current on its B3 and B1 side; CT7 balances the
     # other boxes on B3, so it contains the charging current shown for a line.
     on_b3 = bus != B1
@@ -487,6 +557,11 @@ def compare() -> dict[str, dict[str, tuple[float, float]]]:
     for (connection, bus, fault_type), phases in CONNECTION_READINGS.items():
         case = f"{connection}, {fault_type} on {'B3' if bus == B3 else 'B1'}"
         result = solve(25e6, True, bus, fault_type, connection=connection)
+        cases.append((case, bus, phases, result))
+    for (correction, bus, fault_type), phases in SYNCHRONOUS_READINGS.items():
+        option = "" if correction else ", no correction"
+        case = f"synchronous motor, {fault_type} on {'B3' if bus == B3 else 'B1'}{option}"
+        result = solve(25e6, correction, bus, fault_type, connection="D-D", synchronous=True)
         cases.append((case, bus, phases, result))
     errors: dict[str, dict[str, tuple[float, float]]] = {}
     for case, bus, phases, result in cases:

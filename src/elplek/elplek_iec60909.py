@@ -13,6 +13,8 @@ In IEC mode Elplek sets every source to zero and puts the voltage
   Vs and V the system and rated voltage of the far side and Vt the rated
   voltage of the transformer's generator side;
 * line: its series impedance, without capacitance or correction;
+* synchronous motor: as a generator with power factor 0.8, an isolated neutral
+  and the negative-sequence reactance ``(Xd'' + Xq'') / 2``;
 * induction motor: the impedance of its starting current, with a fixed R/X;
 * load: 1 microsiemens, so that no bus is left floating.
 
@@ -24,7 +26,7 @@ Where Elplek departs from a plain reading of the method, the port follows
 Elplek:
 
 * in the 20 Hz network an induction motor keeps its 50 Hz reactance;
-* the negative-sequence resistance of a generator has its correction applied
+* the negative-sequence resistance of a synchronous machine has its correction applied
   twice (``Kg^2 Rs``), because Elplek corrects the already corrected matrix;
 * neutral impedances are not corrected;
 * a fault on the bus of any generator leaves every power station in the network
@@ -39,10 +41,10 @@ Elplek:
 * the resistance and zero-sequence impedance of a transformer enter only one of
   its two winding equations (see ``IecTransformer.admittance``).
 
-Not ported: synchronous motors, mutually coupled lines, parallel units and
-three-winding, auto- and ideal transformers. A fault on the bus of a power station that also has an auxiliary
-transformer is refused, because Elplek's factor then depends on how the diagram
-is drawn.
+Not ported: mutually coupled lines, parallel units and three-winding, auto-
+and ideal transformers. A fault on the bus of a power station that also has an
+auxiliary transformer is refused, because Elplek's factor then depends on how
+the diagram is drawn.
 """
 from __future__ import annotations
 
@@ -146,6 +148,58 @@ class IecGenerator:
     def peak_resistance(self) -> float:
         """The fictitious resistance used for the peak current."""
         if self.network_voltage < 1000:
+            ratio = 0.15
+        else:
+            ratio = 0.07 if self.nominal_power < 1e8 else 0.05
+        return ratio * self.subtransient_reactance
+
+
+@dataclass(frozen=True, slots=True)
+class IecSynchronousMotor:
+    """A synchronous motor, reactances in ohms, with an isolated neutral.
+
+    ``nominal_power`` is its apparent power ("VAn"). ``system_voltage`` is the
+    line voltage level of its bus, which Elplek takes from the transformer on
+    that level: the system voltage of that side if given, else its rated one.
+    """
+
+    bus_id: int
+    nominal_voltage: float
+    nominal_power: float
+    resistance: float
+    subtransient_reactance: float
+    quadrature_subtransient_reactance: float
+    system_voltage: float
+
+    def __post_init__(self) -> None:
+        _positive(
+            nominal_voltage=self.nominal_voltage,
+            nominal_power=self.nominal_power,
+            subtransient_reactance=self.subtransient_reactance,
+            quadrature_subtransient_reactance=self.quadrature_subtransient_reactance,
+            system_voltage=self.system_voltage,
+        )
+        if not isfinite(self.resistance) or self.resistance < 0:
+            raise ValueError("resistance must be finite and non-negative")
+
+    @property
+    def correction_factor(self) -> float:
+        """Kg; unlike for a generator, c belongs to the rated voltage."""
+        per_unit = self.subtransient_reactance * self.nominal_power / self.nominal_voltage**2
+        return (
+            iec_voltage_factor(self.nominal_voltage)
+            * (self.system_voltage / self.nominal_voltage)
+            / (1 + per_unit * 0.6)
+        )
+
+    @property
+    def negative_reactance(self) -> float:
+        return (self.subtransient_reactance + self.quadrature_subtransient_reactance) / 2
+
+    @property
+    def peak_resistance(self) -> float:
+        """The fictitious resistance used for the peak current."""
+        if self.nominal_voltage < 1000:
             ratio = 0.15
         else:
             ratio = 0.07 if self.nominal_power < 1e8 else 0.05
@@ -412,6 +466,7 @@ class ElplekIecFault:
     generator_currents: tuple[PhaseCurrents, ...]
     motor_currents: tuple[PhaseCurrents, ...]
     line_currents: tuple[tuple[PhaseCurrents, PhaseCurrents], ...] = ()
+    synchronous_motor_currents: tuple[PhaseCurrents, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -422,12 +477,17 @@ class _Equipment:
     motors: tuple[IecInductionMotor, ...]
     lines: tuple[IecLine, ...]
     load_buses: tuple[int, ...]
+    synchronous_motors: tuple[IecSynchronousMotor, ...]
+    synchronous_motor_factors: tuple[float, ...]
     generator_factors: tuple[float, ...]
     transformer_factors: tuple[float, ...]
 
     @property
     def buses(self) -> set[int]:
-        result = {item.bus_id for item in (*self.feeders, *self.generators, *self.motors)}
+        result = {
+            item.bus_id
+            for item in (*self.feeders, *self.generators, *self.motors, *self.synchronous_motors)
+        }
         result.update(self.load_buses)
         for item in (*self.transformers, *self.lines):
             result.update((item.from_bus, item.to_bus))
@@ -435,7 +495,10 @@ class _Equipment:
 
     def power_stations(self) -> list[tuple[int, int, list[int]]]:
         """(bus, transformer index, generator indices) of every power station."""
-        others = {item.bus_id for item in (*self.feeders, *self.motors)} | set(self.load_buses)
+        others = set(self.load_buses)
+        others.update(
+            item.bus_id for item in (*self.feeders, *self.motors, *self.synchronous_motors)
+        )
         others.update(bus for item in self.lines for bus in (item.from_bus, item.to_bus))
         result = []
         for bus in dict.fromkeys(item.bus_id for item in self.generators):
@@ -473,12 +536,15 @@ class _Equipment:
                 generator_factors[i] = factor
         return replace(
             self,
+            synchronous_motor_factors=tuple(
+                item.correction_factor for item in self.synchronous_motors
+            ),
             generator_factors=tuple(generator_factors),
             transformer_factors=tuple(transformer_factors),
         )
 
     def source_impedances(self, sequence: str, peak: bool) -> list[tuple[int, complex | None]]:
-        """(bus, impedance) of the feeders, generators and motors in order."""
+        """(bus, impedance) of feeders, generators, induction and synchronous motors."""
         scale = _FREQUENCY_RATIO if peak else 1.0
         result: list[tuple[int, complex | None]] = []
         for feeder in self.feeders:
@@ -508,6 +574,17 @@ class _Equipment:
             result.append((generator.bus_id, value))
         for motor in self.motors:
             result.append((motor.bus_id, None if sequence == "zero" else motor.impedance))
+        for machine, factor in zip(
+            self.synchronous_motors, self.synchronous_motor_factors, strict=True
+        ):
+            if sequence == "positive":
+                resistance = machine.peak_resistance if peak else machine.resistance
+                value = factor * complex(resistance, machine.subtransient_reactance * scale)
+            elif sequence == "negative":
+                value = factor * complex(factor * machine.resistance, machine.negative_reactance)
+            else:
+                value = None
+            result.append((machine.bus_id, value))
         return result
 
     def network(self, peak: bool) -> Network:
@@ -563,6 +640,7 @@ def solve_elplek_iec_fault(
     motors: Sequence[IecInductionMotor] = (),
     lines: Sequence[IecLine] = (),
     load_buses: Sequence[int] = (),
+    synchronous_motors: Sequence[IecSynchronousMotor] = (),
     impedance_correction: bool = True,
 ) -> ElplekIecFault:
     """Calculate a fault as Elplek does in IEC mode.
@@ -578,7 +656,7 @@ def solve_elplek_iec_fault(
     if fault_type not in _FAULT_TYPES:
         raise ValueError(f"fault_type must be one of {', '.join(_FAULT_TYPES)}")
     _positive(system_voltage=system_voltage)
-    if not (feeders or generators or motors):
+    if not (feeders or generators or motors or synchronous_motors):
         raise ValueError("At least one feeder, generator or motor is required")
     equipment = _Equipment(
         tuple(feeders),
@@ -587,6 +665,8 @@ def solve_elplek_iec_fault(
         tuple(motors),
         tuple(lines),
         tuple(load_buses),
+        tuple(synchronous_motors),
+        (1.0,) * len(synchronous_motors),
         (1.0,) * len(generators),
         (1.0,) * len(transformers),
     )
@@ -658,6 +738,7 @@ def solve_elplek_iec_fault(
 
     first_generator = len(equipment.feeders)
     first_motor = first_generator + len(equipment.generators)
+    first_synchronous = first_motor + len(equipment.motors)
     return ElplekIecFault(
         fault=fault,
         peak_factor=peak_factor,
@@ -665,8 +746,9 @@ def solve_elplek_iec_fault(
         breaking_current=breaking,
         feeder_currents=tuple(currents[:first_generator]),
         generator_currents=tuple(currents[first_generator:first_motor]),
-        motor_currents=tuple(currents[first_motor:]),
+        motor_currents=tuple(currents[first_motor:first_synchronous]),
         line_currents=tuple(line_currents),
+        synchronous_motor_currents=tuple(currents[first_synchronous:]),
     )
 
 
@@ -681,11 +763,13 @@ def _breaking_current(equipment: _Equipment, fault_bus: int, voltage: float) -> 
     reduction = 0j
     impedances = equipment.source_impedances("positive", False)[len(equipment.feeders) :]
     for machine, (bus, impedance) in zip(
-        (*equipment.generators, *equipment.motors), impedances, strict=True
+        (*equipment.generators, *equipment.motors, *equipment.synchronous_motors),
+        impedances,
+        strict=True,
     ):
         assert impedance is not None
         current = complex(transfer[index[bus]]) * fault_current / impedance
-        if isinstance(machine, IecGenerator):
+        if isinstance(machine, (IecGenerator, IecSynchronousMotor)):
             nominal = machine.nominal_power / (sqrt(3) * machine.nominal_voltage)
             factor = _breaking_factor(abs(current) / nominal)
         else:

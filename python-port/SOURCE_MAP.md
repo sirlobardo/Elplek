@@ -413,9 +413,35 @@ Undoing one rule at a time (the double resistance correction, the unscaled motor
 reactance, the uncorrected neutrals of G1 and T1, KT and Kg in the zero sequence,
 the peak resistance, the no-load limit, q) makes the comparison fail. It says
 nothing about the feeder's neutral, which is zero, the exact load admittance,
-system voltages of 1000 V or less, or the other R/X classes. Synchronous
-motors, mutually coupled lines, parallel units and three-winding, auto- and
-ideal transformers are not ported.
+system voltages of 1000 V or less, or the other R/X classes. Mutually coupled
+lines, parallel units and three-winding, auto- and ideal transformers are not
+ported.
+
+### Synchronous motors
+
+`SMotmat` treats a synchronous motor as a generator with these differences:
+
+- `Kg = c (Vs/Vn) / (1 + 0.6 xd'')`: the power factor is fixed at 0.8, c belongs
+  to the motor's rated voltage, and Vs is the voltage level that
+  `VoltagesOfComponents` (`nodes.pas`) finds for its bus.
+- `SMotNeg2`: the negative sequence is `Kg (Kg Rs + j (Xd'' + Xq'')/2)`, again
+  with the resistance corrected twice.
+- `Smotzero`: the neutral is not earthed, so it carries no zero sequence.
+- `BreakingCurrent`: mu as for a generator, without q.
+- It counts as another component on a generator's bus, so it ends a power
+  station.
+
+`compare_iec60909_fault.py` has 11 faults (113 values) with one on B1, in the
+D-D network below. The motor current differs by at most 0.06 A and the fault
+current by 1.5 A in 51 kA, as before in this network. Leaving out Kg, taking Vn
+for Vs, another power factor, Xd'' in the negative sequence, its resistance
+corrected once, Rs in the peak network, or no share in the breaking current each
+make the comparison fail.
+
+Not compared: a transformer with a system voltage of its own on the motor's side
+(the caller gives `system_voltage`), a motor that ends a power station, the
+resistance classes other than 0.07 Xd'', and Elplek's replacement of reactances
+that are not in the order Xd'' < Xd' < Xd and Xq'' < Xq' < Xd.
 
 ### Power stations
 
@@ -729,8 +755,8 @@ prefault generator current.
    cause.
 4. Continue the IEC 60909 path. Feeders, generators, induction motors, lines
    and two-winding transformers are ported and compared, with Y-D also as power
-   stations; synchronous motors, parallel units, three-winding transformers and
-   the low-voltage factors remain.
+   stations, and so are synchronous motors; parallel units, three-winding
+   transformers and the low-voltage factors remain.
 5. Add SLD import only after documenting its format and testing it against the
    saved sample files.
 6. Rebuild the GUI after the numerical models and file format are stable.

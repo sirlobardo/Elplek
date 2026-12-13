@@ -765,4 +765,21 @@ Rg2 and Xg2 0.05, and for Y-Y Rg1 and Xg1 0.5. Phase a:
 | D-D, B3, line to earth | 14962.2 A | 37013.4 A | 13762.1 A | 3999.8 A | 3847.3 A | 0 A |
 | D-D, B1, line to earth | 7868.7 A | 19926.0 A | 548.7 A | 1829.7 A | 5911.5 A | 7868.7 A |
 
+The comparator has the other faults and phases.
+
+### Synchronous motor
+
+With the D-D transformer in place, Asm1 was deleted and a synchronous motor MS1
+put on CTA: Vn 6300, Rs 0.03, Xd 15, fi 20, X' 3, X'' 2, T' 1, T'' 0.05, ef 0.95,
+Load 2e6, Xq' 5, Xq'' 2.6, Tq' 0.5, Tq'' 0.05, VAn 3e6. Phase a:
+
+| Short, fault | I'' | Ip | Ib | F1 | G1 | MS1 |
+|---|---|---|---|---|---|---|
+| B1, three-phase | 51395.3 A | 1.3015E5 A | 38711.9 A | 5300.7 A | 31775.3 A | 1983.4 A |
+| B1, line to line | 44397.6 A | 1.1243E5 A | 44397.6 A | 4592.0 A | 27513.5 A | 1608.2 A |
+| B1, line to earth | 7875.9 A | 19943.9 A | 7875.9 A | 542.9 A | 5879.1 A | 189.9 A |
+| B3, three-phase | 32686.7 A | 80856.0 A | 32125.1 A | 28724.3 A | 12430.9 A | 775.9 A |
+| B3, line to earth | 14966.1 A | 37021.1 A | 14966.1 A | 13758.2 A | 3804.0 A | 221.9 A |
+| B1, three-phase, correction off | 53771.5 A | 1.3628E5 A | 40038.4 A | 5179.2 A | 34635.3 A | 1905.0 A |
+
 The comparator has the other faults and phases. The diagram was not saved.
