@@ -10,6 +10,7 @@ from elplek import (
     IecCoupledLines,
     IecFeeder,
     IecGenerator,
+    IecIdealTransformer,
     IecInductionMotor,
     IecLine,
     IecSynchronousMotor,
@@ -49,8 +50,9 @@ def test_iec_faults_match_elplek_boxes() -> None:
         comparator.PARALLEL_READINGS,
         comparator.AUTOTRANSFORMER_READINGS,
         comparator.COUPLED_READINGS,
+        comparator.IDEAL_READINGS,
     )
-    assert len(results) == sum(map(len, readings)) == 148
+    assert len(results) == sum(map(len, readings)) == 181
     for case, errors in results.items():
         assert errors
         for name, (error, limit) in errors.items():
@@ -574,6 +576,88 @@ def test_coupled_lines_on_the_generator_bus_end_a_power_station() -> None:
 def test_invalid_coupled_lines_are_refused(changes: dict, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         replace(COUPLED, **changes)
+
+
+def _two_winding_fault(fault_type: str, bus: int = 2, **options):
+    case = dict(
+        fault_bus_id=bus,
+        system_voltage=6000 if bus == 2 else 20000,
+        feeders=[FEEDER],
+        generators=[GENERATOR],
+        motors=[MOTOR],
+        impedance_correction=False,
+    )
+    return solve_elplek_iec_fault(fault_type=fault_type, **{**case, **options})
+
+
+@pytest.mark.parametrize("bus", [1, 2])
+@pytest.mark.parametrize("fault_type", ["three_phase", "line_to_line_ab", "single_line_to_ground"])
+@pytest.mark.parametrize("connection", ["Y-Y", "Y-D", "D-Y", "D-D"])
+def test_ideal_transformer_is_the_limit_of_a_small_leakage(
+    connection: str, fault_type: str, bus: int
+) -> None:
+    changes = {"connection": connection}
+    if connection[0] == "Y":
+        changes["neutral"] = 0.5 + 0.5j
+    if connection[-1] == "Y":
+        changes["to_neutral"] = 0.05 + 0.05j
+    transformer = replace(TRANSFORMER, **changes)
+    ideal = _two_winding_fault(
+        fault_type, bus, transformers=[transformer], ideal_transformers=True
+    )
+    small = replace(transformer, impedance=1e-5j, zero=1e-5j, no_load_current=1e-3)
+    nearly = _two_winding_fault(fault_type, bus, transformers=[small])
+    for left, right in zip(
+        (ideal.fault.phase_currents, *ideal.generator_currents, *ideal.feeder_currents),
+        (nearly.fault.phase_currents, *nearly.generator_currents, *nearly.feeder_currents),
+        strict=True,
+    ):
+        assert left == pytest.approx(right, rel=1e-3, abs=2)
+
+
+def test_ideal_button_leaves_autotransformers_alone() -> None:
+    case = dict(fault_bus_id=3, system_voltage=20000, feeders=[FEEDER])
+    case["autotransformers"] = [AUTOTRANSFORMER]
+    plain = solve_elplek_iec_fault(**case)
+    assert solve_elplek_iec_fault(**case, ideal_transformers=True) == plain
+
+
+@pytest.mark.parametrize("clock", [1, 11])
+def test_ideal_unit_is_an_ideal_wye_delta_transformer(clock: int) -> None:
+    """The same currents as a 1:1 transformer with the button down."""
+    unit = IecIdealTransformer(1, 2, clock=clock, grounded=True)
+    transformer = replace(TRANSFORMER, to_voltage=20000, clock=clock)
+    for fault_type in ("line_to_line_ab", "single_line_to_ground"):
+        own = _two_winding_fault(fault_type, 1, ideal_units=[unit])
+        button = _two_winding_fault(
+            fault_type, 1, transformers=[transformer], ideal_transformers=True
+        )
+        assert own.fault.phase_currents == pytest.approx(button.fault.phase_currents)
+        assert own.generator_currents[0] == pytest.approx(button.generator_currents[0])
+
+
+def test_double_earth_fault_without_zero_sequence_impedance_is_exact() -> None:
+    """Elplek shows the three-phase current in all phases here, see SOURCE_MAP.md."""
+    case = dict(ideal_units=[IecIdealTransformer(1, 2, grounded=True)], generators=[])
+    three_phase = _two_winding_fault("three_phase", 1, **case).fault.phase_currents[0]
+    phases = _two_winding_fault("double_line_to_ground_ab", 1, **case).fault.phase_currents
+    assert [abs(value) for value in phases] == pytest.approx(
+        [sqrt(3) * abs(three_phase)] * 2 + [0], abs=1e-6
+    )
+
+
+def test_ideal_unit_ends_a_power_station() -> None:
+    """From ``FindPowerStations``; not read in Elplek."""
+    with_unit = _station(ideal_units=[IecIdealTransformer(2, 3)])
+    with_load = _station(load_buses=[2])
+    assert with_unit.fault.phase_currents[0] == pytest.approx(
+        with_load.fault.phase_currents[0], rel=1e-6
+    )
+
+
+def test_ideal_unit_needs_two_buses() -> None:
+    with pytest.raises(ValueError, match="different"):
+        IecIdealTransformer(1, 1)
 
 
 def test_delta_wye_is_the_mirrored_wye_delta() -> None:

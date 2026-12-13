@@ -916,3 +916,38 @@ IEC 60909 mode, phase a:
 | 3, line 3 open at the lower end, middle of line 2, line to earth | 8120.2 A | 19139.6 A | 8120.2 A | 6183.1 A | 2004.1 A | 249.3 A | 2253.1 A | 0 |
 
 The comparator has the other faults and phases. The diagram was not saved.
+
+### Ideal transformers
+
+The first network again, G1 paral 2, the load on B1 not in use. The transformer between
+CT7 and CT1 was replaced in turn, with the button "tr" (View, Buttons) down. Two-winding:
+V1 20e3, V2 6e3, X 2, R 0.2, Io1 1, X0 1.6, R0 0.3, VAn 25e6, Rg1 = Xg1 0.5 for a wye on
+the B3 side and Rg2 = Xg2 0.05 for one on the B1 side, +30? 0 for Y-D and 1 for D-Y.
+Three-winding: the data of T14 above, winding 3 on B9 with Ms2 (VAn 4e6). Phase a:
+
+| Transformer, short, fault | I'' | Ip | Ib | F1 | CT1 | G1 | G1 neutral |
+|---|---|---|---|---|---|---|---|
+| Y-D, B1, three-phase | 1.6043E5 A | 4.0234E5 A | 1.3565E5 A | 28724.2 A | 95747.5 A | 63550.5 A | 0 |
+| Y-D, B1, line to earth | 16077.8 A | 40320.6 A | 16077.8 A | 1661.6 A | 6396.8 A | 9602.1 A | 16077.8 A |
+| Y-D, B3, line to earth | 24888.1 A | 62415.5 A | 24888.1 A | 14514.1 A | 19343.0 A | 18967.0 A | 0 |
+| D-Y, B1, line to earth | 57275.2 A | 1.4364E5 A | 57275.2 A | 5921.6 A | 37426.8 A | 19550.4 A | 13653.3 A |
+| Y-Y, B1, line to earth | 33060.7 A | 82911.3 A | 33060.7 A | 5816.3 A | 19387.7 A | 13549.6 A | 14932.4 A |
+| D-D, B3, line to earth | 16593.6 A | 41614.2 A | 16593.6 A | 12131.7 A | 14895.7 A | 14606.3 A | 0 |
+| YYY, B9, line to earth | 12948.3 A | 32482.2 A | 12948.3 A | 4147.2 A | 7599.1 A | 7487.3 A | 6001.3 A |
+| YYD -30, B1, line to earth | 57421.8 A | 1.4405E5 A | 57421.8 A | 6767.2 A | 37717.5 A | 19409.9 A | 13688.2 A |
+| YYD -30, B9, line to earth | 0 | 4.7795E-6 A | 1.9053E-6 A | 0 | 0 | 0 | 0 |
+
+Then the component "Ideal 1:1 YD transformer" with the button up. Its parameters are
+edited in the row at the bottom left. G1's bus is then at 20 kV for Elplek.
+
+| +30?, grnd, short, fault | I'' | Ip | Ib | F1 | CT7 | CT1 | G1 |
+|---|---|---|---|---|---|---|---|
+| 0, 0, B3, three-phase | 2.4468E5 A | 6.2514E5 A | 2.1454E5 A | 28724.2 A | 2.1603E5 A | 2.1603E5 A | 2.1184E5 A |
+| 0, 0, B1, three-phase | 2.4468E5 A | 6.2514E5 A | 1.6174E5 A | 28724.3 A | 28724.3 A | 28724.3 A | 2.1184E5 A |
+| 0, 0, B3, line to earth | 20351.3 A | 51997.0 A | 20351.3 A | 8373.4 A | 11979.1 A | 10373.7 A | 10172.0 A |
+| 0, 1, B3, line to earth | 3.6701E5 A | 9.377E5 A | 3.6701E5 A | 28724.2 A | 3.3836E5 A | 1.8708E5 A | 1.8344E5 A |
+| 1, 1, B3, line to earth | 3.6701E5 A | 9.377E5 A | 3.6701E5 A | 28724.2 A | 3.3836E5 A | 1.871E5 A | 1.8346E5 A |
+| 0, 1, B3, line-line-earth | 2.4468E5 A | 6.2514E5 A | 2.4468E5 A | 28724.2 A | 2.1603E5 A | 2.1603E5 A | 2.1184E5 A |
+
+The last row is a rounding error of Elplek and is not in the comparator; see
+`SOURCE_MAP.md`. The comparator has the other faults and phases. The diagram was not saved.

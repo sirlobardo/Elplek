@@ -414,7 +414,7 @@ reactance, the uncorrected neutrals of G1 and T1, KT and Kg in the zero sequence
 the peak resistance, the no-load limit, q) makes the comparison fail. It says
 nothing about the feeder's neutral, which is zero, or the exact load admittance.
 System voltages of 1000 V or less and the other R/X classes have their own cases,
-under "Low voltage" below. Ideal transformers are not ported.
+under "Low voltage" below.
 
 ### Synchronous motors
 
@@ -655,6 +655,56 @@ Not compared: more than three lines, the current of each line at its upstream en
 (only their sum, the feeder's current), a negative mutual impedance, and lines between
 different voltage levels. That coupled lines end a power station
 (`FindPowerStations`) comes from the source only.
+
+### Ideal transformers
+
+Elplek has two features of that name, and both are ported.
+
+The button "ideal transformer" (View, Buttons; caption "tr") applies to every two- and
+three-winding transformer: `TrafoYYEqIdeal`, `TrafoYDeqIdeal`, `TrafoDDeqIdeal` and the
+ideal branches of `TrafoYYYMat` and `TrafoYYDMat` (`elplex.pas`), `...Neg`
+(`twoshort.pas`) and `Trafozero`, `TrfYDzero`, `TrfDYzero`, `TrfDDzero`, `TrfYYYzero`
+and `TrfYYDzero` (`earthflt.pas`). It is `ideal_transformers=True`:
+
+- the rated ratio V2/V1, the phase shift and the neutral impedances are left;
+- in the zero sequence a wye of a transformer that also has a delta winding is connected
+  to earth through three times its neutral impedance, and the delta side carries no
+  current. In a Y-Y-D transformer this separates windings 1 and 2;
+- the autotransformer does not look at the button;
+- the IEC factors of generators and power stations still use the transformer's data.
+
+The component "Ideal 1:1 YD transformer" (`TrafoIdealYDMat`, `IdealYDzero`,
+`IdealYDNeg`) is `IecIdealTransformer`. Its "+30?" is 0 for -30 degrees and n for
++30 n degrees; "grnd" 0 leaves the wye's neutral isolated, any other value earths it
+solidly. `IsTrafo` (`nodes.pas`) does not count it as a transformer. It therefore does
+not separate voltage levels, ends a power station and, because its shift is unknown to
+`BreakingCurrent`, adds the currents of machines beyond it without turning them back.
+That lowers the reduction: for a three-phase fault on B3 Ib is 2.1454E5 A, not the
+1.6174E5 A of the same fault on B1.
+
+An ideal winding can leave a bus without any zero-sequence path. `CLUdecomp` then puts
+1e-10 in place of the zero pivot, and an earth fault draws a current of microamperes; the
+port does the same.
+
+The comparator runs 33 faults with two generators G1: 24 with the button, over six
+connections, and nine with the component. The values were calculated and saved before
+Elplek was read and nothing was changed in the calculation afterwards. All 33 agree to
+the last digit shown. Undoing one rule at a time (14 variants) makes the comparison fail
+in 1 to 17 cases.
+
+One more fault was read and does not agree. For a line-to-line-to-earth fault on the
+earthed wye side of the 1:1 component, where the zero-sequence impedance is exactly zero,
+Elplek shows 2.4468E5 A in phases a and b, the three-phase current, and the port
+423790 A, the square root of three times that. `IECLineLineEarth` (`iec.pas`) imposes
+phase voltages at the fault and takes the zero-sequence current as their sum divided by
+the 1e-10 pivot. An emulation of these steps in single precision gives a
+zero-sequence current of zero and 244675.5 A in all three phases, phase c included,
+although that phase is not faulted; in double precision it gives the port's values. The
+port keeps the exact solution. The same must be expected with the button down for any
+solidly earthed wye of a transformer with a delta winding, but only the component was read.
+
+Not compared: a power station or parallel transformers with the button down, the
+component next to a power station, and a "+30?" greater than 1.
 
 ### Transformer connections
 
@@ -944,8 +994,8 @@ prefault generator current.
 4. Continue the IEC 60909 path. Feeders, generators, induction motors, lines
    and two-winding transformers are ported and compared, with Y-D also as power
    stations, and so are synchronous motors, three-winding transformers and the
-   low-voltage rules, parallel units, autotransformers and mutually coupled
-   lines; ideal transformers remain.
+   low-voltage rules, parallel units, autotransformers, mutually coupled lines
+   and ideal transformers. What is not compared is listed under each heading.
 5. Add SLD import only after documenting its format and testing it against the
    saved sample files.
 6. Rebuild the GUI after the numerical models and file format are stable.

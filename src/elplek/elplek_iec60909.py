@@ -17,6 +17,8 @@ In IEC mode Elplek sets every source to zero and puts the voltage
 * line: its series impedance, without capacitance or correction;
 * mutually coupled lines: two pi sections each, with their susceptance and, in the
   zero sequence, the mutual impedances (see ``IecCoupledLines``);
+* ideal transformers, Elplek's button for all transformers or its 1:1 wye-delta
+  component: their ratio, phase shift and neutral impedances only;
 * synchronous motor: as a generator with power factor 0.8, an isolated neutral
   and the negative-sequence reactance ``(Xd'' + Xq'') / 2``;
 * induction motor: the impedance of its starting current, with a fixed R/X;
@@ -58,11 +60,18 @@ Elplek:
   Give that level as ``system_voltage`` to reproduce Elplek, or the real one;
 * its delta tertiary holds the zero-sequence voltage of its bus at zero, so a
   fault to earth there draws a large current even if nothing is earthed. A wye
-  tertiary does not get its rated voltage at no load (see ``IecAutotransformer``).
+  tertiary does not get its rated voltage at no load (see ``IecAutotransformer``);
+* the component "Ideal 1:1 YD transformer" is not a transformer to Elplek's rules
+  for voltage levels, power stations and the breaking current (see
+  ``IecIdealTransformer``).
 
-Not ported: ideal transformers. A fault on the bus of a power station that also has
-an auxiliary transformer is refused, because Elplek's factor then depends on how the
-diagram is drawn.
+One result of Elplek is not followed. Where the zero-sequence impedance at the fault is
+exactly zero, as at an ideal wye-delta transformer with a solidly earthed neutral, its
+line-to-line-to-earth fault loses the zero-sequence current to single precision and
+shows the three-phase currents. The port returns the exact solution.
+
+Not ported: a fault on the bus of a power station that also has an auxiliary
+transformer is refused, because Elplek's factor then depends on how the diagram is drawn.
 """
 from __future__ import annotations
 
@@ -80,6 +89,9 @@ from .ybus import build_sequence_ybus
 
 _LOAD_CONDUCTANCE = 1e-6
 _DELTA_EARTH_CONDUCTANCE = 1e-6
+# An ideal winding without zero-sequence current may leave its bus floating. Elplek's
+# matrix solver then puts 1e-10 in place of the zero on the diagonal.
+_FLOATING_CONDUCTANCE = 1e-10
 _FREQUENCY_RATIO = 0.4  # 20 Hz / 50 Hz
 _CONNECTIONS = ("Y-Y", "Y-D", "D-Y", "D-D")
 _FAULT_TYPES = (
@@ -106,6 +118,25 @@ def _positive(**values: float) -> None:
 def _at_least_one(parallel: float) -> None:
     if not isfinite(parallel) or parallel < 1:
         raise ValueError("parallel must be finite and at least 1")
+
+
+def _clock_turn(clock: int, sequence: str) -> complex:
+    """The second side's voltage relative to the first in this sequence."""
+    return complex_exp(-1j * clock * pi / 6 * (1 if sequence == "positive" else -1))
+
+
+def _equations(currents: list, voltages: list) -> tuple[np.ndarray, np.ndarray]:
+    return np.array(currents, dtype=complex), np.array(voltages, dtype=complex)
+
+
+def _separate_windings(neutrals: Sequence[complex | None]) -> tuple[np.ndarray, np.ndarray]:
+    """Zero-sequence equations of an ideal transformer with a delta winding.
+
+    A wye is short-circuited to its neutral; ``None`` is a winding without current.
+    """
+    currents = [-1 if value is None else -3 * value for value in neutrals]
+    voltages = [_FLOATING_CONDUCTANCE if value is None else 1 for value in neutrals]
+    return np.diag(currents).astype(complex), np.diag(voltages).astype(complex)
 
 
 @dataclass(frozen=True, slots=True)
@@ -439,6 +470,57 @@ class IecTransformer:
             result[1, 0] *= complex_exp(-1j * angle)
         return result
 
+    def ideal_equations(self, sequence: str, shifted: bool) -> tuple[np.ndarray, np.ndarray]:
+        """C and V of C I + V U = 0 with Elplek's button "ideal transformer" down.
+
+        Only the ratio, the phase shift and the neutral impedances are left.
+        """
+        ratio = self.to_voltage / self.from_voltage
+        if sequence == "zero":
+            if self.connection == "Y-Y":
+                currents = [[3 * ratio * self.neutral, -3 * self.to_neutral], [1, ratio]]
+                return _equations(currents, [[-ratio, 1], [0, 0]])
+            windings = zip(
+                self.connection.split("-"), (self.neutral, self.to_neutral), strict=True
+            )
+            return _separate_windings([None if kind == "D" else z for kind, z in windings])
+        turn = 1.0
+        if shifted and self.connection in ("Y-D", "D-Y"):
+            turn = _clock_turn(self.clock, sequence)
+        return _equations([[0, 0], [1, ratio / turn]], [[-ratio * turn, 1], [0, 0]])
+
+
+@dataclass(frozen=True, slots=True)
+class IecIdealTransformer:
+    """Elplek's component "Ideal 1:1 YD transformer".
+
+    Both sides have the same voltage. ``clock`` is 12 minus Elplek's "+30?", or 1
+    when that is 0. ``grounded`` connects the wye solidly to earth. Elplek does not
+    count this component as a transformer: it does not separate voltage levels, it
+    ends a power station, and its phase shift is not removed from the machine
+    currents that enter the breaking current.
+    """
+
+    from_bus: int
+    to_bus: int
+    clock: int = 1
+    grounded: bool = False
+
+    def __post_init__(self) -> None:
+        if self.from_bus == self.to_bus:
+            raise ValueError("The two buses must be different")
+
+    @property
+    def buses(self) -> tuple[int, int]:
+        return self.from_bus, self.to_bus
+
+    def equations(self, sequence: str) -> tuple[np.ndarray, np.ndarray]:
+        """C and V of C I + V U = 0, from ``TrafoYDeqIdeal`` and ``IdealYDzero``."""
+        if sequence == "zero":
+            return _separate_windings([0j if self.grounded else None, None])
+        turn = _clock_turn(self.clock, sequence)
+        return _equations([[0, 0], [1, 1 / turn]], [[-turn, 1], [0, 0]])
+
 
 @dataclass(frozen=True, slots=True)
 class IecThreeWindingTransformer:
@@ -593,6 +675,20 @@ class IecThreeWindingTransformer:
         result = -np.linalg.solve(currents, voltages * np.array([1, 1, turn]))
         result[2] *= turn.conjugate()
         return result
+
+    def ideal_equations(self, sequence: str, shifted: bool) -> tuple[np.ndarray, np.ndarray]:
+        """As ``IecTransformer.ideal_equations``."""
+        v1, v2, v3 = self.voltages
+        delta = self.connection == "Y-Y-D"
+        zero = sequence == "zero"
+        if zero and delta:
+            return _separate_windings([self.neutrals[0], self.neutrals[1], None])
+        turn = _clock_turn(self.clock, sequence) if shifted and delta else 1.0
+        voltages = np.array([[-v2 / v1, 1, 0], [0, -v3 / v2 * turn, 1], [0, 0, 0]], dtype=complex)
+        currents = np.array([[0, 0, 0], [0, 0, 0], [1, v2 / v1, v3 / v1 / turn]], dtype=complex)
+        if zero:
+            currents -= voltages @ np.diag([3 * value for value in self.neutrals])
+        return currents, voltages
 
 
 @dataclass(frozen=True, slots=True)
@@ -866,6 +962,8 @@ class _Equipment:
     single_transformers: tuple[IecTransformer, ...]
     autotransformers: tuple[IecAutotransformer, ...]
     coupled_lines: tuple[IecCoupledLines, ...]
+    ideal_units: tuple[IecIdealTransformer, ...]
+    ideal: bool
 
     @property
     def buses(self) -> set[int]:
@@ -876,7 +974,12 @@ class _Equipment:
         result.update(self.load_buses)
         for item in (*self.transformers, *self.lines):
             result.update((item.from_bus, item.to_bus))
-        for group in (*self.three_windings, *self.autotransformers, *self.coupled_lines):
+        for group in (
+            *self.three_windings,
+            *self.autotransformers,
+            *self.coupled_lines,
+            *self.ideal_units,
+        ):
             result.update(group.buses)
         return result
 
@@ -887,7 +990,7 @@ class _Equipment:
             item.bus_id for item in (*self.feeders, *self.motors, *self.synchronous_motors)
         )
         others.update(bus for item in self.lines for bus in (item.from_bus, item.to_bus))
-        for group in (*self.autotransformers, *self.coupled_lines):
+        for group in (*self.autotransformers, *self.coupled_lines, *self.ideal_units):
             others.update(group.buses)
         result = []
         for bus in dict.fromkeys(item.bus_id for item in self.generators):
@@ -1010,10 +1113,20 @@ class _Equipment:
         for bus, impedance in self.source_impedances(sequence, peak):
             if impedance is not None:
                 admittance[index[bus], index[bus]] += 1 / impedance
+        # These have no admittance matrix; their currents are further unknowns.
+        extra = [(item.buses, *item.equations(sequence)) for item in self.autotransformers]
+        extra += [(item.buses, *item.equations(sequence)) for item in self.ideal_units]
         for item, factor in zip(self.transformers, self.transformer_factors, strict=True):
+            if self.ideal:
+                buses = (item.from_bus, item.to_bus)
+                extra.append((buses, *item.ideal_equations(sequence, shifted)))
+                continue
             ends = [index[item.from_bus], index[item.to_bus]]
             admittance[np.ix_(ends, ends)] += item.admittance(sequence, factor, peak, shifted)
         for unit, factors in zip(self.three_windings, self.three_winding_factors, strict=True):
+            if self.ideal:
+                extra.append((unit.buses, *unit.ideal_equations(sequence, shifted)))
+                continue
             ends = [index[bus] for bus in unit.buses]
             admittance[np.ix_(ends, ends)] += unit.admittance(sequence, factors, peak, shifted)
         for group in self.coupled_lines:
@@ -1021,16 +1134,16 @@ class _Equipment:
             ends = [index[bus] for bus in group.buses]
             # Lines may share a bus, so the same place can occur more than once.
             np.add.at(admittance, np.ix_(ends, ends), part)
-        # The currents of the autotransformers are further unknowns.
         size = len(index)
-        total = size + 3 * len(self.autotransformers)
+        total = size + sum(len(buses) for buses, _, _ in extra)
         matrix = np.zeros((total, total), dtype=complex)
         matrix[:size, :size] = admittance
-        for position, auto in enumerate(self.autotransformers):
-            ends = [index[bus] for bus in auto.buses]
-            rows = [size + 3 * position + i for i in range(3)]
+        first = size
+        for buses, currents, voltages in extra:
+            ends = [index[bus] for bus in buses]
+            rows = list(range(first, first + len(buses)))
+            first += len(buses)
             matrix[ends, rows] = 1
-            currents, voltages = auto.equations(sequence)
             matrix[np.ix_(rows, rows)] = currents
             matrix[np.ix_(rows, ends)] = voltages
         injected = np.zeros(total, dtype=complex)
@@ -1056,7 +1169,9 @@ def solve_elplek_iec_fault(
     three_winding_transformers: Sequence[IecThreeWindingTransformer] = (),
     autotransformers: Sequence[IecAutotransformer] = (),
     coupled_lines: Sequence[IecCoupledLines] = (),
+    ideal_units: Sequence[IecIdealTransformer] = (),
     impedance_correction: bool = True,
+    ideal_transformers: bool = False,
 ) -> ElplekIecFault:
     """Calculate a fault as Elplek does in IEC mode.
 
@@ -1067,6 +1182,9 @@ def solve_elplek_iec_fault(
     ``line_to_line_ab`` or ``double_line_to_ground_ab``.
     ``impedance_correction=False`` is Elplek's option of that name switched
     off; it removes Kg, KT and KS, not the feeder's voltage factor.
+    ``ideal_transformers=True`` is Elplek's button "ideal transformer": every two-
+    and three-winding transformer, not the autotransformers, keeps only its ratio,
+    phase shift and neutral impedances. ``ideal_units`` are components of their own.
     """
     if fault_type not in _FAULT_TYPES:
         raise ValueError(f"fault_type must be one of {', '.join(_FAULT_TYPES)}")
@@ -1089,6 +1207,8 @@ def solve_elplek_iec_fault(
         tuple(transformers),
         tuple(autotransformers),
         tuple(coupled_lines),
+        tuple(ideal_units),
+        ideal_transformers,
     )
     if fault_bus_id not in equipment.buses:
         raise ValueError(f"Unknown fault bus id: {fault_bus_id}")

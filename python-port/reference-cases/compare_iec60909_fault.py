@@ -59,6 +59,10 @@ different length, with middle nodes at 30 %. The shorts were at the middle of li
 at the middle of line 2 and on F9's bus, also with the far end of line 3 open. The
 meters were at the ends toward F9; the currents at F8's end were not read per line.
 
+Last, Elplek's two ideal transformers were read on the first network with G1 at two
+units: the button "ideal transformer", for each connection, and the component "Ideal
+1:1 YD transformer" between B3 and B1, with its "+30?" and "grnd" at 0 and 1.
+
 In this mode Elplek shows current magnitudes only, without angles or voltages,
 so this compares magnitudes and cannot see an angle error. "Ip" and "Ib" are
 the peak current and the breaking current at 0.1 s.
@@ -84,6 +88,7 @@ from elplek.elplek_iec60909 import (
     IecCoupledLines,
     IecFeeder,
     IecGenerator,
+    IecIdealTransformer,
     IecInductionMotor,
     IecLine,
     IecSynchronousMotor,
@@ -1062,6 +1067,201 @@ def solve_coupled(count: int, third: bool, bus: int, fault_type: str) -> ElplekI
     )
 
 
+# 1:1 is Elplek's component of its own; the others are transformers with the button
+# "ideal transformer" down.
+IDEAL_READINGS = {
+    ("Y-D", B1, _3PH): {
+        "a": {"fault": 1.6043e5, "Ip": 4.0234e5, "Ib": 1.3565e5, "F1": 28724.2, "CT7": 28724.2,
+              "CT1": 95747.5, "G1": 63550.5, "motor": 1263.2, "neutral": 0},
+    },
+    ("Y-D", B1, _LG): {
+        "a": {"fault": 16077.8, "Ip": 40320.6, "Ib": 16077.8, "F1": 1661.6, "CT7": 1661.6,
+              "CT1": 6396.8, "G1": 9602.1, "motor": 84.4, "neutral": 16077.8},
+        "b": {"fault": 0, "F1": 0.6219, "CT7": 0.6219, "CT1": 3196.6, "G1": 3238.8,
+              "motor": 42.17, "neutral": 16077.8},
+        "c": {"fault": 0, "F1": 1662.2, "CT7": 1662.2, "CT1": 3200.2, "G1": 3242.4,
+              "motor": 42.22, "neutral": 16077.8},
+    },
+    ("Y-D", B1, _LLG): {
+        "a": {"fault": 1.4242e5, "Ip": 3.5716e5, "Ib": 1.4242e5, "F1": 28724.2, "CT7": 28724.2,
+              "CT1": 83624.3, "G1": 57878.1, "motor": 1103.3, "neutral": 8273.5},
+    },
+    ("Y-D", B3, _3PH): {
+        "a": {"fault": 48130.1, "Ip": 1.2070e5, "Ib": 40695.9, "F1": 28724.3, "CT7": 19442.9,
+              "CT1": 64809.6, "G1": 63550.5, "motor": 1263.2, "neutral": 0},
+    },
+    ("Y-D", B3, _LG): {
+        "a": {"fault": 24888.1, "Ip": 62415.5, "Ib": 24888.1, "F1": 14514.1, "CT7": 10483,
+              "CT1": 19343, "G1": 18967, "motor": 377.2, "neutral": 0},
+    },
+    ("Y-D", B3, _LLG): {
+        "a": {"fault": 44865.2, "Ip": 1.1251e5, "Ib": 44865.2, "F1": 25696.1, "CT7": 19184.3,
+              "CT1": 34853.5, "G1": 34175.5, "motor": 680.2, "neutral": 0},
+    },
+    ("D-Y +30", B3, _3PH): {
+        "a": {"fault": 48130.1, "Ip": 1.2070e5, "Ib": 40695.9, "F1": 28724.2, "CT7": 19442.9,
+              "CT1": 64809.7, "G1": 63550.5, "motor": 1263.2, "neutral": 0},
+    },
+    ("D-Y +30", B3, _LLG): {
+        "a": {"fault": 42128.6, "Ip": 1.0565e5, "Ib": 42128.6, "F1": 25276.4, "CT7": 16866.6,
+              "CT1": 64808.9, "G1": 63549.7, "motor": 1263.2, "neutral": 0},
+    },
+    ("D-Y +30", B1, _LG): {
+        "a": {"fault": 57275.2, "Ip": 1.4364e5, "Ib": 57275.2, "F1": 5921.6, "CT7": 5921.6,
+              "CT1": 37426.8, "G1": 19550.4, "motor": 300.7, "neutral": 13653.3},
+    },
+    ("D-Y +30", B1, _LLG): {
+        "a": {"fault": 1.5062e5, "Ip": 3.7773e5, "Ib": 1.5062e5, "F1": 15577, "CT7": 15577,
+              "CT1": 90707.8, "G1": 58806.8, "motor": 1124, "neutral": 7933},
+        "b": {"fault": 1.2837e5, "F1": 28724.2, "CT7": 28724.2, "CT1": 76182.9, "G1": 51438,
+              "motor": 1065, "neutral": 7933},
+    },
+    ("Y-Y", B1, _LG): {
+        "a": {"fault": 33060.7, "Ip": 82911.3, "Ib": 33060.7, "F1": 5816.3, "CT7": 5816.3,
+              "CT1": 19387.7, "G1": 13549.6, "motor": 173.5, "neutral": 14932.4},
+        "b": {"fault": 0, "F1": 469.7, "CT7": 469.7, "CT1": 1565.6, "G1": 1589.9, "motor": 86.72,
+              "neutral": 14932.4},
+    },
+    ("Y-Y", B3, _LG): {
+        "a": {"fault": 17889.4, "Ip": 44863.8, "Ib": 17889.4, "F1": 12503.6, "CT7": 5399.9,
+              "CT1": 17999.8, "G1": 17686.9, "motor": 313, "neutral": 8001.7},
+    },
+    ("Y-Y", B3, _LLG): {
+        "a": {"fault": 42708.5, "Ip": 1.0711e5, "Ib": 42708.5, "F1": 25365.6, "CT7": 17349.7,
+              "CT1": 57832.5, "G1": 56736.3, "motor": 1101.2, "neutral": 4907},
+    },
+    ("D-D", B3, _LG): {
+        "a": {"fault": 16593.6, "Ip": 41614.2, "Ib": 16593.6, "F1": 12131.7, "CT7": 4468.7,
+              "CT1": 14895.7, "G1": 14606.3, "motor": 290.3, "neutral": 0},
+    },
+    ("D-D", B1, _LLG): {
+        "a": {"fault": 1.4242e5, "Ip": 3.5716e5, "Ib": 1.4242e5, "F1": 25087.3, "CT7": 25087.3,
+              "CT1": 83624.3, "G1": 57878.1, "motor": 1103.3, "neutral": 8273.5},
+        "b": {"fault": 1.3550e5, "F1": 24665.3, "CT7": 24665.3, "CT1": 82217.6, "G1": 52246.8,
+              "motor": 1084.7, "neutral": 8273.5},
+    },
+    ("Y-Y-Y", B1, _3PH): {
+        "a": {"fault": 1.6259e5, "Ip": 4.0786e5, "Ib": 1.3724e5, "F1": 28724.2, "CT7": 28724.2,
+              "CT1": 97894.3, "G1": 63550.5, "motor": 1263.2, "neutral": 0, "MS2": 1293.2},
+    },
+    ("Y-Y-Y", B1, _LG): {
+        "a": {"fault": 33108.7, "Ip": 83056.8, "Ib": 33108.7, "F1": 5774.7, "CT7": 5774.7,
+              "CT1": 19528.5, "G1": 13460.2, "motor": 171.6, "neutral": 14954.1, "MS2": 167.7},
+        "b": {"fault": 0, "F1": 464, "CT7": 464, "CT1": 1580.2, "G1": 1607, "motor": 85.75,
+              "neutral": 14954.1, "MS2": 83.99},
+    },
+    ("Y-Y-Y", B3, _LLG): {
+        "a": {"fault": 43246, "Ip": 1.0849e5, "Ib": 43246, "F1": 25362.6, "CT7": 17890.1,
+              "CT1": 57831.2, "G1": 56735.1, "motor": 1101.1, "neutral": 4914.7, "MS2": 1081.7},
+    },
+    ("Y-Y-Y", TERTIARY, _LG): {
+        "a": {"fault": 12948.3, "Ip": 32482.2, "Ib": 12948.3, "F1": 4147.2, "CT7": 4147.2,
+              "CT1": 7599.1, "G1": 7487.3, "motor": 111.8, "neutral": 6001.3, "MS2": 109.3,
+              "I3": 12839.2},
+    },
+    ("Y-Y-D", TERTIARY, _LL): {
+        "a": {"fault": 84431.9, "Ip": 2.1181e5, "Ib": 84431.9, "F1": 28724.2, "CT7": 28724.2,
+              "CT1": 64808.7, "G1": 63549.5, "motor": 1263.2, "neutral": 0, "MS2": 1069.9,
+              "I3": 83365.8},
+    },
+    ("Y-Y-D", TERTIARY, _LG): {
+        "a": {"fault": 0, "Ip": 4.7795e-6, "Ib": 1.9053e-6, "F1": 0, "CT7": 0, "CT1": 0, "G1": 0,
+              "motor": 0, "neutral": 0, "MS2": 0, "I3": 0},
+    },
+    ("Y-Y-D", B1, _LG): {
+        "a": {"fault": 57421.8, "Ip": 1.4405e5, "Ib": 57421.8, "F1": 6767.2, "CT7": 6767.2,
+              "CT1": 37717.5, "G1": 19409.9, "motor": 297.6, "neutral": 13688.2, "MS2": 252.1,
+              "I3": 252.1},
+    },
+    ("Y-Y-D +30", B1, _LLG): {
+        "a": {"fault": 1.5243e5, "Ip": 3.8238e5, "Ib": 1.5243e5, "F1": 25551, "CT7": 25551,
+              "CT1": 92526.6, "G1": 58794.4, "motor": 1123.7, "neutral": 7943.2, "MS2": 1237.3,
+              "I3": 1237.3},
+        "b": {"fault": 1.3011e5, "F1": 24221.6, "CT7": 24221.6, "CT1": 77908.4, "G1": 51446,
+              "motor": 1065.2, "neutral": 7943.2, "MS2": 578.4, "I3": 578.4},
+    },
+    ("Y-Y-D +30", B3, _LG): {
+        "a": {"fault": 24995.6, "Ip": 62704.3, "Ib": 24995.6, "F1": 14451.1, "CT7": 10653.1,
+              "CT1": 22154.4, "G1": 21724, "motor": 431.8, "neutral": 0, "MS2": 365.4,
+              "I3": 365.4},
+    },
+    ("1:1", B3, _3PH): {
+        "a": {"fault": 2.4468e5, "Ip": 6.2514e5, "Ib": 2.1454e5, "F1": 28724.2, "CT7": 2.1603e5,
+              "CT1": 2.1603e5, "G1": 2.1184e5, "motor": 4210.8, "neutral": 0},
+    },
+    ("1:1", B3, _LG): {
+        "a": {"fault": 20351.3, "Ip": 51997, "Ib": 20351.3, "F1": 8373.4, "CT7": 11979.1,
+              "CT1": 10373.7, "G1": 10172, "motor": 202.3, "neutral": 0},
+    },
+    ("1:1", B1, _3PH): {
+        "a": {"fault": 2.4468e5, "Ip": 6.2514e5, "Ib": 1.6174e5, "F1": 28724.3, "CT7": 28724.3,
+              "CT1": 28724.3, "G1": 2.1184e5, "motor": 4210.8, "neutral": 0},
+    },
+    ("1:1", B1, _LLG): {
+        "a": {"fault": 2.2357e5, "Ip": 5.7122e5, "Ib": 2.2357e5, "F1": 28724.2, "CT7": 28724.2,
+              "CT1": 25339.9, "G1": 1.9466e5, "motor": 3714.7, "neutral": 27302.2},
+        "b": {"fault": 2.0047e5, "F1": 13570.1, "CT7": 13570.1, "CT1": 24415.2, "G1": 1.7251e5,
+              "motor": 3579.1, "neutral": 27302.2},
+    },
+    ("1:1", B1, _LG): {
+        "a": {"fault": 51342.2, "Ip": 1.3118e5, "Ib": 51342.2, "F1": 3478.5, "CT7": 3478.5,
+              "CT1": 4018.3, "G1": 46747.2, "motor": 589.1, "neutral": 51342.2},
+    },
+    ("1:1 earthed", B3, _LG): {
+        "a": {"fault": 3.6701e5, "Ip": 9.3770e5, "Ib": 3.6701e5, "F1": 28724.2, "CT7": 3.3836e5,
+              "CT1": 1.8708e5, "G1": 1.8344e5, "motor": 3648.2, "neutral": 0},
+    },
+    ("1:1 earthed +30", B3, _LG): {
+        "a": {"fault": 3.6701e5, "Ip": 9.3770e5, "Ib": 3.6701e5, "F1": 28724.2, "CT7": 3.3836e5,
+              "CT1": 1.8710e5, "G1": 1.8346e5, "motor": 3645.2, "neutral": 0},
+    },
+    ("1:1 earthed +30", B1, _LLG): {
+        "a": {"fault": 2.2357e5, "Ip": 5.7122e5, "Ib": 2.2357e5, "F1": 15171.1, "CT7": 15171.1,
+              "CT1": 25339.9, "G1": 1.9466e5, "motor": 3714.7, "neutral": 27302.2},
+    },
+    ("1:1 earthed +30", B1, _3PH): {
+        "a": {"fault": 2.4468e5, "Ip": 6.2514e5, "Ib": 1.6174e5, "F1": 28724.2, "CT7": 28724.2,
+              "CT1": 28724.2, "G1": 2.1184e5, "motor": 4210.8, "neutral": 0},
+    },
+}  # fmt: skip
+
+
+def solve_ideal(kind: str, bus: int, fault_type: str) -> ElplekIecFault:
+    case = {
+        "fault_bus_id": bus,
+        "system_voltage": 10000 if bus == TERTIARY else SYSTEM_VOLTAGE[bus],
+        "ideal_transformers": True,
+    }
+    if kind.startswith("1:1"):
+        clock = 11 if kind.endswith("+30") else 1
+        unit = IecIdealTransformer(B3, B1, clock=clock, grounded="earthed" in kind)
+        case.update(system_voltage=20000, ideal_units=[unit], ideal_transformers=False)
+    elif kind in THREE_WINDINGS:
+        case["three_winding_transformers"] = [THREE_WINDINGS[kind]]
+        case["synchronous_motors"] = [TERTIARY_MOTOR]
+    else:
+        transformer = IecTransformer(
+            B3,
+            B1,
+            20000,
+            6000,
+            impedance=0.2 + 2j,
+            zero=0.3 + 1.6j,
+            nominal_power=25e6,
+            no_load_current=1,
+            neutral=0.5 + 0.5j,
+        )
+        case["transformers"] = [replace(transformer, **CONNECTIONS.get(kind, {}))]
+    return solve_elplek_iec_fault(
+        fault_type=fault_type,
+        feeders=[FEEDER],
+        generators=[replace(GENERATOR, parallel=2)],
+        motors=[MOTOR],
+        load_buses=[B3],
+        **case,
+    )
+
+
 def line_sections(parallel: int, position: float) -> list[IecLine]:
     """Return TL1 split where the short is."""
     sections = []
@@ -1256,6 +1456,13 @@ def compare() -> dict[str, dict[str, tuple[float, float]]]:
         # Room for single precision only: 3e-7 of the current.
         remainder_scales[case] = 0.005
         cases.append((case, bus, phases, solve_coupled(*key)))
+    for key, phases in IDEAL_READINGS.items():
+        kind, bus, fault_type = key
+        place = {B3: "B3", B1: "B1", TERTIARY: "the tertiary"}[bus]
+        case = f"ideal {kind}, {fault_type} on {place}"
+        # Room for single precision only, as for the coupled lines.
+        remainder_scales[case] = 0.005
+        cases.append((case, bus, phases, solve_ideal(*key)))
     errors: dict[str, dict[str, tuple[float, float]]] = {}
     for case, bus, phases, result in cases:
         errors[case] = {}

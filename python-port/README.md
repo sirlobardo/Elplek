@@ -69,8 +69,7 @@ comparators and saved Elplek `.sld`/text exports are under
 ## Limitations
 
 This port does not yet implement individual generator capability curves,
-constant-power load coupling to short-circuit calculations, IEC 60909
-calculations with ideal transformers, protection relays, or the
+constant-power load coupling to short-circuit calculations, protection relays, or the
 original graphical interface. The transformer zero-sequence and
 magnetizing-branch models remain simplified.
 Check the root README and `SOURCE_MAP.md` for feature-specific assumptions and
