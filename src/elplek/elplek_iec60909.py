@@ -12,6 +12,8 @@ In IEC mode Elplek sets every source to zero and puts the voltage
   transformer, ``KS = (Vs/Vg)^2 (Vt/V)^2 c / (1 + |xd'' - xT| sin phi)``, with
   Vs and V the system and rated voltage of the far side and Vt the rated
   voltage of the transformer's generator side;
+* three-winding transformer: a KT for each of its three reactances, all with
+  ``xT`` at the voltage of side 1;
 * line: its series impedance, without capacitance or correction;
 * synchronous motor: as a generator with power factor 0.8, an isolated neutral
   and the negative-sequence reactance ``(Xd'' + Xq'') / 2``;
@@ -39,10 +41,14 @@ Elplek:
 * the delta winding of a transformer is connected to earth through 1 Mohm in
   the zero sequence;
 * the resistance and zero-sequence impedance of a transformer enter only one of
-  its two winding equations (see ``IecTransformer.admittance``).
+  its two winding equations (see ``IecTransformer.admittance``);
+* for a fault to earth on the delta side of a Y-Y-D transformer, the equation of
+  winding 2 keeps the zero-sequence voltage of the delta bus. The other two
+  sides then show large zero-sequence currents, even where the fault current is
+  zero. They are not physical.
 
-Not ported: mutually coupled lines, parallel units and three-winding, auto-
-and ideal transformers. A fault on the bus of a power station that also has an
+Not ported: mutually coupled lines, parallel units, autotransformers and ideal
+transformers. A fault on the bus of a power station that also has an
 auxiliary transformer is refused, because Elplek's factor then depends on how
 the diagram is drawn.
 """
@@ -370,6 +376,161 @@ class IecTransformer:
 
 
 @dataclass(frozen=True, slots=True)
+class IecThreeWindingTransformer:
+    """A Y-Y-Y or Y-Y-D transformer; the tuples hold windings 1, 2 and 3.
+
+    ``reactances`` are X12, X13 and X23 and ``zero_ratios`` their Z0/Z1. X12 and
+    X13 are in ohms of side 1 and X23 in ohms of side 2; ``resistances`` and
+    ``neutrals`` belong to one winding, in ohms of its own side. Both or all
+    three wyes are earthed. ``nominal_power`` is the primary power, the only one
+    that Elplek uses. ``clock``, for Y-Y-D, is 1 for the phase shift -30 and 11
+    for +30 degrees. The reactances are used as given, as with Elplek's option
+    "3w trafo impedances checked" switched off.
+    """
+
+    buses: tuple[int, int, int]
+    voltages: tuple[float, float, float]
+    reactances: tuple[float, float, float]
+    resistances: tuple[float, float, float]
+    nominal_power: float
+    zero_ratios: tuple[float, float, float] = (1.0, 1.0, 1.0)
+    neutrals: tuple[complex, complex, complex] = (0j, 0j, 0j)
+    connection: str = "Y-Y-Y"
+    clock: int = 1
+    primary_system_voltage: float | None = None
+
+    def __post_init__(self) -> None:
+        for name in ("buses", "voltages", "reactances", "resistances", "zero_ratios", "neutrals"):
+            if len(getattr(self, name)) != 3:
+                raise ValueError(f"{name} must have three values")
+        if len(set(self.buses)) != 3:
+            raise ValueError("The three buses must be different")
+        _positive(nominal_power=self.nominal_power)
+        for name in ("voltages", "reactances", "zero_ratios"):
+            for value in getattr(self, name):
+                _positive(**{name: value})
+        if not all(isfinite(value) and value >= 0 for value in self.resistances):
+            raise ValueError("resistances must be finite and non-negative")
+        if self.connection not in ("Y-Y-Y", "Y-Y-D"):
+            raise ValueError("connection must be Y-Y-Y or Y-Y-D")
+        if self.connection == "Y-Y-D" and self.neutrals[2] != 0:
+            raise ValueError("A delta winding has no neutral")
+        if self.clock not in (1, 11):
+            raise ValueError("clock must be 1 or 11")
+
+    @property
+    def correction_factors(self) -> tuple[float, float, float]:
+        """KT of X12, X13 and X23.
+
+        Elplek relates X23, an impedance of side 2, to the voltage of side 1,
+        and takes c from the system voltage of side 1 and the rated one of
+        side 2, whichever is lower.
+        """
+        voltage = min(self.primary_system_voltage or self.voltages[0], self.voltages[1])
+        base = self.voltages[0] ** 2 / self.nominal_power
+        return tuple(
+            0.95 * iec_voltage_factor(voltage) / (1 + 0.6 * value / base)
+            for value in self.reactances
+        )
+
+    def admittance(
+        self, sequence: str, factors: tuple[float, float, float], peak: bool, shifted: bool
+    ) -> np.ndarray:
+        """The 3x3 admittance matrix of ``TrafoYYYMat`` or ``TrafoYYDMat``.
+
+        The names follow the source: xNM are coil reactances, x1, x2 and x3 the
+        leakages 1-2, 2-3 and 3-1 (the last seen from winding 3), and aNM the
+        coefficients of its first two equations. Their unknowns are the winding
+        currents; the third current of a delta is that of its branch.
+        """
+        v1, v2, v3 = self.voltages
+        delta = self.connection == "Y-Y-D"
+        zero = sequence == "zero"
+        # The correction comes in the order 12, 13, 23, also for the resistances.
+        x12_given, x13, x23_given = (
+            k * x for k, x in zip(factors, self.reactances, strict=True)
+        )
+        # Y-Y-Y resistances are not corrected in the 20 Hz network.
+        kept = peak and not delta
+        r1, r2, r3 = (
+            r if kept else k * r for k, r in zip(factors, self.resistances, strict=True)
+        )
+        x1, x2, x3 = x12_given, x23_given, x13 * (v3 / v1) ** 2
+        if delta:
+            v3 *= sqrt(3)
+            x3 *= 3
+            r3 *= 3
+        ratio12, ratio13, ratio23 = self.zero_ratios if zero else (1.0, 1.0, 1.0)
+
+        phase_voltage = v1 / sqrt(3)
+        x11 = phase_voltage / max(0.04, 0.002 * sqrt(phase_voltage))
+        x22 = x11 * (v2 / v1) ** 2
+        x33 = x11 * (v3 / v1) ** 2
+        # The mutual reactance 1-2 keeps the leakage without its correction, and
+        # every mutual one its 50 Hz leakage in the 20 Hz network.
+        mutual12 = v2 / v1 * (x11 - self.reactances[0] * ratio12 / 2)
+        mutual23_positive = v3 / v2 * (x22 - x2 / 2)
+        mutual23 = v3 / v2 * (x22 - x2 * ratio23 / 2)
+        mutual31 = v1 / v3 * (x33 - x3 * ratio13 / 2)
+        if peak:
+            x1, x2, x3 = (_FREQUENCY_RATIO * value for value in (x1, x2, x3))
+        if zero:
+            x1, x2, x3 = x1 * ratio12, x2 * ratio23, x3 * ratio13
+            # Combined resistances at side 1, scaled, and separated again.
+            at1 = (r1, r2 * (v1 / v2) ** 2, r3 * (v1 / v3) ** 2)
+            pair12 = (at1[0] + at1[1]) * ratio12
+            pair13 = (at1[0] + at1[2]) * ratio13
+            # In Y-Y-D Elplek scales winding 2 twice and keeps winding 3.
+            pair23 = (at1[1] * (ratio12 if delta else 1.0) + at1[2]) * ratio23
+            r1 = (pair12 + pair13 - pair23) / 2
+            r2 = (pair12 + pair23 - pair13) / 2 * (v2 / v1) ** 2
+            if not delta:
+                r3 = (pair13 + pair23 - pair12) / 2 * (v3 / v1) ** 2
+
+        a11 = v2 / v1 * (mutual12 * x1 + v2 / v1 * x1**2 / 4)
+        a22 = v3 / v2 * (mutual23_positive * x2 + v3 / v2 * x2**2 / 4)
+        a13 = -v1 * x3 * x22 / (2 * v3) + v3 / v1 * (x2 * x11 + x1 * x22 - x1 * x2 / 2) / 2
+        a21 = -v2 * x1 * x33 / (2 * v1) + v1 / v2 * (x3 * x22 + x2 * x33 - x2 * x3 / 2) / 2
+        currents = np.array(
+            [
+                [-a11 + 1j * r1 * x22, -1j * r2 * mutual12, -a13],
+                [-a21, -a22 + 1j * r2 * x33, -1j * r3 * mutual23],
+                [1j * mutual31, 1j * mutual23, r3 + 1j * x33],
+            ]
+        )
+        voltages = np.array(
+            [[-1j * x22, 1j * mutual12, 0], [0, -1j * x33, 1j * mutual23], [0, 0, -1]],
+            dtype=complex,
+        )
+        if not delta:
+            if zero:
+                currents = currents - voltages @ np.diag([3 * value for value in self.neutrals])
+            return -np.linalg.solve(currents, voltages)
+
+        # Branch voltage sqrt(3) exp(j angle) U3; the terminal current is the
+        # conjugate turn of the branch current.
+        angle = 0.0
+        if shifted or zero:
+            angle = pi / 6 if self.clock == 1 else -pi / 6
+            if sequence == "negative":
+                angle = -angle
+        turn = sqrt(3) * complex_exp(1j * angle)
+        if zero:
+            neutrals = np.diag([3 * self.neutrals[0], 3 * self.neutrals[1], 0])
+            currents = currents - voltages @ neutrals
+            # No voltage drives the delta, but Elplek leaves a term of U3 in the
+            # second equation, with the same turn for either phase shift.
+            voltages[1, 2] = 1j * mutual23 * sqrt(3) * complex_exp(1j * pi / 6)
+            voltages[2, 2] = 0
+            result = -np.linalg.solve(currents, voltages)
+            result[2] = (0, 0, _DELTA_EARTH_CONDUCTANCE)
+            return result
+        result = -np.linalg.solve(currents, voltages * np.array([1, 1, turn]))
+        result[2] *= turn.conjugate()
+        return result
+
+
+@dataclass(frozen=True, slots=True)
 class IecLine:
     """A line with total values: ohms and siemens of the whole length.
 
@@ -481,6 +642,8 @@ class _Equipment:
     synchronous_motor_factors: tuple[float, ...]
     generator_factors: tuple[float, ...]
     transformer_factors: tuple[float, ...]
+    three_windings: tuple[IecThreeWindingTransformer, ...]
+    three_winding_factors: tuple[tuple[float, float, float], ...]
 
     @property
     def buses(self) -> set[int]:
@@ -491,6 +654,8 @@ class _Equipment:
         result.update(self.load_buses)
         for item in (*self.transformers, *self.lines):
             result.update((item.from_bus, item.to_bus))
+        for transformer in self.three_windings:
+            result.update(transformer.buses)
         return result
 
     def power_stations(self) -> list[tuple[int, int, list[int]]]:
@@ -521,6 +686,7 @@ class _Equipment:
         for bus, position, members in self.power_stations():
             if fault_at_generator:
                 connected = sum(bus in (item.from_bus, item.to_bus) for item in self.transformers)
+                connected += sum(bus in item.buses for item in self.three_windings)
                 if bus == fault_bus and connected > 1:
                     raise ValueError(
                         f"Fault on bus {bus} of a power station with an auxiliary transformer: "
@@ -541,6 +707,7 @@ class _Equipment:
             ),
             generator_factors=tuple(generator_factors),
             transformer_factors=tuple(transformer_factors),
+            three_winding_factors=tuple(item.correction_factors for item in self.three_windings),
         )
 
     def source_impedances(self, sequence: str, peak: bool) -> list[tuple[int, complex | None]]:
@@ -621,10 +788,13 @@ class _Equipment:
         for item, factor in zip(self.transformers, self.transformer_factors, strict=True):
             ends = [index[item.from_bus], index[item.to_bus]]
             admittance[np.ix_(ends, ends)] += item.admittance(sequence, factor, peak, shifted)
-        unit = np.zeros(len(index), dtype=complex)
-        unit[index[fault_bus]] = 1
+        for unit, factors in zip(self.three_windings, self.three_winding_factors, strict=True):
+            ends = [index[bus] for bus in unit.buses]
+            admittance[np.ix_(ends, ends)] += unit.admittance(sequence, factors, peak, shifted)
+        injected = np.zeros(len(index), dtype=complex)
+        injected[index[fault_bus]] = 1
         try:
-            return np.linalg.solve(admittance, unit), index
+            return np.linalg.solve(admittance, injected), index
         except np.linalg.LinAlgError as exc:
             raise ValueError(f"Singular {sequence}-sequence network") from exc
 
@@ -641,6 +811,7 @@ def solve_elplek_iec_fault(
     lines: Sequence[IecLine] = (),
     load_buses: Sequence[int] = (),
     synchronous_motors: Sequence[IecSynchronousMotor] = (),
+    three_winding_transformers: Sequence[IecThreeWindingTransformer] = (),
     impedance_correction: bool = True,
 ) -> ElplekIecFault:
     """Calculate a fault as Elplek does in IEC mode.
@@ -669,6 +840,8 @@ def solve_elplek_iec_fault(
         (1.0,) * len(synchronous_motors),
         (1.0,) * len(generators),
         (1.0,) * len(transformers),
+        tuple(three_winding_transformers),
+        ((1.0, 1.0, 1.0),) * len(three_winding_transformers),
     )
     if fault_bus_id not in equipment.buses:
         raise ValueError(f"Unknown fault bus id: {fault_bus_id}")

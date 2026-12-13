@@ -414,8 +414,7 @@ reactance, the uncorrected neutrals of G1 and T1, KT and Kg in the zero sequence
 the peak resistance, the no-load limit, q) makes the comparison fail. It says
 nothing about the feeder's neutral, which is zero, the exact load admittance,
 system voltages of 1000 V or less, or the other R/X classes. Mutually coupled
-lines, parallel units and three-winding, auto- and ideal transformers are not
-ported.
+lines, parallel units, auto- and ideal transformers are not ported.
 
 ### Synchronous motors
 
@@ -442,6 +441,47 @@ Not compared: a transformer with a system voltage of its own on the motor's side
 (the caller gives `system_voltage`), a motor that ends a power station, the
 resistance classes other than 0.07 Xd'', and Elplek's replacement of reactances
 that are not in the order Xd'' < Xd' < Xd and Xq'' < Xq' < Xd.
+
+### Three-winding transformers
+
+`IecThreeWindingTransformer` ports `TrafoYYYMat` and the second, active
+`TrafoYYDMat` (`elplex.pas`; an older one is commented out), `TrafoYYDNeg`
+(`Twoshort.pas`), and `TrfYYYzero` and `TrfYYDzero` (`earthflt.pas`):
+
+- `TrafoImpedCorr` is called for X12, X13 and X23, always with the voltage of
+  side 1, although X23 belongs to side 2. KT12, KT13 and KT23 also multiply R1,
+  R2 and R3, except in the 20 Hz network of a Y-Y-Y transformer.
+- c belongs to the lower of the system voltage of side 1 (or its rated voltage)
+  and the rated voltage of side 2. Only the primary power is used.
+- The no-load current is not a parameter: `Trafo3wimp` sets it to
+  `0.002 sqrt(V1/sqrt(3))`, at least 0.04 A.
+- Zero sequence: the reactances and the resistances of the pairs are multiplied
+  by the Z0/Z1 ratios. For Y-Y-D, R2 takes the 1-2 ratio twice in the pair 2-3,
+  and R3 stays as it is.
+- The delta bus has 1 Mohm to earth in the zero sequence.
+- `TrfYYDzero` clears the voltage of the delta bus from the equation of winding
+  2, but the saved coefficients, written back afterwards, contain it again. A
+  fault to earth on the delta side then drives zero-sequence currents through
+  windings 1 and 2. In the case below Elplek shows 1997.6 A in the feeder and
+  1747.6 A in the generator for a fault current of 0 A. This looks like an error
+  in Elplek; the port reproduces it.
+- In a power station it counts as an auxiliary transformer, never as the unit
+  transformer.
+
+`compare_iec60909_fault.py` has 19 faults (198 values) on its three sides, with
+Y-Y-Y and Y-Y-D. No value differs by more than 0.06 A where Elplek shows tenths of an
+ampere. One common KT, KT23
+from side 2, the other treatment of R in the 20 Hz network, the zero-sequence
+rules of R2 and R3, the ratios, the term of the delta voltage or its angle, and
+an unturned negative sequence each make the comparison fail. It cannot tell three
+details, which follow the source only: the mutual reactance 1-2 without KT, the
+50 Hz mutual reactances in the 20 Hz network, and the positive-sequence X23 in
+one zero-sequence coefficient.
+
+Not compared: a system voltage Vs1 other than the rated one, a transformer at a
+power station, and an earthed source on the delta side. Elplek's option "3w trafo
+impedances checked", which reduces a reactance larger than the sum of the other
+two, was off and is not ported; the manual asks for consistent values.
 
 ### Power stations
 
@@ -755,8 +795,9 @@ prefault generator current.
    cause.
 4. Continue the IEC 60909 path. Feeders, generators, induction motors, lines
    and two-winding transformers are ported and compared, with Y-D also as power
-   stations, and so are synchronous motors; parallel units, three-winding
-   transformers and the low-voltage factors remain.
+   stations, and so are synchronous motors and three-winding transformers;
+   parallel units, autotransformers, coupled lines and the low-voltage factors
+   remain.
 5. Add SLD import only after documenting its format and testing it against the
    saved sample files.
 6. Rebuild the GUI after the numerical models and file format are stable.

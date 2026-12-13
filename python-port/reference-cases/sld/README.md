@@ -782,4 +782,32 @@ Load 2e6, Xq' 5, Xq'' 2.6, Tq' 0.5, Tq'' 0.05, VAn 3e6. Phase a:
 | B3, line to earth | 14966.1 A | 37021.1 A | 14966.1 A | 13758.2 A | 3804.0 A | 221.9 A |
 | B1, three-phase, correction off | 53771.5 A | 1.3628E5 A | 40038.4 A | 5179.2 A | 34635.3 A | 1905.0 A |
 
+The comparator has the other faults and phases.
+
+### Three-winding transformer
+
+The D-D transformer was deleted and a three-winding transformer T14 put in its
+place, with winding 2 wired to CT1 and winding 3 to a new bus B9, which feeds a
+second synchronous motor MS2 through a current transformer. MS1 stayed on CTA.
+
+- T14: Vp 20e3, Vs 6e3, Vt 10e3, X12 2, X13 3, X23 0.2, R1 0.1, R2 0.012, R3 0.03,
+  VAp 25e6, VAs 20e6, VAt 10e6, Vs1 20e3, Vs2 6e3, Vs3 10e3, Rg1 and Xg1 0.5, Rg2
+  and Xg2 0.05, Rg3 0.1, Xg3 0.2, Z0/Z1 0.8 (1-2), 0.9 (1-3) and 0.85 (2-3).
+- MS2: Vn 10000, Rs 0.05, Xd 30, fi 20, X' 8, X'' 5, T' 1, T'' 0.05, ef 0.95,
+  Load 3e6, Xq' 12, Xq'' 6, Tq' 0.5, Tq'' 0.05, VAn 4e6.
+
+"IEC impedance correction" on and "3w trafo impedances checked" off. Phase a:
+
+| Type, short, fault | I'' | Ip | F1 | CT1 | G1 | G1 neutral |
+|---|---|---|---|---|---|---|
+| YYY, B1, three-phase | 52305.6 A | 1.3142E5 A | 5172.0 A | 18597.0 A | 31775.3 A | 0 A |
+| YYY, B1, line to earth | 19439.8 A | 48841.8 A | 2624.4 A | 9071.7 A | 9942.2 A | 6585.8 A |
+| YYY, B3, line to earth | 15605.4 A | 38548.1 A | 13992.7 A | 5109.6 A | 4892.2 A | 4225.6 A |
+| YYY, B9, line to earth | 6263.1 A | 15819.5 A | 1858.5 A | 3517.4 A | 3361.6 A | 2238.8 A |
+| YYD -30, B1, line to earth | 27896.8 A | 70227.5 A | 2398.7 A | 14188.1 A | 13061.4 A | 5706.2 A |
+| YYD -30, B3, line to earth | 18669.1 A | 46138.9 A | 15327.0 A | 5051.1 A | 4786.4 A | 1434.0 A |
+| YYD -30, B9, three-phase | 11450.1 A | 28894.9 A | 2749.0 A | 7769.2 A | 7312.7 A | 0 A |
+| YYD -30, B9, line to earth | 0 A | 0.04808 A | 1997.6 A | 1747.6 A | 1747.6 A | 5242.8 A |
+| YYD +30, B9, line-line-earth | 9861.3 A | 24885.5 A | 2164.0 A | 4737.6 A | 4522.5 A | 2635.9 A |
+
 The comparator has the other faults and phases. The diagram was not saved.

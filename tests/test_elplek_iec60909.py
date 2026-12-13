@@ -11,6 +11,7 @@ from elplek import (
     IecInductionMotor,
     IecLine,
     IecSynchronousMotor,
+    IecThreeWindingTransformer,
     IecTransformer,
     iec_voltage_factor,
     solve_elplek_iec_fault,
@@ -41,8 +42,9 @@ def test_iec_faults_match_elplek_boxes() -> None:
         comparator.LINE_READINGS,
         comparator.CONNECTION_READINGS,
         comparator.SYNCHRONOUS_READINGS,
+        comparator.THREE_WINDING_READINGS,
     )
-    assert len(results) == sum(map(len, readings)) == 65
+    assert len(results) == sum(map(len, readings)) == 84
     for case, errors in results.items():
         assert errors
         for name, (error, limit) in errors.items():
@@ -277,6 +279,87 @@ def test_synchronous_motor_on_the_generator_bus_ends_the_power_station() -> None
     with_motor = _station(synchronous_motors=[motor])
     # A load on the same bus already ends it, so adding one changes nothing.
     assert _same_fault(with_motor, _station(synchronous_motors=[motor], load_buses=[2]))
+
+
+THREE_WINDING = IecThreeWindingTransformer(
+    (1, 2, 3), (20000, 6000, 10000), (2.0, 3.0, 0.2), (0.1, 0.012, 0.03), 25e6
+)
+
+
+@pytest.mark.parametrize("connection", ["Y-Y-Y", "Y-Y-D"])
+def test_three_winding_pairs_have_the_given_impedances(connection: str) -> None:
+    item = replace(THREE_WINDING, connection=connection, clock=11 if connection[-1] == "D" else 1)
+    matrix = item.admittance("positive", (1.0, 1.0, 1.0), False, True)
+
+    def pair(fed: int, shorted: int) -> complex:
+        # Feed one winding, short another and leave the third open.
+        third = 3 - fed - shorted
+        coupling = matrix[fed, third] * matrix[third, fed] / matrix[third, third]
+        return 1 / (matrix[fed, fed] - coupling)
+
+    ohms = item.resistances
+    assert pair(0, 1) == pytest.approx(ohms[0] + ohms[1] * (20 / 6) ** 2 + 2j, rel=1e-4)
+    assert pair(0, 2) == pytest.approx(ohms[0] + ohms[2] * 2**2 + 3j, rel=1e-4)
+    assert pair(1, 2) == pytest.approx(ohms[1] + ohms[2] * 0.6**2 + 0.2j, rel=1e-4)
+
+
+def test_three_winding_correction_relates_every_reactance_to_side_one() -> None:
+    expected = [0.95 * 1.1 / (1 + 0.6 * x * 25e6 / 20000**2) for x in (2.0, 3.0, 0.2)]
+    assert THREE_WINDING.correction_factors == pytest.approx(expected)
+
+
+def test_delta_tertiary_turns_the_sequences_in_opposite_directions() -> None:
+    lagging = replace(THREE_WINDING, connection="Y-Y-D")
+    factors = (1.0, 1.0, 1.0)
+    positive = lagging.admittance("positive", factors, False, True)
+    negative = lagging.admittance("negative", factors, False, True)
+    plain = lagging.admittance("positive", factors, False, False)
+    turn = complex(sqrt(3) / 2, 0.5)
+    assert positive[0, 2] == pytest.approx(plain[0, 2] * turn)
+    assert positive[2, 0] == pytest.approx(plain[2, 0] * turn.conjugate())
+    assert negative[0, 2] == pytest.approx(plain[0, 2] * turn.conjugate())
+    leading = replace(lagging, clock=11).admittance("positive", factors, False, True)
+    assert leading == pytest.approx(negative)
+
+
+def test_earth_fault_on_the_delta_side_keeps_the_currents_elplek_shows() -> None:
+    result = solve_elplek_iec_fault(
+        fault_bus_id=3,
+        system_voltage=10000,
+        fault_type="single_line_to_ground",
+        feeders=[FEEDER],
+        generators=[GENERATOR],
+        three_winding_transformers=[replace(THREE_WINDING, connection="Y-Y-D")],
+    )
+    assert abs(result.fault.phase_currents[0]) < 0.1
+    # A delta winding would pass no zero sequence; Elplek's equations do.
+    currents = [abs(value) for value in result.feeder_currents[0]]
+    assert min(currents) > 1000
+    assert max(currents) == pytest.approx(min(currents), rel=1e-3)
+
+
+def test_three_winding_transformer_counts_as_auxiliary_at_a_station() -> None:
+    auxiliary = replace(THREE_WINDING, buses=(2, 3, 4), voltages=(6000, 3000, 400))
+    _station(three_winding_transformers=[auxiliary])
+    with pytest.raises(ValueError, match="auxiliary transformer"):
+        _station(three_winding_transformers=[auxiliary], fault_bus_id=2, system_voltage=6000)
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"buses": (1, 2, 2)}, "different"),
+        ({"buses": (1, 2)}, "three values"),
+        ({"reactances": (2.0, 0.0, 0.2)}, "reactances"),
+        ({"resistances": (0.1, -0.1, 0.0)}, "resistances"),
+        ({"connection": "Y-D-D"}, "connection"),
+        ({"connection": "Y-Y-D", "neutrals": (0j, 0j, 1j)}, "no neutral"),
+        ({"clock": 5}, "clock"),
+    ],
+)
+def test_invalid_three_winding_transformers_are_refused(changes: dict, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        replace(THREE_WINDING, **changes)
 
 
 def test_delta_wye_is_the_mirrored_wye_delta() -> None:

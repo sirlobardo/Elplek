@@ -239,13 +239,15 @@ print(abs(result.fault.phase_currents[0]), result.peak_current, result.breaking_
 
 It follows Elplek, not the text of the standard; the module docstring lists
 where the two may differ. `python-port/reference-cases/compare_iec60909_fault.py`
-compares 65 faults with Elplek: the fault currents differ by at most 1.9 A in
+compares 84 faults with Elplek: the fault currents differ by at most 1.9 A in
 50 kA. Power stations (generators connected only to their step-up transformer)
 are recognized and get Elplek's own correction; a fault on the bus of a station
 that also has an auxiliary transformer is refused. Lines enter with their series
-impedance only; give parallel lines as one equivalent line. Mutually
-coupled lines, parallel units and three-winding, auto- and ideal transformers
-are not ported. Only system voltages above 1000 V were compared.
+impedance only; give parallel lines as one equivalent line.
+Three-winding transformers are Y-Y-Y or Y-Y-D. For a fault to earth on the delta
+side, Elplek shows large currents on the other two sides that are not physical;
+the port reproduces them. Mutually coupled lines, parallel units, auto- and
+ideal transformers are not ported. Only system voltages above 1000 V were compared.
 
 ### Asynchronous-motor steady-state equivalent
 

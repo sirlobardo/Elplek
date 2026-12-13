@@ -37,6 +37,9 @@ with "+30?" = 1.
 With the D-D transformer, the induction motor was also replaced by a synchronous
 motor MS1, its reactances and "VAn" different from the generator's.
 
+Last, a three-winding transformer T14 took the place of T1: Y-Y-Y and Y-Y-D, with a
+second synchronous motor on its 10 kV tertiary bus and shorts on all three buses.
+
 In this mode Elplek shows current magnitudes only, without angles or voltages,
 so this compares magnitudes and cannot see an angle error. "Ip" and "Ib" are
 the peak current and the breaking current at 0.1 s.
@@ -61,11 +64,12 @@ from elplek.elplek_iec60909 import (
     IecInductionMotor,
     IecLine,
     IecSynchronousMotor,
+    IecThreeWindingTransformer,
     IecTransformer,
     solve_elplek_iec_fault,
 )
 
-B3, B1, LINE, OPEN_END = 1, 3, 2, 4
+B3, B1, LINE, OPEN_END, TERTIARY = 1, 3, 2, 4, 5
 SYSTEM_VOLTAGE = {B3: 20000.0, B1: 6000.0, LINE: 20000.0}
 FEEDER = IecFeeder(B3, 20000, 0.04 + 0.4j, 0.04 + 0.4j, 0.16 + 1.6j)
 GENERATOR = IecGenerator(
@@ -437,6 +441,141 @@ SYNCHRONOUS_READINGS = {
 }  # fmt: skip
 
 
+# A three-winding transformer between B3, B1 and a tertiary bus with a motor of its
+# own: (connection, impedance correction, faulted bus, fault type). "CT7", "CT1" and
+# "I3" are its three currents, "motor" is MS1 on B1.
+TERTIARY_MOTOR = IecSynchronousMotor(
+    TERTIARY,
+    nominal_voltage=10000,
+    nominal_power=4e6,
+    resistance=0.05,
+    subtransient_reactance=5.0,
+    quadrature_subtransient_reactance=6.0,
+    system_voltage=10000,
+)
+THREE_WINDING = IecThreeWindingTransformer(
+    buses=(B3, B1, TERTIARY),
+    voltages=(20000, 6000, 10000),
+    reactances=(2.0, 3.0, 0.2),
+    resistances=(0.1, 0.012, 0.03),
+    nominal_power=25e6,
+    zero_ratios=(0.8, 0.9, 0.85),
+    neutrals=(0.5 + 0.5j, 0.05 + 0.05j, 0.1 + 0.2j),
+)
+_DELTA = {"connection": "Y-Y-D", "neutrals": (0.5 + 0.5j, 0.05 + 0.05j, 0j)}
+THREE_WINDINGS = {
+    "Y-Y-Y": THREE_WINDING,
+    "Y-Y-D": replace(THREE_WINDING, **_DELTA),
+    "Y-Y-D +30": replace(THREE_WINDING, **_DELTA, clock=11),
+}
+THREE_WINDING_READINGS = {
+    ("Y-Y-Y", True, B1, _3PH): {
+        "a": {"fault": 52305.6, "Ip": 1.3142e5, "Ib": 39496.7, "F1": 5172.0,
+              "CT7": 5172.0, "CT1": 18597.0, "G1": 31775.3, "motor": 1983.4, "neutral": 0},
+    },
+    ("Y-Y-Y", True, B1, _LG): {
+        "a": {"fault": 19439.8, "Ip": 48841.8, "Ib": 19439.8, "F1": 2624.4, "CT7": 2624.4,
+              "CT1": 9071.7, "G1": 9942.2, "motor": 460.8, "neutral": 6585.8},
+    },
+    ("Y-Y-Y", True, B1, _LLG): {
+        "a": {"fault": 48621.6, "Ip": 1.2216e5, "Ib": 48621.6, "F1": 4946.5,
+              "CT7": 4946.5, "CT1": 17647.7, "G1": 29323.4, "motor": 1655.9,
+              "neutral": 3935.0},
+        "c": {"fault": 0, "F1": 470.0, "CT7": 470.0, "CT1": 1426.6, "G1": 1178.2,
+              "motor": 250.9, "neutral": 3935.0},
+    },
+    ("Y-Y-Y", True, B3, _3PH): {
+        "a": {"fault": 32901.7, "Ip": 81273.1, "Ib": 32358.4, "F1": 28724.3,
+              "CT7": 4178.7, "CT1": 12745.1, "G1": 11996.3, "motor": 748.8, "neutral": 0},
+    },
+    ("Y-Y-Y", True, B3, _LG): {
+        "a": {"fault": 15605.4, "Ip": 38548.1, "Ib": 15605.4, "F1": 13992.7,
+              "CT7": 1637.6, "CT1": 5109.6, "G1": 4892.2, "motor": 222.2,
+              "neutral": 4225.6},
+    },
+    ("Y-Y-Y", True, TERTIARY, _3PH): {
+        "a": {"fault": 11450.1, "Ip": 28921.0, "Ib": 10737.3, "F1": 2749.0, "CT7": 2749.0,
+              "CT1": 7769.2, "G1": 7312.7, "motor": 456.5, "neutral": 0},
+    },
+    ("Y-Y-Y", True, TERTIARY, _LG): {
+        "a": {"fault": 6263.1, "Ip": 15819.5, "Ib": 6263.1, "F1": 1858.5, "CT7": 1858.5,
+              "CT1": 3517.4, "G1": 3361.6, "motor": 156.7, "neutral": 2238.8},
+    },
+    ("Y-Y-Y", True, TERTIARY, _LLG): {
+        "a": {"fault": 10705.0, "Ip": 27039.1, "Ib": 10705.0, "F1": 2634.5, "CT7": 2634.5,
+              "CT1": 7275.4, "G1": 6892.0, "motor": 383.4, "I3": 9603.2, "neutral": 1533.1},
+    },
+    ("Y-Y-D", True, TERTIARY, _3PH): {
+        "a": {"fault": 11450.1, "Ip": 28894.9, "Ib": 10737.3, "F1": 2749.0, "CT7": 2749.0,
+              "CT1": 7769.2, "G1": 7312.7, "motor": 456.5, "I3": 10159.6, "neutral": 0},
+    },
+    ("Y-Y-D", True, TERTIARY, _LG): {
+        "a": {"fault": 0, "Ip": 0.04808, "Ib": 0.019053, "F1": 1997.6, "CT7": 1997.6,
+              "CT1": 1747.6, "G1": 1747.6, "motor": 0, "I3": 0, "neutral": 5242.8},
+    },
+    ("Y-Y-D", True, TERTIARY, _LLG): {
+        "a": {"fault": 9861.3, "Ip": 24885.5, "Ib": 9861.3, "F1": 3489.7, "CT7": 3489.7,
+              "CT1": 8613.9, "G1": 8186.6, "motor": 427.4, "I3": 8796.1, "neutral": 2635.9},
+        "b": {"fault": 9861.3, "F1": 1037.3, "CT7": 1037.3, "CT1": 3026.0, "G1": 2812.1,
+              "motor": 214.2, "I3": 8793.6, "neutral": 2635.9},
+    },
+    ("Y-Y-D", True, TERTIARY, _LL): {
+        "a": {"fault": 9861.3, "Ip": 24885.5, "Ib": 9861.3, "F1": 2751.0, "CT7": 2751.0,
+              "CT1": 7755.5, "G1": 7328.1, "motor": 427.4, "I3": 8796.1, "neutral": 0},
+    },
+    ("Y-Y-D", True, B1, _3PH): {
+        "a": {"fault": 52305.6, "Ip": 1.3167e5, "Ib": 39496.7, "F1": 5172.0,
+              "CT7": 5172.0, "CT1": 18597.0, "G1": 31775.3, "motor": 1983.4, "I3": 815.7,
+              "neutral": 0},
+    },
+    ("Y-Y-D", True, B1, _LG): {
+        "a": {"fault": 27896.8, "Ip": 70227.5, "Ib": 27896.8, "F1": 2398.7, "CT7": 2398.7,
+              "CT1": 14188.1, "G1": 13061.4, "motor": 661.2, "I3": 241.8,
+              "neutral": 5706.2},
+    },
+    ("Y-Y-D", True, B1, _LLG): {
+        "a": {"fault": 50394.1, "Ip": 1.2686e5, "Ib": 50394.1, "F1": 4870.0,
+              "CT7": 4870.0, "CT1": 19233.2, "G1": 29582.7, "motor": 1679.3, "I3": 443.6,
+              "neutral": 3770.6},
+    },
+    ("Y-Y-D", True, B3, _3PH): {
+        "a": {"fault": 32901.7, "Ip": 81313.7, "Ib": 32358.4, "F1": 28724.3,
+              "CT7": 4178.7, "CT1": 12745.1, "G1": 11996.3, "motor": 748.8, "I3": 711.3,
+              "neutral": 0},
+    },
+    ("Y-Y-D", True, B3, _LG): {
+        "a": {"fault": 18669.1, "Ip": 46138.9, "Ib": 18669.1, "F1": 15327.0,
+              "CT7": 3369.0, "CT1": 5051.1, "G1": 4786.4, "motor": 265.8, "I3": 223.9,
+              "neutral": 1434.0},
+    },
+    ("Y-Y-D", False, B3, _LG): {
+        "a": {"fault": 18569.5, "Ip": 45878.4, "Ib": 18569.5, "F1": 15281.8,
+              "CT7": 3312.0, "CT1": 5080.3, "G1": 4843.9, "motor": 237.3, "I3": 199.1,
+              "neutral": 1418.9},
+    },
+    ("Y-Y-D +30", True, TERTIARY, _LLG): {
+        "a": {"fault": 9861.3, "Ip": 24885.5, "Ib": 9861.3, "F1": 2164.0, "CT7": 2164.0,
+              "CT1": 4737.6, "G1": 4522.5, "motor": 215.7, "I3": 8796.1, "neutral": 2635.9},
+    },
+}  # fmt: skip
+
+
+def solve_three_winding(
+    connection: str, correction: bool, bus: int, fault_type: str
+) -> ElplekIecFault:
+    return solve_elplek_iec_fault(
+        fault_bus_id=bus,
+        system_voltage=10000 if bus == TERTIARY else SYSTEM_VOLTAGE[bus],
+        fault_type=fault_type,
+        feeders=[FEEDER],
+        generators=[GENERATOR],
+        synchronous_motors=[SYNCHRONOUS_MOTOR, TERTIARY_MOTOR],
+        three_winding_transformers=[THREE_WINDINGS[connection]],
+        load_buses=[B3],
+        impedance_correction=correction,
+    )
+
+
 def line_sections(parallel: int, position: float) -> list[IecLine]:
     """Return TL1 split where the short is."""
     sections = []
@@ -511,7 +650,7 @@ def box_values(result: ElplekIecFault, bus: int, phase: str) -> dict[str, float]
     motor = motors[0][index] if motors else 0j
     # CT7 and CT1 carry T1's current on its B3 and B1 side; CT7 balances the
     # other boxes on B3, so it contains the charging current shown for a line.
-    on_b3 = bus != B1
+    on_b3 = bus not in (B1, TERTIARY)
     from_b3 = result.line_currents[0][0][index] if result.line_currents else fault
     values = {
         "fault": abs(fault),
@@ -519,11 +658,14 @@ def box_values(result: ElplekIecFault, bus: int, phase: str) -> dict[str, float]
         "Ib": result.breaking_current,
         "F1": abs(feeder),
         "CT7": abs(from_b3 - feeder) if on_b3 else abs(feeder),
-        "CT1": abs(generator + motor) if on_b3 else abs(fault - generator - motor),
+        "CT1": abs(generator + motor) if bus != B1 else abs(fault - generator - motor),
         "G1": abs(generator),
         "motor": abs(motor),
         "neutral": abs(sum(result.generator_currents[0])),
     }
+    if len(result.synchronous_motor_currents) > 1:
+        tertiary = result.synchronous_motor_currents[1][index]
+        values["I3"] = abs(fault - tertiary) if bus == TERTIARY else abs(tertiary)
     if result.line_currents:
         values["TL1 in"] = abs(from_b3)
         values["TL1 out"] = abs(result.line_currents[-1][1][index])
@@ -562,6 +704,12 @@ def compare() -> dict[str, dict[str, tuple[float, float]]]:
         option = "" if correction else ", no correction"
         case = f"synchronous motor, {fault_type} on {'B3' if bus == B3 else 'B1'}{option}"
         result = solve(25e6, correction, bus, fault_type, connection="D-D", synchronous=True)
+        cases.append((case, bus, phases, result))
+    for (connection, correction, bus, fault_type), phases in THREE_WINDING_READINGS.items():
+        option = "" if correction else ", no correction"
+        place = {B3: "B3", B1: "B1", TERTIARY: "the tertiary"}[bus]
+        case = f"{connection}, {fault_type} on {place}{option}"
+        result = solve_three_winding(connection, correction, bus, fault_type)
         cases.append((case, bus, phases, result))
     errors: dict[str, dict[str, tuple[float, float]]] = {}
     for case, bus, phases, result in cases:
