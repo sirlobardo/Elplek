@@ -17,7 +17,7 @@ from .dynamic_fault import (
     solve_dynamic_network_fault,
 )
 from .mna import stamp_short_circuit, stamp_source
-from .model import Branch, Bus, Network, Shunt, Source, Transformer
+from .model import AdmittanceBlock, Branch, Bus, Network, Shunt, Source, Transformer
 from .mixed_machine_fault import (
     MixedFaultSample,
     MixedFaultState,
@@ -30,6 +30,7 @@ from .mixed_machine_fault import (
 from .asynchronous_fault import (
     AsynchronousFaultNetwork,
     DecoupledAsynchronousMachine,
+    MachineCouplingWarning,
     NodalAsynchronousMachine,
     NodalAsynchronousNetwork,
     NodalFeeder,
@@ -172,6 +173,7 @@ __all__ = [
     "AsynchronousMachineDynamicParameters",
     "AsynchronousMotorEquivalent",
     "AsynchronousMotorError",
+    "MachineCouplingWarning",
     "AsynchronousPrefaultRotorCurrent",
     "asynchronous_machine_prefault_rotor_current",
     "Branch",
@@ -207,6 +209,7 @@ __all__ = [
     "RotorTrajectorySample",
     "RotorVoltageCorrections",
     "Network",
+    "AdmittanceBlock",
     "LoadFlowConvergenceError",
     "LoadFlowResult",
     "ShortCircuitResult",

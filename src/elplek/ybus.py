@@ -46,6 +46,18 @@ def _stamp_with_phase_displacement(
     ybus[t, t] += admittance
 
 
+def _stamp_block(
+    ybus: NDArray[np.complex128],
+    index: dict[int, int],
+    buses: tuple[int, ...],
+    admittance: NDArray[np.complex128],
+) -> None:
+    ends = [i for i, bus in enumerate(buses) if bus != 0]
+    rows = [index[buses[i]] for i in ends]
+    # a bus may occur more than once
+    np.add.at(ybus, np.ix_(rows, rows), np.asarray(admittance)[np.ix_(ends, ends)])
+
+
 def build_ybus(network: Network) -> NDArray[np.complex128]:
     """Build conventional nodal admittance matrix using nominal-pi branches.
 
@@ -92,6 +104,9 @@ def build_ybus(network: Network) -> NDArray[np.complex128]:
 
     for shunt in network.shunts:
         ybus[index[shunt.bus_id], index[shunt.bus_id]] += complex(shunt.admittance)
+
+    for block in network.blocks:
+        _stamp_block(ybus, index, block.buses, block.positive)
 
     return ybus
 
@@ -256,6 +271,16 @@ def build_sequence_ybus(
                 )
         bus_index = index[shunt.bus_id]
         ybus[bus_index, bus_index] += complex(admittance)
+
+    for block in network.blocks:
+        matrix = block.positive
+        if sequence == "negative" and block.negative is not None:
+            matrix = block.negative
+        elif sequence == "zero":
+            matrix = block.zero
+            if matrix is None:
+                raise ValueError(f"Block {block.name or block.buses} has no zero sequence")
+        _stamp_block(ybus, index, block.buses, matrix)
 
     return ybus
 

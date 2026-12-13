@@ -26,13 +26,17 @@ Elplek's flags for unconnected components depend on the units:
   with tap changers, which start from zero.
 * Asynchronous and synchronous motors are constant impedances (`ASMotmat`,
   `GetSMotEqpar`).
+* Three-winding transformers, autotransformers and ideal Y-D transformers have
+  the equations of `elplek_iec60909`, without correction factors (`Trafo3WMat`,
+  `AutoTrafoMat`, `TrafoIdealYDMat`).
+* A sequence impedance is its positive one here, any value as it is (`Z012Mat`).
+* An isolating impedance feeds its second terminal from the voltage of the first,
+  which carries no current for it (`Isolmat`).
 
 Short circuits, earthing impedances, measuring transformers, relays and open
-breakers have no effect on these calculations. Three-winding transformers,
-autotransformers, ideal Y-D transformers, mutual impedances, isolating and
-sequence impedances, unsymmetrical loads, current drains, terminating stars and
-open-line faults are refused, as is Elplek's button for ideal transformers,
-which is not in the file.
+breakers have no effect on these calculations. Mutual impedances, unsymmetrical
+loads, current drains, terminating stars and open-line faults are refused, as is
+Elplek's button for ideal transformers, which is not in the file.
 """
 
 from __future__ import annotations
@@ -47,6 +51,11 @@ import numpy as np
 from .asynchronous_motor import (
     AsynchronousMotorEquivalent,
     solve_asynchronous_motor_equivalent,
+)
+from .elplek_iec60909 import (
+    IecAutotransformer,
+    IecIdealTransformer,
+    IecThreeWindingTransformer,
 )
 from .elplek_load_flow import (
     ELPLEK_LOAD_SCENARIOS,
@@ -64,7 +73,8 @@ from .elplek_tap_changer import (
     ElplekTapLoadFlowResult,
     solve_elplek_tap_load_flow,
 )
-from .model import Branch, Bus, Network, Shunt, Transformer
+from .impedance import impedance_admittance
+from .model import AdmittanceBlock, Branch, Bus, Network, Shunt, Transformer
 from .sld import SldComponent, SldDiagram, SldError, connect_sld
 from .ybus import build_ybus
 
@@ -73,7 +83,7 @@ _LINE = rect(_SQRT3, radians(30))  # phase-to-phase voltage, as displayed
 _MAGNETIZING_FRACTION = 0.004  # `CheckMagnetizingCurrent`
 _SMALLEST_IMPEDANCE = 1e-4  # ``rmin``
 _SHORTEST_SECTION = 1e-3  # ``gssmin``
-_STIFF_FEEDER = 1e-6j  # in place of a feeder impedance of zero
+_STIFF_IMPEDANCE = 1e-6j  # in place of an impedance of zero
 _TAP_SOURCE_IMPEDANCE = 0.001j  # sources of the `TapDeriv` network
 
 _TRANSFORMERS = {
@@ -82,19 +92,20 @@ _TRANSFORMERS = {
     "Transformator D Y": ("delta", "wye"),
     "Transformator D D": ("delta", "delta"),
 }
-_SERIES = ("Impedance", "Transmission line/km", "Capacitor")
+_SERIES = ("Impedance", "Transmission line/km", "Capacitor", "Sequence Impedance")
+_THREE_WINDING = "Three-winding transformer"
+_AUTOTRANSFORMER = "Autotrafo"
+_IDEAL = "Ideal 1:1 YD transformer"
+_ISOLATING = "Isolating impedance"
+_BLOCKS = {_THREE_WINDING: 3, _AUTOTRANSFORMER: 3, _IDEAL: 2, _ISOLATING: 2}
 _MOTORS = ("Asynchronous Motor or Generator", "Synch.Motor")
 _TERMINALS = {
     **dict.fromkeys(_TRANSFORMERS, 2),
     **dict.fromkeys(_SERIES, 2),
+    **_BLOCKS,
     **dict.fromkeys((*_MOTORS, "Feeder", "Generator", "Load"), 1),
 }
 _NOT_PORTED = (
-    "Three-winding transformer",
-    "Autotrafo",
-    "Ideal 1:1 YD transformer",
-    "Isolating impedance",
-    "Sequence Impedance",
     "Unsymmetrical load",
     "Load (current drain)",
     "Terminating Star",
@@ -170,6 +181,10 @@ class SldLoadFlowNetwork:
         terminals = self._terminals(index)
         if component.kind in _TRANSFORMERS:
             _add_transformer(network, component, terminals, self._internal_bus(index), tap)
+        elif component.kind in _BLOCKS:
+            _add_block(network, component, terminals)
+        elif component.kind == "Sequence Impedance":
+            _add_sequence_impedance(network, component, terminals)
         elif component.kind == "Transmission line/km":
             _add_line(network, component, tuple(int(n or 0) for n in self.nodes[index]))
         elif component.kind in _MOTORS:
@@ -279,6 +294,115 @@ def _add_transformer(
             tap_ratio=1 / ratio,
         )
     )
+
+
+def _earthing(component: SldComponent, resistance: str, reactance: str) -> complex:
+    """Elplek takes a negative reactance, a capacitor, but no negative resistance."""
+    return complex(max(_value(component, resistance), 0.0), _value(component, reactance))
+
+
+def _system_voltage(component: SldComponent, name: str) -> float | None:
+    value = _value(component, name)
+    return value if value >= 1 else None
+
+
+def _three_winding(
+    component: SldComponent, buses: tuple[int, int, int]
+) -> IecThreeWindingTransformer:
+    """X1, X3 and X2 of the file are the reactances 1-2, 1-3 and 2-3."""
+    kind = _value(component, "type")
+    if kind not in (1, 2):
+        raise ValueError(f"unknown type {kind:g}")
+    ratios = (_value(component, name) for name in ("Z0_12", "Z0_13", "Z0_23"))
+    neutrals = [_earthing(component, f"R{n}g", f"X{n}g") for n in (1, 2, 3)]
+    if kind == 2:
+        neutrals[2] = 0j
+    return IecThreeWindingTransformer(
+        buses=buses,
+        voltages=tuple(_value(component, name) for name in ("V1", "V2", "V3")),
+        reactances=tuple(_value(component, name) for name in ("X1", "X3", "X2")),
+        resistances=tuple(max(_value(component, name), 0.0) for name in ("R1", "R2", "R3")),
+        nominal_power=max(_value(component, "VA"), 1.0),
+        zero_ratios=tuple(ratio if ratio > 0 else 1.0 for ratio in ratios),
+        neutrals=tuple(neutrals),
+        connection="Y-Y-Y" if kind == 1 else "Y-Y-D",
+        clock=1 if _value(component, "phase") <= 0 else 11,
+        primary_system_voltage=_system_voltage(component, "Vs1"),
+    )
+
+
+def _autotransformer(component: SldComponent, buses: tuple[int, int, int]) -> IecAutotransformer:
+    """`AutoTrafoeqD` and `AutoTrafoeqY` take 1 V for a tertiary voltage that is not given."""
+    tertiary = _value(component, "V3")
+    return IecAutotransformer(
+        buses=buses,
+        voltages=(
+            _value(component, "V1"),
+            _value(component, "V2"),
+            tertiary if tertiary > 0 else 1.0,
+        ),
+        impedances=tuple(
+            complex(_value(component, f"R{n}"), _value(component, f"X{n}")) for n in (1, 2, 3)
+        ),
+        neutral=_earthing(component, "Rg", "Xg"),
+        tertiary="D" if _value(component, "D") != 0 else "Y",
+    )
+
+
+def _ideal_transformer(component: SldComponent, buses: tuple[int, int]) -> IecIdealTransformer:
+    return IecIdealTransformer(
+        *buses, clock=_clock(component), grounded=_value(component, "grnd") != 0
+    )
+
+
+def _nearly_ideal(equations: tuple[np.ndarray, np.ndarray]) -> np.ndarray:
+    """The admittance matrix of C I + V U = 0.
+
+    Equations that only tie voltages together, as those of an ideal transformer,
+    have none; a small impedance in front of every terminal gives them one.
+    """
+    currents, voltages = equations
+    return -np.linalg.solve(currents - _STIFF_IMPEDANCE * voltages, voltages)
+
+
+def _add_block(network: Network, component: SldComponent, terminals: tuple[int, ...]) -> None:
+    """`Trafo3WMat`, `AutoTrafoMat`, `TrafoIdealYDMat` and `Isolmat`, in the three sequences."""
+    if len(set(terminals)) != len(terminals):
+        raise SldError(f"{component.kind} {component.label} has two terminals on one bus")
+    sequences = ("positive", "negative", "zero")
+    try:
+        if component.kind == _ISOLATING:
+            # the second side takes the current, the first one does not notice it
+            impedance = complex(_value(component, "R"), _value(component, "X"))
+            value = impedance_admittance(impedance.real, impedance.imag)
+            matrices = [np.array([[0, 0], [-value, value]])] * 3
+        elif component.kind == _THREE_WINDING:
+            unit = _three_winding(component, terminals)
+            matrices = [unit.admittance(s, (1.0, 1.0, 1.0), False, True) for s in sequences]
+        else:
+            make = _ideal_transformer if component.kind == _IDEAL else _autotransformer
+            unit = make(component, terminals)
+            matrices = [_nearly_ideal(unit.equations(s)) for s in sequences]
+    except SldError:
+        raise
+    except ValueError as exc:
+        raise SldError(f"{component.kind} {component.label}: {exc}") from exc
+    positive, negative, zero = matrices
+    network.add_block(AdmittanceBlock(terminals, positive, component.label, negative, zero))
+
+
+def _add_sequence_impedance(
+    network: Network, component: SldComponent, terminals: tuple[int, ...]
+) -> None:
+    """`Z012Mat`, `Z012Neg` and `Z012Zero`, which take any value as it is."""
+    through = np.array([[1, -1], [-1, 1]])
+    positive, negative, zero = (
+        through / (impedance or _STIFF_IMPEDANCE)
+        for impedance in (
+            complex(_value(component, f"R{n}"), _value(component, f"X{n}")) for n in (1, 2, 0)
+        )
+    )
+    network.add_block(AdmittanceBlock(terminals, positive, component.label, negative, zero))
 
 
 def _line_impedance(component: SldComponent, resistance: str, reactance: str) -> complex:
@@ -484,7 +608,7 @@ def sld_load_flow_network(
         load_indices=of_kind("Load"),
         tap_changers=tuple(tap_changers),
         transformer_indices=transformer_indices,
-        passive_indices=of_kind(*_SERIES, *_MOTORS),
+        passive_indices=of_kind(*_SERIES, *_BLOCKS, *_MOTORS),
         taps=tuple(_fixed_tap(components[index]) for index in transformer_indices),
     )
 
@@ -569,12 +693,12 @@ def _component_states(
         inward = build_ybus(network) @ np.array([voltages[bus.id] for bus in network.buses])
         terminals = data._terminals(index)
         currents = [complex(inward[rows[node]]) if node else None for node in terminals]
-        if len(currents) == 2:
-            first, second = currents
+        if len(currents) > 1:
+            first, *others = currents
             # an earthed end returns the current of the other one
             if first is None:
-                first = -second if second is not None else 0j
-            currents = [first, first if second is None else -second]
+                first = -others[0] if others[0] is not None else 0j
+            currents = [first, *(first if other is None else -other for other in others)]
         states[index] = SldComponentState(
             line(*terminals), tuple(current or 0j for current in currents)
         )
@@ -645,7 +769,7 @@ def solve_sld_load_flow(
             flags = elplek_unconnected(
                 network,
                 feeders={
-                    bus: (voltage, impedance or _STIFF_FEEDER)
+                    bus: (voltage, impedance or _STIFF_IMPEDANCE)
                     for bus, voltage, impedance in data.feeders
                 },
                 generators=data.generators,

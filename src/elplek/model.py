@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from math import isfinite
 
+import numpy as np
+
 
 @dataclass(frozen=True, slots=True)
 class Bus:
@@ -201,6 +203,35 @@ class Transformer:
             raise ValueError("to_neutral_impedance requires grounded_wye connection")
 
 
+@dataclass(frozen=True, slots=True, eq=False)
+class AdmittanceBlock:
+    """Admittance matrices between several buses, the currents into the block per volt.
+
+    For components that branches, shunts and two-winding transformers cannot
+    describe. ``buses`` may have 0, the ground, whose row and column are left
+    out. The matrices need not be symmetric. ``negative`` falls back to
+    ``positive``; ``zero`` must be given for a zero-sequence matrix.
+    """
+
+    buses: tuple[int, ...]
+    positive: np.ndarray
+    name: str = ""
+    negative: np.ndarray | None = None
+    zero: np.ndarray | None = None
+
+    def __post_init__(self) -> None:
+        if min(self.buses, default=0) < 0:
+            raise ValueError("Block bus IDs cannot be negative")
+        shape = (len(self.buses),) * 2
+        for matrix in (self.positive, self.negative, self.zero):
+            if matrix is None:
+                continue
+            if np.shape(matrix) != shape:
+                raise ValueError("Block matrices must have one row and column per bus")
+            if not np.isfinite(matrix).all():
+                raise ValueError("Block admittances must be finite")
+
+
 @dataclass(slots=True)
 class Network:
     """Network with bus IDs independent of matrix row ordering."""
@@ -210,6 +241,7 @@ class Network:
     sources: list[Source] = field(default_factory=list)
     transformers: list[Transformer] = field(default_factory=list)
     shunts: list[Shunt] = field(default_factory=list)
+    blocks: list[AdmittanceBlock] = field(default_factory=list)
 
     def add_bus(self, bus: Bus) -> None:
         if any(existing.id == bus.id for existing in self.buses):
@@ -239,6 +271,12 @@ class Network:
         if shunt.bus_id not in {bus.id for bus in self.buses}:
             raise ValueError(f"Shunt references unknown bus id: {shunt.bus_id}")
         self.shunts.append(shunt)
+
+    def add_block(self, block: AdmittanceBlock) -> None:
+        unknown = set(block.buses) - {bus.id for bus in self.buses} - {0}
+        if unknown:
+            raise ValueError(f"Block references unknown bus id: {min(unknown)}")
+        self.blocks.append(block)
 
     @property
     def bus_index(self) -> dict[int, int]:

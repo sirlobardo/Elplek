@@ -274,8 +274,8 @@ def test_unsupported_networks_are_refused() -> None:
         solve_sld_load_flow(diagram(feeder(), feeder(label="F2"), load(32)))
     with pytest.raises(SldError, match="earthed terminal"):
         solve_sld_load_flow(diagram(feeder(), load(32), ground))
-    with pytest.raises(NotImplementedError, match="Autotrafo"):
-        solve_sld_load_flow(reference_sample("autotrafo.sld"))
+    with pytest.raises(NotImplementedError, match="Open line fault"):
+        solve_sld_load_flow(reference_sample("open.sld"))
     with pytest.raises(ValueError, match="calculation"):
         solve_sld_load_flow(diagram(feeder(), load(32)), calculation="fault")
 
@@ -300,3 +300,123 @@ def test_power_balance_of_a_meshed_sample() -> None:
         else:
             taken += state.powers[0] - state.powers[1]
     assert given == pytest.approx(taken, rel=1e-5)
+
+
+def turned(value: complex, degrees_: float) -> complex:
+    return value * np.exp(1j * radians(degrees_))
+
+
+def below(symbol: str, parameters: str, *others: str) -> dict:
+    """A feeder at (16, 32), a component below it and a load at its second terminal."""
+    return solve_sld_load_flow(
+        diagram(feeder(), component(symbol, 0, 32, parameters, "X1"), *others)
+    )
+
+
+def test_sequence_impedance_has_its_positive_impedance() -> None:
+    result = below("Z012_a", "3 4 1 1 1 1", load(64))
+    same = below("imped_d", "3 4", load(64))
+    assert result["X1"].currents == pytest.approx(same["X1"].currents)
+    first, second = result["X1"].voltages
+    assert (first - second) / (sqrt(3) * np.exp(1j * pi / 6)) == pytest.approx(
+        result["X1"].currents[0] * (3 + 4j)
+    )
+    # any value is taken as it is, a negative one or none
+    assert below("Z012_a", "0 0 1 1 1 1", load(64))["X1"].voltages[1] == pytest.approx(
+        result["X1"].voltages[0], rel=1e-8
+    )
+    assert below("Z012_a", "-3 4 1 1 1 1", load(64))["X1"].powers[0].real < 1.6e6
+
+
+def test_isolating_impedance_is_not_seen_from_its_first_side() -> None:
+    result = below("isol_a", "3 4", load(64))
+    plain = below("imped_d", "3 4", load(64))
+    assert result["F1"].currents == (0,)
+    assert result["X1"].currents[0] == 0
+    assert result["X1"].currents[1] == pytest.approx(plain["X1"].currents[1])
+    assert result["Ld1"].voltages == pytest.approx(plain["Ld1"].voltages)
+
+
+@pytest.mark.parametrize(("shift", "angle"), [(0, -30), (1, 30), (5, 150)])
+def test_ideal_transformer_only_turns(shift: int, angle: float) -> None:
+    result = below("YDideal_a", f"0 0 {shift} 0 0", load(48))
+    first, second = result["X1"].voltages
+    assert second == pytest.approx(turned(first, angle), rel=1e-7)
+    into, out = result["X1"].currents
+    assert out == pytest.approx(turned(into, angle), rel=1e-7)
+    assert result["Ld1"].powers[0] == pytest.approx(1.6e6 + 1.2e6j, rel=1e-4)
+
+
+THREE = (
+    "20000 6000 3000 4 6 0.2 0.2 0.02 0.01 1e7 {type} {phase} 0 0 0"
+    " 0 0 0 0 0 0 1 1 1 0 0 1e7 1e7 0 0 0 1 0 0 0 0 0 0"
+)
+
+
+@pytest.mark.parametrize(
+    ("kind", "phase_flag", "angle"), [(1, 0, 0), (1, 1, 0), (2, 0, -30), (2, 1, 30)]
+)
+def test_three_winding_transformer(kind: int, phase_flag: int, angle: float) -> None:
+    parameters = THREE.format(type=kind, phase=phase_flag)
+    # the secondary at (0, 48) has the load; nothing is on the tertiary at (32, 48)
+    result = below("Trafo3w_d", parameters, load(48, left=-16))
+    state = result["X1"]
+    assert state.currents[2] == pytest.approx(0, abs=1e-6)
+    magnetizing = 20000 / sqrt(3) / max(0.04, 0.002 * sqrt(20000 / sqrt(3)))
+    at_primary = (state.voltages[0] - state.voltages[1] * 20000 / 6000) / (
+        sqrt(3) * np.exp(1j * pi / 6)
+    )
+    short_circuit = 0.2 + 0.02 * (20 / 6) ** 2 + 4j
+    load_current = state.currents[1] * 6000 / 20000
+    assert at_primary == pytest.approx(load_current * short_circuit, rel=2e-3)
+    assert abs(state.currents[0] - load_current) == pytest.approx(
+        20000 / sqrt(3) / magnetizing, rel=0.02
+    )
+    # the open tertiary lies between the other two, by the star equivalent of X
+    star = (4 + 6 - 0.2 * (20 / 6) ** 2) / 2
+    assert state.voltages[2] / turned(1, angle) * 20000 / 3000 == pytest.approx(
+        state.voltages[0]
+        - load_current * (0.2 + 1j * star) * sqrt(3) * np.exp(1j * pi / 6),
+        rel=1e-4,
+    )
+
+
+AUTO = "20000 10000 1.5 0.1 0 0 6000 {delta} 0.8 0.05 0.6 0.04"
+
+
+@pytest.mark.parametrize(("delta", "angle"), [(1, -30), (0, 0)])
+def test_autotransformer(delta: int, angle: float) -> None:
+    # primary (16, 32), secondary (16, 64), tertiary (32, 48)
+    result = below(
+        "Autotrafo_a", AUTO.format(delta=delta), load(64), load(48, LOAD, "Ld2", left=16)
+    )
+    first, second, third = result["X1"].voltages
+    into, *out = result["X1"].currents
+    assert 20000 * into == pytest.approx(
+        10000 * out[0] + 6000 * turned(out[1], -angle), rel=1e-5
+    )
+    if delta:  # the tertiary follows the secondary
+        assert third == pytest.approx(turned(second, angle) * 0.6, rel=1e-6)
+    drop = (first - 2 * second) / (sqrt(3) * np.exp(1j * pi / 6))
+    common = into + out[0] if delta else into - out[0]
+    assert drop == pytest.approx(into * (0.1 + 1.5j) + common * (0.05 + 0.8j), rel=1e-4)
+
+
+def test_transformer_errors() -> None:
+    wire = component("wirev_a", 12, 32).replace("12 32 0 0", "12 32 8 32")
+    with pytest.raises(SldError, match="Autotrafo X1.*below"):
+        below("Autotrafo_a", AUTO.format(delta=1).replace("20000 10000", "10000 10000"), load(64))
+    with pytest.raises(SldError, match="unknown type"):
+        below("Trafo3w_d", THREE.format(type=3, phase=0), load(48, left=-16))
+    with pytest.raises(SldError, match="two terminals on one bus"):
+        below("isol_a", "1 1", wire, load(64))
+    with pytest.raises(SldError, match="earthed terminal"):
+        below("isol_a", "1 1", load(32), component("ground_a", 0, 64))
+
+
+def test_autotransformer_sample() -> None:
+    """The sample has no parameters of its tertiary, which has no bus either."""
+    result = solve_sld_load_flow(reference_sample("autotrafo.sld"))
+    state = result["AT2"]
+    assert abs(state.currents[2]) < 1e-9
+    assert state.powers[0].real > state.powers[1].real == pytest.approx(9000, rel=1e-5)

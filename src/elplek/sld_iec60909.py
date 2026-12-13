@@ -51,11 +51,16 @@ from .elplek_iec60909 import (
 from .sequence import FaultType
 from .sld import SldComponent, SldDiagram, SldError, connect_sld
 from .sld_load_flow import (
+    _autotransformer,
     _clock,
+    _earthing,
+    _ideal_transformer,
     _line_impedance,
     _line_parts,
     _line_susceptance,
     _parallel,
+    _system_voltage,
+    _three_winding,
     _value,
 )
 from .symmetrical_components import PhaseCurrents
@@ -175,16 +180,6 @@ class SldIecFault:
         raise KeyError(f"{component.kind} {label} has no result")
 
 
-def _earthing(component: SldComponent, resistance: str, reactance: str) -> complex:
-    """Elplek takes a negative reactance, a capacitor, but no negative resistance."""
-    return complex(max(_value(component, resistance), 0.0), _value(component, reactance))
-
-
-def _system_voltage(component: SldComponent, name: str) -> float | None:
-    value = _value(component, name)
-    return value if value >= 1 else None
-
-
 def _feeder(component: SldComponent, bus: int) -> IecFeeder:
     impedance = complex(max(_value(component, "R1"), 0.0), max(_value(component, "X1"), 0.0))
     negative = complex(_value(component, "R2"), _value(component, "X2"))
@@ -244,49 +239,6 @@ def _transformer(component: SldComponent, buses: tuple[int, int]) -> IecTransfor
         connection=connection,
         to_neutral=_earthing(component, "Rg2", "Xg2") if secondary == "Y" else 0j,
         parallel=_parallel(component, "parall"),
-    )
-
-
-def _three_winding(
-    component: SldComponent, buses: tuple[int, int, int]
-) -> IecThreeWindingTransformer:
-    """X1, X3 and X2 of the file are the reactances 1-2, 1-3 and 2-3."""
-    kind = _value(component, "type")
-    if kind not in (1, 2):
-        raise ValueError(f"unknown type {kind:g}")
-    ratios = (_value(component, name) for name in ("Z0_12", "Z0_13", "Z0_23"))
-    neutrals = [_earthing(component, f"R{n}g", f"X{n}g") for n in (1, 2, 3)]
-    if kind == 2:
-        neutrals[2] = 0j
-    return IecThreeWindingTransformer(
-        buses=buses,
-        voltages=tuple(_value(component, name) for name in ("V1", "V2", "V3")),
-        reactances=tuple(_value(component, name) for name in ("X1", "X3", "X2")),
-        resistances=tuple(max(_value(component, name), 0.0) for name in ("R1", "R2", "R3")),
-        nominal_power=max(_value(component, "VA"), 1.0),
-        zero_ratios=tuple(ratio if ratio > 0 else 1.0 for ratio in ratios),
-        neutrals=tuple(neutrals),
-        connection="Y-Y-Y" if kind == 1 else "Y-Y-D",
-        clock=1 if _value(component, "phase") <= 0 else 11,
-        primary_system_voltage=_system_voltage(component, "Vs1"),
-    )
-
-
-def _autotransformer(component: SldComponent, buses: tuple[int, int, int]) -> IecAutotransformer:
-    """`AutoTrafoeqD` and `AutoTrafoeqY` take 1 V for a tertiary voltage that is not given."""
-    tertiary = _value(component, "V3")
-    return IecAutotransformer(
-        buses=buses,
-        voltages=(
-            _value(component, "V1"),
-            _value(component, "V2"),
-            tertiary if tertiary > 0 else 1.0,
-        ),
-        impedances=tuple(
-            complex(_value(component, f"R{n}"), _value(component, f"X{n}")) for n in (1, 2, 3)
-        ),
-        neutral=_earthing(component, "Rg", "Xg"),
-        tertiary="D" if _value(component, "D") != 0 else "Y",
     )
 
 
@@ -505,13 +457,7 @@ def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldI
             "three_winding_transformers", _three_winding, _THREE_WINDING
         ),
         autotransformers=build("autotransformers", _autotransformer, "Autotrafo"),
-        ideal_units=build(
-            "ideal_units",
-            lambda component, ends: IecIdealTransformer(
-                *ends, clock=_clock(component), grounded=_value(component, "grnd") != 0
-            ),
-            _IDEAL,
-        ),
+        ideal_units=build("ideal_units", _ideal_transformer, _IDEAL),
         other_buses=tuple(others),
     )
 

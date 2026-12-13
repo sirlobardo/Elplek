@@ -18,6 +18,7 @@ sys.path.insert(0, str(REFERENCE_CASES))
 import compare_sld_dynamic_connection_fault as connection_reference  # noqa: E402
 import compare_sld_dynamic_fault as reference  # noqa: E402
 import compare_sld_dynamic_line_fault as line_reference  # noqa: E402
+import compare_sld_three_winding_fault as winding_reference  # noqa: E402
 from compare_sld_iec60909_fault import YD, _changed, _drawn, _wire  # noqa: E402
 
 LINE_TO_EARTH = "single_line_to_ground"
@@ -92,6 +93,11 @@ def test_other_transformers_and_scenario_reproduce_elplek() -> None:
         assert error <= limit, name
 
 
+def test_three_winding_and_other_transformers_reproduce_elplek() -> None:
+    for name, (error, limit) in winding_reference.compare().items():
+        assert error <= limit, name
+
+
 def test_scenario_of_the_nominal_state() -> None:
     case = connection_reference.CASES["Y-D, line to earth on B3"]
     drawing = case.diagram()
@@ -161,8 +167,9 @@ def test_currents_add_up_at_every_bus(fault_type: str) -> None:
     assert np.abs(high - np.array(result.fault_currents)).max() < 1e-6 * np.abs(high).max()
 
 
-def test_steady_network_keeps_its_load_flow() -> None:
-    """The components have the load flow's currents until the fault is felt."""
+def test_steady_network_keeps_its_load_flow(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The components have the load flow's currents, also when they are calculated."""
+    monkeypatch.setattr("elplek.sld_dynamic_fault._is_felt", lambda *_: True)
     far = replace(
         station(drawn("imped_r", "Z1", X, Y, R=1e9, X=0), drawn("Short_d", "far", X + 32, Y)),
     )
@@ -456,3 +463,39 @@ def test_components_with_both_ends_on_one_bus() -> None:
     )
     with pytest.raises(SldError, match="Z1 has two ends"):
         result.currents("CT1")
+
+
+FAULT_TYPES = ["three_phase", LINE_TO_EARTH, "line_to_line_ab", "double_line_to_ground_ab"]
+
+
+def test_sequence_impedance() -> None:
+    values = {"R1": 1, "X1": 4, "R2": 0.5, "X2": 3, "R0": 2, "X0": 9}
+    result = first(
+        diagram(feeder(), drawn("Z012_a", "Z1", X, Y, **values), short(Y + 32)), LINE_TO_EARTH
+    )
+    total = (1.04 + 4.4j) + (0.56 + 3.5j) + (2.16 + 10.6j)
+    assert close(result.fault_currents[0][0], 3 * EMF / total)
+    assert close(result.currents("Z1", 1)[0][0], 3 * EMF / total)
+
+
+def behind_isolation() -> SldDiagram:
+    return station(
+        drawn("isol_a", "Z1", X, Y + 32, R=0.5, X=2),
+        drawn("Load_d", "Ld1", X, Y + 64, VA=1, Vn=6000, pf=0.8, m=1),
+    )
+
+
+@pytest.mark.parametrize("fault_type", FAULT_TYPES)
+def test_fault_behind_an_isolating_impedance_is_not_felt(fault_type: str) -> None:
+    drawing = behind_isolation()
+    result = solve_sld_dynamic_fault(drawing, fault_type, fault_at="Ld1", times=[0.0, 0.1, 1.0])
+    before = abs(result.voltages("T1", 1)[0][0])
+    assert result.fault_currents[0] == result.fault_currents[2]
+    assert result.currents("G1")[0] == result.currents("G1")[2]
+    current = abs(result.fault_currents[0][0])
+    # two faulted phases of a source with the impedance Z1 in every sequence
+    factor = sqrt(3) / 2 if fault_type == "line_to_line_ab" else 1
+    assert current == pytest.approx(factor * before / abs(0.5 + 2j), rel=1e-3)
+    # on the bus of the feeder, which is earthed, the same generator does feel it
+    felt = solve_sld_dynamic_fault(drawing, fault_type, fault_at="F1", times=[0.0, 0.1])
+    assert felt.currents("G1")[0] != felt.currents("G1")[1]

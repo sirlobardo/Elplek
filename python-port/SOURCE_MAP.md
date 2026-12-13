@@ -778,7 +778,10 @@ Routines on the active path, in call order:
   `RotorDQEquations`. Each asynchronous machine adds two rows for a complex
   current state held in a frame rotating at `omegam`. The coupling to other
   machines and feeders uses the `dV/dI` entries with clamping thresholds
-  (`dVdICrit`) and flags for negative resistance or capacitive coupling. The
+  (`dVdICrit`) and flags for negative resistance, which counts as zero, and
+  for capacitive coupling, which is kept. Elplek shows "negative resistance !?"
+  or "capacitive impedance !?" and goes on; the port goes on as well and gives
+  a `MachineCouplingWarning`. The
   self term uses `2.25*Msr/((Lr + Rr*dt/2)/Msr)` and the trapezoidal factor
   `(Lr - Rr*dt/2)/(Lr + Rr*dt/2)`. `VoltAtTt` then rotates the state by
   `exp(j*(omegam - omega)*t)` and writes it into the network right-hand side
@@ -959,8 +962,10 @@ connections and the checks.
 `sld_load_flow_network` and `solve_sld_load_flow` (`src/elplek/sld_load_flow.py`)
 build the load flow from the components, with the rules of `Trafoimp`,
 `CheckMagnetizingCurrent`, `TrafoTap`, `TrafoYYMat` to `TrafoDDMat`, `AdmTrl`,
-`TrSmat`, `AdmImp`, `AdmCap`, `GetACSpar`, `ASMotmat` and `GetSMotEqpar`
-(`elplex.pas`). The module docstring lists them.
+`TrSmat`, `AdmImp`, `AdmCap`, `GetACSpar`, `ASMotmat`, `GetSMotEqpar`,
+`Trafo3WMat`, `AutoTrafoMat`, `TrafoIdealYDMat`, `Z012Mat` and `Isolmat`
+(`elplex.pas`). The module docstring lists them. The last five are the equations
+of the IEC 60909 port, as an `AdmittanceBlock` of the network.
 
 `reference-cases/compare_sld_load_flow.py` runs 17 calculations on 13 diagrams
 with nothing but the file as input and compares 125 values with the result
@@ -977,15 +982,23 @@ In `beispiel.sld` the feeder's and the generator's reactive powers were 0.66 and
 0.16 MVAr off in `calpos_beispiel_load_flow.py`; here they are within 0.005
 MVAr. The transcription leaves out the no-load currents of the transformers.
 
+`reference-cases/compare_sld_three_winding_fault.py` has two load flows with the
+five other components, a three-winding transformer (Y-Y-D and Y-Y-Y), an
+autotransformer (delta and star tertiary), an ideal Y-D transformer (both phase
+shifts), a sequence impedance and an isolating impedance. All values agree within
+the display. Elplek shows the secondary current of an autotransformer with the
+opposite sign.
+
 The following come from the source only, without a reference from Elplek: D-Y
 and D-D transformers, "+30?" other than 0, fixed taps, parallel units, lines
 with a node at the middle, capacitors, synchronous motors and generators in
 parallel units. `distDemo.sld` does not converge in 25 iterations; whether
 Elplek solves it is not known.
 
-Refused: three-winding transformers, autotransformers, ideal Y-D transformers,
-mutual, isolating and sequence impedances, unsymmetrical loads, current drains,
-terminating stars, open-line faults and two feeders on one bus.
+Refused: mutual impedances, unsymmetrical loads, current drains, terminating
+stars, open-line faults and two feeders on one bus. Unsymmetrical loads have no
+part in Elplek's load flow and dynamic faults either; they have a calculation of
+their own (`UnsymmLoad2`, `allshort.pas`), which is not ported.
 
 ### IEC 60909 faults from a diagram
 
@@ -1064,7 +1077,31 @@ transformers are in a row. The scenario counts in the nominal state as well
 (`GetLoadParam` in `NominalLoadPar`, `elplex.pas`); that was missing here and is
 now the argument `scenario`.
 
-In these two comparisons the values with a Y-Y transformer agree within the display,
+`reference-cases/compare_sld_three_winding_fault.py` compares 14 faults with the
+components listed in "Load flow from a diagram", read in the same way: the four
+fault types on the 10 kV sides of the three-winding transformer and of the
+autotransformer, faults from a load flow and from
+the nominal state, and two variants of the connections. With its two load flows it
+has 231 values, all within the display, at the first instant and, for three faults,
+up to 0.3 s later. Elplek interpolates the displayed magnitude and angle between
+the calculated times. Three rules of the source matter here:
+
+- The phase shift of an ideal Y-D transformer and of an autotransformer is not
+  taken out of the network (`IsTrafo`, `nodes.pas`); that of a three-winding
+  transformer is. Elplek showed its warnings of negative resistance or capacitive
+  impedance in two of these faults, and the port warns in the same ones.
+- A machine or feeder whose current changes by less than 0.25 %, and which is not
+  coupled to one that changes more, does not feel the fault and keeps its current
+  (`IsFaultFeltHere`, `shortcir.pas`). Behind an
+  isolating impedance no one feels it, and the fault current is constant. The port
+  has this case only: when at least one feels the fault, all of them are in the
+  equations.
+- A line-to-earth fault on the unearthed delta side of a Y-Y-D transformer has no
+  fault current, but the primary winding shows almost 1 kA. This is the term of the
+  delta voltage in the zero-sequence equations of `Trafo3WMat`, although no voltage
+  drives the delta there. It is kept as it is in Elplek.
+
+In the two comparisons before this one the values with a Y-Y transformer agree within the display,
 but for 0.2 A in one current of 13 kA.
 With a delta winding currents differ by up to 0.04 %, most with a tap. `Trafoimp`
 holds L11, L22 and L12 in single precision and `TrafoYDMat`, `TrafoDYMat` and

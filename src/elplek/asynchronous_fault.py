@@ -26,6 +26,7 @@ current-transformer exports for a CT oriented towards the machine.
 
 from __future__ import annotations
 
+import warnings
 from cmath import exp
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -101,21 +102,34 @@ def make_decoupled_asynchronous_machine(
     )
 
 
+class MachineCouplingWarning(UserWarning):
+    """A ``dV/dI`` entry is outside what the equations are meant for.
+
+    Elplek shows "negative resistance !?" or "capacitive impedance !?" and goes
+    on, so the port does too. The first instant does not use these entries; the
+    later decay does.
+    """
+
+
 def _clamped_derivative_impedance(impedance: complex) -> complex:
-    """Apply RotorDQEquations' ``dVdICrit`` thresholds to the self term.
+    """Apply RotorDQEquations' ``dVdICrit`` thresholds to one entry.
 
     ``impedance`` is ``-dV/dI``. The source zeroes a component whose magnitude
-    is below the threshold and rejects negative resistance or capacitive
-    reactance, for which it sets its ``NegRes``/``capacit`` flags.
+    is below the threshold. It also zeroes a negative resistance and keeps a
+    capacitive reactance, and tells the user (``NegRes``, ``capacit``).
     """
     magnitude = abs(impedance)
     critical = 0.0011 if magnitude < 0.1 else 0.011 * magnitude
     resistance = impedance.real if impedance.real > critical else 0.0
     reactance = impedance.imag if impedance.imag > critical else 0.0
     if impedance.real < -critical:
-        raise AsynchronousMotorError("Negative resistance in the machine dV/dI")
+        warnings.warn(
+            "Negative resistance in the machine dV/dI, taken as zero",
+            MachineCouplingWarning,
+        )
     if impedance.imag < -critical:
-        raise AsynchronousMotorError("Capacitive machine dV/dI cannot be handled")
+        warnings.warn("Capacitive machine dV/dI", MachineCouplingWarning)
+        reactance = impedance.imag
     return complex(resistance, reactance)
 
 

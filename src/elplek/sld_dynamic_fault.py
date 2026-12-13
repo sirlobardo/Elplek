@@ -19,7 +19,9 @@ The positive-sequence network is the one of `sld_load_flow`. The others differ:
   times the earthing impedance drawn at their neutral, or 1e6 + j1e6 ohm
   without one (``GeneratNeg2``, ``Generzero``).
 * Transformers turn the negative sequence the other way. Their zero sequence is
-  the one of `elplek_iec60909`, without the correction factors.
+  the one of `elplek_iec60909`, without the correction factors. This goes for
+  three-winding, auto- and ideal Y-D transformers as well.
+* Sequence impedances have R2 + jX2 and R0 + jX0 (``Z012Neg``, ``Z012Zero``).
 * Lines have R0 + jX0 and the same susceptance in the zero sequence
   (``Trlinzero``). Impedances and capacitors are the same in all sequences.
 * Loads and asynchronous machines carry no zero sequence; the machines have their
@@ -50,20 +52,27 @@ from .elplek_unbalanced_fault import (
     asynchronous_negative_sequence_impedance,
     load_flow_sequence_fault,
 )
-from .mixed_machine_fault import MixedFaultSample, simulate_mixed_machine_fault
+from .mixed_machine_fault import (
+    MixedFaultSample,
+    MixedMachineFault,
+    simulate_mixed_machine_fault,
+)
 from .model import Branch, Network
 from .sequence import FaultType
 from .sld import SldComponent, SldDiagram, SldError, connect_sld
-from .sld_iec60909 import _earthing, _fault_bus, _feeder, _transformer
+from .sld_iec60909 import _fault_bus, _feeder, _transformer
 from .sld_load_flow import (
+    _THREE_WINDING,
     _TRANSFORMERS,
     SldLoadFlowNetwork,
     SldLoadFlowResult,
     _clock,
+    _earthing,
     _line_impedance,
     _line_parts,
     _line_susceptance,
     _motor_equivalent,
+    _three_winding,
     _value,
     sld_load_flow_network,
 )
@@ -81,6 +90,7 @@ _LINE = "Transmission line/km"
 _INDUCTION_MACHINE = "Asynchronous Motor or Generator"
 _CURRENT_TRANSFORMERS = ("Current Transformer", "Sum Current Transformer")
 _BOLTED_ADMITTANCE = 1e9  # of the largest one, as in `load_flow_fault_network`
+_FELT_CHANGE = 0.0025  # of the current before the fault, or A below 1 A
 
 
 @dataclass(frozen=True)
@@ -141,8 +151,8 @@ class SldDynamicFault:
         """Phase currents of a component, by its label.
 
         Feeders and generators give out current, loads and motors take it.
-        Transformers, lines and other components with two terminals take it at
-        ``terminal`` 0 and give it out at 1. A current transformer has the
+        Transformers, lines and other components with two or three terminals take
+        it at ``terminal`` 0 and give it out at the others. A current transformer has the
         current from its first terminal to its second one.
         """
         return _phases(self._component_currents(label, terminal))
@@ -193,7 +203,7 @@ class SldDynamicFault:
             # an earthed end returns the current of the other one
             return into[self._rows[nodes[1 - terminal]]] * (1 if terminal else -1)
         current = into[self._rows[node]]
-        outward = terminal == 1 or component.kind in ("Feeder", "Generator")
+        outward = terminal > 0 or component.kind in ("Feeder", "Generator")
         return -current if outward else current
 
     def _measured(self, place: int) -> np.ndarray:
@@ -298,6 +308,8 @@ def _passive_part(
         zero = np.zeros((1, 1), dtype=complex)
     elif earth and component.kind == _LINE:
         zero = _line_zero(component, network, _ends(data, place))
+    elif earth and network.blocks:
+        zero = build_sequence_ybus(network, "zero")
     elif earth and component.kind in _TRANSFORMERS:
         zero = _transformer_zero(component, len(network.buses), tap)
     return _Part(
@@ -433,6 +445,23 @@ def _prefault_state(
     )
 
 
+def _phase_lags(data: SldLoadFlowNetwork, place: int) -> tuple[int, ...]:
+    """The lag of every terminal behind the first one, in steps of 30 degrees.
+
+    Elplek does not count the ideal Y-D transformer and the delta tertiary of an
+    autotransformer (``IsTrafo`` in `nodes.pas`); their shifts stay in the network.
+    """
+    component = data.diagram.components[place]
+    terminals = data._terminals(place)
+    if component.kind in _TRANSFORMERS:
+        first, second = _TRANSFORMERS[component.kind]
+        return (0, _clock(component) if first != second else 0)
+    if component.kind == _THREE_WINDING:
+        unit = _three_winding(component, terminals)
+        return (0, 0, unit.clock if unit.connection == "Y-Y-D" else 0)
+    return (0,) * len(terminals)
+
+
 def _relative_phases(
     data: SldLoadFlowNetwork, parts: dict[int, _Part], rows: dict[int, int], fault_bus: int
 ) -> np.ndarray:
@@ -446,14 +475,13 @@ def _relative_phases(
     """
     neighbours: dict[int, list[tuple[int, int]]] = {row: [] for row in rows.values()}
     for place, part in parts.items():
-        component = data.diagram.components[place]
-        first = part.rows[0]
-        for end, row in enumerate(part.rows[1:], start=1):
-            lag = 0
-            if end == 1 and component.kind in _TRANSFORMERS:
-                connections = _TRANSFORMERS[component.kind]
-                if connections[0] != connections[1]:
-                    lag = _clock(component)
+        lags = {row: 0 for row in part.rows}  # also of a point inside the component
+        for node, lag in zip(data._terminals(place), _phase_lags(data, place), strict=True):
+            if node:
+                lags[rows[node]] = lag
+        first, *others = lags
+        for row in others:
+            lag = lags[row] - lags[first]
             neighbours[first].append((row, lag))
             neighbours[row].append((first, -lag))
     clocks = {rows[fault_bus]: 0}
@@ -488,6 +516,25 @@ def _unshifted(state: LoadFlowPrefaultState, phases: np.ndarray) -> LoadFlowPref
             )
         ),
     )
+
+
+def _is_felt(
+    fault: MixedMachineFault, state: LoadFlowPrefaultState, sample: MixedFaultSample
+) -> bool:
+    """Whether the fault changes the current of any machine or feeder.
+
+    ``IsFaultFeltHere`` with its limits: a machine is left out of the equations,
+    with a constant current, when neither its current nor one that depends on it
+    changes. Only the case in which none changes is ported, as for a fault behind
+    an isolating impedance or a line-to-earth fault without an earthed network.
+    """
+    before = np.array(
+        [*state.source_currents, *(m.terminal_current for m in fault.network.machines)]
+    )
+    after = np.array([*sample.feeder_currents, *sample.asynchronous_currents])
+    size = np.abs(before)
+    limits = _FELT_CHANGE * np.where(size > 1, size, 1)
+    return bool((np.abs(after - before) > limits).any())
 
 
 def _results(
@@ -693,9 +740,12 @@ def solve_sld_dynamic_fault(
                 **options,
             )
             fault = unbalanced.machines
-        samples = simulate_mixed_machine_fault(
-            fault, list(elplek_fault_time_grid() if times is None else times)
-        )
+        instants = list(elplek_fault_time_grid() if times is None else times)
+        samples = simulate_mixed_machine_fault(fault, instants[:1])
+        if _is_felt(fault, state, samples[0]):
+            samples = simulate_mixed_machine_fault(fault, instants)
+        else:
+            samples = [replace(samples[0], time_s=time) for time in instants]
     except np.linalg.LinAlgError as exc:
         raise SldError("a part of the diagram has no connection to a source or to earth") from exc
     return _results(

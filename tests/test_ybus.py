@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from elplek.model import Branch, Bus, Network, Shunt, Transformer
+from elplek.model import AdmittanceBlock, Branch, Bus, Network, Shunt, Transformer
 from elplek.ybus import build_sequence_ybus, build_ybus
 
 
@@ -751,3 +751,47 @@ def test_sequence_pi_model_with_zero_positive_shunt_defaults_zero_sequence_shunt
 def test_branch_rejects_nonfinite_sequence_shunt_admittance(admittance_field):
     with pytest.raises(ValueError, match="Branch shunt admittances must be finite"):
         Branch(1, 2, 1.0, 0.0, **admittance_field)
+
+
+def test_block_is_stamped_by_bus_without_ground_and_with_repeated_buses():
+    network = Network()
+    for number in (30, 10, 20):
+        network.add_bus(Bus(number))
+    matrix = np.arange(1, 17).reshape(4, 4) * (1 + 1j)  # not symmetric
+    network.add_block(AdmittanceBlock((10, 0, 30, 10), matrix))
+
+    expected = np.zeros((3, 3), dtype=complex)  # rows 30, 10, 20
+    expected[0, 0] = 11
+    expected[0, 1] = 9 + 12
+    expected[1, 0] = 3 + 15
+    expected[1, 1] = 1 + 4 + 13 + 16
+    np.testing.assert_allclose(build_ybus(network), expected * (1 + 1j))
+
+
+def test_block_has_its_own_sequence_matrices():
+    network = Network()
+    network.add_bus(Bus(1))
+    network.add_block(AdmittanceBlock((1,), np.array([[1j]]), name="B"))
+    np.testing.assert_allclose(build_sequence_ybus(network, "positive"), [[1j]])
+    np.testing.assert_allclose(build_sequence_ybus(network, "negative"), [[1j]])
+    with pytest.raises(ValueError, match="B has no zero sequence"):
+        build_sequence_ybus(network, "zero")
+
+    network.blocks[0] = AdmittanceBlock(
+        (1,), np.array([[1j]]), negative=np.array([[2j]]), zero=np.array([[3j]])
+    )
+    np.testing.assert_allclose(build_sequence_ybus(network, "negative"), [[2j]])
+    np.testing.assert_allclose(build_sequence_ybus(network, "zero"), [[3j]])
+
+
+def test_block_rejects_wrong_shapes_values_and_buses():
+    with pytest.raises(ValueError, match="one row and column per bus"):
+        AdmittanceBlock((1, 2), np.eye(3))
+    with pytest.raises(ValueError, match="finite"):
+        AdmittanceBlock((1,), np.array([[np.inf]]))
+    with pytest.raises(ValueError, match="negative"):
+        AdmittanceBlock((-1,), np.eye(1))
+    network = Network()
+    network.add_bus(Bus(1))
+    with pytest.raises(ValueError, match="unknown bus id: 2"):
+        network.add_block(AdmittanceBlock((1, 2), np.eye(2)))

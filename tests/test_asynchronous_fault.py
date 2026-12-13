@@ -10,6 +10,8 @@ from pathlib import Path
 import pytest
 
 from elplek.asynchronous_fault import (
+    MachineCouplingWarning,
+    _clamped_derivative_impedance,
     decoupled_asynchronous_initial_current,
     elplek_fault_time_grid,
     elplek_local_step_limit,
@@ -118,11 +120,29 @@ def test_small_steps_approach_the_transient_decay_rate() -> None:
     assert expected.real < 0
 
 
-def test_step_rejects_capacitive_or_negative_resistance_couplings() -> None:
+@pytest.mark.parametrize(
+    ("impedance", "expected", "message"),
+    [
+        (2 + 3j, 2 + 3j, None),
+        (-2 + 3j, 3j, "Negative resistance"),
+        (2 - 3j, 2 - 3j, "Capacitive"),
+        (-0.03 + 3j, 3j, None),  # below 1.1 % of the magnitude
+        (3 - 0.03j, 3, None),
+    ],
+)
+def test_couplings_outside_the_equations_warn_and_go_on(impedance, expected, message) -> None:
+    if message is None:
+        assert _clamped_derivative_impedance(impedance) == expected
+    else:
+        with pytest.warns(MachineCouplingWarning, match=message):
+            assert _clamped_derivative_impedance(impedance) == expected
+
+
+def test_step_warns_about_a_capacitive_coupling() -> None:
     voltage = rect(6_000 / sqrt(3), 0.0)
     _, model = _model(2e6, voltage)
     capacitive = type(model)(model.parameters, complex(0.5, -30.0), model.network_angular_frequency)
-    with pytest.raises(AsynchronousMotorError):
+    with pytest.warns(MachineCouplingWarning):
         step_decoupled_asynchronous_state(capacitive, 1.0 + 0j, 0.001)
     with pytest.raises(AsynchronousMotorError):
         simulate_decoupled_asynchronous_fault(model, [0.1, 0.2])

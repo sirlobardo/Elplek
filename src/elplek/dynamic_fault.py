@@ -217,6 +217,7 @@ def solve_dynamic_network_fault(
         sources=[updated_source],
         transformers=list(network.transformers),
         shunts=list(network.shunts),
+        blocks=list(network.blocks),
     )
     equivalent = calculate_sequence_thevenin(working, fault_bus_id)
     fault = solve_sequence_fault(
