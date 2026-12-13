@@ -509,7 +509,7 @@ Y-Y-D transformer.
 | Phase | Elplek I'' | Port I'' | Elplek F1 | Port F1 |
 |---|---|---|---|---|
 | a | 24805.9 A | 24804.3 A | 443.2 A | 442.6 A |
-| b | 23659.3 A | 23661.0 A | 433.8 A | 434.4 A |
+| b | 23659.3 A | 23660.9 A | 433.8 A | 434.4 A |
 | c | 5.528 A | 0 A | 7.911 A | 8.023 A |
 
 Phase c is not faulted, so Elplek's 5.528 A is an error of its solution. With
