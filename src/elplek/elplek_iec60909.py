@@ -45,12 +45,15 @@ Elplek:
 * for a fault to earth on the delta side of a Y-Y-D transformer, the equation of
   winding 2 keeps the zero-sequence voltage of the delta bus. The other two
   sides then show large zero-sequence currents, even where the fault current is
-  zero. They are not physical.
+  zero. They are not physical;
+* parallel generators and transformers become one unit. In a power station Elplek
+  corrects the generators with the per-unit reactance of one transformer, and the
+  transformers with that reactance divided by their number, so that the two
+  factors differ.
 
-Not ported: mutually coupled lines, parallel units, autotransformers and ideal
-transformers. A fault on the bus of a power station that also has an
-auxiliary transformer is refused, because Elplek's factor then depends on how
-the diagram is drawn.
+Not ported: mutually coupled lines, autotransformers and ideal transformers. A
+fault on the bus of a power station that also has an auxiliary transformer is
+refused, because Elplek's factor then depends on how the diagram is drawn.
 """
 from __future__ import annotations
 
@@ -91,6 +94,11 @@ def _positive(**values: float) -> None:
             raise ValueError(f"{name} must be finite and positive")
 
 
+def _at_least_one(parallel: float) -> None:
+    if not isfinite(parallel) or parallel < 1:
+        raise ValueError("parallel must be finite and at least 1")
+
+
 @dataclass(frozen=True, slots=True)
 class IecFeeder:
     """A network feeder; ``zero`` is Z0 alone and excludes ``neutral``."""
@@ -108,7 +116,11 @@ class IecFeeder:
 
 @dataclass(frozen=True, slots=True)
 class IecGenerator:
-    """A synchronous generator. ``neutral`` is None when it is not earthed."""
+    """A synchronous generator. ``neutral`` is None when it is not earthed.
+
+    ``parallel`` equal units, each with the data given and a neutral impedance of
+    its own, make one generator. ``generator_currents`` holds their sum.
+    """
 
     bus_id: int
     nominal_voltage: float
@@ -120,12 +132,29 @@ class IecGenerator:
     zero_reactance: float
     neutral: complex | None = None
     system_voltage: float | None = None
+    parallel: float = 1.0
 
     def __post_init__(self) -> None:
         _positive(
             nominal_voltage=self.nominal_voltage,
             nominal_power=self.nominal_power,
             subtransient_reactance=self.subtransient_reactance,
+        )
+        _at_least_one(self.parallel)
+
+    def group(self) -> IecGenerator:
+        """The single generator that Elplek puts in place of the parallel ones."""
+        if self.parallel == 1:
+            return self
+        return replace(
+            self,
+            nominal_power=self.nominal_power * self.parallel,
+            resistance=self.resistance / self.parallel,
+            subtransient_reactance=self.subtransient_reactance / self.parallel,
+            negative_reactance=self.negative_reactance / self.parallel,
+            zero_reactance=self.zero_reactance / self.parallel,
+            neutral=None if self.neutral is None else self.neutral / self.parallel,
+            parallel=1.0,
         )
 
     @property
@@ -222,6 +251,9 @@ class IecTransformer:
     has no switch for an isolated neutral, only large values. ``zero`` is not
     used for D-D. ``clock``, for
     Y-D and D-Y, is 12 minus Elplek's "+30?", or 1 when that is 0.
+
+    ``parallel`` equal units, each with the data given, including the neutral
+    impedances, make one transformer.
     """
 
     from_bus: int
@@ -238,8 +270,10 @@ class IecTransformer:
     to_system_voltage: float | None = None
     connection: str = "Y-D"
     to_neutral: complex = 0j
+    parallel: float = 1.0
 
     def __post_init__(self) -> None:
+        _at_least_one(self.parallel)
         _positive(
             from_voltage=self.from_voltage,
             to_voltage=self.to_voltage,
@@ -256,10 +290,29 @@ class IecTransformer:
             if winding == "D" and value != 0:
                 raise ValueError("A delta winding has no neutral")
 
+    def group(self) -> IecTransformer:
+        """The single transformer that Elplek puts in place of the parallel ones.
+
+        It keeps the power of one unit, so that its per-unit reactance, and with
+        it the correction, is that of one unit divided by their number. The lower
+        limit of the no-load current is also that of one unit.
+        """
+        if self.parallel == 1:
+            return self
+        return replace(
+            self,
+            impedance=self.impedance / self.parallel,
+            zero=self.zero / self.parallel,
+            no_load_current=self.no_load_current * self.parallel,
+            neutral=self.neutral / self.parallel,
+            to_neutral=self.to_neutral / self.parallel,
+            parallel=1.0,
+        )
+
     @property
     def correction_factor(self) -> float:
         """KT of a transformer that is not part of a power station."""
-        return 0.95 * self.voltage_factor / (1 + 0.6 * self.per_unit_reactance)
+        return 0.95 * self.voltage_factor / (1 + 0.6 * self.per_unit_reactance / self.parallel)
 
     @property
     def voltage_factor(self) -> float:
@@ -273,12 +326,15 @@ class IecTransformer:
 
     @property
     def per_unit_reactance(self) -> float:
+        """xT from the impedance and power given."""
         return self.impedance.imag * self.nominal_power / self.from_voltage**2
 
     def power_station_factor(self, generators: Sequence[IecGenerator]) -> float:
         """KS of this transformer with the given generators on one side.
 
-        Elplek takes the generators as equal and reads the first one.
+        Elplek takes the generators as equal and reads the first one. With
+        parallel transformers it corrects the generators with the xT of one unit,
+        as this does, and the transformers with that of their ``group()``.
         """
         generator = generators[0]
         sides = [
@@ -644,6 +700,7 @@ class _Equipment:
     transformer_factors: tuple[float, ...]
     three_windings: tuple[IecThreeWindingTransformer, ...]
     three_winding_factors: tuple[tuple[float, float, float], ...]
+    single_transformers: tuple[IecTransformer, ...]
 
     @property
     def buses(self) -> set[int]:
@@ -694,10 +751,11 @@ class _Equipment:
                     )
                 transformer_factors[position] = 1.0
                 continue
-            factor = self.transformers[position].power_station_factor(
-                [self.generators[i] for i in members]
+            generators = [self.generators[i] for i in members]
+            transformer_factors[position] = self.transformers[position].power_station_factor(
+                generators
             )
-            transformer_factors[position] = factor
+            factor = self.single_transformers[position].power_station_factor(generators)
             for i in members:
                 generator_factors[i] = factor
         return replace(
@@ -831,8 +889,8 @@ def solve_elplek_iec_fault(
         raise ValueError("At least one feeder, generator or motor is required")
     equipment = _Equipment(
         tuple(feeders),
-        tuple(generators),
-        tuple(transformers),
+        tuple(item.group() for item in generators),
+        tuple(item.group() for item in transformers),
         tuple(motors),
         tuple(lines),
         tuple(load_buses),
@@ -842,6 +900,7 @@ def solve_elplek_iec_fault(
         (1.0,) * len(transformers),
         tuple(three_winding_transformers),
         ((1.0, 1.0, 1.0),) * len(three_winding_transformers),
+        tuple(transformers),
     )
     if fault_bus_id not in equipment.buses:
         raise ValueError(f"Unknown fault bus id: {fault_bus_id}")

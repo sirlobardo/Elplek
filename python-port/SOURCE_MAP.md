@@ -414,8 +414,8 @@ reactance, the uncorrected neutrals of G1 and T1, KT and Kg in the zero sequence
 the peak resistance, the no-load limit, q) makes the comparison fail. It says
 nothing about the feeder's neutral, which is zero, or the exact load admittance.
 System voltages of 1000 V or less and the other R/X classes have their own cases,
-under "Low voltage" below. Mutually coupled lines, parallel units, auto- and
-ideal transformers are not ported.
+under "Low voltage" below. Mutually coupled lines, auto- and ideal
+transformers are not ported.
 
 ### Synchronous motors
 
@@ -544,9 +544,43 @@ The same comparator runs 11 more faults with the motor and the load on B1 not in
 use, so that G1 and T1 form a station: on B3, on B3 with T1's Vs1 at 21 kV, and on
 B1. They agree as the others do (at most 1.4 A in 49 kA). When a transformer's
 system voltage is given, Elplek also uses it as Un of a fault on that voltage
-level; callers pass it as `system_voltage`. Parallel generators, a station away
+level; callers pass it as `system_voltage`. Several generators on a station, a station away
 from a fault at another generator, and auxiliary transformers follow the source
 and were not compared.
+
+### Parallel units
+
+"paral" of a generator and "parall" of a two-winding transformer put one unit in
+place of n equal ones (`nGenP`, `GetACSpar`, `ReadGenReact`, `GenCorPar`,
+`Trafoimp`, `GeneratNeg2`, `Generzero` and the `...zero` routines):
+
+- every impedance is divided by n, the neutral impedances too;
+- a generator's power is multiplied by n, so xd'', Kg and the breaking factor are
+  those of one unit;
+- a transformer's power is not. `TrafoImpedCorr` then gets its reactance divided
+  by n, so `KT = 0.95 c / (1 + 0.6 xT / n)`, not the factor of one unit;
+- the no-load current is multiplied by n, but its lower limit of 0.4 % stays that
+  of one unit;
+- in a power station `Genmat` passes the undivided reactance and `Trafoimp` the
+  divided one to the same routine. The generators get KS with xT, the
+  transformers KS with xT/n.
+
+Lines have "parall" as well; give them as one equivalent line. Motors and
+three-winding transformers have no such parameter.
+
+The comparator runs 20 faults with two parallel generators and one or three
+parallel transformers: Y-D, also as a power station, Y-Y, D-Y and D-D. Predictions
+were saved before Elplek was read. Undoing one of these rules at a time (13
+variants) makes the comparison fail in 2 to 20 cases.
+
+With three transformers and Io1 1 A, Elplek's currents differ by up to 0.02 %: 7 A
+in the 68 kA line-to-earth fault of D-Y, and in CT1 6.9 A of 37.6 kA with Y-D. That
+is more than with one transformer, and their limits in the comparator are three
+times as wide, set after reading. This fits the rounding of the inductances
+suspected above: the leakage reactance is a third, so the two numbers it is the
+difference of are closer. Two checks support it. With Io1 50 A, which makes those
+numbers smaller, the same Y-D and D-Y faults agree to 0.2 A; and Y-Y, which uses
+the leakage directly, agrees to the last digit.
 
 ### Transformer connections
 
@@ -836,7 +870,7 @@ prefault generator current.
 4. Continue the IEC 60909 path. Feeders, generators, induction motors, lines
    and two-winding transformers are ported and compared, with Y-D also as power
    stations, and so are synchronous motors, three-winding transformers and the
-   low-voltage rules; parallel units, autotransformers and coupled lines
+   low-voltage rules and parallel units; autotransformers and coupled lines
    remain.
 5. Add SLD import only after documenting its format and testing it against the
    saved sample files.

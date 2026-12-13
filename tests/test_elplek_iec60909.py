@@ -44,8 +44,9 @@ def test_iec_faults_match_elplek_boxes() -> None:
         comparator.SYNCHRONOUS_READINGS,
         comparator.THREE_WINDING_READINGS,
         comparator.LOW_VOLTAGE_READINGS,
+        comparator.PARALLEL_READINGS,
     )
-    assert len(results) == sum(map(len, readings)) == 97
+    assert len(results) == sum(map(len, readings)) == 117
     for case, errors in results.items():
         assert errors
         for name, (error, limit) in errors.items():
@@ -205,6 +206,75 @@ def test_parallel_generators_divide_their_reactance() -> None:
     assert TRANSFORMER.power_station_factor([GENERATOR, GENERATOR]) == pytest.approx(
         1.1 / (1 + difference * 0.6)
     )
+
+
+@pytest.mark.parametrize("fault_type", ["three_phase", "single_line_to_ground"])
+def test_parallel_units_equal_separate_ones_without_correction(fault_type: str) -> None:
+    transformer = replace(TRANSFORMER, neutral=0.5 + 0.5j, no_load_current=10)
+    network = dict(
+        fault_bus_id=2,
+        system_voltage=6000,
+        fault_type=fault_type,
+        load_buses=[2],
+        impedance_correction=False,
+    )
+    single = _station(generators=[GENERATOR] * 2, transformers=[transformer] * 3, **network)
+    grouped = _station(
+        generators=[replace(GENERATOR, parallel=2)],
+        transformers=[replace(transformer, parallel=3)],
+        **network,
+    )
+
+    def values(result) -> list[float]:
+        generator = abs(sum(currents[0] for currents in result.generator_currents))
+        fault = abs(result.fault.phase_currents[0])
+        return [fault, result.peak_current, result.breaking_current, generator]
+
+    # Separate transformers earth the delta bus through 1 Mohm each, a group
+    # through one such resistance.
+    assert values(grouped) == pytest.approx(values(single), rel=1e-5)
+
+
+def test_parallel_units_keep_the_generator_factor_but_not_that_of_the_transformer() -> None:
+    generator = replace(GENERATOR, parallel=2).group()
+    assert generator.correction_factor == pytest.approx(GENERATOR.correction_factor)
+    transformer = replace(TRANSFORMER, parallel=3)
+    expected = 0.95 * 1.1 / (1 + 0.6 * (2 * 25e6 / 20000**2) / 3)
+    assert transformer.correction_factor == pytest.approx(expected)
+    assert transformer.group().correction_factor == pytest.approx(expected)
+
+
+def test_parallel_transformers_give_a_station_two_factors() -> None:
+    reactance = 2 * 25e6 / 20000**2
+    generator_factor, transformer_factor = (
+        1.1 / (1 + abs(0.11 * 5e6 / 6000**2 - value) * 0.6) for value in (reactance, reactance / 3)
+    )
+    result = _station(transformers=[replace(TRANSFORMER, parallel=3)])
+    expected = _station(
+        generators=[
+            replace(
+                GENERATOR,
+                resistance=generator_factor * GENERATOR.resistance,
+                subtransient_reactance=generator_factor * GENERATOR.subtransient_reactance,
+            )
+        ],
+        transformers=[
+            replace(
+                TRANSFORMER,
+                impedance=transformer_factor * TRANSFORMER.impedance / 3,
+                no_load_current=3.0,
+            )
+        ],
+        impedance_correction=False,
+    )
+    assert _same_fault(result, expected)
+
+
+@pytest.mark.parametrize("parallel", [0, 0.5, float("nan")])
+def test_number_of_parallel_units_is_checked(parallel: float) -> None:
+    for item in (GENERATOR, TRANSFORMER):
+        with pytest.raises(ValueError, match="parallel"):
+            replace(item, parallel=parallel)
 
 
 def test_fault_on_the_station_bus_leaves_the_transformer_uncorrected() -> None:

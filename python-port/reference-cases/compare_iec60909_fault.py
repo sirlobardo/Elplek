@@ -44,6 +44,10 @@ This network was then read at low voltage, with 400 V or 1000 V on B1 and 100 V 
 the tertiary, so that c is 1.05 and 1.0. At 1000 V an induction motor rated 1000 V
 and then 1001 V replaced MS1, and G1 was also read with 100 MVA.
 
+Back at 6 kV, with the induction motor and two-winding transformers, G1 was set to
+two parallel units ("paral") and T1 to one and then three ("parall"), in each
+connection and, for Y-D, also as a power station.
+
 In this mode Elplek shows current magnitudes only, without angles or voltages,
 so this compares magnitudes and cannot see an angle error. "Ip" and "Ib" are
 the peak current and the breaking current at 0.1 s.
@@ -54,7 +58,9 @@ single-precision transformer inductances can give, because the leakage reactance
 is the small difference of two nearly equal numbers; an emulation of that
 rounding moved the currents by 0.2 to 3 A but did not reproduce the values read.
 The Y-Y transformer, whose equations use the leakage reactance directly, agrees
-to the last digit shown.
+to the last digit shown. Three parallel transformers have a third of the leakage
+reactance and differ by up to 7 A in 68 kA; with a no-load current of 50 A instead
+of 1 A, which makes the two numbers less equal, the faults read agree to 0.2 A.
 """
 from __future__ import annotations
 
@@ -704,6 +710,94 @@ def solve_low_voltage(
     )
 
 
+# (connection, parallel generators, parallel transformers, no-load current of each,
+# power station, faulted bus, fault type) -> phase -> values read. VAn 25 MVA.
+PARALLEL_READINGS = {
+    ("Y-D", 2, 1, 1, False, B1, _3PH): {
+        "a": {"fault": 82437.4, "Ip": 209830, "Ib": 57646.5, "F1": 5299.7, "CT7": 5299.7,
+              "CT1": 17672.0, "G1": 63550.5, "motor": 1263.2, "neutral": 0},
+    },
+    ("Y-D", 2, 1, 1, False, B1, _LG): {
+        "a": {"fault": 15533.7, "Ip": 39538.9, "Ib": 15533.7, "F1": 576.3, "CT7": 576.3,
+              "CT1": 2220.0, "G1": 13160.5, "motor": 158.7, "neutral": 15533.7},
+    },
+    ("Y-D", 2, 1, 1, False, B3, _3PH): {
+        "a": {"fault": 33598.9, "Ip": 83079.0, "Ib": 33140.9, "F1": 28724.3, "CT7": 4875.5,
+              "CT1": 16245.2, "G1": 15929.5, "motor": 316.6, "neutral": 0},
+    },
+    ("Y-D", 2, 3, 1, False, B3, _3PH): {
+        "a": {"fault": 38231.5, "Ip": 94844.2, "Ib": 36463.5, "F1": 28724.3, "CT7": 9512.7,
+              "CT1": 31700.9, "G1": 31085.0, "motor": 617.9, "neutral": 0},
+    },
+    ("Y-D", 2, 3, 1, False, B3, _LG): {
+        "a": {"fault": 27512.7, "Ip": 68253.0, "Ib": 27512.7, "F1": 17476.5, "CT7": 10088.2,
+              "CT1": 13168.6, "G1": 12912.6, "motor": 256.8, "neutral": 0},
+        "b": {"fault": 0, "F1": 3367.9, "CT7": 3367.9, "CT1": 13173.1, "G1": 12917.2,
+              "motor": 256.6, "neutral": 0},
+    },
+    ("Y-D", 2, 3, 1, False, B1, _3PH): {
+        "a": {"fault": 102360, "Ip": 258990, "Ib": 77568.2, "F1": 11285.0, "CT7": 11285.0,
+              "CT1": 37624.4, "G1": 63550.5, "motor": 1263.2, "neutral": 0},
+    },
+    ("Y-D", 2, 3, 1, False, B1, _LG): {
+        "a": {"fault": 15746.3, "Ip": 39842.1, "Ib": 15746.3, "F1": 1002.0, "CT7": 1002.0,
+              "CT1": 3858.6, "G1": 11764.8, "motor": 129.6, "neutral": 15746.3},
+    },
+    ("Y-D", 2, 3, 50, False, B3, _3PH): {
+        "a": {"fault": 38322.6, "Ip": 95075.0, "Ib": 36565.5, "F1": 28724.2, "CT7": 9603.7,
+              "CT1": 31602.9, "G1": 30988.9, "motor": 616.0, "neutral": 0},
+    },
+    ("Y-D", 2, 3, 50, False, B3, _LG): {
+        "a": {"fault": 27552.1, "Ip": 68354.3, "Ib": 27552.1, "F1": 17466.6, "CT7": 10137.8,
+              "CT1": 13115.5, "G1": 12860.5, "motor": 255.8, "neutral": 0},
+    },
+    ("Y-D", 2, 3, 1, True, B3, _3PH): {
+        "a": {"fault": 38093.1, "Ip": 94470.1, "Ib": 36437.0, "F1": 28724.2, "CT7": 9373.9,
+              "CT1": 31238.4, "G1": 31238.4, "neutral": 0},
+    },
+    ("Y-D", 2, 3, 1, True, B3, _LG): {
+        "a": {"fault": 27236.6, "Ip": 67546.2, "Ib": 27236.6, "F1": 17412.3, "CT7": 9874.6,
+              "CT1": 12894.5, "G1": 12894.5, "neutral": 0},
+    },
+    ("Y-D", 2, 3, 1, True, B1, _3PH): {
+        "a": {"fault": 101550, "Ip": 256840, "Ib": 77403.9, "F1": 11420.3, "CT7": 11420.3,
+              "CT1": 38075.2, "G1": 63550.5, "neutral": 0},
+    },
+    ("Y-Y", 2, 3, 1, False, B1, _3PH): {
+        "a": {"fault": 102360, "Ip": 259010, "Ib": 77574.0, "F1": 11286.8, "CT7": 11286.8,
+              "CT1": 37630.3, "G1": 63550.5, "motor": 1263.2, "neutral": 0},
+    },
+    ("Y-Y", 2, 3, 1, False, B1, _LG): {
+        "a": {"fault": 38286.1, "Ip": 96872.9, "Ib": 38286.1, "F1": 5500.1, "CT7": 5500.1,
+              "CT1": 18341.3, "G1": 19749.8, "motor": 315.0, "neutral": 13005.4},
+    },
+    ("Y-Y", 2, 3, 1, False, B3, _LG): {
+        "a": {"fault": 17112.8, "Ip": 42453.0, "Ib": 17112.8, "F1": 13593.5, "CT7": 3576.1,
+              "CT1": 11911.6, "G1": 11728.4, "motor": 184.4, "neutral": 9481.1},
+    },
+    ("D-Y", 2, 3, 1, False, B3, _3PH): {
+        "a": {"fault": 38234.6, "Ip": 94851.5, "Ib": 36465.4, "F1": 28724.3, "CT7": 9515.8,
+              "CT1": 31711.3, "G1": 31095.2, "motor": 618.1, "neutral": 0},
+    },
+    ("D-Y", 2, 3, 1, False, B1, _LG): {
+        "a": {"fault": 68014.0, "Ip": 172090, "Ib": 68014.0, "F1": 4329.1, "CT7": 4329.1,
+              "CT1": 36345.0, "G1": 31121.7, "motor": 559.5, "neutral": 9976.1},
+    },
+    ("D-Y", 2, 3, 50, False, B1, _LG): {
+        "a": {"fault": 68111.8, "Ip": 172360, "Ib": 68111.8, "F1": 4310.6, "CT7": 4310.6,
+              "CT1": 36469.5, "G1": 31095.7, "motor": 558.9, "neutral": 9984.4},
+    },
+    ("D-D", 2, 3, 1, False, B1, _3PH): {
+        "a": {"fault": 102370, "Ip": 259010, "Ib": 77576.9, "F1": 11287.7, "CT7": 11287.7,
+              "CT1": 37633.3, "G1": 63550.5, "motor": 1263.3, "neutral": 0},
+    },
+    ("D-D", 2, 3, 50, False, B1, _3PH): {
+        "a": {"fault": 102630, "Ip": 259740, "Ib": 77836.0, "F1": 11252.9, "CT7": 11252.9,
+              "CT1": 37891.3, "G1": 63550.5, "neutral": 0},
+    },
+}  # fmt: skip
+
+
 def line_sections(parallel: int, position: float) -> list[IecLine]:
     """Return TL1 split where the short is."""
     sections = []
@@ -735,6 +829,9 @@ def solve(
     lines: Sequence[IecLine] = (),
     connection: str | None = None,
     synchronous: bool = False,
+    generators: int = 1,
+    transformers: int = 1,
+    no_load_current: float = 1.0,
 ) -> ElplekIecFault:
     transformer = IecTransformer(
         B3,
@@ -744,9 +841,10 @@ def solve(
         impedance=0.2 + 2j,
         zero=0.3 + 1.6j,
         nominal_power=nominal_power,
-        no_load_current=1.0,
+        no_load_current=no_load_current,
         neutral=0.5 + 0.5j,
         from_system_voltage=from_system_voltage,
+        parallel=transformers,
     )
     if connection is not None:
         transformer = replace(transformer, **CONNECTIONS[connection])
@@ -758,7 +856,7 @@ def solve(
         system_voltage=voltage,
         fault_type=fault_type,
         feeders=[FEEDER],
-        generators=[GENERATOR],
+        generators=[replace(GENERATOR, parallel=generators)],
         transformers=[transformer],
         motors=[] if power_station or synchronous else [MOTOR],
         synchronous_motors=[SYNCHRONOUS_MOTOR] if synchronous else [],
@@ -847,6 +945,29 @@ def compare() -> dict[str, dict[str, tuple[float, float]]]:
         place = {B3: "B3", B1: "B1", TERTIARY: "the tertiary"}[bus]
         case = f"{voltage} V, {connection}, G1 {power:g} VA{motor}, {fault_type} on {place}{option}"
         cases.append((case, bus, phases, solve_low_voltage(*key)))
+    # The unexplained remainder grows with the ratio of no-load to leakage
+    # reactance. Parallel units divide the leakage; 50 A makes the ratio small,
+    # and the Y-Y equations do not depend on it.
+    remainder_scales: dict[str, float] = {}
+    for key, phases in PARALLEL_READINGS.items():
+        connection, generators, transformers, no_load, station, bus, fault_type = key
+        case = (
+            f"{generators} G1 and {transformers} {connection} T1{' in a power station' * station}, "
+            f"Io1 {no_load} A, {fault_type} on {'B3' if bus == B3 else 'B1'}"
+        )
+        result = solve(
+            25e6,
+            True,
+            bus,
+            fault_type,
+            power_station=station,
+            connection=None if connection == "Y-D" else connection,
+            generators=generators,
+            transformers=transformers,
+            no_load_current=no_load,
+        )
+        remainder_scales[case] = 0.05 if connection == "Y-Y" or no_load == 50 else transformers
+        cases.append((case, bus, phases, result))
     errors: dict[str, dict[str, tuple[float, float]]] = {}
     for case, bus, phases, result in cases:
         errors[case] = {}
@@ -859,7 +980,7 @@ def compare() -> dict[str, dict[str, tuple[float, float]]]:
                              "motor": 1.2e-4}.get(name, 6e-5)  # fmt: skip
                 errors[case][f"{name} {phase}"] = (
                     abs(values[name] - expected),
-                    display + remainder * expected,
+                    display + remainder * remainder_scales.get(case, 1.0) * expected,
                 )
     return errors
 

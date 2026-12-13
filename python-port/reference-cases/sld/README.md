@@ -838,3 +838,24 @@ The same diagram, T14 as YYD +30, with these values changed and the others kept:
 | 1000 V, Asm5 1001 V, B1, three-phase | 15856.7 A | 39689.4 A | 13645.7 A | 512.3 A | 10249.0 A | 5420.9 A | 199.0 A |
 
 The comparator has the other faults and phases. The diagram was not saved.
+
+### Parallel units
+
+The same diagram with T14 deleted and MS2 left alone on B9. G1 back to Vn 6000 and
+VAn 5e6, with paral 2; Asm5 Vn 6300 and Pn 2e6. In T14's place, from the palette,
+one two-winding transformer after another: V1 20e3, V2 6e3, X 2, R 0.2, VAn 25e6;
+except for D-D X0 1.6 and R0 0.3; Rg1 and Xg1 0.5 on an earthed B3 side, Rg2 and Xg2
+0.05 on an earthed B1 side. For the power station Asm5 was not in use. Phase a:
+
+| T, parall, Io1, short, fault | I'' | Ip | Ib | F1 | CT1 | G1 |
+|---|---|---|---|---|---|---|
+| Y-D, 1, 1 A, B1, three-phase | 82437.4 A | 2.0983E5 A | 57646.5 A | 5299.7 A | 17672.0 A | 63550.5 A |
+| Y-D, 3, 1 A, B3, three-phase | 38231.5 A | 94844.2 A | 36463.5 A | 28724.3 A | 31700.9 A | 31085.0 A |
+| Y-D, 3, 50 A, B3, three-phase | 38322.6 A | 95075.0 A | 36565.5 A | 28724.2 A | 31602.9 A | 30988.9 A |
+| Y-D, 3, 1 A, power station, B3, three-phase | 38093.1 A | 94470.1 A | 36437.0 A | 28724.2 A | 31238.4 A | 31238.4 A |
+| Y-Y, 3, 1 A, B1, line to earth | 38286.1 A | 96872.9 A | 38286.1 A | 5500.1 A | 18341.3 A | 19749.8 A |
+| D-Y, 3, 1 A, B1, line to earth | 68014.0 A | 1.7209E5 A | 68014.0 A | 4329.1 A | 36345.0 A | 31121.7 A |
+| D-Y, 3, 50 A, B1, line to earth | 68111.8 A | 1.7236E5 A | 68111.8 A | 4310.6 A | 36469.5 A | 31095.7 A |
+| D-D, 3, 50 A, B1, three-phase | 1.0263E5 A | 2.5974E5 A | 77836.0 A | 11252.9 A | 37891.3 A | 63550.5 A |
+
+The comparator has the other faults and phase b of one. The diagram was not saved.
