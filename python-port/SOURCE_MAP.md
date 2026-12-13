@@ -412,9 +412,10 @@ port keeps double precision.
 Undoing one rule at a time (the double resistance correction, the unscaled motor
 reactance, the uncorrected neutrals of G1 and T1, KT and Kg in the zero sequence,
 the peak resistance, the no-load limit, q) makes the comparison fail. It says
-nothing about the feeder's neutral, which is zero, the exact load admittance,
-system voltages of 1000 V or less, or the other R/X classes. Mutually coupled
-lines, parallel units, auto- and ideal transformers are not ported.
+nothing about the feeder's neutral, which is zero, or the exact load admittance.
+System voltages of 1000 V or less and the other R/X classes have their own cases,
+under "Low voltage" below. Mutually coupled lines, parallel units, auto- and
+ideal transformers are not ported.
 
 ### Synchronous motors
 
@@ -438,8 +439,8 @@ corrected once, Rs in the peak network, or no share in the breaking current each
 make the comparison fail.
 
 Not compared: a transformer with a system voltage of its own on the motor's side
-(the caller gives `system_voltage`), a motor that ends a power station, the
-resistance classes other than 0.07 Xd'', and Elplek's replacement of reactances
+(the caller gives `system_voltage`), a motor that ends a power station, a motor
+of 100 MVA or more (0.05 Xd''), and Elplek's replacement of reactances
 that are not in the order Xd'' < Xd' < Xd and Xq'' < Xq' < Xd.
 
 ### Three-winding transformers
@@ -469,9 +470,8 @@ that are not in the order Xd'' < Xd' < Xd and Xq'' < Xq' < Xd.
   transformer.
 
 `compare_iec60909_fault.py` has 19 faults (198 values) on its three sides, with
-Y-Y-Y and Y-Y-D. No value differs by more than 0.06 A where Elplek shows tenths of an
-ampere. One common KT, KT23
-from side 2, the other treatment of R in the 20 Hz network, the zero-sequence
+Y-Y-Y and Y-Y-D. No value differs by more than 0.06 A where Elplek shows tenths
+of an ampere. One common KT, KT23 from side 2, the other treatment of R in the 20 Hz network, the zero-sequence
 rules of R2 and R3, the ratios, the term of the delta voltage or its angle, and
 an unturned negative sequence each make the comparison fail. It cannot tell three
 details, which follow the source only: the mutual reactance 1-2 without KT, the
@@ -482,6 +482,46 @@ Not compared: a system voltage Vs1 other than the rated one, a transformer at a
 power station, and an earthed source on the delta side. Elplek's option "3w trafo
 impedances checked", which reduces a reactance larger than the sum of the other
 two, was off and is not ported; the manual asks for consistent values.
+
+### Low voltage
+
+The rules that change at low voltage, with their limits as the source has them:
+
+| Routine | Rule |
+|---|---|
+| `VoltageFactor` | c is 1.1 above 1000 V, 1.05 above 100 V, 1.0 up to 100 V |
+| `Genmat`, `SMotmat` | 20 Hz resistance 0.15 Xd'' below 1000 V; from 1000 V 0.07 Xd'', or 0.05 Xd'' from 100 MVA |
+| `ASMotmat` | R/X 0.42 up to 1000 V; above, 0.1 from 1 MW per pole pair, else 0.15 |
+
+A 1000 V network therefore has the low-voltage c and induction motors, but the
+high-voltage resistance of synchronous machines. A generator uses its system
+voltage for the limit, a motor its rated voltage.
+
+`compare_iec60909_fault.py` has 13 faults (161 values) in the network of the
+three-winding transformer, with 400 V or 1000 V on B1 and 100 V on the tertiary.
+No value differs by more than 0.07 A where Elplek shows tenths of an ampere.
+Moving any of these limits to its other side, or using the high-voltage value of
+a class below it, makes the comparison fail.
+
+One fault is not in the comparator: line to line to earth on B1 at 400 V with the
+Y-Y-D transformer.
+
+| Phase | Elplek I'' | Port I'' | Elplek F1 | Port F1 |
+|---|---|---|---|---|
+| a | 24805.9 A | 24804.3 A | 443.2 A | 442.6 A |
+| b | 23659.3 A | 23661.0 A | 433.8 A | 434.4 A |
+| c | 5.528 A | 0 A | 7.911 A | 8.023 A |
+
+Phase c is not faulted, so Elplek's 5.528 A is an error of its solution. With
+Y-Y-Y it shows 0 A and agrees with the port. The likely cause is rounding: in the
+zero sequence only the 1 Mohm resistance fixes the voltage of the delta bus, and
+the leftover term described above carries any error of it into winding 2. An
+emulation of the zero-sequence equations in single precision gave errors up to
+24 A, depending on the order of the equations, for this case only; it did not
+reproduce Elplek's own order or values. The port keeps the exact solution.
+
+Not compared: a feeder at low voltage, two-winding transformers with a
+low-voltage side, and a synchronous motor of 100 MVA or more.
 
 ### Power stations
 
@@ -795,8 +835,8 @@ prefault generator current.
    cause.
 4. Continue the IEC 60909 path. Feeders, generators, induction motors, lines
    and two-winding transformers are ported and compared, with Y-D also as power
-   stations, and so are synchronous motors and three-winding transformers;
-   parallel units, autotransformers, coupled lines and the low-voltage factors
+   stations, and so are synchronous motors, three-winding transformers and the
+   low-voltage rules; parallel units, autotransformers and coupled lines
    remain.
 5. Add SLD import only after documenting its format and testing it against the
    saved sample files.

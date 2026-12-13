@@ -810,4 +810,31 @@ second synchronous motor MS2 through a current transformer. MS1 stayed on CTA.
 | YYD -30, B9, line to earth | 0 A | 0.04808 A | 1997.6 A | 1747.6 A | 1747.6 A | 5242.8 A |
 | YYD +30, B9, line-line-earth | 9861.3 A | 24885.5 A | 2164.0 A | 4737.6 A | 4522.5 A | 2635.9 A |
 
+The comparator has the other faults and phases.
+
+### Low voltage
+
+The same diagram, T14 as YYD +30, with these values changed and the others kept:
+
+- T14: Vs and Vs2 400, Vt and Vs3 100, X12 24, X13 30, X23 0.004, R1 2, R2 0.001,
+  R3 0.0002, VAp 1e6.
+- G1: Vn 400, VAn 5e5 (Vs 0, that is, not given). MS1: Vn 400, VAn 5e4.
+  MS2: Vn 100, VAn 1000.
+- For 1000 V on B1: T14 Vs and Vs2 1000, X23 0.025; G1 and MS1 Vn 1000.
+- G1 with VAn 1e8 for one fault, then 5e5 again.
+- MS1 replaced by an induction motor Asm5: Vn 1000, then 1001, Pn 5e4, sn 0.01,
+  pf 0.88, eff 0.95, IsIn 5.5, P 5e4, m 1.
+
+"IEC impedance correction" on. Phase a:
+
+| B1, short, fault | I'' | Ip | Ib | F1 | CT1 | G1 | Motor on CTA |
+|---|---|---|---|---|---|---|---|
+| 400 V, B1, three-phase | 27978.1 A | 62853.9 A | 27608.5 A | 506.2 A | 25320.3 A | 2532.0 A | 158.8 A |
+| 400 V, B1, line to earth | 3615.1 A | 8121.4 A | 3615.1 A | 50.44 A | 3226.6 A | 376.0 A | 12.79 A |
+| 400 V, B9, three-phase | 79876.9 A | 1.5257E5 A | 79756.4 A | 364.9 A | 1717.3 A | 1616.0 A | 101.3 A |
+| 1000 V, B1, three-phase | 15963.7 A | 39968.7 A | 13806.2 A | 512.3 A | 10249.0 A | 5420.9 A | 306.0 A |
+| 1000 V, G1 100 MVA, B1, three-phase | 50411.0 A | 1.3109E5 A | 50302.1 A | 512.3 A | 10249.0 A | 39883.1 A | 306.0 A |
+| 1000 V, Asm5 1000 V, B1, three-phase | 15847.3 A | 39638.7 A | 13681.8 A | 512.3 A | 10249.0 A | 5420.9 A | 199.4 A |
+| 1000 V, Asm5 1001 V, B1, three-phase | 15856.7 A | 39689.4 A | 13645.7 A | 512.3 A | 10249.0 A | 5420.9 A | 199.0 A |
+
 The comparator has the other faults and phases. The diagram was not saved.

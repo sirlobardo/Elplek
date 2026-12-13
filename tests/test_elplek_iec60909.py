@@ -43,8 +43,9 @@ def test_iec_faults_match_elplek_boxes() -> None:
         comparator.CONNECTION_READINGS,
         comparator.SYNCHRONOUS_READINGS,
         comparator.THREE_WINDING_READINGS,
+        comparator.LOW_VOLTAGE_READINGS,
     )
-    assert len(results) == sum(map(len, readings)) == 84
+    assert len(results) == sum(map(len, readings)) == 97
     for case, errors in results.items():
         assert errors
         for name, (error, limit) in errors.items():
@@ -56,6 +57,30 @@ def test_iec_faults_match_elplek_boxes() -> None:
 )
 def test_voltage_factor_limits(voltage: float, factor: float) -> None:
     assert iec_voltage_factor(voltage) == factor
+
+
+@pytest.mark.parametrize(
+    ("voltage", "power", "ratio"),
+    [(999, 5e5, 0.15), (1000, 5e5, 0.07), (1000, 1e8, 0.05), (999, 1e8, 0.15)],
+)
+def test_synchronous_machine_peak_resistance_classes(
+    voltage: float, power: float, ratio: float
+) -> None:
+    generator = replace(GENERATOR, nominal_voltage=voltage, nominal_power=power)
+    assert generator.peak_resistance == pytest.approx(ratio * generator.subtransient_reactance)
+    motor = IecSynchronousMotor(1, voltage, power, 0.03, 2.0, 2.6, voltage)
+    assert motor.peak_resistance == pytest.approx(ratio * 2.0)
+
+
+@pytest.mark.parametrize(
+    ("voltage", "power", "pole_pairs", "ratio"),
+    [(1000, 2e6, 1, 0.42), (1001, 2e6, 1, 0.1), (1001, 2e6, 3, 0.15), (1001, 5e4, 1, 0.15)],
+)
+def test_induction_motor_resistance_classes(
+    voltage: float, power: float, pole_pairs: float, ratio: float
+) -> None:
+    motor = IecInductionMotor(1, voltage, power, 0.88, 0.95, 5.5, pole_pairs)
+    assert motor.impedance.real / motor.impedance.imag == pytest.approx(ratio)
 
 
 def test_feeder_voltage_factor_cancels_except_on_its_neutral() -> None:
