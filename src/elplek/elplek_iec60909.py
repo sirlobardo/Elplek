@@ -49,9 +49,15 @@ Elplek:
 * parallel generators and transformers become one unit. In a power station Elplek
   corrects the generators with the per-unit reactance of one transformer, and the
   transformers with that reactance divided by their number, so that the two
-  factors differ.
+  factors differ;
+* an autotransformer does not change the voltage level: a fault on any side, and a
+  synchronous motor there, takes the level found for the whole group of buses.
+  Give that level as ``system_voltage`` to reproduce Elplek, or the real one;
+* its delta tertiary holds the zero-sequence voltage of its bus at zero, so a
+  fault to earth there draws a large current even if nothing is earthed. A wye
+  tertiary does not get its rated voltage at no load (see ``IecAutotransformer``).
 
-Not ported: mutually coupled lines, autotransformers and ideal transformers. A
+Not ported: mutually coupled lines and ideal transformers. A
 fault on the bus of a power station that also has an auxiliary transformer is
 refused, because Elplek's factor then depends on how the diagram is drawn.
 """
@@ -587,6 +593,81 @@ class IecThreeWindingTransformer:
 
 
 @dataclass(frozen=True, slots=True)
+class IecAutotransformer:
+    """An autotransformer; the tuples hold primary, secondary and tertiary.
+
+    ``impedances`` are those of the series winding, of the common winding and of
+    the tertiary, each in ohms of its own winding. The zero sequence has the same
+    values. ``neutral`` is the impedance between the common winding and earth.
+    ``tertiary`` is ``D`` or ``Y``; the wye is solidly earthed. The tertiary needs a
+    bus of its own even when nothing is connected to it. Elplek applies no
+    impedance correction to this component and keeps its 50 Hz reactances in the
+    20 Hz network of the peak current.
+
+    At no load and rated voltages a delta tertiary has V3; with a wye, Elplek's
+    equation gives ``V3 (V2/V1 + (V1 - V2)/V2)`` instead. With r = (V1 - V2)/V2 the
+    short-circuit impedance between primary and secondary should be ``Z1 + r^2 Z2``;
+    Elplek has ``Z1 - r^2 Z2`` with a wye and ``Z1 + r (r + 2) Z2`` with a delta
+    tertiary. The port keeps all this.
+    """
+
+    buses: tuple[int, int, int]
+    voltages: tuple[float, float, float]
+    impedances: tuple[complex, complex, complex]
+    neutral: complex = 0j
+    tertiary: str = "D"
+
+    def __post_init__(self) -> None:
+        for name in ("buses", "voltages", "impedances"):
+            if len(getattr(self, name)) != 3:
+                raise ValueError(f"{name} must have three values")
+        if len(set(self.buses)) != 3:
+            raise ValueError("The three buses must be different")
+        for value in self.voltages:
+            _positive(voltages=value)
+        if self.voltages[1] >= self.voltages[0]:
+            raise ValueError("The secondary voltage must be below the primary voltage")
+        if self.tertiary not in ("D", "Y"):
+            raise ValueError("tertiary must be D or Y")
+
+    def equations(self, sequence: str) -> tuple[np.ndarray, np.ndarray]:
+        """C and V of C I + V U = 0, the winding equations of ``AutoTrafoeq``.
+
+        U are the bus voltages and I the currents into the transformer. With a
+        delta the tertiary voltage follows the secondary one exactly, so there is
+        no admittance matrix.
+        """
+        v1, v2, v3 = self.voltages
+        series, common, third = self.impedances
+        ratio = (v1 - v2) / v2
+        earth = 3 * self.neutral if sequence == "zero" else 0j
+        if self.tertiary == "Y":
+            drop = common - earth
+            currents = [
+                [-series - ratio * drop, -ratio * drop, 0],
+                [1, v2 / v1, v3 / v1],
+                [0, 0, -third],
+            ]
+            # For U1 = V1 and U2 = V2 this is not U3 = V3.
+            voltages = [[1, -v1 / v2, 0], [0, 0, 0], [-ratio * v3 / v1, -v3 / v1, 1]]
+        elif sequence == "zero":
+            # The delta closes the windings on themselves and holds U3 at zero.
+            currents = [[-series, 0, 0], [common - earth, -common - earth, 0], [0, 0, 0]]
+            voltages = [[1, -1, 0], [0, 1, 0], [0, 0, 1]]
+        else:
+            # Elplek takes the drop in the common winding from the difference of
+            # the currents where the wye has their sum, and leaves Z3 out.
+            turn = complex_exp(1j * pi / 6 * (1 if sequence == "positive" else -1))
+            currents = [
+                [-series - ratio * common, ratio * common, 0],
+                [1, v2 / v1, v3 / v1 * turn],
+                [0, 0, 0],
+            ]
+            voltages = [[1, -v1 / v2, 0], [0, 0, 0], [0, -v3 / v2, turn]]
+        return np.array(currents, dtype=complex), np.array(voltages, dtype=complex)
+
+
+@dataclass(frozen=True, slots=True)
 class IecLine:
     """A line with total values: ohms and siemens of the whole length.
 
@@ -701,6 +782,7 @@ class _Equipment:
     three_windings: tuple[IecThreeWindingTransformer, ...]
     three_winding_factors: tuple[tuple[float, float, float], ...]
     single_transformers: tuple[IecTransformer, ...]
+    autotransformers: tuple[IecAutotransformer, ...]
 
     @property
     def buses(self) -> set[int]:
@@ -711,7 +793,7 @@ class _Equipment:
         result.update(self.load_buses)
         for item in (*self.transformers, *self.lines):
             result.update((item.from_bus, item.to_bus))
-        for transformer in self.three_windings:
+        for transformer in (*self.three_windings, *self.autotransformers):
             result.update(transformer.buses)
         return result
 
@@ -722,6 +804,7 @@ class _Equipment:
             item.bus_id for item in (*self.feeders, *self.motors, *self.synchronous_motors)
         )
         others.update(bus for item in self.lines for bus in (item.from_bus, item.to_bus))
+        others.update(bus for item in self.autotransformers for bus in item.buses)
         result = []
         for bus in dict.fromkeys(item.bus_id for item in self.generators):
             if bus in others:
@@ -849,10 +932,22 @@ class _Equipment:
         for unit, factors in zip(self.three_windings, self.three_winding_factors, strict=True):
             ends = [index[bus] for bus in unit.buses]
             admittance[np.ix_(ends, ends)] += unit.admittance(sequence, factors, peak, shifted)
-        injected = np.zeros(len(index), dtype=complex)
+        # The currents of the autotransformers are further unknowns.
+        size = len(index)
+        total = size + 3 * len(self.autotransformers)
+        matrix = np.zeros((total, total), dtype=complex)
+        matrix[:size, :size] = admittance
+        for position, auto in enumerate(self.autotransformers):
+            ends = [index[bus] for bus in auto.buses]
+            rows = [size + 3 * position + i for i in range(3)]
+            matrix[ends, rows] = 1
+            currents, voltages = auto.equations(sequence)
+            matrix[np.ix_(rows, rows)] = currents
+            matrix[np.ix_(rows, ends)] = voltages
+        injected = np.zeros(total, dtype=complex)
         injected[index[fault_bus]] = 1
         try:
-            return np.linalg.solve(admittance, injected), index
+            return np.linalg.solve(matrix, injected)[:size], index
         except np.linalg.LinAlgError as exc:
             raise ValueError(f"Singular {sequence}-sequence network") from exc
 
@@ -870,6 +965,7 @@ def solve_elplek_iec_fault(
     load_buses: Sequence[int] = (),
     synchronous_motors: Sequence[IecSynchronousMotor] = (),
     three_winding_transformers: Sequence[IecThreeWindingTransformer] = (),
+    autotransformers: Sequence[IecAutotransformer] = (),
     impedance_correction: bool = True,
 ) -> ElplekIecFault:
     """Calculate a fault as Elplek does in IEC mode.
@@ -901,6 +997,7 @@ def solve_elplek_iec_fault(
         tuple(three_winding_transformers),
         ((1.0, 1.0, 1.0),) * len(three_winding_transformers),
         tuple(transformers),
+        tuple(autotransformers),
     )
     if fault_bus_id not in equipment.buses:
         raise ValueError(f"Unknown fault bus id: {fault_bus_id}")

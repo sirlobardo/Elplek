@@ -239,7 +239,7 @@ print(abs(result.fault.phase_currents[0]), result.peak_current, result.breaking_
 
 It follows Elplek, not the text of the standard; the module docstring lists
 where the two may differ. `python-port/reference-cases/compare_iec60909_fault.py`
-compares 117 faults with Elplek: the fault currents differ by at most 1.9 A in
+compares 135 faults with Elplek: the fault currents differ by at most 1.9 A in
 50 kA, or 7 A in 68 kA with three parallel transformers. Power stations (generators connected only to
 their step-up transformer) are recognized and get Elplek's own correction; a fault on the bus of a station
 that also has an auxiliary transformer is refused. Lines enter with their series
@@ -248,7 +248,12 @@ impedance only; give parallel lines as one equivalent line.
 generator current is then the sum of the units.
 Three-winding transformers are Y-Y-Y or Y-Y-D. For a fault to earth on the delta
 side, Elplek shows large currents on the other two sides that are not physical;
-the port reproduces them. Mutually coupled lines, auto- and ideal
+the port reproduces them. `IecAutotransformer` has a delta or wye tertiary. Elplek
+gives all its sides one voltage level, so a fault on the secondary side is calculated
+with the primary voltage unless another transformer sets the level; pass that voltage
+to reproduce Elplek, or the real one for your own work. Elplek also weighs the impedance
+of the common winding in a way that does not follow from the windings, so treat these
+results with care (see `SOURCE_MAP.md`). Mutually coupled lines and ideal
 transformers are not ported. Low voltage was compared at 400 V, 1000 V and
 100 V; there the line-to-line-to-earth fault next to a Y-Y-D transformer can differ
 by a few amperes, because of rounding in Elplek.

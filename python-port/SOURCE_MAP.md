@@ -414,7 +414,7 @@ reactance, the uncorrected neutrals of G1 and T1, KT and Kg in the zero sequence
 the peak resistance, the no-load limit, q) makes the comparison fail. It says
 nothing about the feeder's neutral, which is zero, or the exact load admittance.
 System voltages of 1000 V or less and the other R/X classes have their own cases,
-under "Low voltage" below. Mutually coupled lines, auto- and ideal
+under "Low voltage" below. Mutually coupled lines and ideal
 transformers are not ported.
 
 ### Synchronous motors
@@ -581,6 +581,48 @@ suspected above: the leakage reactance is a third, so the two numbers it is the
 difference of are closer. Two checks support it. With Io1 50 A, which makes those
 numbers smaller, the same Y-D and D-Y faults agree to 0.2 A; and Y-Y, which uses
 the leakage directly, agrees to the last digit.
+
+### Autotransformers
+
+`AutoTrafoMat` with `AutoTrafoeqD` and `AutoTrafoeqY` (`elplex.pas`),
+`AutoTrafoYDNeg` (`Twoshort.pas`) and the first `AutoTrafozero` (`earthflt.pas`; the
+two after it are commented out) are ported as `IecAutotransformer.equations`. With
+P = V1, S = V2, T = V3, currents into the transformer, r = (P - S)/S and the
+impedances Z1 (series winding), Z2 (common winding) and Z3 (tertiary):
+
+- the series winding: `U1 - (P/S) U2 = Z1 I1 + r Z2 (I1 + I2)`. With a delta
+  tertiary Elplek has `I1 - I2` there, with a wye the sum. The short-circuit
+  impedance seen from the primary is then `Z1 + r (r + 2) Z2` with a delta and
+  `Z1 - r^2 Z2` with a wye, where the two windings give `Z1 + r^2 Z2`. The readings
+  confirm Elplek's signs, and the port keeps them. Only with Z2 = 0 do the three agree;
+- the ampere-turns: `P I1 + S I2 + T I3 = 0`, the delta current turned by 30 degrees;
+- the tertiary, delta: `U3 = (T/S) U2` turned by 30 degrees. Z3 is not used;
+- the tertiary, wye: `U3 = (T/P) U2 + r (T/P) U1 + Z3 I3`. At no load and rated
+  voltages this is not V3: 26.3 kV instead of 10 kV with the data of the comparison;
+- the zero sequence has the same impedances, and three times the neutral impedance in
+  the common winding. With a delta tertiary the winding voltages are zero and so is
+  U3, as if the delta bus were earthed. A fault to earth on it draws a large
+  current although nothing there is earthed.
+
+The component has no rated power. No correction factor is applied, and `AutoTrafoMat`
+does not look at the type of problem, so its reactances stay at 50 Hz in the 20 Hz
+network of the peak current.
+
+`IsTrafo` (`nodes.pas`) does not count it as a transformer. `TVoltComp` therefore
+gives all its buses one voltage level. In the case read that was 20 kV, also for
+faults on the 6 kV and 10 kV buses and for the correction of the synchronous motor
+on the 10 kV bus. For the same reason it ends a power station (`FindPowerStations`);
+that rule comes from the source only and was not read in Elplek.
+
+The comparator runs 18 faults, nine with each tertiary connection, on all three
+buses. The equations, their currents at both voltage levels included, were written
+down before Elplek was read. The first predictions had the 10 kV level for the
+synchronous motor and one generator unit; after the first fault read, both were set
+to what the diagram has. All values agree to about the last digit shown. Undoing one
+rule at a time (11 variants) makes the comparison fail in 4 to 18 cases.
+
+Not compared: a tertiary without a bus, V2 >= V1 (Elplek warns; the port refuses
+it), a negative neutral reactance, and several voltage levels in one group.
 
 ### Transformer connections
 
@@ -870,8 +912,8 @@ prefault generator current.
 4. Continue the IEC 60909 path. Feeders, generators, induction motors, lines
    and two-winding transformers are ported and compared, with Y-D also as power
    stations, and so are synchronous motors, three-winding transformers and the
-   low-voltage rules and parallel units; autotransformers and coupled lines
-   remain.
+   low-voltage rules, parallel units and autotransformers; ideal transformers
+   and coupled lines remain.
 5. Add SLD import only after documenting its format and testing it against the
    saved sample files.
 6. Rebuild the GUI after the numerical models and file format are stable.

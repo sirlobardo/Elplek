@@ -61,6 +61,7 @@ from .asynchronous_motor import (
 )
 from .elplek_iec60909 import (
     ElplekIecFault,
+    IecAutotransformer,
     IecFeeder,
     IecGenerator,
     IecInductionMotor,
@@ -222,6 +223,7 @@ __all__ = [
     "PrefaultAsynchronousMachine",
     "load_flow_fault_network",
     "ElplekIecFault",
+    "IecAutotransformer",
     "IecFeeder",
     "IecGenerator",
     "IecInductionMotor",

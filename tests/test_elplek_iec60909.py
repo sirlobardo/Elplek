@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from elplek import (
+    IecAutotransformer,
     IecFeeder,
     IecGenerator,
     IecInductionMotor,
@@ -45,8 +46,9 @@ def test_iec_faults_match_elplek_boxes() -> None:
         comparator.THREE_WINDING_READINGS,
         comparator.LOW_VOLTAGE_READINGS,
         comparator.PARALLEL_READINGS,
+        comparator.AUTOTRANSFORMER_READINGS,
     )
-    assert len(results) == sum(map(len, readings)) == 117
+    assert len(results) == sum(map(len, readings)) == 135
     for case, errors in results.items():
         assert errors
         for name, (error, limit) in errors.items():
@@ -455,6 +457,53 @@ def test_three_winding_transformer_counts_as_auxiliary_at_a_station() -> None:
 def test_invalid_three_winding_transformers_are_refused(changes: dict, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         replace(THREE_WINDING, **changes)
+
+
+AUTOTRANSFORMER = IecAutotransformer(
+    (1, 3, 4), (20000, 6000, 10000), (0.2 + 2j, 0.03 + 0.3j, 0.1 + 1j), 0.5 + 0.5j
+)
+
+
+@pytest.mark.parametrize("tertiary", ["D", "Y"])
+def test_autotransformer_short_circuit_impedance(tertiary: str) -> None:
+    """Elplek's value; from the windings one expects ``Z1 + r^2 Z2``."""
+    source = IecFeeder(1, 20000, 1e-9j, 1e-9j, 1e-9j)
+    result = solve_elplek_iec_fault(
+        fault_bus_id=3,
+        system_voltage=6000,
+        feeders=[source],
+        autotransformers=[replace(AUTOTRANSFORMER, tertiary=tertiary)],
+    )
+    series, common, _ = AUTOTRANSFORMER.impedances
+    ratio = 14 / 6
+    primary = series + common * (-(ratio**2) if tertiary == "Y" else ratio * (1 + 20 / 6))
+    expected = 1.1 * 6000 / sqrt(3) / (primary * (6 / 20) ** 2)
+    assert abs(result.fault.phase_currents[0]) == pytest.approx(abs(expected), rel=1e-6)
+
+
+def test_autotransformer_on_the_generator_bus_ends_a_power_station() -> None:
+    """From ``FindPowerStations``; not read in Elplek."""
+    item = replace(AUTOTRANSFORMER, buses=(2, 3, 4), voltages=(6000, 3000, 400))
+    with_item = _station(autotransformers=[item])
+    with_load = _station(load_buses=[2])
+    assert with_item.fault.phase_currents[0] == pytest.approx(
+        with_load.fault.phase_currents[0], rel=1e-6
+    )
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"buses": (1, 3, 3)}, "different"),
+        ({"impedances": (2j, 1j)}, "three values"),
+        ({"voltages": (6000, 6000, 400)}, "below the primary"),
+        ({"voltages": (20000, 6000, 0)}, "voltages"),
+        ({"tertiary": "Z"}, "tertiary"),
+    ],
+)
+def test_invalid_autotransformers_are_refused(changes: dict, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        replace(AUTOTRANSFORMER, **changes)
 
 
 def test_delta_wye_is_the_mirrored_wye_delta() -> None:

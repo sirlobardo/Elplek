@@ -859,3 +859,29 @@ except for D-D X0 1.6 and R0 0.3; Rg1 and Xg1 0.5 on an earthed B3 side, Rg2 and
 | D-D, 3, 50 A, B1, three-phase | 1.0263E5 A | 2.5974E5 A | 77836.0 A | 11252.9 A | 37891.3 A | 63550.5 A |
 
 The comparator has the other faults and phase b of one. The diagram was not saved.
+
+### Autotransformer
+
+The same diagram with the two-winding transformer replaced by an autotransformer AT1
+from the palette (the circle with three terminals) and bus B8 deleted: with B8 there,
+Elplek put the secondary and the tertiary terminal on one node and showed currents of
+1E12 A. B9, CT27 and Ms2 were moved to the tertiary terminal, on the right. The node
+numbers at the bottom left, after a calculation, show what is connected.
+
+AT1: V1 20e3, V2 6e3, X1 2, R1 0.2, Rg 0.5, Xg 0.5, V3 10e3, X2 0.3, R2 0.03, X3 1,
+R3 0.1; D 1 for a delta and 0 for a wye tertiary. Ms2: Vn 10e3, VAn 4e6. G1 paral 2.
+Phase a:
+
+| D, short, fault | I'' | Ip | Ib | F1 | CT1 | I3 | G1 | Ms2 |
+|---|---|---|---|---|---|---|---|---|
+| 1, B1, three-phase | 2.4368E5 A | 6.2657E5 A | 1.6013E5 A | 7239.7 A | 27710.2 A | 2155.3 A | 2.1184E5 A | 2155.3 A |
+| 1, B1, line to earth | 65713.5 A | 1.6897E5 A | 65713.5 A | 3908.4 A | 11180.0 A | 320.0 A | 54124.4 A | 320.0 A |
+| 1, B3, line to earth | 21023.2 A | 52040.1 A | 21023.2 A | 16927.8 A | 5282.3 A | 27.43 A | 5217.6 A | 27.43 A |
+| 1, B9, line to earth | 2.2928E5 A | 5.8825E5 A | 2.2928E5 A | 31976.7 A | 1.1226E5 A | 2.2804E5 A | 1.1008E5 A | 1234.3 A |
+| 0, B1, three-phase | 4.1122E5 A | 1.0615E6 A | 3.2515E5 A | 56986.3 A | 1.9544E5 A | 3303.0 A | 2.1184E5 A | 3303.0 A |
+| 0, B3, three-phase | 39951.2 A | 99915.4 A | 37321.4 A | 28724.3 A | 35005.6 A | 1464.1 A | 34325.5 A | 1464.1 A |
+| 0, B9, line to earth | 10406.7 A | 27924.6 A | 10406.7 A | 1848.6 A | 22661.1 A | 9899.5 A | 22210.9 A | 507.9 A |
+
+The comparator has the other faults and phases. CTA, the meter beside the induction
+motor, showed far more than the motor's own box (59631.2 A against 4210.8 A in the
+first row); the motor's box was used. The diagram was not saved.
