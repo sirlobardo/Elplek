@@ -414,8 +414,8 @@ reactance, the uncorrected neutrals of G1 and T1, KT and Kg in the zero sequence
 the peak resistance, the no-load limit, q) makes the comparison fail. It says
 nothing about the feeder's neutral, which is zero, the exact load admittance,
 system voltages of 1000 V or less, or the other R/X classes. Synchronous
-motors, mutually coupled lines, parallel units and the other transformer
-connections are not ported.
+motors, mutually coupled lines, parallel units and three-winding, auto- and
+ideal transformers are not ported.
 
 ### Power stations
 
@@ -441,6 +441,36 @@ system voltage is given, Elplek also uses it as Un of a fault on that voltage
 level; callers pass it as `system_voltage`. Parallel generators, a station away
 from a fault at another generator, and auxiliary transformers follow the source
 and were not compared.
+
+### Transformer connections
+
+`TrafoYYMat`, `TrafoYDMat`, `TrafoDYMat` and `TrafoDDMat` (`elplex.pas`) with the
+`...Neg` routines of `Twoshort.pas` and the `...zero` routines of `earthflt.pas`
+are ported as the 2x2 matrix `IecTransformer.admittance`, reduced to equivalent
+wyes. Each transformer has one winding equation and one combination of both:
+
+- Y-D and D-D combine them on the primary side, D-Y on the secondary side, and
+  Y-Y uses the leakage reactance itself there instead of
+  `w (L11 L22 - L12^2)`;
+- R0 and X0 enter only the combined equation, as ratios of R and X, so R0 has no
+  effect when R is zero;
+- D-D has R instead of 3 R in its first equation, which only affects the no-load
+  current, and no zero-sequence data;
+- in the zero sequence every delta bus is earthed through 1 Mohm (`XLRes`);
+- every wye is earthed through its own impedance, in ohms of its side.
+
+"+30?" = 0 is clock 1 for both Y-D and D-Y, and 1 is clock 11. KT and the
+power-station rules do not depend on the connection.
+
+`compare_iec60909_fault.py` replaces T1 by each connection and runs 21 faults on
+both buses, with "+30?" = 1 for D-Y as well. D-Y agrees within 0.5 A, D-D within
+1.4 A in 46 kA and Y-Y to the last digit shown. Y-Y is the only one whose
+equations do not take a small difference of single-precision inductances, which
+supports that explanation of the remaining differences without proving it. Other
+values of "+30?", Y-D with "+30?" = 1 and power stations with these connections
+follow the source and were not compared. These readings do not test the 1 Mohm,
+the first equation of D-D or the leakage term of Y-Y: changing them leaves every
+value within its limit.
 
 ### Lines
 
@@ -697,9 +727,10 @@ prefault generator current.
    induction motor, with a Y-Y transformer and with a Y-D transformer and an
    earthed generator. A small difference in the motor current has no known
    cause.
-4. Continue the IEC 60909 path. Feeders, generators, induction motors and Y-D
-   transformers are ported and compared, also as power stations, and lines; synchronous motors,
-   the other transformer connections and the low-voltage factors remain.
+4. Continue the IEC 60909 path. Feeders, generators, induction motors, lines
+   and two-winding transformers are ported and compared, with Y-D also as power
+   stations; synchronous motors, parallel units, three-winding transformers and
+   the low-voltage factors remain.
 5. Add SLD import only after documenting its format and testing it against the
    saved sample files.
 6. Rebuild the GUI after the numerical models and file format are stable.

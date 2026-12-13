@@ -29,19 +29,27 @@ given), open at its far end: 5 km, 0.1 + j0.35 ohm/km, zero sequence
 shows. The short was at the far end, with one and with two parallel lines, and
 then at 30 % of two parallel lines.
 
+The last readings replace T1 by a D-Y, a Y-Y and a D-D transformer with the same
+data, 25 MVA, the motor in use and the load on B1 not in use. The neutrals on
+B1's side are earthed through 0.05 + j0.05 ohm; the D-Y transformer was also read
+with "+30?" = 1.
+
 In this mode Elplek shows current magnitudes only, without angles or voltages,
 so this compares magnitudes and cannot see an angle error. "Ip" and "Ib" are
 the peak current and the breaking current at 0.1 s.
 
 The fault currents differ by at most 1.9 A in 50 kA and the component currents by
-at most 0.012 %. The cause is not established. They are of the size that Elplek's single-precision transformer
-inductances can give, because the leakage reactance is the small difference of
-two nearly equal numbers; an emulation of that rounding moved the currents by
-0.2 to 3 A but did not reproduce the values read.
+at most 0.012 %. The cause is not proven. They are of the size that Elplek's
+single-precision transformer inductances can give, because the leakage reactance
+is the small difference of two nearly equal numbers; an emulation of that
+rounding moved the currents by 0.2 to 3 A but did not reproduce the values read.
+The Y-Y transformer, whose equations use the leakage reactance directly, agrees
+to the last digit shown.
 """
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from elplek.elplek_iec60909 import (
     ElplekIecFault,
@@ -259,6 +267,108 @@ LINE_READINGS = {
     },
 }  # fmt: skip
 
+# T1 replaced by another connection: (connection, faulted bus, fault type).
+CONNECTIONS = {
+    "D-Y": {"connection": "D-Y", "neutral": 0j, "to_neutral": 0.05 + 0.05j},
+    "D-Y +30": {"connection": "D-Y", "neutral": 0j, "to_neutral": 0.05 + 0.05j, "clock": 11},
+    "Y-Y": {"connection": "Y-Y", "to_neutral": 0.05 + 0.05j},
+    "D-D": {"connection": "D-D", "neutral": 0j, "zero": 0j},
+}
+CONNECTION_READINGS = {
+    ("D-Y", B3, _3PH): {
+        "a": {"fault": 32652.6, "Ip": 80775.9, "Ib": 32062.9, "F1": 28724.3, "CT7": 3930.0,
+              "CT1": 13092.8, "G1": 12593.7, "motor": 500.7, "neutral": 0},
+    },
+    ("D-Y", B3, _LG): {
+        "a": {"fault": 14962.2, "Ip": 37013.3, "Ib": 14962.2, "F1": 13762.1, "CT7": 1200.5,
+              "CT1": 3463.1, "G1": 3331.1, "motor": 132.5, "neutral": 0},
+        "b": {"fault": 0, "F1": 600.6, "CT7": 600.6, "CT1": 3464.2, "G1": 3332.2, "motor": 132.4, "neutral": 0},
+    },
+    ("D-Y", B3, _LLG): {
+        "b": {"fault": 28675.5, "Ip": 71015.3, "Ib": 28707.0, "F1": 25304.4, "CT7": 3408.9,
+              "CT1": 13092.5, "G1": 12593.4, "motor": 500.7, "neutral": 0},
+    },
+    ("D-Y", B1, _3PH): {
+        "a": {"fault": 50672.6, "Ip": 128320.0, "Ib": 37953.9, "F1": 5300.2, "CT7": 5300.2,
+              "CT1": 17673.4, "G1": 31775.3, "motor": 1263.2, "neutral": 0},
+    },
+    ("D-Y", B1, _LG): {
+        "a": {"fault": 27813.1, "Ip": 70431.4, "Ib": 27813.1, "F1": 1679.1, "CT7": 1679.1,
+              "CT1": 14020.9, "G1": 13344.4, "motor": 462.2, "neutral": 5648.1},
+        "b": {"fault": 0, "F1": 0.9949, "CT7": 0.9949, "CT1": 4428.9, "G1": 4206.4, "motor": 230.9, "neutral": 5648.1},
+        "c": {"fault": 0, "F1": 1680.1, "CT7": 1680.1, "CT1": 4423.3, "G1": 4200.5, "motor": 231.3, "neutral": 5648.1},
+    },
+    ("D-Y", B1, _LL): {
+        "a": {"fault": 43884.0, "Ip": 111130.0, "Ib": 43884.0, "F1": 5300.2, "CT7": 5300.2,
+              "CT1": 15310.2, "G1": 27512.9, "motor": 1094.3, "neutral": 0},
+    },
+    ("D-Y", B1, _LLG): {
+        "a": {"fault": 49199.5, "Ip": 124590.0, "Ib": 49199.5, "F1": 5300.2, "CT7": 5300.2,
+              "CT1": 18576.8, "G1": 29623.8, "motor": 1135.0, "neutral": 3747.4},
+    },
+    ("D-Y +30", B1, _LG): {
+        "a": {"fault": 27813.1, "Ip": 70431.4, "Ib": 27813.1, "F1": 1680.1, "CT7": 1680.1,
+              "CT1": 14020.9, "G1": 13344.4, "motor": 462.2, "neutral": 5648.1},
+        "c": {"fault": 0, "F1": 0.9949, "CT7": 0.9949, "CT1": 4423.3, "G1": 4200.5, "motor": 231.3, "neutral": 5648.1},
+    },
+    ("D-Y +30", B1, _LL): {
+        "a": {"fault": 43884.0, "Ip": 111130.0, "Ib": 43884.0, "F1": 2652.4, "CT7": 2652.4,
+              "CT1": 15310.2, "G1": 27512.9, "motor": 1094.3, "neutral": 0},
+    },
+    ("Y-Y", B1, _3PH): {
+        "a": {"fault": 50671.3, "Ip": 128320.0, "Ib": 37952.6, "F1": 5299.8, "CT7": 5299.8,
+              "CT1": 17672.1, "G1": 31775.3, "motor": 1263.2, "neutral": 0},
+    },
+    ("Y-Y", B1, _LG): {
+        "a": {"fault": 19299.0, "Ip": 48872.4, "Ib": 19299.0, "F1": 2669.1, "CT7": 2669.1,
+              "CT1": 8903.2, "G1": 10110.5, "motor": 320.8, "neutral": 6557.7},
+    },
+    ("Y-Y", B1, _LLG): {
+        "a": {"fault": 47367.9, "Ip": 119950.0, "Ib": 47367.9, "F1": 5073.8, "CT7": 5073.8,
+              "CT1": 16918.6, "G1": 29344.9, "motor": 1122.0, "neutral": 3918.0},
+        "b": {"fault": 40918.6, "Ip": 119950.0, "Ib": 47367.9, "F1": 4287.5, "CT7": 4287.5,
+              "CT1": 14297.6, "G1": 25797.2, "motor": 1067.5, "neutral": 3918.0},
+    },
+    ("Y-Y", B3, _LG): {
+        "a": {"fault": 15568.3, "Ip": 38512.8, "Ib": 15568.3, "F1": 14025.4, "CT7": 1567.9,
+              "CT1": 5218.1, "G1": 5060.1, "motor": 159.1, "neutral": 4195.4},
+        "b": {"fault": 0, "F1": 454.5, "CT7": 454.5, "CT1": 1519.5, "G1": 1466.1, "motor": 79.5, "neutral": 4195.4},
+    },
+    ("Y-Y", B3, _LL): {
+        "a": {"fault": 28277.8, "Ip": 69953.3, "Ib": 28277.8, "F1": 24876.5, "CT7": 3402.7,
+              "CT1": 11336.0, "G1": 10903.7, "motor": 433.7, "neutral": 0},
+    },
+    ("Y-Y", B3, _LLG): {
+        "a": {"fault": 29024.2, "Ip": 71799.8, "Ib": 29024.2, "F1": 25382.4, "CT7": 3646.0,
+              "CT1": 12146.9, "G1": 11714.3, "motor": 436.0, "neutral": 2753.2},
+    },
+    ("D-D", B3, _3PH): {
+        "a": {"fault": 32652.9, "Ip": 80776.6, "Ib": 32063.1, "F1": 28724.3, "CT7": 3930.4,
+              "CT1": 13093.8, "G1": 12594.7, "motor": 500.7, "neutral": 0},
+    },
+    ("D-D", B3, _LG): {
+        "a": {"fault": 14962.2, "Ip": 37013.4, "Ib": 14962.2, "F1": 13762.1, "CT7": 1200.6,
+              "CT1": 3999.8, "G1": 3847.3, "motor": 153.0, "neutral": 0},
+        "b": {"fault": 0, "F1": 600.6, "CT7": 600.6, "CT1": 2000.9, "G1": 1924.7, "motor": 76.41, "neutral": 0},
+    },
+    ("D-D", B3, _LLG): {
+        "a": {"fault": 28707.3, "Ip": 71015.8, "Ib": 28707.3, "F1": 25312.1, "CT7": 3409.4,
+              "CT1": 11358.3, "G1": 10925.1, "motor": 434.5, "neutral": 0},
+    },
+    ("D-D", B1, _LG): {
+        "a": {"fault": 7868.7, "Ip": 19926.0, "Ib": 7868.7, "F1": 548.7, "CT7": 548.7,
+              "CT1": 1829.7, "G1": 5911.5, "motor": 130.8, "neutral": 7868.7},
+    },
+    ("D-D", B1, _LL): {
+        "a": {"fault": 43885.7, "Ip": 111130.0, "Ib": 43885.7, "F1": 4591.9, "CT7": 4591.9,
+              "CT1": 15311.9, "G1": 27512.9, "motor": 1094.3, "neutral": 0},
+    },
+    ("D-D", B1, _LLG): {
+        "a": {"fault": 45630.8, "Ip": 115550.0, "Ib": 45630.8, "F1": 4652.5, "CT7": 4652.5,
+              "CT1": 15513.7, "G1": 29066.3, "motor": 1108.8, "neutral": 4115.8},
+    },
+}  # fmt: skip
+
 
 def line_sections(parallel: int, position: float) -> list[IecLine]:
     """Return TL1 split where the short is."""
@@ -289,6 +399,7 @@ def solve(
     power_station: bool = False,
     from_system_voltage: float | None = None,
     lines: Sequence[IecLine] = (),
+    connection: str | None = None,
 ) -> ElplekIecFault:
     transformer = IecTransformer(
         B3,
@@ -302,6 +413,8 @@ def solve(
         neutral=0.5 + 0.5j,
         from_system_voltage=from_system_voltage,
     )
+    if connection is not None:
+        transformer = replace(transformer, **CONNECTIONS[connection])
     voltage = SYSTEM_VOLTAGE[bus]
     if bus == B3 and from_system_voltage is not None:
         voltage = from_system_voltage
@@ -314,7 +427,7 @@ def solve(
         transformers=[transformer],
         motors=[] if power_station else [MOTOR],
         lines=lines,
-        load_buses=[B3] if power_station else [B3, B1],
+        load_buses=[B3] if power_station or connection else [B3, B1],
         impedance_correction=correction,
     )
 
@@ -326,7 +439,7 @@ def box_values(result: ElplekIecFault, bus: int, phase: str) -> dict[str, float]
     feeder = result.feeder_currents[0][index]
     generator = result.generator_currents[0][index]
     motor = result.motor_currents[0][index] if result.motor_currents else 0j
-    # CT7 and CT1 carry T1's current on its wye and delta side; CT7 balances the
+    # CT7 and CT1 carry T1's current on its B3 and B1 side; CT7 balances the
     # other boxes on B3, so it contains the charging current shown for a line.
     on_b3 = bus != B1
     from_b3 = result.line_currents[0][0][index] if result.line_currents else fault
@@ -371,6 +484,10 @@ def compare() -> dict[str, dict[str, tuple[float, float]]]:
             lines=line_sections(parallel, position),
         )
         cases.append((case, LINE, phases, result))
+    for (connection, bus, fault_type), phases in CONNECTION_READINGS.items():
+        case = f"{connection}, {fault_type} on {'B3' if bus == B3 else 'B1'}"
+        result = solve(25e6, True, bus, fault_type, connection=connection)
+        cases.append((case, bus, phases, result))
     errors: dict[str, dict[str, tuple[float, float]]] = {}
     for case, bus, phases, result in cases:
         errors[case] = {}

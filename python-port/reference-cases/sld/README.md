@@ -747,3 +747,22 @@ middle with s1 0.3. Phase a:
 | 2, end, line to earth | 5547.4 A | 11879.4 A | 5547.4 A | 4524.6 A | 1250.0 A | 5558.3 A | 5508.7 A |
 | 2, 30 %, three-phase | 19223.2 A | 43533.7 A | 19035.8 A | 16972.0 A | 7502.8 A | 19223.2 A | 0 A |
 | 2, 30 %, line to earth | 11036.1 A | 24992.8 A | 11036.1 A | 9001.3 A | 2486.7 A | 11042.6 A | 27.46 A |
+
+### Other transformer connections
+
+TL1 was deleted and Asm1 put back in use; Ld2 stayed out of use. T1 was then
+deleted and replaced from the palette by a D-Y, a Y-Y and a D-D transformer:
+V1 20e3, V2 6e3, X 2, R 0.2, Io1 1, VAn 25e6; except for D-D X0 1.6 and R0 0.3;
+Rg2 and Xg2 0.05, and for Y-Y Rg1 and Xg1 0.5. Phase a:
+
+| T1, short, fault | I'' | Ip | F1 | CT1 | G1 | G1 neutral |
+|---|---|---|---|---|---|---|
+| D-Y, B3, line to earth | 14962.2 A | 37013.3 A | 13762.1 A | 3463.1 A | 3331.1 A | 0 A |
+| D-Y, B1, line to earth | 27813.1 A | 70431.4 A | 1679.1 A | 14020.9 A | 13344.4 A | 5648.1 A |
+| D-Y, "+30?" 1, B1, line to earth | 27813.1 A | 70431.4 A | 1680.1 A | 14020.9 A | 13344.4 A | 5648.1 A |
+| Y-Y, B3, line to earth | 15568.3 A | 38512.8 A | 14025.4 A | 5218.1 A | 5060.1 A | 4195.4 A |
+| Y-Y, B1, line to earth | 19299.0 A | 48872.4 A | 2669.1 A | 8903.2 A | 10110.5 A | 6557.7 A |
+| D-D, B3, line to earth | 14962.2 A | 37013.4 A | 13762.1 A | 3999.8 A | 3847.3 A | 0 A |
+| D-D, B1, line to earth | 7868.7 A | 19926.0 A | 548.7 A | 1829.7 A | 5911.5 A | 7868.7 A |
+
+The comparator has the other faults and phases. The diagram was not saved.

@@ -34,26 +34,34 @@ Elplek:
 * the peak factor of an unbalanced fault is that of the three-phase fault, and
   its breaking current equals its initial current.
 
-Not ported: synchronous motors, mutually coupled lines, parallel units and other transformer
-connections. A fault on the bus of a power station that also has an auxiliary
+* the delta winding of a transformer is connected to earth through 1 Mohm in
+  the zero sequence;
+* the resistance and zero-sequence impedance of a transformer enter only one of
+  its two winding equations (see ``IecTransformer.admittance``).
+
+Not ported: synchronous motors, mutually coupled lines, parallel units and
+three-winding, auto- and ideal transformers. A fault on the bus of a power station that also has an auxiliary
 transformer is refused, because Elplek's factor then depends on how the diagram
 is drawn.
 """
 from __future__ import annotations
 
+from cmath import exp as complex_exp
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from math import exp, isfinite, log, sqrt
+from math import exp, isfinite, log, pi, sqrt
 
 import numpy as np
 
-from .model import Branch, Bus, Network, Shunt, Transformer
+from .model import Branch, Bus, Network, Shunt
 from .sequence import FaultType, SequenceFaultResult, solve_sequence_fault
 from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
 from .ybus import build_sequence_ybus
 
 _LOAD_CONDUCTANCE = 1e-6
+_DELTA_EARTH_CONDUCTANCE = 1e-6
 _FREQUENCY_RATIO = 0.4  # 20 Hz / 50 Hz
+_CONNECTIONS = ("Y-Y", "Y-D", "D-Y", "D-D")
 _FAULT_TYPES = (
     "three_phase",
     "single_line_to_ground",
@@ -148,8 +156,12 @@ class IecGenerator:
 class IecTransformer:
     """A two-winding transformer with impedances in ohms of the "from" side.
 
-    The "from" winding is an earthed wye with ``neutral``; the "to" winding is
-    a delta. ``clock`` 1 is Elplek's "+30?" = 0.
+    ``connection`` names the "from" winding first. Every wye is earthed:
+    ``neutral`` is the impedance of the "from" neutral in ohms of that side and
+    ``to_neutral`` that of the "to" neutral in ohms of the "to" side; Elplek
+    has no switch for an isolated neutral, only large values. ``zero`` is not
+    used for D-D. ``clock``, for
+    Y-D and D-Y, is 12 minus Elplek's "+30?", or 1 when that is 0.
     """
 
     from_bus: int
@@ -164,6 +176,8 @@ class IecTransformer:
     clock: int = 1
     from_system_voltage: float | None = None
     to_system_voltage: float | None = None
+    connection: str = "Y-D"
+    to_neutral: complex = 0j
 
     def __post_init__(self) -> None:
         _positive(
@@ -171,8 +185,16 @@ class IecTransformer:
             to_voltage=self.to_voltage,
             nominal_power=self.nominal_power,
             reactance=complex(self.impedance).imag,
-            zero_reactance=complex(self.zero).imag,
         )
+        if self.connection not in _CONNECTIONS:
+            raise ValueError(f"connection must be one of {', '.join(_CONNECTIONS)}")
+        if self.connection != "D-D":
+            _positive(zero_reactance=complex(self.zero).imag)
+        for winding, value in zip(
+            self.connection.split("-"), (self.neutral, self.to_neutral), strict=True
+        ):
+            if winding == "D" and value != 0:
+                raise ValueError("A delta winding has no neutral")
 
     @property
     def correction_factor(self) -> float:
@@ -226,6 +248,71 @@ class IecTransformer:
         else:
             limit = 1.0
         return max(self.no_load_current, limit)
+
+    def admittance(self, sequence: str, factor: float, peak: bool, shifted: bool) -> np.ndarray:
+        """The 2x2 admittance matrix of Elplek's winding equations.
+
+        ``Trafoimp`` makes the transformer two coupled coils with half the
+        leakage on each side. One winding gives its own equation, the other a
+        combination of both in which the resistance and, in the zero sequence,
+        R0 and X0 enter; the two differ slightly from one exact circuit. The
+        equations are written here for equivalent wyes.
+        """
+        scale = _FREQUENCY_RATIO if peak else 1.0
+        ratio = self.to_voltage / self.from_voltage
+        resistance = factor * self.impedance.real
+        no_load = self.from_voltage / (sqrt(3) * self.magnetizing_current)
+        reactance = factor * self.impedance.imag * scale
+        x11 = scale * sqrt(no_load**2 - resistance**2)
+        x22 = ratio**2 * x11
+        x12 = ratio * (x11 - reactance / 2)
+        leakage = x11 * x22 - x12**2
+        zero = sequence == "zero"
+        combined_resistance = resistance
+        reactance_ratio = 1.0
+        if zero:
+            # Elplek scales the positive-sequence values, so R0 needs an R.
+            combined_resistance = factor * self.zero.real if resistance > 0 else 0.0
+            reactance_ratio = self.zero.imag / self.impedance.imag
+
+        if self.connection == "Y-Y":
+            currents = np.array(
+                [
+                    [resistance + 1j * x11, 1j * x12],
+                    [-combined_resistance * x12, 1j * reactance_ratio * reactance * x22],
+                ]
+            )
+            voltages = np.array([[1, 0], [-x12, x11]], dtype=complex)
+            if zero:
+                currents = currents + voltages @ np.diag([3 * self.neutral, 3 * self.to_neutral])
+            return np.linalg.solve(currents, voltages)
+
+        if zero:
+            result = np.diag([_DELTA_EARTH_CONDUCTANCE + 0j] * 2)
+            if self.connection == "Y-D":
+                series = combined_resistance + 1j * reactance_ratio * leakage / x22
+                result[0, 0] = 1 / (series + 3 * self.neutral)
+            elif self.connection == "D-Y":
+                series = combined_resistance * ratio**2 + 1j * reactance_ratio * leakage / x11
+                result[1, 1] = 1 / (series + 3 * self.to_neutral)
+            return result
+
+        if self.connection == "D-Y":
+            currents = np.array(
+                [[1j * x12, 1j * x22], [0, resistance * ratio**2 * x11 + 1j * leakage]]
+            )
+            voltages = np.array([[0, 1], [-x12, x11]], dtype=complex)
+        else:
+            # The D-D primary equation holds R per delta branch, the other 3 R.
+            own = resistance / 3 if self.connection == "D-D" else resistance
+            currents = np.array([[own + 1j * x11, 1j * x12], [resistance * x22 + 1j * leakage, 0]])
+            voltages = np.array([[1, 0], [x22, -x12]], dtype=complex)
+        result = np.linalg.solve(currents, voltages)
+        if shifted and self.connection != "D-D":
+            angle = self.clock * pi / 6 * (1 if sequence == "positive" else -1)
+            result[0, 1] *= complex_exp(1j * angle)
+            result[1, 0] *= complex_exp(-1j * angle)
+        return result
 
 
 @dataclass(frozen=True, slots=True)
@@ -423,8 +510,8 @@ class _Equipment:
             result.append((motor.bus_id, None if sequence == "zero" else motor.impedance))
         return result
 
-    def network(self, peak: bool, shifted: bool) -> Network:
-        """The transformers and loads as a network, without the machines."""
+    def network(self, peak: bool) -> Network:
+        """The lines and loads as a network, without machines and transformers."""
         scale = _FREQUENCY_RATIO if peak else 1.0
         result = Network()
         for bus in sorted(self.buses):
@@ -442,61 +529,21 @@ class _Equipment:
                     zero_sequence_impedance=complex(line.zero.real, line.zero.imag * scale),
                 )
             )
-        inner = max(self.buses)
-        for item, factor in zip(self.transformers, self.transformer_factors, strict=True):
-            inner += 1
-            result.add_bus(Bus(inner))
-            resistance = factor * item.impedance.real
-            reactance = factor * item.impedance.imag * scale
-            zero_resistance = factor * item.zero.real
-            zero_reactance = factor * item.zero.imag * scale
-            ratio = item.from_voltage / item.to_voltage
-            no_load = scale * item.from_voltage / (sqrt(3) * item.magnetizing_current)
-            magnetizing = 1 / (1j * (no_load - reactance / 2))
-            result.add_branch(
-                Branch(
-                    item.from_bus,
-                    inner,
-                    resistance,
-                    reactance / 2,
-                    zero_sequence_impedance=(
-                        complex(zero_resistance, zero_reactance / 2) + 3 * item.neutral
-                    ),
-                )
-            )
-            result.add_shunt(
-                Shunt(
-                    inner,
-                    magnetizing,
-                    zero_sequence_admittance=magnetizing * reactance / zero_reactance,
-                )
-            )
-            leakage = 1j * reactance / 2 / ratio**2
-            result.add_transformer(
-                Transformer(
-                    inner,
-                    item.to_bus,
-                    leakage,
-                    leakage,
-                    zero_sequence_impedance=1j * zero_reactance / 2 / ratio**2,
-                    from_connection="grounded_wye",
-                    to_connection="delta",
-                    vector_group_clock=item.clock if shifted else 0,
-                    tap_ratio=ratio,
-                )
-            )
         return result
 
     def transfer(
         self, fault_bus: int, sequence: str, *, peak: bool = False, shifted: bool = True
     ) -> tuple[np.ndarray, dict[int, int]]:
         """Voltage at every bus for 1 A injected at the fault."""
-        network = self.network(peak, shifted)
+        network = self.network(peak)
         index = network.bus_index
         admittance = build_sequence_ybus(network, sequence).copy()
         for bus, impedance in self.source_impedances(sequence, peak):
             if impedance is not None:
                 admittance[index[bus], index[bus]] += 1 / impedance
+        for item, factor in zip(self.transformers, self.transformer_factors, strict=True):
+            ends = [index[item.from_bus], index[item.to_bus]]
+            admittance[np.ix_(ends, ends)] += item.admittance(sequence, factor, peak, shifted)
         unit = np.zeros(len(index), dtype=complex)
         unit[index[fault_bus]] = 1
         try:

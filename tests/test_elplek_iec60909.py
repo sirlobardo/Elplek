@@ -34,8 +34,13 @@ def test_iec_faults_match_elplek_boxes() -> None:
     comparator = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(comparator)
     results = comparator.compare()
-    readings = (comparator.READINGS, comparator.STATION_READINGS, comparator.LINE_READINGS)
-    assert len(results) == sum(map(len, readings)) == 33
+    readings = (
+        comparator.READINGS,
+        comparator.STATION_READINGS,
+        comparator.LINE_READINGS,
+        comparator.CONNECTION_READINGS,
+    )
+    assert len(results) == sum(map(len, readings)) == 54
     for case, errors in results.items():
         assert errors
         for name, (error, limit) in errors.items():
@@ -232,6 +237,48 @@ def test_line_on_the_generator_bus_ends_the_power_station() -> None:
     assert _same_fault(_station(lines=[line]), expected)
 
 
+def test_delta_wye_is_the_mirrored_wye_delta() -> None:
+    # A transformer without resistance, given from its other side.
+    wye_delta = replace(TRANSFORMER, impedance=2j, zero=1.6j, neutral=0.5j, no_load_current=9)
+    delta_wye = replace(
+        wye_delta,
+        from_bus=2,
+        to_bus=1,
+        from_voltage=6000,
+        to_voltage=20000,
+        impedance=2j * 0.09,
+        zero=1.6j * 0.09,
+        no_load_current=9 / 0.3,
+        neutral=0j,
+        to_neutral=0.5j,
+        connection="D-Y",
+        clock=11,
+    )
+    for sequence in ("positive", "negative", "zero"):
+        first = wye_delta.admittance(sequence, 0.97, False, True)
+        second = delta_wye.admittance(sequence, 0.97, False, True)[::-1, ::-1]
+        # The no-load reactance includes half the leakage of the fed side.
+        assert second == pytest.approx(first, rel=1e-9, abs=1e-12), sequence
+
+
+def test_connections_pass_zero_sequence_as_expected() -> None:
+    def zero(connection: str, **changes):
+        item = replace(TRANSFORMER, connection=connection, **changes)
+        return item.admittance("zero", 1.0, False, True)
+
+    delta_delta = zero("D-D")
+    assert delta_delta.tolist() == [[1e-6, 0], [0, 1e-6]]
+    wye_wye = zero("Y-Y", neutral=1 + 2j, to_neutral=0.3j)
+    ratio = 20000 / 6000
+    series = 0.3 + 1.6j + 3 * (1 + 2j) + 3 * 0.3j * ratio**2
+    assert wye_wye[0, 1] == pytest.approx(-ratio / series, rel=3e-3)
+    for connection, earthed in (("Y-D", 0), ("D-Y", 1)):
+        matrix = zero(connection)
+        assert matrix[0, 1] == matrix[1, 0] == 0
+        assert abs(matrix[earthed, earthed]) > 0.1
+        assert matrix[1 - earthed, 1 - earthed] == 1e-6
+
+
 def test_invalid_inputs_are_refused() -> None:
     with pytest.raises(ValueError, match="fault_type"):
         solve_elplek_iec_fault(
@@ -245,5 +292,11 @@ def test_invalid_inputs_are_refused() -> None:
         IecLine(1, 1, 1j, 1j)
     with pytest.raises(ValueError, match="not zero"):
         IecLine(1, 2, 0j, 1j)
+    with pytest.raises(ValueError, match="connection"):
+        replace(TRANSFORMER, connection="Y-Z")
+    with pytest.raises(ValueError, match="delta winding has no neutral"):
+        replace(TRANSFORMER, connection="D-Y", neutral=1j)
+    with pytest.raises(ValueError, match="zero_reactance"):
+        replace(TRANSFORMER, zero=0j)
     with pytest.raises(ValueError, match="nominal_voltage"):
         replace(FEEDER, nominal_voltage=0)
