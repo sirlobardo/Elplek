@@ -413,9 +413,34 @@ Undoing one rule at a time (the double resistance correction, the unscaled motor
 reactance, the uncorrected neutrals of G1 and T1, KT and Kg in the zero sequence,
 the peak resistance, the no-load limit, q) makes the comparison fail. It says
 nothing about the feeder's neutral, which is zero, the exact load admittance,
-system voltages of 1000 V or less, or the other R/X classes. "Power stations"
-have their own correction in Elplek and are refused; synchronous motors, lines,
-parallel units and the other transformer connections are not ported.
+system voltages of 1000 V or less, or the other R/X classes. Synchronous
+motors, lines, parallel units and the other transformer connections are not
+ported.
+
+### Power stations
+
+`FindPowerStations` (`nodes.pas`) marks the generators of a bus and the first
+transformer there whose far voltage is more than 1.2 times the generator's, if
+the bus has nothing else except other transformers, wires, current transformers
+and relays. `TrafoImpedCorr` and `Genmat` then use:
+
+- fault elsewhere: one factor for the transformer and its generators,
+  `KS = (Vs/Vg)^2 (Vt/V)^2 c / (1 + |xd'' - xT| sin phi)`, with Vs and V the system
+  and rated voltage of the far side, Vt the transformer's rated voltage on the
+  generator side and xd'' divided by the number of generators;
+- fault on the bus of any generator (`short_pwr`): KT = 1 and the ordinary Kg,
+  also in stations elsewhere in the network;
+- fault on a station's bus that has an auxiliary transformer as well
+  (`ShortNearPowerStation`): KT depends on whether the short is drawn on the line
+  to that transformer. This case is refused.
+
+The same comparator runs 11 more faults with the motor and the load on B1 not in
+use, so that G1 and T1 form a station: on B3, on B3 with T1's Vs1 at 21 kV, and on
+B1. They agree as the others do (at most 1.4 A in 49 kA). When a transformer's
+system voltage is given, Elplek also uses it as Un of a fault on that voltage
+level; callers pass it as `system_voltage`. Parallel generators, a station away
+from a fault at another generator, and auxiliary transformers follow the source
+and were not compared.
 
 ## Dynamic asynchronous-machine path
 
@@ -654,7 +679,7 @@ prefault generator current.
    earthed generator. A small difference in the motor current has no known
    cause.
 4. Continue the IEC 60909 path. Feeders, generators, induction motors and Y-D
-   transformers are ported and compared; power stations, synchronous motors,
+   transformers are ported and compared, also as power stations; synchronous motors,
    lines, the other transformer connections and the low-voltage factors remain.
 5. Add SLD import only after documenting its format and testing it against the
    saved sample files.

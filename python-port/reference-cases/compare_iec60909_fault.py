@@ -17,6 +17,12 @@ were read:
 * T1's nominal power 25 MVA (KT = 0.9721), with the short on B1 and on B3;
 * the same with "IEC impedance correction" switched off (short on B3).
 
+With the motor and the load on B1 set to "not in use", G1 and T1 (25 MVA) form a
+power station with a correction of its own, KS = 1.0321. Its faults were read on
+B3 and, with T1's system voltage Vs1 set to 21 kV, on B3 (KS = 1.1378) and on
+B1. Elplek then also takes 21 kV as the voltage of B3 at the fault. On B1, the
+station's own bus, T1 has no correction and G1 its ordinary one.
+
 In this mode Elplek shows current magnitudes only, without angles or voltages,
 so this compares magnitudes and cannot see an angle error. "Ip" and "Ib" are
 the peak current and the breaking current at 0.1 s.
@@ -147,8 +153,67 @@ READINGS = {
     },
 }  # fmt: skip
 
+# Power station: (Vs1 of T1, faulted bus, fault type) -> phase -> values read.
+STATION_READINGS = {
+    (None, B3, _3PH): {
+        "b": {"fault": 32534.3, "Ip": 80469.4, "Ib": 31987.3, "F1": 28724.3,
+              "CT7": 3811.6, "CT1": 12698.2, "G1": 12698.2},
+    },
+    (None, B3, _LL): {
+        "b": {"fault": 28175.5, "Ip": 69688.5, "Ib": 28175.5, "F1": 24875.8,
+              "CT7": 3301.1, "CT1": 12698.1, "G1": 12698.1},
+    },
+    (None, B3, _LLG): {
+        "a": {"fault": 29763.1, "Ip": 73615.1, "Ib": 29763.1, "F1": 25565.4,
+              "CT7": 4287.2, "CT1": 6705.8, "G1": 6705.8},
+        "b": {"fault": 28170.5, "F1": 25211.0, "CT7": 3100.5, "CT1": 12698.1,
+              "G1": 12698.1},
+    },
+    (None, B3, _LG): {
+        "a": {"fault": 19153.6, "Ip": 47374.0, "Ib": 19153.6, "F1": 15622.1,
+              "CT7": 3585.1, "CT1": 4315.8, "G1": 4315.8},
+        "b": {"fault": 0, "F1": 1438.1, "CT7": 1438.1, "CT1": 4316.3, "G1": 4316.3},
+    },
+    (21000.0, B3, _3PH): {
+        "a": {"fault": 33789.5, "Ip": 83562.2, "Ib": 33268.6, "F1": 30160.5,
+              "CT7": 3630.5, "CT1": 12094.1, "G1": 12094.1},
+    },
+    (21000.0, B3, _LG): {
+        "a": {"fault": 19868.0, "Ip": 49134.1, "Ib": 19868.0, "F1": 16394.2,
+              "CT7": 3526.3, "CT1": 4104.6, "G1": 4104.6},
+    },
+    (21000.0, B3, _LLG): {
+        "a": {"fault": 30856.1, "Ip": 76308.0, "Ib": 30856.1, "F1": 26831.7,
+              "CT7": 4125.2, "CT1": 6372.1, "G1": 6372.1},
+    },
+    (21000.0, B1, _3PH): {
+        "a": {"fault": 49009.2, "Ip": 1.2407e5, "Ib": 36937.5, "F1": 5179.5,
+              "CT7": 5179.5, "CT1": 17271.1, "G1": 31775.3},
+    },
+    (21000.0, B1, _LG): {
+        "a": {"fault": 7853.4, "Ip": 19880.8, "Ib": 7853.4, "F1": 479.0, "CT7": 479.0,
+              "CT1": 1845.0, "G1": 6011.7, "neutral": 7853.4},
+    },
+    (21000.0, B1, _LL): {
+        "a": {"fault": 42443.5, "Ip": 1.0745e5, "Ib": 42443.5, "F1": 5179.5,
+              "CT7": 5179.5, "CT1": 14961.8, "G1": 27513.2},
+    },
+    (21000.0, B1, _LLG): {
+        "a": {"fault": 44189.3, "Ip": 1.1186e5, "Ib": 44189.3, "F1": 5179.5,
+              "CT7": 5179.5, "CT1": 15165.7, "G1": 29078.1, "neutral": 4113.9},
+    },
+}  # fmt: skip
 
-def solve(nominal_power: float, correction: bool, bus: int, fault_type: str) -> ElplekIecFault:
+
+def solve(
+    nominal_power: float,
+    correction: bool,
+    bus: int,
+    fault_type: str,
+    *,
+    power_station: bool = False,
+    from_system_voltage: float | None = None,
+) -> ElplekIecFault:
     transformer = IecTransformer(
         B3,
         B1,
@@ -159,16 +224,20 @@ def solve(nominal_power: float, correction: bool, bus: int, fault_type: str) -> 
         nominal_power=nominal_power,
         no_load_current=1.0,
         neutral=0.5 + 0.5j,
+        from_system_voltage=from_system_voltage,
     )
+    voltage = SYSTEM_VOLTAGE[bus]
+    if bus == B3 and from_system_voltage is not None:
+        voltage = from_system_voltage
     return solve_elplek_iec_fault(
         fault_bus_id=bus,
-        system_voltage=SYSTEM_VOLTAGE[bus],
+        system_voltage=voltage,
         fault_type=fault_type,
         feeders=[FEEDER],
         generators=[GENERATOR],
         transformers=[transformer],
-        motors=[MOTOR],
-        load_buses=[B3, B1],
+        motors=[] if power_station else [MOTOR],
+        load_buses=[B3] if power_station else [B3, B1],
         impedance_correction=correction,
     )
 
@@ -179,7 +248,7 @@ def box_values(result: ElplekIecFault, bus: int, phase: str) -> dict[str, float]
     fault = result.fault.phase_currents[index]
     feeder = result.feeder_currents[0][index]
     generator = result.generator_currents[0][index]
-    motor = result.motor_currents[0][index]
+    motor = result.motor_currents[0][index] if result.motor_currents else 0j
     # CT7 and CT1 carry T1's current on its wye and delta side.
     on_b3 = bus == B3
     return {
@@ -197,12 +266,19 @@ def box_values(result: ElplekIecFault, bus: int, phase: str) -> dict[str, float]
 
 def compare() -> dict[str, dict[str, tuple[float, float]]]:
     """Return the error and its limit in amperes for every value read."""
-    errors = {}
-    for key, phases in READINGS.items():
-        nominal_power, correction, bus, fault_type = key
-        result = solve(*key)
+    cases = []
+    for (nominal_power, correction, bus, fault_type), phases in READINGS.items():
         option = "" if correction else ", no correction"
         case = f"{fault_type} on {'B3' if bus == B3 else 'B1'}, {nominal_power:g} VA{option}"
+        cases.append((case, bus, phases, solve(nominal_power, correction, bus, fault_type)))
+    for (voltage, bus, fault_type), phases in STATION_READINGS.items():
+        case = f"power station, {fault_type} on {'B3' if bus == B3 else 'B1'}, Vs1 {voltage}"
+        result = solve(
+            25e6, True, bus, fault_type, power_station=True, from_system_voltage=voltage
+        )
+        cases.append((case, bus, phases, result))
+    errors: dict[str, dict[str, tuple[float, float]]] = {}
+    for case, bus, phases, result in cases:
         errors[case] = {}
         for phase, boxes in phases.items():
             values = box_values(result, bus, phase)

@@ -61,8 +61,9 @@ Tap magnitude ratios are supported as ideal complex taps on the from_bus side.
 Their positive- and negative-sequence Y-bus stamps are included; zero-sequence
 tap treatment follows the simplified connection model. Magnetizing branches,
 complete vector-group/terminal conventions, full transformer grounding details,
-transformer magnetizing-current effects in load flow, and the IEC 60909
-correction of power stations remain outside the current implementation.
+and transformer magnetizing-current effects in load flow remain outside the
+current implementation. The IEC 60909 path covers only the equipment listed in
+its section below.
 The port is still under validation and should not yet be used as a certified
 replacement for the original program or an independently validated
 short-circuit study package.
@@ -238,10 +239,12 @@ print(abs(result.fault.phase_currents[0]), result.peak_current, result.breaking_
 
 It follows Elplek, not the text of the standard; the module docstring lists
 where the two may differ. `python-port/reference-cases/compare_iec60909_fault.py`
-compares 14 faults with Elplek: the fault currents differ by at most 1.9 A in
-50 kA. Power stations (a generator connected only to its step-up transformer)
-are refused, and synchronous motors, lines, parallel units and other transformer
-connections are not ported. Only system voltages above 1000 V were compared.
+compares 25 faults with Elplek: the fault currents differ by at most 1.9 A in
+50 kA. Power stations (generators connected only to their step-up transformer)
+are recognized and get Elplek's own correction; a fault on the bus of a station
+that also has an auxiliary transformer is refused. Synchronous motors, lines,
+parallel units and other transformer connections are not ported. Only system
+voltages above 1000 V were compared.
 
 ### Asynchronous-motor steady-state equivalent
 

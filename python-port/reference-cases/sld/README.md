@@ -715,3 +715,19 @@ and was switched on again afterwards. Phase a, or b for balanced faults:
 
 All the values read, with the line-to-line and line-to-line-to-earth faults and
 the other phases, are in `../compare_iec60909_fault.py`.
+
+### Power station
+
+On the same open diagram, with T1 at 25 MVA, Asm1 and Ld2 were set to "not in
+use" (context menu), which leaves G1 and T1 as a power station. CTA stayed as an
+open end. "Vs1" of T1 was 0 and then 21e3. Phase a, or b for the first row:
+
+| Short, Vs1, fault | I'' | Ip | Ib | F1 | G1 |
+|---|---|---|---|---|---|
+| B3, 0, three-phase | 32534.3 A | 80469.4 A | 31987.3 A | 28724.3 A | 12698.2 A |
+| B3, 0, line to earth | 19153.6 A | 47374.0 A | 19153.6 A | 15622.1 A | 4315.8 A |
+| B3, 21 kV, three-phase | 33789.5 A | 83562.2 A | 33268.6 A | 30160.5 A | 12094.1 A |
+| B1, 21 kV, three-phase | 49009.2 A | 1.2407E5 A | 36937.5 A | 5179.5 A | 31775.3 A |
+| B1, 21 kV, line to earth | 7853.4 A | 19880.8 A | 7853.4 A | 479.0 A | 6011.7 A |
+
+The other values are in the same comparator.

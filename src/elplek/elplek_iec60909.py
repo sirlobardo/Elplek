@@ -7,6 +7,11 @@ In IEC mode Elplek sets every source to zero and puts the voltage
 * generator: ``Kg (Rs + jXd'')`` with ``Kg = c (Vs/Vn) / (1 + xd'' sin phi)``;
 * transformer: ``KT (R + jX)`` with ``KT = 0.95 c / (1 + 0.6 xT)`` and c of the
   lower of its two system voltages; its no-load reactance is kept;
+* power station, that is generators whose bus has nothing else but a
+  transformer that steps their voltage up: the same factor for generators and
+  transformer, ``KS = (Vs/Vg)^2 (Vt/V)^2 c / (1 + |xd'' - xT| sin phi)``, with
+  Vs and V the system and rated voltage of the far side and Vt the rated
+  voltage of the transformer's generator side;
 * induction motor: the impedance of its starting current, with a fixed R/X;
 * load: 1 microsiemens, so that no bus is left floating.
 
@@ -21,18 +26,20 @@ Elplek:
 * the negative-sequence resistance of a generator has its correction applied
   twice (``Kg^2 Rs``), because Elplek corrects the already corrected matrix;
 * neutral impedances are not corrected;
+* a fault on the bus of any generator leaves every power station in the network
+  with KT = 1 and its generators with Kg, also stations elsewhere;
 * the peak factor of an unbalanced fault is that of the three-phase fault, and
   its breaking current equals its initial current.
 
-Not ported: "power stations" (a generator whose only other connection is a
-transformer that steps its voltage up), which have their own correction, and
-synchronous motors, lines, parallel units and other transformer connections.
-A network with a power station is refused.
+Not ported: synchronous motors, lines, parallel units and other transformer
+connections. A fault on the bus of a power station that also has an auxiliary
+transformer is refused, because Elplek's factor then depends on how the diagram
+is drawn.
 """
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import exp, isfinite, log, sqrt
 
 import numpy as np
@@ -109,13 +116,20 @@ class IecGenerator:
     @property
     def correction_factor(self) -> float:
         """Kg of a generator that is not part of a power station."""
-        power_factor = min(max(self.power_factor, 0.1), 1.0)
-        per_unit = self.subtransient_reactance * self.nominal_power / self.nominal_voltage**2
         return (
             iec_voltage_factor(self.network_voltage)
             * (self.network_voltage / self.nominal_voltage)
-            / (1 + per_unit * sqrt(1 - power_factor**2))
+            / (1 + self.per_unit_reactance * self.reactive_factor)
         )
+
+    @property
+    def per_unit_reactance(self) -> float:
+        return self.subtransient_reactance * self.nominal_power / self.nominal_voltage**2
+
+    @property
+    def reactive_factor(self) -> float:
+        """sin phi; Elplek keeps the power factor in 0.1..1."""
+        return sqrt(1 - min(max(self.power_factor, 0.1), 1.0) ** 2)
 
     @property
     def peak_resistance(self) -> float:
@@ -160,12 +174,42 @@ class IecTransformer:
     @property
     def correction_factor(self) -> float:
         """KT of a transformer that is not part of a power station."""
-        system = min(
-            self.from_system_voltage or self.from_voltage,
-            self.to_system_voltage or self.to_voltage,
+        return 0.95 * self.voltage_factor / (1 + 0.6 * self.per_unit_reactance)
+
+    @property
+    def voltage_factor(self) -> float:
+        """c of the lower of the two system voltages."""
+        return iec_voltage_factor(
+            min(
+                self.from_system_voltage or self.from_voltage,
+                self.to_system_voltage or self.to_voltage,
+            )
         )
-        per_unit = self.impedance.imag * self.nominal_power / self.from_voltage**2
-        return 0.95 * iec_voltage_factor(system) / (1 + 0.6 * per_unit)
+
+    @property
+    def per_unit_reactance(self) -> float:
+        return self.impedance.imag * self.nominal_power / self.from_voltage**2
+
+    def power_station_factor(self, generators: Sequence[IecGenerator]) -> float:
+        """KS of this transformer with the given generators on one side.
+
+        Elplek takes the generators as equal and reads the first one.
+        """
+        generator = generators[0]
+        sides = [
+            (self.from_voltage, self.from_system_voltage or self.from_voltage),
+            (self.to_voltage, self.to_system_voltage or self.to_voltage),
+        ]
+        rated = generator.nominal_voltage
+        if abs(self.from_voltage - rated) >= abs(self.to_voltage - rated):
+            sides.reverse()
+        (near, _), (far, system) = sides
+        difference = generator.per_unit_reactance / len(generators) - self.per_unit_reactance
+        return (
+            (system * near / (rated * far)) ** 2
+            * self.voltage_factor
+            / (1 + abs(difference) * generator.reactive_factor)
+        )
 
     @property
     def magnetizing_current(self) -> float:
@@ -259,7 +303,8 @@ class _Equipment:
     transformers: tuple[IecTransformer, ...]
     motors: tuple[IecInductionMotor, ...]
     load_buses: tuple[int, ...]
-    correction: bool
+    generator_factors: tuple[float, ...]
+    transformer_factors: tuple[float, ...]
 
     @property
     def buses(self) -> set[int]:
@@ -269,19 +314,48 @@ class _Equipment:
             result.update((item.from_bus, item.to_bus))
         return result
 
-    def check_power_stations(self) -> None:
+    def power_stations(self) -> list[tuple[int, int, list[int]]]:
+        """(bus, transformer index, generator indices) of every power station."""
         others = {item.bus_id for item in (*self.feeders, *self.motors)} | set(self.load_buses)
-        for generator in self.generators:
-            bus = generator.bus_id
+        result = []
+        for bus in dict.fromkeys(item.bus_id for item in self.generators):
             if bus in others:
                 continue
-            for item in self.transformers:
+            members = [i for i, item in enumerate(self.generators) if item.bus_id == bus]
+            rated = self.generators[members[0]].nominal_voltage
+            for position, item in enumerate(self.transformers):
                 far = {item.from_bus: item.to_voltage, item.to_bus: item.from_voltage}.get(bus)
-                if far is not None and far > 1.2 * generator.nominal_voltage:
+                if far is not None and far > 1.2 * rated:
+                    result.append((bus, position, members))
+                    break
+        return result
+
+    def corrected(self, fault_bus: int) -> _Equipment:
+        """Return the equipment with its Kg and KT for a fault on ``fault_bus``."""
+        generator_factors = [item.correction_factor for item in self.generators]
+        transformer_factors = [item.correction_factor for item in self.transformers]
+        fault_at_generator = any(item.bus_id == fault_bus for item in self.generators)
+        for bus, position, members in self.power_stations():
+            if fault_at_generator:
+                connected = sum(bus in (item.from_bus, item.to_bus) for item in self.transformers)
+                if bus == fault_bus and connected > 1:
                     raise ValueError(
-                        f"The generator on bus {bus} and its transformer form a power station, "
-                        "whose IEC 60909 correction is not ported"
+                        f"Fault on bus {bus} of a power station with an auxiliary transformer: "
+                        "Elplek's correction depends on the diagram and is not ported"
                     )
+                transformer_factors[position] = 1.0
+                continue
+            factor = self.transformers[position].power_station_factor(
+                [self.generators[i] for i in members]
+            )
+            transformer_factors[position] = factor
+            for i in members:
+                generator_factors[i] = factor
+        return replace(
+            self,
+            generator_factors=tuple(generator_factors),
+            transformer_factors=tuple(transformer_factors),
+        )
 
     def source_impedances(self, sequence: str, peak: bool) -> list[tuple[int, complex | None]]:
         """(bus, impedance) of the feeders, generators and motors in order."""
@@ -298,8 +372,7 @@ class _Equipment:
             if sequence == "zero":
                 value += 3 * feeder.neutral
             result.append((feeder.bus_id, value))
-        for generator in self.generators:
-            factor = generator.correction_factor if self.correction else 1.0
+        for generator, factor in zip(self.generators, self.generator_factors, strict=True):
             if sequence == "positive":
                 resistance = generator.peak_resistance if peak else generator.resistance
                 value = factor * complex(resistance, generator.subtransient_reactance * scale)
@@ -327,10 +400,9 @@ class _Equipment:
             Shunt(bus, _LOAD_CONDUCTANCE, zero_sequence_admittance=0j) for bus in self.load_buses
         )
         inner = max(self.buses)
-        for item in self.transformers:
+        for item, factor in zip(self.transformers, self.transformer_factors, strict=True):
             inner += 1
             result.add_bus(Bus(inner))
-            factor = item.correction_factor if self.correction else 1.0
             resistance = factor * item.impedance.real
             reactance = factor * item.impedance.imag * scale
             zero_resistance = factor * item.zero.real
@@ -404,11 +476,13 @@ def solve_elplek_iec_fault(
 ) -> ElplekIecFault:
     """Calculate a fault as Elplek does in IEC mode.
 
-    ``system_voltage`` is the line voltage level Un of the faulted bus.
+    ``system_voltage`` is the line voltage level Un of the faulted bus. Elplek
+    takes it from a transformer on that voltage level: its system voltage if
+    given, else its rated voltage.
     ``fault_type`` is ``three_phase``, ``single_line_to_ground`` (phase a),
     ``line_to_line_ab`` or ``double_line_to_ground_ab``.
     ``impedance_correction=False`` is Elplek's option of that name switched
-    off; it removes Kg and KT, not the feeder's voltage factor.
+    off; it removes Kg, KT and KS, not the feeder's voltage factor.
     """
     if fault_type not in _FAULT_TYPES:
         raise ValueError(f"fault_type must be one of {', '.join(_FAULT_TYPES)}")
@@ -421,12 +495,13 @@ def solve_elplek_iec_fault(
         tuple(transformers),
         tuple(motors),
         tuple(load_buses),
-        impedance_correction,
+        (1.0,) * len(generators),
+        (1.0,) * len(transformers),
     )
     if fault_bus_id not in equipment.buses:
         raise ValueError(f"Unknown fault bus id: {fault_bus_id}")
     if impedance_correction:
-        equipment.check_power_stations()
+        equipment = equipment.corrected(fault_bus_id)
 
     voltage = iec_voltage_factor(system_voltage) * system_voltage / sqrt(3)
     positive, index = equipment.transfer(fault_bus_id, "positive")

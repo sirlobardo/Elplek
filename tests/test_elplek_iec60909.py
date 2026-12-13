@@ -33,7 +33,7 @@ def test_iec_faults_match_elplek_boxes() -> None:
     comparator = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(comparator)
     results = comparator.compare()
-    assert len(results) == len(comparator.READINGS) == 14
+    assert len(results) == len(comparator.READINGS) + len(comparator.STATION_READINGS) == 25
     for case, errors in results.items():
         assert errors
         for name, (error, limit) in errors.items():
@@ -116,7 +116,7 @@ def test_magnetizing_current_lower_limit() -> None:
     assert unknown.magnetizing_current == 1.0
 
 
-def test_power_station_is_refused_only_with_the_correction() -> None:
+def _station(**changes):
     case = dict(
         fault_bus_id=1,
         system_voltage=20000,
@@ -124,10 +124,72 @@ def test_power_station_is_refused_only_with_the_correction() -> None:
         generators=[GENERATOR],
         transformers=[TRANSFORMER],
     )
-    with pytest.raises(ValueError, match="power station"):
-        solve_elplek_iec_fault(**case)
-    solve_elplek_iec_fault(**case, impedance_correction=False)
-    solve_elplek_iec_fault(**case, load_buses=[2])
+    return solve_elplek_iec_fault(**{**case, **changes})
+
+
+def _corrected_by_hand(generator_factor: float, transformer_factor: float, **changes):
+    """The same network with the factors applied to the data and the option off."""
+    generator = replace(
+        GENERATOR,
+        resistance=generator_factor * GENERATOR.resistance,
+        subtransient_reactance=generator_factor * GENERATOR.subtransient_reactance,
+    )
+    transformer = replace(
+        TRANSFORMER,
+        impedance=transformer_factor * TRANSFORMER.impedance,
+        zero=transformer_factor * TRANSFORMER.zero,
+    )
+    return _station(
+        generators=[generator],
+        transformers=[transformer],
+        impedance_correction=False,
+        **changes,
+    )
+
+
+def _same_fault(first, second) -> bool:
+    return abs(first.fault.phase_currents[0]) == pytest.approx(
+        abs(second.fault.phase_currents[0])
+    )
+
+
+def test_power_station_factor_applies_to_generator_and_transformer() -> None:
+    difference = abs(0.11 * 5e6 / 6000**2 - 2 * 25e6 / 20000**2)
+    factor = 1.1 / (1 + difference * 0.6)
+    assert TRANSFORMER.power_station_factor([GENERATOR]) == pytest.approx(factor)
+    assert _same_fault(_station(), _corrected_by_hand(factor, factor))
+    other = replace(TRANSFORMER, from_system_voltage=21000, to_voltage=6300)
+    assert other.power_station_factor([GENERATOR]) == pytest.approx(
+        factor * (21000 * 6300 / (6000 * 20000)) ** 2
+    )
+
+
+def test_parallel_generators_divide_their_reactance() -> None:
+    difference = abs(0.11 * 5e6 / 6000**2 / 2 - 2 * 25e6 / 20000**2)
+    assert TRANSFORMER.power_station_factor([GENERATOR, GENERATOR]) == pytest.approx(
+        1.1 / (1 + difference * 0.6)
+    )
+
+
+def test_fault_on_the_station_bus_leaves_the_transformer_uncorrected() -> None:
+    at_bus = dict(fault_bus_id=2, system_voltage=6000)
+    expected = _corrected_by_hand(GENERATOR.correction_factor, 1.0, **at_bus)
+    assert _same_fault(_station(**at_bus), expected)
+
+
+def test_another_component_on_the_bus_ends_the_power_station() -> None:
+    expected = _corrected_by_hand(
+        GENERATOR.correction_factor, TRANSFORMER.correction_factor, load_buses=[2]
+    )
+    assert _same_fault(_station(load_buses=[2]), expected)
+
+
+def test_station_bus_fault_with_auxiliary_transformer_is_refused() -> None:
+    auxiliary = replace(TRANSFORMER, from_bus=2, to_bus=3, from_voltage=6000, to_voltage=400)
+    network = dict(transformers=[TRANSFORMER, auxiliary], load_buses=[3])
+    _station(**network)
+    with pytest.raises(ValueError, match="auxiliary transformer"):
+        _station(**network, fault_bus_id=2, system_voltage=6000)
 
 
 def test_invalid_inputs_are_refused() -> None:
