@@ -731,3 +731,19 @@ open end. "Vs1" of T1 was 0 and then 21e3. Phase a, or b for the first row:
 | B1, 21 kV, line to earth | 7853.4 A | 19880.8 A | 7853.4 A | 479.0 A | 6011.7 A |
 
 The other values are in the same comparator.
+
+### Line
+
+On the same diagram, with Vs1 back to 0, a transmission line TL1 was dragged from
+the component palette to the right end of B3: length 5, R1 0.1, X1 0.35, R0 0.25,
+X0 1.2, B 1e-3 (per km). The short was dragged to its lower end, and later to its
+middle with s1 0.3. Phase a:
+
+| parall, position, fault | I'' | Ip | Ib | F1 | G1 | TL1 I1 | TL1 I2 |
+|---|---|---|---|---|---|---|---|
+| 1, end, three-phase | 5760.1 A | 12060.5 A | 5750.4 A | 5085.6 A | 2248.2 A | not read | not read |
+| 1, end, line to earth | 3243.0 A | 6790.1 A | 3243.0 A | 2645.0 A | 730.7 A | 3246.1 A | 3223.6 A |
+| 2, end, three-phase | 9801.5 A | 20989.3 A | 9759.8 A | 8653.7 A | 3825.5 A | 9801.5 A | 9801.5 A |
+| 2, end, line to earth | 5547.4 A | 11879.4 A | 5547.4 A | 4524.6 A | 1250.0 A | 5558.3 A | 5508.7 A |
+| 2, 30 %, three-phase | 19223.2 A | 43533.7 A | 19035.8 A | 16972.0 A | 7502.8 A | 19223.2 A | 0 A |
+| 2, 30 %, line to earth | 11036.1 A | 24992.8 A | 11036.1 A | 9001.3 A | 2486.7 A | 11042.6 A | 27.46 A |

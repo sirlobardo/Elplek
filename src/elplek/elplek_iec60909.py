@@ -12,6 +12,7 @@ In IEC mode Elplek sets every source to zero and puts the voltage
   transformer, ``KS = (Vs/Vg)^2 (Vt/V)^2 c / (1 + |xd'' - xT| sin phi)``, with
   Vs and V the system and rated voltage of the far side and Vt the rated
   voltage of the transformer's generator side;
+* line: its series impedance, without capacitance or correction;
 * induction motor: the impedance of its starting current, with a fixed R/X;
 * load: 1 microsiemens, so that no bus is left floating.
 
@@ -28,10 +29,12 @@ Elplek:
 * neutral impedances are not corrected;
 * a fault on the bus of any generator leaves every power station in the network
   with KT = 1 and its generators with Kg, also stations elsewhere;
+* the zero-sequence current shown at the ends of a line includes the charging
+  current of its susceptance, which the calculation itself leaves out;
 * the peak factor of an unbalanced fault is that of the three-phase fault, and
   its breaking current equals its initial current.
 
-Not ported: synchronous motors, lines, parallel units and other transformer
+Not ported: synchronous motors, mutually coupled lines, parallel units and other transformer
 connections. A fault on the bus of a power station that also has an auxiliary
 transformer is refused, because Elplek's factor then depends on how the diagram
 is drawn.
@@ -226,6 +229,31 @@ class IecTransformer:
 
 
 @dataclass(frozen=True, slots=True)
+class IecLine:
+    """A line with total values: ohms and siemens of the whole length.
+
+    ``susceptance`` is the sum of both ends. It does not change any fault
+    current; it only enters the ``line_currents`` of faults to earth. For a
+    fault along the line, give its two sections as two lines.
+    """
+
+    from_bus: int
+    to_bus: int
+    impedance: complex
+    zero: complex
+    susceptance: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.from_bus == self.to_bus:
+            raise ValueError("A line must connect two different buses")
+        for value in (self.impedance, self.zero):
+            if not (value.real >= 0 and value.imag >= 0 and 0 < abs(value) < float("inf")):
+                raise ValueError("Line impedances must be finite, non-negative and not zero")
+        if not (isfinite(self.susceptance) and self.susceptance >= 0):
+            raise ValueError("susceptance must be finite and non-negative")
+
+
+@dataclass(frozen=True, slots=True)
 class IecInductionMotor:
     """An induction motor; ``nominal_power`` is its mechanical power."""
 
@@ -283,7 +311,9 @@ class ElplekIecFault:
 
     ``fault`` holds the initial currents into the fault. The component
     currents flow from each component into its bus, as phases (a, b, c), in
-    the order the components were given. ``peak_current`` and
+    the order the components were given. ``line_currents`` holds for each line
+    the current into its "from" end and the current out of its "to" end, as
+    Elplek shows them. ``peak_current`` and
     ``breaking_current`` belong to phase a, which is always a faulted phase.
     """
 
@@ -294,6 +324,7 @@ class ElplekIecFault:
     feeder_currents: tuple[PhaseCurrents, ...]
     generator_currents: tuple[PhaseCurrents, ...]
     motor_currents: tuple[PhaseCurrents, ...]
+    line_currents: tuple[tuple[PhaseCurrents, PhaseCurrents], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -302,6 +333,7 @@ class _Equipment:
     generators: tuple[IecGenerator, ...]
     transformers: tuple[IecTransformer, ...]
     motors: tuple[IecInductionMotor, ...]
+    lines: tuple[IecLine, ...]
     load_buses: tuple[int, ...]
     generator_factors: tuple[float, ...]
     transformer_factors: tuple[float, ...]
@@ -310,13 +342,14 @@ class _Equipment:
     def buses(self) -> set[int]:
         result = {item.bus_id for item in (*self.feeders, *self.generators, *self.motors)}
         result.update(self.load_buses)
-        for item in self.transformers:
+        for item in (*self.transformers, *self.lines):
             result.update((item.from_bus, item.to_bus))
         return result
 
     def power_stations(self) -> list[tuple[int, int, list[int]]]:
         """(bus, transformer index, generator indices) of every power station."""
         others = {item.bus_id for item in (*self.feeders, *self.motors)} | set(self.load_buses)
+        others.update(bus for item in self.lines for bus in (item.from_bus, item.to_bus))
         result = []
         for bus in dict.fromkeys(item.bus_id for item in self.generators):
             if bus in others:
@@ -399,6 +432,16 @@ class _Equipment:
         result.shunts.extend(
             Shunt(bus, _LOAD_CONDUCTANCE, zero_sequence_admittance=0j) for bus in self.load_buses
         )
+        for line in self.lines:
+            result.add_branch(
+                Branch(
+                    line.from_bus,
+                    line.to_bus,
+                    line.impedance.real,
+                    line.impedance.imag * scale,
+                    zero_sequence_impedance=complex(line.zero.real, line.zero.imag * scale),
+                )
+            )
         inner = max(self.buses)
         for item, factor in zip(self.transformers, self.transformer_factors, strict=True):
             inner += 1
@@ -471,6 +514,7 @@ def solve_elplek_iec_fault(
     generators: Sequence[IecGenerator] = (),
     transformers: Sequence[IecTransformer] = (),
     motors: Sequence[IecInductionMotor] = (),
+    lines: Sequence[IecLine] = (),
     load_buses: Sequence[int] = (),
     impedance_correction: bool = True,
 ) -> ElplekIecFault:
@@ -494,6 +538,7 @@ def solve_elplek_iec_fault(
         tuple(generators),
         tuple(transformers),
         tuple(motors),
+        tuple(lines),
         tuple(load_buses),
         (1.0,) * len(generators),
         (1.0,) * len(transformers),
@@ -536,6 +581,25 @@ def solve_elplek_iec_fault(
             sequence_to_phase_currents(parts["zero"], parts["positive"], parts["negative"])
         )
 
+    line_currents = []
+    for line in equipment.lines:
+        ends: tuple[dict[str, complex], dict[str, complex]] = ({}, {})
+        for name, transfer, current in sequences:
+            impedance = line.zero if name == "zero" else line.impedance
+            charging = 0.5j * line.susceptance if name == "zero" else 0j
+            sending, receiving = (
+                -complex(transfer[index[bus]] * current) for bus in (line.from_bus, line.to_bus)
+            )
+            series = (sending - receiving) / impedance
+            ends[0][name] = series + sending * charging
+            ends[1][name] = series - receiving * charging
+        line_currents.append(
+            tuple(
+                sequence_to_phase_currents(end["zero"], end["positive"], end["negative"])
+                for end in ends
+            )
+        )
+
     peak_transfer, _ = equipment.transfer(fault_bus_id, "positive", peak=True)
     peak_impedance = complex(peak_transfer[node])
     ratio = _FREQUENCY_RATIO * abs(peak_impedance.real / peak_impedance.imag)
@@ -555,6 +619,7 @@ def solve_elplek_iec_fault(
         feeder_currents=tuple(currents[:first_generator]),
         generator_currents=tuple(currents[first_generator:first_motor]),
         motor_currents=tuple(currents[first_motor:]),
+        line_currents=tuple(line_currents),
     )
 
 

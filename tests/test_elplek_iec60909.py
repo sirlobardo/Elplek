@@ -9,6 +9,7 @@ from elplek import (
     IecFeeder,
     IecGenerator,
     IecInductionMotor,
+    IecLine,
     IecTransformer,
     iec_voltage_factor,
     solve_elplek_iec_fault,
@@ -33,7 +34,8 @@ def test_iec_faults_match_elplek_boxes() -> None:
     comparator = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(comparator)
     results = comparator.compare()
-    assert len(results) == len(comparator.READINGS) + len(comparator.STATION_READINGS) == 25
+    readings = (comparator.READINGS, comparator.STATION_READINGS, comparator.LINE_READINGS)
+    assert len(results) == sum(map(len, readings)) == 33
     for case, errors in results.items():
         assert errors
         for name, (error, limit) in errors.items():
@@ -192,6 +194,44 @@ def test_station_bus_fault_with_auxiliary_transformer_is_refused() -> None:
         _station(**network, fault_bus_id=2, system_voltage=6000)
 
 
+def test_line_adds_its_impedance_and_ignores_its_susceptance() -> None:
+    def fault(fault_type: str, susceptance: float):
+        line = IecLine(1, 2, 0.5 + 1.75j, 1.25 + 6j, susceptance)
+        return solve_elplek_iec_fault(
+            fault_bus_id=2,
+            system_voltage=20000,
+            fault_type=fault_type,
+            feeders=[FEEDER],
+            lines=[line],
+        )
+
+    voltage = 1.1 * 20000 / sqrt(3)
+    positive = 1.1 * FEEDER.impedance + 0.5 + 1.75j
+    result = fault("three_phase", 0.0)
+    assert abs(result.fault.phase_currents[0]) == pytest.approx(voltage / abs(positive))
+    ratio = 0.4 * positive.real / (0.4 * positive.imag)
+    assert result.peak_factor == pytest.approx(1.02 + 0.98 * exp(-3 * ratio))
+    zero = 1.1 * FEEDER.zero + 3 * FEEDER.neutral + 1.25 + 6j
+    plain, charged = (fault("single_line_to_ground", value) for value in (0.0, 5e-3))
+    expected = 3 * voltage / abs(2 * positive + zero)
+    for result in (plain, charged):
+        assert abs(result.fault.phase_currents[0]) == pytest.approx(expected)
+    sending, receiving = plain.line_currents[0]
+    assert abs(sending[0]) == pytest.approx(abs(receiving[0])) == pytest.approx(expected)
+    assert abs(sending[1]) == pytest.approx(0, abs=1e-6)
+    # Only the currents shown at the line ends contain the charging current.
+    source = -charged.fault.zero_current * (1.1 * FEEDER.zero + 3 * FEEDER.neutral)
+    assert charged.line_currents[0][0][1] == pytest.approx(source * 2.5e-3j)
+
+
+def test_line_on_the_generator_bus_ends_the_power_station() -> None:
+    line = IecLine(2, 3, 0.1 + 0.3j, 0.3 + 1j)
+    expected = _corrected_by_hand(
+        GENERATOR.correction_factor, TRANSFORMER.correction_factor, lines=[line]
+    )
+    assert _same_fault(_station(lines=[line]), expected)
+
+
 def test_invalid_inputs_are_refused() -> None:
     with pytest.raises(ValueError, match="fault_type"):
         solve_elplek_iec_fault(
@@ -201,5 +241,9 @@ def test_invalid_inputs_are_refused() -> None:
         solve_elplek_iec_fault(fault_bus_id=9, system_voltage=20000, feeders=[FEEDER])
     with pytest.raises(ValueError, match="At least one"):
         solve_elplek_iec_fault(fault_bus_id=1, system_voltage=20000, load_buses=[1])
+    with pytest.raises(ValueError, match="two different buses"):
+        IecLine(1, 1, 1j, 1j)
+    with pytest.raises(ValueError, match="not zero"):
+        IecLine(1, 2, 0j, 1j)
     with pytest.raises(ValueError, match="nominal_voltage"):
         replace(FEEDER, nominal_voltage=0)

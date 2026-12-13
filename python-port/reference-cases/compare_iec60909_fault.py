@@ -23,6 +23,12 @@ B3 and, with T1's system voltage Vs1 set to 21 kV, on B3 (KS = 1.1378) and on
 B1. Elplek then also takes 21 kV as the voltage of B3 at the fault. On B1, the
 station's own bus, T1 has no correction and G1 its ordinary one.
 
+Finally a line TL1 was connected to B3 of the power-station network (Vs1 not
+given), open at its far end: 5 km, 0.1 + j0.35 ohm/km, zero sequence
+0.25 + j1.2 ohm/km, B 1e-3 S/km. B is unrealistically large so that its effect
+shows. The short was at the far end, with one and with two parallel lines, and
+then at 30 % of two parallel lines.
+
 In this mode Elplek shows current magnitudes only, without angles or voltages,
 so this compares magnitudes and cannot see an angle error. "Ip" and "Ib" are
 the peak current and the breaking current at 0.1 s.
@@ -35,17 +41,20 @@ two nearly equal numbers; an emulation of that rounding moved the currents by
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from elplek.elplek_iec60909 import (
     ElplekIecFault,
     IecFeeder,
     IecGenerator,
     IecInductionMotor,
+    IecLine,
     IecTransformer,
     solve_elplek_iec_fault,
 )
 
-B3, B1 = 1, 3
-SYSTEM_VOLTAGE = {B3: 20000.0, B1: 6000.0}
+B3, B1, LINE, OPEN_END = 1, 3, 2, 4
+SYSTEM_VOLTAGE = {B3: 20000.0, B1: 6000.0, LINE: 20000.0}
 FEEDER = IecFeeder(B3, 20000, 0.04 + 0.4j, 0.04 + 0.4j, 0.16 + 1.6j)
 GENERATOR = IecGenerator(
     B1,
@@ -204,6 +213,72 @@ STATION_READINGS = {
     },
 }  # fmt: skip
 
+# Line: (parallel lines, relative position of the short, fault type) -> phase ->
+# values read. "TL1 in" and "TL1 out" are the currents into the end on B3 and out
+# of the open end.
+LINE_READINGS = {
+    (1, 1.0, _3PH): {
+        "a": {"fault": 5760.1, "Ip": 12060.5, "Ib": 5750.4, "F1": 5085.6, "CT7": 674.8,
+              "CT1": 2248.2, "G1": 2248.2},
+    },
+    (1, 1.0, _LG): {
+        "a": {"fault": 3243.0, "Ip": 6790.1, "Ib": 3243.0, "F1": 2645.0, "CT7": 610.0,
+              "CT1": 730.7, "G1": 730.7, "TL1 in": 3246.1, "TL1 out": 3223.6},
+        "b": {"fault": 0, "F1": 243.5, "CT7": 246.0, "CT1": 730.8, "G1": 730.8,
+              "TL1 in": 3.279, "TL1 out": 19.84},
+    },
+    (1, 1.0, _LL): {
+        "a": {"fault": 4988.4, "Ip": 10444.7, "Ib": 4988.4, "F1": 4404.3, "CT7": 584.4,
+              "CT1": 1123.9, "G1": 1123.9, "TL1 in": 4988.4, "TL1 out": 4988.4},
+    },
+    (1, 1.0, _LLG): {
+        "a": {"fault": 5080.2, "Ip": 10636.9, "Ib": 5080.2, "F1": 4387.1, "CT7": 712.6,
+              "CT1": 1144.6, "G1": 1144.6, "TL1 in": 5080.1, "TL1 out": 5080.5},
+        "b": {"fault": 5148.4, "F1": 4580.3, "CT7": 591.4, "CT1": 2248.2, "G1": 2248.2,
+              "TL1 in": 5149.5, "TL1 out": 5142.2},
+        "c": {"fault": 0, "F1": 169.5, "CT7": 171.2, "CT1": 1160.3, "G1": 1160.3,
+              "TL1 in": 2.282, "TL1 out": 13.80},
+    },
+    (2, 1.0, _3PH): {
+        "a": {"fault": 9801.5, "Ip": 20989.3, "Ib": 9759.8, "F1": 8653.7, "CT7": 1148.3,
+              "CT1": 3825.5, "G1": 3825.5, "TL1 in": 9801.5, "TL1 out": 9801.5},
+    },
+    (2, 1.0, _LG): {
+        "a": {"fault": 5547.4, "Ip": 11879.4, "Ib": 5547.4, "F1": 4524.6, "CT7": 1048.7,
+              "CT1": 1250.0, "G1": 1250.0, "TL1 in": 5558.3, "TL1 out": 5508.7},
+    },
+    (2, 0.3, _3PH): {
+        "a": {"fault": 19223.2, "Ip": 43533.7, "Ib": 19035.8, "F1": 16972.0,
+              "CT7": 2252.1, "CT1": 7502.8, "G1": 7502.8, "TL1 in": 19223.2,
+              "TL1 out": 0},
+    },
+    (2, 0.3, _LG): {
+        "a": {"fault": 11036.1, "Ip": 24992.8, "Ib": 11036.1, "F1": 9001.3,
+              "CT7": 2071.9, "CT1": 2486.7, "G1": 2486.7, "TL1 in": 11042.6,
+              "TL1 out": 27.46},
+    },
+}  # fmt: skip
+
+
+def line_sections(parallel: int, position: float) -> list[IecLine]:
+    """Return TL1 split where the short is."""
+    sections = []
+    ends = [(B3, LINE, position)]
+    if position < 1:
+        ends.append((LINE, OPEN_END, 1 - position))
+    for start, end, share in ends:
+        length = 5 * share
+        sections.append(
+            IecLine(
+                start,
+                end,
+                impedance=length * (0.1 + 0.35j) / parallel,
+                zero=length * (0.25 + 1.2j) / parallel,
+                susceptance=length * 1e-3 * parallel,
+            )
+        )
+    return sections
+
 
 def solve(
     nominal_power: float,
@@ -213,6 +288,7 @@ def solve(
     *,
     power_station: bool = False,
     from_system_voltage: float | None = None,
+    lines: Sequence[IecLine] = (),
 ) -> ElplekIecFault:
     transformer = IecTransformer(
         B3,
@@ -237,6 +313,7 @@ def solve(
         generators=[GENERATOR],
         transformers=[transformer],
         motors=[] if power_station else [MOTOR],
+        lines=lines,
         load_buses=[B3] if power_station else [B3, B1],
         impedance_correction=correction,
     )
@@ -249,19 +326,25 @@ def box_values(result: ElplekIecFault, bus: int, phase: str) -> dict[str, float]
     feeder = result.feeder_currents[0][index]
     generator = result.generator_currents[0][index]
     motor = result.motor_currents[0][index] if result.motor_currents else 0j
-    # CT7 and CT1 carry T1's current on its wye and delta side.
-    on_b3 = bus == B3
-    return {
+    # CT7 and CT1 carry T1's current on its wye and delta side; CT7 balances the
+    # other boxes on B3, so it contains the charging current shown for a line.
+    on_b3 = bus != B1
+    from_b3 = result.line_currents[0][0][index] if result.line_currents else fault
+    values = {
         "fault": abs(fault),
         "Ip": result.peak_current,
         "Ib": result.breaking_current,
         "F1": abs(feeder),
-        "CT7": abs(fault - feeder) if on_b3 else abs(feeder),
+        "CT7": abs(from_b3 - feeder) if on_b3 else abs(feeder),
         "CT1": abs(generator + motor) if on_b3 else abs(fault - generator - motor),
         "G1": abs(generator),
         "motor": abs(motor),
         "neutral": abs(sum(result.generator_currents[0])),
     }
+    if result.line_currents:
+        values["TL1 in"] = abs(from_b3)
+        values["TL1 out"] = abs(result.line_currents[-1][1][index])
+    return values
 
 
 def compare() -> dict[str, dict[str, tuple[float, float]]]:
@@ -277,6 +360,17 @@ def compare() -> dict[str, dict[str, tuple[float, float]]]:
             25e6, True, bus, fault_type, power_station=True, from_system_voltage=voltage
         )
         cases.append((case, bus, phases, result))
+    for (parallel, position, fault_type), phases in LINE_READINGS.items():
+        case = f"{parallel} line(s), {fault_type} at {position:.0%}"
+        result = solve(
+            25e6,
+            True,
+            LINE,
+            fault_type,
+            power_station=True,
+            lines=line_sections(parallel, position),
+        )
+        cases.append((case, LINE, phases, result))
     errors: dict[str, dict[str, tuple[float, float]]] = {}
     for case, bus, phases, result in cases:
         errors[case] = {}

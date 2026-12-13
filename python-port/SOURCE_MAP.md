@@ -414,8 +414,8 @@ reactance, the uncorrected neutrals of G1 and T1, KT and Kg in the zero sequence
 the peak resistance, the no-load limit, q) makes the comparison fail. It says
 nothing about the feeder's neutral, which is zero, the exact load admittance,
 system voltages of 1000 V or less, or the other R/X classes. Synchronous
-motors, lines, parallel units and the other transformer connections are not
-ported.
+motors, mutually coupled lines, parallel units and the other transformer
+connections are not ported.
 
 ### Power stations
 
@@ -441,6 +441,25 @@ system voltage is given, Elplek also uses it as Un of a fault on that voltage
 level; callers pass it as `system_voltage`. Parallel generators, a station away
 from a fault at another generator, and auxiliary transformers follow the source
 and were not compared.
+
+### Lines
+
+`TrSmat` (`elplex.pas`) leaves the capacitance of a line out in IEC mode, and
+`Trlinzero` (`earthflt.pas`) only replaces Z1 by Z0. `IecLine` is therefore a
+series impedance without a correction factor, with 0.4 times its reactance in the
+20 Hz network. Elplek's "parall" divides the impedances and multiplies the
+susceptance; a short in the middle of a line splits it at "s1". Callers do both.
+
+`TrSres` adds the charging current of the zero-sequence voltage to the currents it
+shows at the line ends, although the calculation has no capacitance. A current
+transformer that balances such a bus shows it too. `line_currents` reproduces
+this; with a susceptance of zero it gives the series current.
+
+`compare_iec60909_fault.py` runs 8 faults on a 5 km line connected to B3: at its
+open end with one and with two parallel lines, and at 30 % of its length. All
+currents agree within 0.6 A, fault currents within 0.2 A. The line is radial, so a
+line between two sources, the mutual impedance component and lines at the
+generator's voltage were not compared.
 
 ## Dynamic asynchronous-machine path
 
@@ -679,8 +698,8 @@ prefault generator current.
    earthed generator. A small difference in the motor current has no known
    cause.
 4. Continue the IEC 60909 path. Feeders, generators, induction motors and Y-D
-   transformers are ported and compared, also as power stations; synchronous motors,
-   lines, the other transformer connections and the low-voltage factors remain.
+   transformers are ported and compared, also as power stations, and lines; synchronous motors,
+   the other transformer connections and the low-voltage factors remain.
 5. Add SLD import only after documenting its format and testing it against the
    saved sample files.
 6. Rebuild the GUI after the numerical models and file format are stable.
