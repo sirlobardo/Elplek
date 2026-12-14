@@ -47,7 +47,7 @@ from __future__ import annotations
 from cmath import exp, phase, rect
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from math import cos, pi, radians, sin, tan
+from math import cos, pi, radians, tan
 from typing import Literal
 
 import numpy as np
