@@ -44,8 +44,8 @@ after a warning; a delta behind a sum current transformer; user defined equation
 in a dynamic fault, a definite time that is not within the calculated instants, for which
 Elplek uses the current of the first one, and a combined relay that would act but is
 directional. Only the
-main group of a combined relay's settings is used. The distance and user defined relays
-are left out.
+main group of a combined relay's settings is used. User defined relays are left out, and
+`sld_distance_relays` is for the distance relays.
 """
 
 from __future__ import annotations
@@ -108,11 +108,8 @@ class SldRelayActivation:
     unit: int = 1
 
 
-def _relay_groups(diagram: SldDiagram) -> list[tuple[int, list[SldComponent]]]:
-    """The places of the current transformers with relays, and these in file order.
-
-    The simple relays of a current transformer are one group, a combined relay is another.
-    """
+def _simple_relays(diagram: SldDiagram) -> dict[int, list[int]]:
+    """The places of the current transformers and those of the simple relays at each."""
     components = diagram.components
     ends = {
         place: (component.points[2], None)
@@ -142,16 +139,34 @@ def _relay_groups(diagram: SldDiagram) -> list[tuple[int, list[SldComponent]]]:
                 free.remove(index)
                 changed = True
                 break
-    result = [
-        (place, [components[i] for i in sorted(group)]) for place, group in groups.items() if group
-    ]
-    # a combined relay is at a current transformer or at the right end of a simple relay
+    return groups
+
+
+def _current_sources(diagram: SldDiagram) -> dict[tuple[int, int], int]:
+    """Where combined and distance relays find the current of which current transformer.
+
+    They are the third points of the transformers and the right ends of simple relays.
+    """
+    components, groups = diagram.components, _simple_relays(diagram)
     points: dict[tuple[int, int], int] = {}
-    for place in ends:
+    for place in groups:
         points.setdefault(components[place].points[2], place)
     chained = sorted((i, place) for place, group in groups.items() for i in group)
     for index, place in chained:
         points.setdefault(components[index].points[1], place)
+    return points
+
+
+def _relay_groups(diagram: SldDiagram) -> list[tuple[int, list[SldComponent]]]:
+    """The places of the current transformers with relays, and these in file order.
+
+    The simple relays of a current transformer are one group, a combined relay is another.
+    """
+    components, groups = diagram.components, _simple_relays(diagram)
+    result = [
+        (place, [components[i] for i in sorted(group)]) for place, group in groups.items() if group
+    ]
+    points = _current_sources(diagram)
     for component in components:
         if component.kind in _COMBINED and component.in_use:
             place = points.get(_current_point(component))
@@ -161,7 +176,7 @@ def _relay_groups(diagram: SldDiagram) -> list[tuple[int, list[SldComponent]]]:
 
 
 def _current_point(relay: SldComponent) -> tuple[int, int]:
-    """Where a combined relay gets its current (``FindCTcurr``, ``elplex.pas``).
+    """Where a combined or a distance relay gets its current (``FindCTcurr``, ``elplex.pas``).
 
     It is the same point of the picture in every direction. The connection point of the
     symbol is for the voltage.

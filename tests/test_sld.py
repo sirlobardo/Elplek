@@ -6,7 +6,16 @@ from zipfile import ZipFile
 
 import pytest
 
-from elplek.sld import SldDiagram, SldError, connect_sld, parse_sld, read_sld, sld_fault_position
+from elplek.sld import (
+    SldDiagram,
+    SldError,
+    _updated_parameters,
+    connect_sld,
+    parse_sld,
+    read_sld,
+    sld_fault_position,
+)
+from elplek.sld_symbols import SLD_PARAMETERS
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE_CASES = ROOT / "python-port" / "reference-cases"
@@ -172,6 +181,32 @@ def test_transformer_parameters_of_old_files(version: str) -> None:
     unit = diagram(component("trafoyy_d", 0, 0, parameters=text), version=version).components[0]
     names = ("V1", "V2", "X", "R", "Io1", "X0", "R0", "Rg1", "Xg1", "Rg2", "Xg2", "tap", "fx")
     assert [unit[name] for name in names] == [20, 6, 2, 0.1, 0.3, 4, 0.2, 7, 8, 9, 10, 0.5, 0]
+
+
+@pytest.mark.parametrize(
+    ("kind", "version", "count", "expected"),
+    [
+        ("Mho distance relay", 9867, 21,
+         [1, 2, 3, 4, 5, 6, 7, 0, 8, 9, 10, 11, 0, 12, 13, 14, 15, 0, 16, 17, 18, 19, 0, 20, 21]),
+        ("Mho distance relay", 9868, 25, list(range(1, 26))),
+        ("Polygonal distance relay", 9850, 30,
+         [1, 2, 3, 4, 0, 0, 0, *range(5, 13), 0, 0, *range(13, 17), 0, *range(17, 25), 0, 0,
+          *range(25, 29), 0, 29, 30]),
+        ("Polygonal distance relay", 9868, 31,
+         [1, 2, 3, 4, 5, 0, 0, *range(6, 14), 0, 0, *range(14, 18), 0, *range(18, 26), 0, 0,
+          *range(26, 30), 0, 30, 31]),
+        ("Polygonal distance relay", 9870, 38, [1, 2, 3, 4, 5, 0, *range(6, 39)]),
+        ("Polygonal distance relay", 9871, 39, list(range(1, 40))),
+    ],
+)  # fmt: skip
+def test_distance_relays_of_old_files(
+    kind: str, version: int, count: int, expected: list[int]
+) -> None:
+    """Elplek adds zeros for what the relays got later, such as a fifth zone."""
+    values = [float(number) for number in range(1, count + 1)]
+    updated = _updated_parameters(kind, values, version)
+    assert list(updated[: len(expected)]) == expected
+    assert len(updated) == len(SLD_PARAMETERS[kind][1])
 
 
 def test_old_zero_ratio_and_feeder_negative_sequence() -> None:

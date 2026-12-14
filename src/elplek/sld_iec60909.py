@@ -41,6 +41,7 @@ from dataclasses import dataclass, fields
 from functools import partial
 
 from .elplek_iec60909 import (
+    _LOAD_CONDUCTANCE,
     ElplekIecFault,
     IecAutotransformer,
     IecCoupledLines,
@@ -161,6 +162,7 @@ class SldIecFault:
 
     data: SldIecNetwork
     solution: ElplekIecFault
+    fault_type: FaultType = "three_phase"
 
     def __getitem__(self, label: str) -> tuple[PhaseCurrents, ...]:
         """The initial phase currents of a component, by its label.
@@ -234,6 +236,12 @@ class SldIecFault:
             for other, unit in zip(places[name], units, strict=True):
                 # a transformer may have internal nodes after its terminals
                 flows += [(node, 1, value) for node, value in zip(nodes[other], unit, strict=False)]
+        for other, bus in zip(places["load_buses"], self.data.load_buses, strict=True):
+            # the small conductance in place of a load, which has no zero sequence
+            changes = solution.voltage_changes[bus]
+            zero = sum(changes) / 3
+            a, b, c = (-_LOAD_CONDUCTANCE * (change - zero) for change in changes)
+            flows.append((nodes[other][0], 1, (a, b, c)))
         seen: set[int] = set()
         for other, ends in zip(places["lines"], solution.line_currents, strict=True):
             sending, receiving = ends
@@ -376,9 +384,16 @@ def _line_sections(component: SldComponent, nodes: Sequence[int]) -> list[IecLin
 
 
 def _level(
-    bus: int, components: Sequence[SldComponent], buses: dict[int, tuple[int, ...]]
+    bus: int,
+    components: Sequence[SldComponent],
+    buses: dict[int, tuple[int, ...]],
+    *,
+    nominal: bool = False,
 ) -> float:
-    """The system voltage level of a bus, in the order of ``ConnectionsOfNodes``."""
+    """The system voltage level of a bus, in the order of ``ConnectionsOfNodes``.
+
+    ``nominal`` gives the level by the rated voltages instead of the system voltages.
+    """
 
     def is_transformer(place: int) -> bool:
         return components[place].kind in (*_CONNECTIONS, _THREE_WINDING)
@@ -410,17 +425,17 @@ def _level(
                 component = components[place]
                 if is_transformer(place):
                     side = nodes.index(node) + 1
-                    given = _value(component, f"Vs{side}")
+                    given = 0.0 if nominal else _value(component, f"Vs{side}")
                     voltage = given if given > 0 else _value(component, f"V{side}")
                     transformers.append((component.label, voltage))
                     continue
                 if component.kind == "Feeder":
                     sources.append(_value(component, "Vpp"))
                 elif component.kind == "Generator":
-                    given = _value(component, "Vs")
+                    given = 0.0 if nominal else _value(component, "Vs")
                     sources.append(given if given > 0 else _value(component, "Vn"))
                 known |= set(nodes)
-    for label, voltage in transformers:
+    for label, voltage in () if nominal else transformers:
         first_label, first = transformers[0]
         if abs(first - voltage) > _INCONSISTENT * abs(first):
             raise SldError(
@@ -565,4 +580,5 @@ def solve_sld_iec_fault(
             impedance_correction=impedance_correction,
             ideal_transformers=ideal_transformers,
         ),
+        fault_type,
     )

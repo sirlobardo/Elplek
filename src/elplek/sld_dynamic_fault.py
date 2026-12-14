@@ -157,6 +157,7 @@ class SldDynamicFault:
     _voltages: np.ndarray = field(repr=False)  # time, sequence, row
     _into: dict[int, dict[int, np.ndarray]] = field(repr=False)  # place, end: time, sequence
     _fault: np.ndarray = field(repr=False)  # time, sequence
+    _prefault: np.ndarray = field(repr=False)  # voltage of phase a, by row
 
     @property
     def fault_currents(self) -> tuple[PhaseCurrents, ...]:
@@ -498,14 +499,12 @@ def _prefault_state(
     )
 
 
-def _phase_lags(data: SldLoadFlowNetwork, place: int) -> tuple[int, ...]:
+def _phase_lags(component: SldComponent, terminals: tuple[int, ...]) -> tuple[int, ...]:
     """The lag of every terminal behind the first one, in steps of 30 degrees.
 
     Elplek does not count the ideal Y-D transformer and the delta tertiary of an
     autotransformer (``IsTrafo`` in `nodes.pas`); their shifts stay in the network.
     """
-    component = data.diagram.components[place]
-    terminals = data._terminals(place)
     if component.kind in _TRANSFORMERS:
         first, second = _TRANSFORMERS[component.kind]
         return (0, _clock(component) if first != second else 0)
@@ -529,7 +528,9 @@ def _relative_phases(
     neighbours: dict[int, list[tuple[int, int]]] = {row: [] for row in rows.values()}
     for place, part in parts.items():
         lags = {row: 0 for row in part.rows}  # also of a point inside the component
-        for node, lag in zip(data._terminals(place), _phase_lags(data, place), strict=True):
+        terminals = data._terminals(place)
+        shifts = _phase_lags(data.diagram.components[place], terminals)
+        for node, lag in zip(terminals, shifts, strict=True):
             if node:
                 lags[rows[node]] = lag
         first, *others = lags
@@ -659,6 +660,8 @@ def _results(
             )
 
     voltages[:, 0] *= phases
+    before = state.bus_voltages()
+    prefault = np.array([before[bus] for bus in rows]) * phases
 
     into: dict[int, dict[int, np.ndarray]] = {}
     for place, part in parts.items():
@@ -718,6 +721,7 @@ def _results(
         _voltages=voltages,
         _into=into,
         _fault=short,
+        _prefault=prefault,
     )
 
 

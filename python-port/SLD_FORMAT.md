@@ -96,8 +96,14 @@ Elplek also converts:
 - before 0.9671, the negative-sequence impedance of a feeder is the positive
   one.
 
-Elplek also adds parameters for new functions of relays. The reader leaves the
-relays as they are in the file.
+- before 0.9868, a "Mho" distance relay gets zeros for a fifth zone, as the
+  parameters 8, 12, 16 and 20 of the old numbering;
+- a polygonal distance relay gets zeros for gamma (5) before 0.9851, for R-/R+
+  and a fifth zone (6, 15, 16, 21, 30, 31 and 36) before 0.9869, and for delta
+  (6) before 0.9871.
+
+Elplek also adds parameters for new functions of the other relays. The reader
+leaves those as they are in the file.
 
 ## Connections
 

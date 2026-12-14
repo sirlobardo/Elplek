@@ -77,7 +77,7 @@ from __future__ import annotations
 
 from cmath import exp as complex_exp
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from math import exp, isfinite, log, pi, sqrt
 
 import numpy as np
@@ -933,6 +933,8 @@ class ElplekIecFault:
     in the order of the buses, and so do those of the middle nodes of coupled lines, if
     they have a bus. ``peak_current`` and
     ``breaking_current`` belong to phase a, which is always a faulted phase.
+    ``voltage_changes`` has for every bus what the fault adds to its voltages between
+    phases and earth, and ``prefault_voltage`` is that of phase a at the fault.
     """
 
     fault: SequenceFaultResult
@@ -950,6 +952,8 @@ class ElplekIecFault:
     three_winding_currents: tuple[tuple[PhaseCurrents, ...], ...] = ()
     autotransformer_currents: tuple[tuple[PhaseCurrents, ...], ...] = ()
     ideal_unit_currents: tuple[tuple[PhaseCurrents, ...], ...] = ()
+    prefault_voltage: float = 0.0
+    voltage_changes: dict[int, PhaseCurrents] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1370,6 +1374,15 @@ def solve_elplek_iec_fault(
         three_winding_currents=tuple(unit_currents[first_three_winding:first_autotransformer]),
         autotransformer_currents=tuple(unit_currents[first_autotransformer:first_ideal]),
         ideal_unit_currents=tuple(unit_currents[first_ideal:]),
+        prefault_voltage=voltage,
+        voltage_changes={
+            bus: sequence_to_phase_currents(
+                -complex(zero[row] * fault.zero_current),
+                -complex(positive[row] * fault.positive_current),
+                -complex(negative[row] * fault.negative_current),
+            )
+            for bus, row in index.items()
+        },
     )
 
 

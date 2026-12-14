@@ -267,9 +267,22 @@ def _updated_parameters(
 ) -> tuple[float | str, ...]:
     """Add Elplek's defaults and its conversions of older files.
 
-    The zeros that Elplek adds for new functions of relays in old files are
-    not added: the relays are not ported.
+    The zeros that Elplek adds for new functions in old files are added for the
+    distance relays only.
     """
+    if kind == "Mho distance relay" and version < 9868 and len(values) < 65:
+        for number in (20, 16, 12, 8):  # a fifth zone
+            values.insert(number - 1, 0.0)
+    if kind == "Polygonal distance relay":
+        # the slope of the reactance line; a fifth zone and R-/R+; the angle delta
+        for before, full, numbers in (
+            (9851, 69, (5,)),
+            (9869, 76, (6, 15, 16, 21, 30, 31, 36)),
+            (9871, 77, (6,)),
+        ):
+            if version < before and len(values) < full:
+                for number in numbers:
+                    values.insert(number - 1, 0.0)
     given = len(values)
     values = values + list(SLD_PARAMETERS[kind][1][given:])
     if kind in _TWO_WINDING:

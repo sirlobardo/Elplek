@@ -1030,7 +1030,8 @@ of current transformers. Elplek adds up what everything on the first side of a c
 transformer gives out, as far as other current transformers lead (`TComp.SumCurr`,
 `CountConnectedComp`). It adds the zero sequence charging current to the ends of a line but
 not to the network, so that a current transformer beside the line shows the charging and
-one farther away does not. `compare_sld_iec60909_relays.py` has 46 currents of current
+one farther away does not. The small conductance in place of a load is a part of the current,
+which is seen only where there is hardly any other. `compare_sld_iec60909_relays.py` has 46 currents of current
 transformers and faults, also with a line and a Y-D transformer beside one; all agree
 within half a unit of the last digit. The currents of the other transformers are checked
 only against the source and the fault at both sides of them.
@@ -1198,8 +1199,7 @@ instants, and Elplek the size and the angle of each phase. Refused are two inver
 at one current transformer, of which Elplek uses the first after a warning, a definite
 time beyond the calculated instants, for which Elplek takes the current of the first one,
 and a delta at a sum current transformer, which Elplek's dialog does not offer. Not
-ported: the distance and user defined relays, and the summing current transformer with
-coefficients.
+ported: the user defined relays, and the summing current transformer with coefficients.
 
 ### Combined overcurrent relays of a diagram
 
@@ -1272,6 +1272,45 @@ are left out. Undoing one rule at a time makes the comparison fail for 11 of 28 
 the tests for all. From the source only: a current equal to I0, settings without a current
 or a time, and the smallest response time.
 
+### Distance relays
+
+`src/elplek/sld_distance_relays.py` ports `CalculateGrImped` and `BothImpedanceZones`
+(`elplex.pas`) with `corners` (`polygon.pas`) for the "Mho" and the polygonal relay after
+dynamic and IEC 60909 faults. The relay measures the voltage at its connection point and
+the primary phase currents of its current transformer, also of a sum current transformer.
+The rules are in the docstring of the module. Elplek does these things that its dialogs do
+not suggest, and the port does the same:
+
+- When an impedance is not above 0.01 ohm, the direction decides. For this Elplek reads the
+  angle and the impedance of the line at the places that they had before the relays got a
+  fifth zone. They are now T3N and T2N of a "Mho" relay and X4N and R4N of a polygonal one.
+  On the screen a change of X4N alone turned the direction around.
+- After an IEC 60909 three-phase fault at the relay, the direction comes from the change of
+  the voltage, without the voltage before the fault. A fault ahead is then one behind.
+- After the first instant of a three-phase fault a sum current transformer has no phase
+  currents (`TCurrT.SaveCurr`), and the relay shows 1E6 ohm. A polygon whose R is negative
+  shrinks to a point that contains everything, so that such a zone is active then.
+- The voltage before an IEC 60909 fault follows the nominal ratios and the clock numbers of
+  the transformers, but not the shift of ideal Y-D transformers or of the tertiary of an
+  autotransformer (from the source only).
+
+One result depends on what the user did before. With a delta of 0, `BluntDelta` reads beta
+from the window of the polygonal relays instead of the relay. A relay with a negative beta
+gave the zones 2, 2, 2 and 1 in the four faults, and none, 4, 2 and 1 after its window had
+been opened and cancelled. The port gives the first ones.
+
+`reference-cases/compare_sld_distance_relays.py` compares 201 magnitudes and angles and 106
+zones in 18 cases, read on Elplek's screen: both kinds of faults, all fault types, another
+instant, faults at the relays with both ways to decide the direction, reversed relays, and
+six other polygons chosen to pass through most branches of `corners`. All agree within half
+a unit of the last digit. Three things were changed after Elplek was read: the current of
+the sum current transformer after the first instant, the conductance of the load in the
+current of a current transformer, and beta for a delta of 0. The tests also compare convex
+polygons with the region between their lines. Undoing one rule at a time makes them fail for
+47 of 54 changes. One of the others changes nothing. The rest, from the source only, are
+cases of `corners`: reversed zones with a delta above 90 degrees or a side that meets the
+bottom line on the other side, sides that do not meet the bottom line, and a delta above 180.
+
 ## Next development stages
 
 1. Couple asynchronous-machine states to the dynamic fault path, including
@@ -1315,8 +1354,9 @@ or a time, and the smallest response time.
    parameters and their nodes, and `src/elplek/sld_load_flow.py` runs the load
    flow from them and `src/elplek/sld_iec60909.py` the IEC 60909 faults. `src/elplek/sld_dynamic_fault.py`
    runs the dynamic faults. `src/elplek/sld_relays.py` gives the activation times of the
-   simple and combined overcurrent relays in both kinds; the distance and user defined relays
-   are not covered.
+   simple and combined overcurrent relays in both kinds, and
+   `src/elplek/sld_distance_relays.py` what the distance relays measure; the user defined
+   relays are not covered.
 6. Rebuild the GUI after the numerical models and file format are stable.
 
 ## Important engineering distinction

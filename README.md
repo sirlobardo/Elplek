@@ -355,8 +355,8 @@ curve, without adding up the current before, and no relay clears the fault.
 A PGQ, electromechanical or recloser relay has an entry for each of its modules, with the
 current that it watches as `entry.quantity`: "P" for the largest phase, "G" for the sum of
 the phases and "Q" for the negative sequence. The two modules of a recloser relay for each
-quantity are told apart by `entry.unit`. User defined equations are refused, and the
-distance and user defined relays are left out of the result.
+quantity are told apart by `entry.unit`. User defined equations are refused, and user defined
+relays are left out of the result.
 
 After an IEC 60909 fault the relays get its initial current as a constant one, "Q" is the
 negative sequence current and not three times it, and the direction is not examined, so
@@ -365,6 +365,25 @@ that a directional relay acts. After a dynamic fault directional relays are refu
 `compare_sld_relays.py`, `compare_sld_combined_relays.py` and
 `compare_sld_iec60909_relays.py` in `python-port/reference-cases` compare 62, 165 and 134
 times with Elplek.
+
+`sld_distance_relays(result)` gives what the "Mho" and the polygonal distance relays
+measure in both kinds of faults, and the zone that this is in:
+
+```python
+from elplek import sld_distance_relays
+
+for entry in sld_distance_relays(result):
+    print(entry.relay, entry.shown.impedances, entry.shown.zone, entry.shown.time_s)
+```
+
+The impedances are in primary ohm. `entry.ground` has those of the phases a, b and c and
+`entry.phase` those of ab, bc and ca; `entry.shown` is the one of the two that Elplek shows
+by itself. For a dynamic fault `time_s` selects another instant. Elplek decides the
+direction at zero voltage in one of two ways (`zero_voltage`). Some of its rules depend on
+settings that have nothing to do with it, and the port follows them; they are listed in
+`python-port/SOURCE_MAP.md`. `compare_sld_distance_relays.py` compares 106 zones and 201
+magnitudes and angles of impedances with Elplek.
+
 The format and the checks are in `python-port/SLD_FORMAT.md`.
 
 ### Asynchronous-motor steady-state equivalent
