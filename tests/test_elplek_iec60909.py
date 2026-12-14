@@ -296,12 +296,42 @@ def test_another_component_on_the_bus_ends_the_power_station() -> None:
     assert _same_fault(_station(load_buses=[2]), expected)
 
 
-def test_station_bus_fault_with_auxiliary_transformer_is_refused() -> None:
+def test_station_bus_fault_with_auxiliary_transformer() -> None:
     auxiliary = replace(TRANSFORMER, from_bus=2, to_bus=3, from_voltage=6000, to_voltage=400)
     network = dict(transformers=[TRANSFORMER, auxiliary], load_buses=[3])
     _station(**network)
-    with pytest.raises(ValueError, match="auxiliary transformer"):
-        _station(**network, fault_bus_id=2, system_voltage=6000)
+    at_bus = dict(network, fault_bus_id=2, system_voltage=6000)
+    with pytest.raises(ValueError, match="fault_at_auxiliary"):
+        _station(**at_bus)
+    assert _station(**at_bus, impedance_correction=False)
+    for at_auxiliary, factor in (
+        (False, 1.0),
+        (True, 1.1 / (1 - 2 * 25e6 / 20000**2 * 0.6)),
+    ):
+        expected = _corrected_by_hand(
+            GENERATOR.correction_factor,
+            factor,
+            fault_bus_id=2,
+            system_voltage=6000,
+        )
+        result = _station(**at_bus, fault_at_auxiliary=at_auxiliary)
+        # the unit without load has only its magnetizing current
+        assert abs(result.fault.phase_currents[0]) == pytest.approx(
+            abs(expected.fault.phase_currents[0]), rel=1e-3
+        )
+        # the same without an auxiliary transformer
+        alone = _station(fault_bus_id=2, system_voltage=6000, fault_at_auxiliary=at_auxiliary)
+        assert _same_fault(alone, expected)
+
+
+def test_fault_at_auxiliary_has_no_effect_elsewhere() -> None:
+    assert _same_fault(_station(fault_at_auxiliary=True), _station())
+    # nor is it needed for a station that is not the one with the fault
+    auxiliary = replace(TRANSFORMER, from_bus=2, to_bus=3, from_voltage=6000, to_voltage=400)
+    _station(
+        transformers=[TRANSFORMER, auxiliary],
+        generators=[GENERATOR, replace(GENERATOR, bus_id=1, nominal_voltage=20000)],
+    )
 
 
 def test_line_adds_its_impedance_and_ignores_its_susceptance() -> None:

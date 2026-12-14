@@ -238,8 +238,9 @@ It follows Elplek, not the text of the standard; the module docstring lists
 where the two may differ. `python-port/reference-cases/compare_iec60909_fault.py`
 compares 181 faults with Elplek: the fault currents differ by at most 1.9 A in
 50 kA, or 7 A in 68 kA with three parallel transformers. Power stations (generators connected only to
-their step-up transformer) are recognized and get Elplek's own correction; a fault on the bus of a station
-that also has an auxiliary transformer is refused. Lines enter with their series
+their step-up transformer) are recognized and get Elplek's own correction; for a fault on the bus of a station
+that also has an auxiliary transformer, `fault_at_auxiliary` must tell whether it is on the branch
+to that transformer. Lines enter with their series
 impedance only; give parallel lines as one equivalent line.
 `IecGenerator` and `IecTransformer` take the number of equal `parallel` units; the
 generator current is then the sum of the units.
@@ -319,7 +320,9 @@ refused.
 `python-port/reference-cases/compare_sld_iec60909_fault.py` compares 181 faults with
 Elplek; most of the diagrams are the saved one with changes made in the script.
 `compare_sld_iec60909_impedances.py` compares 15 faults with impedances, capacitors, isolating
-and sequence impedances.
+and sequence impedances. `compare_sld_iec60909_auxiliary.py` compares 8 faults at a power station
+with an auxiliary transformer, where the result depends on the place of the short circuit in the
+drawing.
 
 `solve_sld_dynamic_fault(...)` calculates the dynamic fault in the same way, from the
 nominal state or, with `load_flow=`, from a load flow of the diagram:

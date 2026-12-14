@@ -523,16 +523,19 @@ and relays. `TrafoImpedCorr` and `Genmat` then use:
 - fault on the bus of any generator (`short_pwr`): KT = 1 and the ordinary Kg,
   also in stations elsewhere in the network;
 - fault on a station's bus that has an auxiliary transformer as well
-  (`ShortNearPowerStation`): KT depends on whether the short is drawn on the line
-  to that transformer. This case is refused.
+  (`ShortNearPowerStation`): if the short is drawn on the branch to that transformer,
+  `KT = c / (1 - xT sin phi)`, with c of the far side and sin phi of the station's first
+  generator, in all stations of the network; otherwise as before. The argument
+  `fault_at_auxiliary` tells which, and a fault there without it is refused.
 
 The same comparator runs 11 more faults with the motor and the load on B1 not in
 use, so that G1 and T1 form a station: on B3, on B3 with T1's Vs1 at 21 kV, and on
 B1. They agree as the others do (at most 1.4 A in 49 kA). When a transformer's
 system voltage is given, Elplek also uses it as Un of a fault on that voltage
 level; callers pass it as `system_voltage`. Several generators on a station, a station away
-from a fault at another generator, and auxiliary transformers follow the source
-and were not compared.
+from a fault at another generator follow the source and were not compared there.
+Auxiliary transformers were compared from a diagram, see "Auxiliary transformer of a
+power station".
 
 ### Parallel units
 
@@ -1135,8 +1138,34 @@ replaces after a warning are refused too.
 Refused components: unsymmetrical loads, current drains, terminating stars and
 open-line faults. "IEC impedance correction", "ideal transformer" and "3w trafo impedances
 checked" are not saved in the file; the first two are arguments and the third is
-taken as off. `ex3.sld`, Elplek's own IEC 60909 example, has its short circuit at a
-power station with an auxiliary transformer and is refused for that reason.
+taken as off. `ex3.sld`, Elplek's own IEC 60909 example, is calculated, but its
+currents were not compared with Elplek.
+
+#### Auxiliary transformer of a power station
+
+The generator, the unit transformer and the auxiliary transformer are at one node, so that
+the place of the fault has to come from the drawing. `fault_at_auxiliary`
+(`src/elplek/sld_station.py`) follows `ShortNearPowerStation`, `NodesNearPowerStation` and
+`FictiveVoltages` (`nodes.pas`). They make up a network of 1 ohm resistances from the wires,
+current transformers, relays and breakers of that node and look where a current in the
+auxiliary transformers lowers the voltage. A wire has one node between its ends for all that is
+connected there. A bus is one node, so that a fault on the station's bus is never on the branch.
+
+`FindPowerStations` replaces `short_aux` at every generator. If the last generator in the
+file, apart from others of the same station, is elsewhere, Elplek does not apply KT for a
+fault on the branch, whatever the place of the fault is. The port follows this.
+
+`reference-cases/compare_sld_iec60909_auxiliary.py` has 8 faults: 82 currents from a network
+that was edited on Elplek's screen and not saved. The fault is at the auxiliary transformer,
+at the middle of the wire to it or at the generator (12301.0, 12301.0 and 12827.5 A), and with
+a second generator at the lines, drawn after or before that of the station (13442.5 and
+12834.3 A for the same fault). The expected values were calculated before Elplek was read,
+and nothing was changed in the calculation afterwards. The largest difference is 0.34 A.
+
+The following come from the source only: branches with a current transformer, a relay, a
+breaker or a bus, crossings, several auxiliary transformers or generators on the bus,
+three-winding auxiliary transformers and several stations. Elplek solves a spanning tree of the
+connections and the port all of them, so that rings of wires could give another answer.
 
 #### Impedances and capacitors
 

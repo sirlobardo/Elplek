@@ -18,6 +18,10 @@ comes from the drawing here, with the rules of the Delphi source:
   another component, so that the generator and its transformer are no power
   station (``FindPowerStations``). Buses, current transformers and relays do not
   count.
+* For a fault on the bus of a power station with an auxiliary transformer, `sld_station`
+  finds whether it is drawn on the branch to that transformer. Elplek asks this for one
+  generator after the other and keeps the last answer, so that the answer is no if the last
+  generator of the diagram is elsewhere.
 * A line with something connected to its middle has two sections.
 * The current of a current transformer is what everything on its first side gives out,
   as far as other current transformers lead (``TComp.SumCurr``). The zero sequence
@@ -38,7 +42,7 @@ Unsymmetrical loads, current drains, terminating stars and open-line faults are 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from functools import partial
 
 from .elplek_iec60909 import (
@@ -58,6 +62,7 @@ from .elplek_iec60909 import (
     IecSynchronousMotor,
     IecThreeWindingTransformer,
     IecTransformer,
+    _equipment,
     solve_elplek_iec_fault,
 )
 from .sequence import FaultType
@@ -81,6 +86,7 @@ from .sld_load_flow import (
     _value,
 )
 from .sld_load_flow import _TERMINALS as _LOAD_FLOW_TERMINALS
+from .sld_station import fault_at_auxiliary
 from .sld_summing import SUMMING_TRANSFORMER, summed_currents
 from .symmetrical_components import PhaseCurrents
 
@@ -142,6 +148,14 @@ class SldIecNetwork:
     coupled_lines: tuple[IecCoupledLines, ...]
     other_buses: tuple[int, ...]
     impedances: tuple[IecPassive, ...]
+    fault_at_auxiliary: bool = False
+
+    def _arguments(self) -> dict:
+        return {
+            field.name: getattr(self, field.name)
+            for field in fields(self)
+            if field.name not in ("diagram", "places")
+        }
 
     def solve(
         self,
@@ -150,13 +164,8 @@ class SldIecNetwork:
         impedance_correction: bool = True,
         ideal_transformers: bool = False,
     ) -> ElplekIecFault:
-        data = {
-            field.name: getattr(self, field.name)
-            for field in fields(self)
-            if field.name not in ("diagram", "places")
-        }
         return solve_elplek_iec_fault(
-            **data,
+            **self._arguments(),
             fault_type=fault_type,
             impedance_correction=impedance_correction,
             ideal_transformers=ideal_transformers,
@@ -519,6 +528,45 @@ def _fault_bus(
     return bus, place
 
 
+def _at_auxiliary(data: SldIecNetwork, nodes: Sequence[Sequence[int | None]]) -> bool:
+    """``short_aux`` of ``FindPowerStations``.
+
+    Elplek goes through the generators in the order of the diagram, those of a power station
+    at once, and every step replaces the answer of the one before. Only the last one counts.
+    """
+    arguments = data._arguments()
+    for name in ("fault_bus_id", "system_voltage", "fault_at_auxiliary"):
+        del arguments[name]
+    equipment = _equipment(**arguments)
+    stations = {bus: (unit, members) for bus, unit, members in equipment.power_stations()}
+    buses = [item.bus_id for item in data.generators]
+    bus = data.fault_bus_id
+    if bus not in stations or not equipment.has_auxiliary(bus):
+        return False
+    steps = [
+        other for i, other in enumerate(buses) if other not in stations or other not in buses[:i]
+    ]
+    if steps[-1] != bus:
+        return False
+    position, members = stations[bus]
+    unit = data.places["transformers"][position]
+    transformers = data.places["transformers"] + data.places["three_winding_transformers"]
+    return fault_at_auxiliary(
+        data.diagram,
+        nodes,
+        bus,
+        data.places["fault"][0],
+        [data.places["generators"][i] for i in members],
+        unit,
+        [
+            place
+            for place in transformers
+            if place != unit
+            and bus in _terminal_nodes(data.diagram.components[place], nodes[place])
+        ],
+    )
+
+
 def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldIecNetwork:
     """Build the data of an IEC 60909 fault from a diagram.
 
@@ -575,7 +623,7 @@ def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldI
         return tuple(found)
 
     level = partial(_level, components=components, buses=buses)
-    return SldIecNetwork(
+    data = SldIecNetwork(
         diagram=diagram,
         places=places,
         fault_bus_id=fault_bus,
@@ -609,6 +657,7 @@ def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldI
             _ISOLATING,
         ),
     )
+    return replace(data, fault_at_auxiliary=_at_auxiliary(data, nodes))
 
 
 def solve_sld_iec_fault(

@@ -42,7 +42,8 @@ Elplek:
   twice (``Kg^2 Rs``), because Elplek corrects the already corrected matrix;
 * neutral impedances are not corrected;
 * a fault on the bus of any generator leaves every power station in the network
-  with KT = 1 and its generators with Kg, also stations elsewhere;
+  with KT = 1 and its generators with Kg, also stations elsewhere. If the fault is on the
+  branch to an auxiliary transformer, KT is ``c / (1 - xT sin phi)`` in all of them;
 * the zero-sequence current shown at the ends of a line includes the charging
   current of its susceptance, which the calculation itself leaves out;
 * the peak factor of an unbalanced fault is that of the three-phase fault, and
@@ -75,8 +76,9 @@ exactly zero, as at an ideal wye-delta transformer with a solidly earthed neutra
 line-to-line-to-earth fault loses the zero-sequence current to single precision and
 shows the three-phase currents. The port returns the exact solution.
 
-Not ported: a fault on the bus of a power station that also has an auxiliary
-transformer is refused, because Elplek's factor then depends on how the diagram is drawn.
+At a power station with an auxiliary transformer the place of the fault matters: on the
+branch to that transformer or between the generator and the unit transformer. Both are one
+bus here, so that ``fault_at_auxiliary`` must tell; `sld_iec60909` finds it in a diagram.
 """
 from __future__ import annotations
 
@@ -398,6 +400,10 @@ class IecTransformer:
             * self.voltage_factor
             / (1 + abs(difference) * generator.reactive_factor)
         )
+
+    def auxiliary_fault_factor(self, generators: Sequence[IecGenerator]) -> float:
+        """KT of this unit transformer for a fault on the branch to an auxiliary one."""
+        return self.voltage_factor / (1 - self.per_unit_reactance * generators[0].reactive_factor)
 
     @property
     def magnetizing_current(self) -> float:
@@ -1107,23 +1113,30 @@ class _Equipment:
                     break
         return result
 
-    def corrected(self, fault_bus: int) -> _Equipment:
+    def has_auxiliary(self, bus: int) -> bool:
+        """Whether a power station's bus has more than its unit transformer."""
+        connected = sum(bus in (item.from_bus, item.to_bus) for item in self.transformers)
+        return connected + sum(bus in item.buses for item in self.three_windings) > 1
+
+    def corrected(self, fault_bus: int, at_auxiliary: bool | None = None) -> _Equipment:
         """Return the equipment with its Kg and KT for a fault on ``fault_bus``."""
         generator_factors = [item.correction_factor for item in self.generators]
         transformer_factors = [item.correction_factor for item in self.transformers]
         fault_at_generator = any(item.bus_id == fault_bus for item in self.generators)
         for bus, position, members in self.power_stations():
+            generators = [self.generators[i] for i in members]
             if fault_at_generator:
-                connected = sum(bus in (item.from_bus, item.to_bus) for item in self.transformers)
-                connected += sum(bus in item.buses for item in self.three_windings)
-                if bus == fault_bus and connected > 1:
+                if at_auxiliary is None and bus == fault_bus and self.has_auxiliary(bus):
                     raise ValueError(
                         f"Fault on bus {bus} of a power station with an auxiliary transformer: "
-                        "Elplek's correction depends on the diagram and is not ported"
+                        "fault_at_auxiliary must tell whether it is on the branch to that one"
                     )
-                transformer_factors[position] = 1.0
+                transformer_factors[position] = (
+                    self.transformers[position].auxiliary_fault_factor(generators)
+                    if at_auxiliary
+                    else 1.0
+                )
                 continue
-            generators = [self.generators[i] for i in members]
             transformer_factors[position] = self.transformers[position].power_station_factor(
                 generators
             )
@@ -1279,11 +1292,8 @@ class _Equipment:
         return solution[: len(index)], index, drawn
 
 
-def solve_elplek_iec_fault(
+def _equipment(
     *,
-    fault_bus_id: int,
-    system_voltage: float,
-    fault_type: FaultType = "three_phase",
     feeders: Sequence[IecFeeder] = (),
     generators: Sequence[IecGenerator] = (),
     transformers: Sequence[IecTransformer] = (),
@@ -1297,31 +1307,10 @@ def solve_elplek_iec_fault(
     ideal_units: Sequence[IecIdealTransformer] = (),
     other_buses: Sequence[int] = (),
     impedances: Sequence[IecPassive] = (),
-    impedance_correction: bool = True,
     ideal_transformers: bool = False,
-) -> ElplekIecFault:
-    """Calculate a fault as Elplek does in IEC mode.
-
-    ``system_voltage`` is the line voltage level Un of the faulted bus. Elplek
-    takes it from a transformer on that voltage level: its system voltage if
-    given, else its rated voltage.
-    ``fault_type`` is ``three_phase``, ``single_line_to_ground`` (phase a),
-    ``line_to_line_ab`` or ``double_line_to_ground_ab``.
-    ``impedance_correction=False`` is Elplek's option of that name switched
-    off; it removes Kg, KT and KS, not the feeder's voltage factor.
-    ``ideal_transformers=True`` is Elplek's button "ideal transformer": every two-
-    and three-winding transformer, not the autotransformers, keeps only its ratio,
-    phase shift and neutral impedances. ``ideal_units`` are components of their own.
-    ``other_buses`` have a component without any current, such as a voltmeter, which
-    still keeps a generator there from forming a power station. ``impedances`` do so too,
-    except isolating ones.
-    """
-    if fault_type not in _FAULT_TYPES:
-        raise ValueError(f"fault_type must be one of {', '.join(_FAULT_TYPES)}")
-    _positive(system_voltage=system_voltage)
-    if not (feeders or generators or motors or synchronous_motors):
-        raise ValueError("At least one feeder, generator or motor is required")
-    equipment = _Equipment(
+) -> _Equipment:
+    """The equipment without correction factors."""
+    return _Equipment(
         tuple(feeders),
         tuple(item.group() for item in generators),
         tuple(item.group() for item in transformers),
@@ -1342,10 +1331,75 @@ def solve_elplek_iec_fault(
         tuple(other_buses),
         tuple(impedances),
     )
+
+
+def solve_elplek_iec_fault(
+    *,
+    fault_bus_id: int,
+    system_voltage: float,
+    fault_type: FaultType = "three_phase",
+    feeders: Sequence[IecFeeder] = (),
+    generators: Sequence[IecGenerator] = (),
+    transformers: Sequence[IecTransformer] = (),
+    motors: Sequence[IecInductionMotor] = (),
+    lines: Sequence[IecLine] = (),
+    load_buses: Sequence[int] = (),
+    synchronous_motors: Sequence[IecSynchronousMotor] = (),
+    three_winding_transformers: Sequence[IecThreeWindingTransformer] = (),
+    autotransformers: Sequence[IecAutotransformer] = (),
+    coupled_lines: Sequence[IecCoupledLines] = (),
+    ideal_units: Sequence[IecIdealTransformer] = (),
+    other_buses: Sequence[int] = (),
+    impedances: Sequence[IecPassive] = (),
+    fault_at_auxiliary: bool | None = None,
+    impedance_correction: bool = True,
+    ideal_transformers: bool = False,
+) -> ElplekIecFault:
+    """Calculate a fault as Elplek does in IEC mode.
+
+    ``system_voltage`` is the line voltage level Un of the faulted bus. Elplek
+    takes it from a transformer on that voltage level: its system voltage if
+    given, else its rated voltage.
+    ``fault_type`` is ``three_phase``, ``single_line_to_ground`` (phase a),
+    ``line_to_line_ab`` or ``double_line_to_ground_ab``.
+    ``impedance_correction=False`` is Elplek's option of that name switched
+    off; it removes Kg, KT and KS, not the feeder's voltage factor.
+    ``ideal_transformers=True`` is Elplek's button "ideal transformer": every two-
+    and three-winding transformer, not the autotransformers, keeps only its ratio,
+    phase shift and neutral impedances. ``ideal_units`` are components of their own.
+    ``other_buses`` have a component without any current, such as a voltmeter, which
+    still keeps a generator there from forming a power station. ``impedances`` do so too,
+    except isolating ones.
+    ``fault_at_auxiliary`` is needed for a fault on the bus of a power station that has an
+    auxiliary transformer too: True if it is on the branch to that transformer, False if it
+    is between the generators and the unit transformer. It does nothing unless the fault is
+    on the bus of a generator.
+    """
+    if fault_type not in _FAULT_TYPES:
+        raise ValueError(f"fault_type must be one of {', '.join(_FAULT_TYPES)}")
+    _positive(system_voltage=system_voltage)
+    if not (feeders or generators or motors or synchronous_motors):
+        raise ValueError("At least one feeder, generator or motor is required")
+    equipment = _equipment(
+        feeders=feeders,
+        generators=generators,
+        transformers=transformers,
+        motors=motors,
+        lines=lines,
+        load_buses=load_buses,
+        synchronous_motors=synchronous_motors,
+        three_winding_transformers=three_winding_transformers,
+        autotransformers=autotransformers,
+        coupled_lines=coupled_lines,
+        ideal_units=ideal_units,
+        other_buses=other_buses,
+        impedances=impedances,
+        ideal_transformers=ideal_transformers,
+    )
     if fault_bus_id not in equipment.buses:
         raise ValueError(f"Unknown fault bus id: {fault_bus_id}")
     if impedance_correction:
-        equipment = equipment.corrected(fault_bus_id)
+        equipment = equipment.corrected(fault_bus_id, fault_at_auxiliary)
 
     voltage = iec_voltage_factor(system_voltage) * system_voltage / sqrt(3)
     positive, index, drawn = equipment.transfer(fault_bus_id, "positive")
