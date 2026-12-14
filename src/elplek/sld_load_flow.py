@@ -35,12 +35,14 @@ Elplek's flags for unconnected components depend on the units:
 * Lines with mutual impedances have the equations of `IecCoupledLines` (`MutualMat`).
   Their terminals are, line by line, the upstream end, the downstream end and the
   middle.
+* A terminating star connects the three phases with each other, which is a short
+  circuit of its bus here (`Starmat`). In the zero sequence it carries a current only
+  with a grounding impedance at its neutral (`Starzero`).
 
 Short circuits, earthing impedances, measuring transformers, relays and open
-breakers have no effect on these calculations. Unsymmetrical loads, current drains,
-terminating stars and open-line faults are refused, as is Elplek's button for ideal
-transformers, which is not in the file. `sld_initial_state` has the calculation with
-unsymmetrical loads.
+breakers have no effect on these calculations. Unsymmetrical loads, current drains
+and open-line faults are refused, as is Elplek's button for ideal transformers, which is
+not in the file. `sld_initial_state` has the calculation with unsymmetrical loads.
 """
 
 from __future__ import annotations
@@ -108,7 +110,8 @@ _UNSYMMETRICAL = "Unsymmetrical load"
 _OPEN_LINE = "Open line fault"
 _MUTUAL_FIRST_LINE = 91  # ``gMutuStrt``: the number of the first line's length
 _MUTUAL_LINE_VALUES = 7  # length, R, X, R0, X0, B and a spare one
-_BLOCKS = {_THREE_WINDING: 3, _AUTOTRANSFORMER: 3, _IDEAL: 2, _ISOLATING: 2}
+_STAR = "Terminating Star"
+_BLOCKS = {_THREE_WINDING: 3, _AUTOTRANSFORMER: 3, _IDEAL: 2, _ISOLATING: 2, _STAR: 1}
 _MOTORS = ("Asynchronous Motor or Generator", "Synch.Motor")
 _TERMINALS = {
     **dict.fromkeys(_TRANSFORMERS, 2),
@@ -121,7 +124,6 @@ _TERMINALS = {
 _NOT_PORTED = (
     _UNSYMMETRICAL,
     "Load (current drain)",
-    "Terminating Star",
     _OPEN_LINE,
 )
 
@@ -194,6 +196,8 @@ class SldLoadFlowNetwork:
         terminals = self._terminals(index)
         if component.kind in _TRANSFORMERS:
             _add_transformer(network, component, terminals, self._internal_bus(index), tap)
+        elif component.kind == _STAR:
+            _add_star(network, component, terminals, _star_earthing(self.diagram, component))
         elif component.kind in _BLOCKS:
             _add_block(network, component, terminals)
         elif component.kind == _MUTUAL:
@@ -422,6 +426,46 @@ def _add_block(network: Network, component: SldComponent, terminals: tuple[int, 
     network.add_block(AdmittanceBlock(terminals, positive, component.label, negative, zero))
 
 
+def _star_earthing(diagram: SldDiagram, star: SldComponent) -> complex | None:
+    """``FindZg`` and `Starzero`: ohms from the neutral of a star to earth, if any.
+
+    The impedance is drawn at the neutral itself; Elplek does not follow a wire.
+    """
+    for component in diagram.components:
+        if component.kind != "Grounding Impedance" or not component.in_use:
+            continue
+        if component.points[0] == star.points[2]:
+            impedance = complex(_value(component, "R"), _value(component, "X"))
+            # without a positive part it is none, even if it is a capacitor
+            return impedance if impedance.real > 0 or impedance.imag > 0 else 0j
+    return None
+
+
+def _add_star(
+    network: Network, component: SldComponent, terminals: tuple[int, ...], earthing: complex | None
+) -> None:
+    """`Starmat` and `Starzero`: the phases are connected with each other.
+
+    This is a short circuit for the positive and the negative sequence.
+    """
+    short = np.array([[1 / _STIFF_IMPEDANCE]])
+    zero = np.zeros((1, 1)) if earthing is None else 1 / (1 / short + 3 * earthing)
+    network.add_block(AdmittanceBlock(terminals, short, component.label, short, zero))
+
+
+def _check_stars(
+    diagram: SldDiagram, nodes: Sequence[Sequence[int | None]], terminals: Mapping[int, tuple]
+) -> None:
+    """Refuse what makes Elplek's equations of a star singular or wrong."""
+    places = [i for i in terminals if diagram.components[i].kind == _STAR]
+    buses = [nodes[place][0] for place in places]
+    if len(set(buses)) != len(buses):
+        raise SldError("two terminating stars are on one bus")
+    taken = {node for ends in terminals.values() for node in ends}
+    if any(nodes[place][2] in taken for place in places):
+        raise SldError("another component is at the neutral of a terminating star")
+
+
 def _coupled_lines(component: SldComponent, buses: Sequence[int]) -> IecCoupledLines:
     """The lines of "Mutual impedance"; ``buses`` has three for each of them.
 
@@ -612,9 +656,10 @@ def sld_load_flow_network(
     terminals = {i: _terminal_nodes(components[i], nodes[i]) for i in electrical}
     for index in electrical:
         if components[index].kind not in (*_SERIES, _MUTUAL) and 0 in terminals[index]:
-            label = f"{components[index].kind} {components[index].label}"
+            label = f"{components[index].kind} {components[index].label}".strip()
             raise SldError(f"{label} has an earthed terminal")
     electrical = [i for i in electrical if any(terminals[i])]  # not from ground to ground
+    _check_stars(diagram, nodes, {i: terminals[i] for i in electrical})
 
     def of_kind(*kinds: str) -> tuple[int, ...]:
         return tuple(i for i in electrical if components[i].kind in kinds)

@@ -294,6 +294,12 @@ and `compare_sld_three_winding_fault.py` a network with a three-winding transfor
 autotransformer, an ideal Y-D transformer and sequence and isolating impedances. Lines with
 mutual impedances are compared in `compare_sld_mutual_fault.py`.
 
+A "Terminating Star" connects the three phases with each other, with or without a grounding
+impedance at its neutral. It takes part in all calculations but the IEC 60909 faults. A
+current transformer with the star on its first side shows a current without that of the star,
+as in Elplek, and the port gives a `TerminatingStarWarning`. `compare_sld_terminating_star.py`
+compares 148 voltages and currents with Elplek.
+
 `solve_sld_iec_fault(...)` calculates the IEC 60909 fault at the diagram's short circuit,
 or at the bus of the component named with `fault_at`:
 

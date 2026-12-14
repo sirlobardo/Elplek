@@ -40,6 +40,7 @@ synchronous motors whose reactances or time constants Elplek replaces after a wa
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
@@ -71,6 +72,7 @@ from .sld import SldComponent, SldDiagram, SldError, _current_transformer_side
 from .sld_iec60909 import _fault_bus, _feeder, _transformer
 from .sld_load_flow import (
     _MUTUAL,
+    _STAR,
     _THREE_WINDING,
     _TRANSFORMERS,
     SldLoadFlowNetwork,
@@ -106,6 +108,10 @@ _SHORTEST_MOTOR_TIME_CONSTANT = 0.01  # s, of T' (``GetSMotPar``)
 _CURRENT_TRANSFORMERS = ("Current Transformer", "Sum Current Transformer", SUMMING_TRANSFORMER)
 _BOLTED_ADMITTANCE = 1e9  # of the largest one, as in `load_flow_fault_network`
 _FELT_CHANGE = 0.0025  # of the current before the fault, or A below 1 A
+
+
+class TerminatingStarWarning(UserWarning):
+    """A current transformer does not get the current of a terminating star."""
 
 
 @dataclass(frozen=True)
@@ -210,6 +216,14 @@ class _ComponentResults:
             if component.kind == _MUTUAL:
                 own = _terminal_nodes(component, own)
             at = [end for end in range(len(ends)) if own[end] in side]
+            if at and component.kind == _STAR:
+                warnings.warn(
+                    f"{label} shows a current without that of the terminating star on its "
+                    "first side, as in Elplek",
+                    TerminatingStarWarning,
+                    stacklevel=4,
+                )
+                continue
             for end in at:
                 if ends.count(ends[end]) > 1 and component.kind != _MUTUAL:
                     raise SldError(f"{component.label} has two ends on the bus of {label}")
@@ -826,6 +840,9 @@ def solve_sld_dynamic_fault(
     rows = {bus: row for row, bus in enumerate(data.buses)}
     if fault_bus not in rows:
         raise SldError("nothing in use is connected to the fault")
+    if any(c.kind == _STAR and c.in_use and data.nodes[i][0] == fault_bus
+           for i, c in enumerate(components)):  # fmt: skip
+        raise SldError("the fault is at a terminating star, which is a short circuit itself")
 
     earth = fault_type in ("single_line_to_ground", "double_line_to_ground_ab")
     parts, (positive, negative, zero) = _passive_parts(data, taps, rows, earth)

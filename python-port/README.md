@@ -60,6 +60,7 @@ validated for certified engineering use.
 - Elplek's IEC 60909 faults directly from a diagram (`solve_sld_iec_fault`).
 - Elplek's dynamic faults directly from a diagram (`solve_sld_dynamic_fault`),
   from the nominal state or from a load flow.
+- Terminating stars in these calculations, except the IEC 60909 faults.
 - Elplek's calculation of a network without a fault, also with unsymmetrical loads
   (`solve_sld_initial_state`).
 - Elplek's calculation with one or two open phases of a line

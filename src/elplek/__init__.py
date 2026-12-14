@@ -76,7 +76,11 @@ from .sld_load_flow import (
     sld_load_flow_network,
     solve_sld_load_flow,
 )
-from .sld_dynamic_fault import SldDynamicFault, solve_sld_dynamic_fault
+from .sld_dynamic_fault import (
+    SldDynamicFault,
+    TerminatingStarWarning,
+    solve_sld_dynamic_fault,
+)
 from .sld_initial_state import (
     SldInitialState,
     UnsymmetricalLoadWarning,
@@ -186,6 +190,7 @@ __all__ = [
     "AsynchronousMotorEquivalent",
     "AsynchronousMotorError",
     "MachineCouplingWarning",
+    "TerminatingStarWarning",
     "AsynchronousPrefaultRotorCurrent",
     "asynchronous_machine_prefault_rotor_current",
     "Branch",

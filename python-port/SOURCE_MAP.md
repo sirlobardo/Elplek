@@ -1001,8 +1001,8 @@ with a node at the middle, capacitors and generators in
 parallel units. `distDemo.sld` does not converge in 25 iterations; whether
 Elplek solves it is not known.
 
-Refused: unsymmetrical loads, current drains, terminating
-stars, open-line faults and two feeders on one bus. Unsymmetrical loads have no
+Refused: unsymmetrical loads, current drains, open-line faults and two feeders on one bus.
+Unsymmetrical loads have no
 part in Elplek's load flow and dynamic faults either; they have a calculation of
 their own, which is the next section, and so have open-line faults. In its other
 calculations Elplek takes an open-line fault as a closed connection; the port refuses it.
@@ -1064,6 +1064,33 @@ values. 29 of 29 changes of one rule each are detected by the tests.
 From the source only: the sign of the current of a current transformer directly beside the
 open line (Elplek's own box for the open line is compared), generators, and an open line
 drawn vertically.
+
+### Terminating stars
+
+A "Terminating Star" connects the three phases with each other: `Starmat` (`elplex.pas`) and
+`Starzero` (`earthflt.pas`), here `_add_star` of `src/elplek/sld_load_flow.py`. Elplek sets
+the voltage of its bus to zero in the positive and the negative sequence; the port connects
+the bus to earth there with the 1e-6 ohm of its other stiff connections. In the zero sequence
+the star carries a current only with a "Grounding Impedance" drawn at the neutral itself.
+
+- An impedance with neither R nor X above zero is none for Elplek, so that a pure capacitor
+  (R = 0, X = -10) earths the neutral solidly. The port follows this, and Elplek showed it.
+- The star never adds its current to the results of its bus. A current transformer with the
+  star on its first side shows 0 A where 284.4 A flow. The port gives the same value with a
+  `TerminatingStarWarning`; Elplek says nothing.
+
+`reference-cases/compare_sld_terminating_star.py` compares 148 voltages and currents and 127
+angles in 11 cases: a network with two stars, one of them behind a Y-D transformer, without a
+fault, in two load flows and in the four faults, and the line-to-earth fault also with the
+capacitor, without earthing and with the current transformer at the star. The port was
+written before Elplek was read, and no rule was changed. All values are within one unit of
+the last digit. 18 of 18 changes of one rule each are detected by the tests.
+
+Refused, because Elplek's equations are then singular or wrong according to the source: a
+fault at the bus of a star, two stars on one bus and another component at the neutral. In IEC
+60909 faults Elplek sets the current of a star to zero; stars are refused there.
+
+From the source only: a star together with open lines.
 
 ### IEC 60909 faults from a diagram
 
