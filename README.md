@@ -287,8 +287,8 @@ print(abs(result["T1"].currents[0]), result["G1"].powers[0], result.taps)
 ```
 
 `calculation="output_voltages"` selects "Solve net with given generator OUTPUT voltage",
-and `scenario="A"` a load scenario. Unsymmetrical loads (see below) and a few other
-components are refused, and so is a feeder on the bus of another one.
+and `scenario="A"` a load scenario. Unsymmetrical loads, open lines (see below) and a few
+other components are refused, and so is a feeder on the bus of another one.
 `python-port/reference-cases/compare_sld_load_flow.py` compares 13 diagrams with Elplek,
 and `compare_sld_three_winding_fault.py` a network with a three-winding transformer, an
 autotransformer, an ideal Y-D transformer and sequence and isolating impedances. Lines with
@@ -354,6 +354,19 @@ way, and `state.neutral_voltage(label)` gives the voltage at the common point of
 unsymmetrical load. With such loads on both sides of a Y-D transformer Elplek's currents are
 wrong by a few percent; the port gives the same values with an `UnsymmetricalLoadWarning`.
 `compare_sld_unsymmetrical_load.py` compares 165 voltages and currents with Elplek.
+
+`solve_sld_open_line_fault(diagram, 1)` calculates the same network with phase c open at the
+component "Open line fault", and with 2 phases b and c are open:
+
+```python
+from elplek import solve_sld_open_line_fault
+
+fault = solve_sld_open_line_fault(diagram, 2)
+print([abs(current) for current in fault.currents("T1")])
+```
+
+The result has the same methods for currents and voltages. `compare_sld_open_line.py`
+compares 157 of them with Elplek.
 
 `sld_relay_activations(result)` gives the time at which the overcurrent relays at each
 current transformer act in a dynamic or an IEC 60909 fault, as Elplek shows it beside them:

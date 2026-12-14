@@ -1,0 +1,171 @@
+from __future__ import annotations
+
+import sys
+from dataclasses import replace
+from math import sqrt
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from elplek.sld import SldComponent, SldDiagram, SldError, read_sld
+from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
+from elplek.sld_iec60909 import solve_sld_iec_fault
+from elplek.sld_initial_state import solve_sld_initial_state
+from elplek.sld_load_flow import solve_sld_load_flow
+from elplek.sld_open_line import solve_sld_open_line_fault
+
+REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
+sys.path.insert(0, str(REFERENCE_CASES))
+
+import compare_sld_open_line as reference  # noqa: E402
+from compare_sld_iec60909_fault import _changed, _drawn  # noqa: E402
+from compare_sld_unsymmetrical_load import U1  # noqa: E402
+
+A = complex(-0.5, sqrt(3) / 2)
+FEEDER = {
+    "Vpp": 20000, "R1": 0.04, "X1": 0.4, "R0": 0.16, "X0": 1.6, "R2": 0.06, "X2": 0.5,
+    "Rg": 2, "Xg": 0,
+}  # fmt: skip
+X, Y = 160, 160
+
+
+def drawn(symbol: str, label: str, x: int, y: int, **parameters: float) -> SldComponent:
+    return _drawn(symbol, label, (x, y), parameters)
+
+
+def diagram(*components: SldComponent, **feeder: float) -> SldDiagram:
+    empty = read_sld(REFERENCE_CASES / "sld" / "lf_yd_earthed_fault.sld")
+    source = drawn("feeder_d", "F1", X, Y, **FEEDER | feeder)
+    return replace(empty, components=(source, *components))
+
+
+LINE = drawn("OpenLineh_a", "OL", X, Y)
+LOAD = drawn("Load_d", "L1", X + 16, Y, VA=4e6, Vn=20000, pf=0.8, m=1)
+LOADED = diagram(LINE, LOAD)
+
+
+def test_open_lines_reproduce_elplek() -> None:
+    errors = reference.compare()
+    assert len(errors) > 200
+    assert not {name: pair for name, pair in errors.items() if not pair[0] <= pair[1]}
+
+
+@pytest.mark.parametrize("case", reference.CASES.values(), ids=reference.CASES)
+def test_conditions_at_the_open_line(case: reference.Case) -> None:
+    fault = solve_sld_open_line_fault(case.diagram, case.open_lines)
+    assert fault.open_lines == case.open_lines
+    closed = 3 - case.open_lines
+    currents = fault.currents("OL")
+    first, second = fault.voltages("OL"), fault.voltages("OL", 1)
+    np.testing.assert_allclose(currents[closed:], 0, atol=1e-9)
+    np.testing.assert_allclose(first[:closed], second[:closed], rtol=1e-9)
+    assert min(abs(u - v) for u, v in zip(first[closed:], second[closed:], strict=True)) > 100
+    np.testing.assert_allclose(fault.currents("OL", 1), currents)
+
+
+def test_one_open_line_before_a_load() -> None:
+    """The load has no earth, so one current flows in phases a and b."""
+    fault = solve_sld_open_line_fault(LOADED)
+    a, b, c = fault.currents("OL")
+    assert a == pytest.approx(-b, rel=1e-3)
+    assert c == pytest.approx(0, abs=1e-9)
+    v = fault.voltages("L1")
+    assert v[2] == pytest.approx((v[0] + v[1]) / 2, rel=1e-3)
+    feeder = 2 * 0.04 + 0.02 + 1j * 0.9  # Z1 + Z2
+    load = 20000**2 / 4e6 * (0.8 + 0.6j)
+    source = 20000 / sqrt(3) * (1 - A**2)
+    size = abs(source / (feeder + 2 * load))
+    assert abs(a) == pytest.approx(size, rel=1e-3)
+
+
+def test_two_open_lines_before_a_load() -> None:
+    """Only the conductance to earth of the second end takes a current."""
+    fault = solve_sld_open_line_fault(LOADED, 2)
+    a, b, c = fault.voltages("L1")
+    assert b == pytest.approx(a, rel=1e-3)
+    assert c == pytest.approx(a, rel=1e-3)
+    # the currents of the conductances of -2 uS at the second end
+    assert fault.currents("OL")[0] == pytest.approx(-2e-6 * (a + b + c), rel=1e-6)
+
+
+def test_first_end_has_the_opposite_conductance() -> None:
+    fault = solve_sld_open_line_fault(diagram(LINE), 2)
+    into_network = -2e-6 * np.array(fault.voltages("OL", 1))
+    np.testing.assert_allclose(sum(fault.currents("OL")), into_network.sum(), rtol=1e-6)
+    feeder = sum(fault.currents("F1")) - sum(fault.currents("OL"))
+    assert feeder == pytest.approx(2e-6 * sum(fault.voltages("OL")), rel=1e-6)
+
+
+def test_feeder_has_at_least_a_milliohm() -> None:
+    zero = {"R1": 0, "X1": 0, "R2": 0, "X2": 0}
+    small = {"R1": 0.0005, "X1": 0.0008, "R2": 0, "X2": 0.0009}
+    limit = {"R1": 0.001, "X1": 0, "R2": 0.001, "X2": 0}
+    expected = solve_sld_open_line_fault(diagram(LINE, LOAD, **limit)).currents("L1")
+    for parameters in (zero, small):
+        fault = solve_sld_open_line_fault(diagram(LINE, LOAD, **parameters))
+        assert fault.currents("L1") == expected
+    above = solve_sld_open_line_fault(diagram(LINE, LOAD, **limit | {"R1": 0, "X1": 0.0011}))
+    assert above.currents("L1") != expected
+    only_one = solve_sld_open_line_fault(diagram(LINE, LOAD, R2=0, X2=0))
+    given = solve_sld_open_line_fault(diagram(LINE, LOAD, R2=0.001, X2=0))
+    assert only_one.currents("L1") == given.currents("L1")
+
+
+def test_exactly_one_open_line() -> None:
+    with pytest.raises(SldError, match="has 0 open line faults"):
+        solve_sld_open_line_fault(diagram(LOAD))
+    with pytest.raises(SldError, match="has 0 open line faults"):
+        solve_sld_open_line_fault(diagram(replace(LINE, in_use=False)))
+    other = drawn("OpenLineh_a", "O2", X + 16, Y)
+    with pytest.raises(SldError, match="has 2 open line faults"):
+        solve_sld_open_line_fault(diagram(LINE, other))
+    with pytest.raises(ValueError, match="1 or 2"):
+        solve_sld_open_line_fault(LOADED, 3)
+
+
+def test_refused_diagrams() -> None:
+    both = drawn("wireh_a", "B1", X, Y)
+    with pytest.raises(SldError, match="same bus"):
+        solve_sld_open_line_fault(diagram(LINE, both))
+    with pytest.raises(NotImplementedError, match="Unsymmetrical load U1"):
+        solve_sld_open_line_fault(diagram(LINE, U1))
+    with pytest.raises(SldError, match="needs a feeder or a generator"):
+        solve_sld_open_line_fault(replace(LOADED, components=LOADED.components[1:]))
+
+
+def test_other_calculations_refuse_open_lines() -> None:
+    drawing = replace(LOADED, components=(*LOADED.components, drawn("Short_d", "", X, Y)))
+    for calculate in (solve_sld_initial_state, solve_sld_load_flow,
+                      lambda d: solve_sld_dynamic_fault(d, "three_phase"),
+                      lambda d: solve_sld_iec_fault(d, "three_phase")):  # fmt: skip
+        with pytest.raises(NotImplementedError, match="Open line fault OL is not ported"):
+            calculate(drawing)
+
+
+def test_load_scenario() -> None:
+    load = replace(LOAD, sections=("2e6 20000 0.9 1", "", ""))
+    fault = solve_sld_open_line_fault(diagram(LINE, load), scenario="A")
+    changed = _changed(LOAD, VA=2e6, pf=0.9)
+    assert fault.currents("L1") == solve_sld_open_line_fault(diagram(LINE, changed)).currents("L1")
+    assert fault.currents("L1") != solve_sld_open_line_fault(LOADED).currents("L1")
+
+
+def test_generator_without_a_power_as_the_source() -> None:
+    generator = drawn(
+        "Gener_d", "G1", X, Y,
+        **{"Vn": 20000, "Rs": 0.5, "X": 30, "X'": 6, 'X"': 4, "X2": 5, "X0": 2, "P": 0},
+    )  # fmt: skip
+    drawing = replace(LOADED, components=(generator, *LOADED.components[1:]))
+    fault = solve_sld_open_line_fault(drawing)
+    load = 20000**2 / 4e6 * (0.8 + 0.6j)
+    impedance = 2 * 0.5 + 35j + 2 * load  # both sequences of the generator and the load
+    assert abs(fault.currents("G1")[0]) == pytest.approx(20000 / abs(impedance), rel=1e-3)
+
+
+def test_earthed_end_and_floating_part() -> None:
+    with pytest.raises(SldError, match="Open line fault OL has an earthed terminal"):
+        solve_sld_open_line_fault(diagram(LINE, drawn("ground_a", "", X + 16, Y)))
+    island = drawn("imped_l", "Z1", 480, 480, R=1, X=0)
+    with pytest.raises(SldError, match="no connection to a source"):
+        solve_sld_open_line_fault(diagram(LINE, island))

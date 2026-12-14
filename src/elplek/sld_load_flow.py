@@ -105,6 +105,7 @@ _IDEAL = "Ideal 1:1 YD transformer"
 _ISOLATING = "Isolating impedance"
 _MUTUAL = "Mutual impedance"
 _UNSYMMETRICAL = "Unsymmetrical load"
+_OPEN_LINE = "Open line fault"
 _MUTUAL_FIRST_LINE = 91  # ``gMutuStrt``: the number of the first line's length
 _MUTUAL_LINE_VALUES = 7  # length, R, X, R0, X0, B and a spare one
 _BLOCKS = {_THREE_WINDING: 3, _AUTOTRANSFORMER: 3, _IDEAL: 2, _ISOLATING: 2}
@@ -113,6 +114,7 @@ _TERMINALS = {
     **dict.fromkeys(_TRANSFORMERS, 2),
     **dict.fromkeys(_SERIES, 2),
     **_BLOCKS,
+    _OPEN_LINE: 2,
     **dict.fromkeys((*_MOTORS, "Feeder", "Generator", "Load", _UNSYMMETRICAL), 1),
     _MUTUAL: 0,  # three for each line
 }
@@ -120,7 +122,7 @@ _NOT_PORTED = (
     _UNSYMMETRICAL,
     "Load (current drain)",
     "Terminating Star",
-    "Open line fault",
+    _OPEN_LINE,
 )
 
 
@@ -588,24 +590,23 @@ def sld_load_flow_network(
     *,
     scenario: str | None = None,
     generator_powers: bool = True,
-    unsymmetrical_loads: bool = False,
+    also: Sequence[str] = (),
 ) -> SldLoadFlowNetwork:
     """Build the data of Elplek's load flow from a diagram.
 
     ``scenario`` selects the load scenario "A", "B" or "C"; the file does not
     say which one Elplek has active. The load multiplier is the file's.
     ``generator_powers=False`` accepts generators without a power, as the
-    calculation with given output voltages does. ``unsymmetrical_loads=True`` accepts
-    these, whose buses are then among ``buses``; they are not among ``loads``.
+    calculation with given output voltages does. ``also`` has kinds of components that
+    are otherwise refused; only their buses are then in the result.
     """
     nodes = connect_sld(diagram)
     components = diagram.components
     in_use = [i for i, component in enumerate(components) if component.in_use]
     for index in in_use:
-        kind = components[index].kind
-        if kind in _NOT_PORTED and not (unsymmetrical_loads and kind == _UNSYMMETRICAL):
+        if components[index].kind in _NOT_PORTED and components[index].kind not in also:
             raise NotImplementedError(
-                f"{kind} {components[index].label} is not ported"
+                f"{components[index].kind} {components[index].label} is not ported"
             )
     electrical = [i for i in in_use if components[i].kind in _TERMINALS]
     terminals = {i: _terminal_nodes(components[i], nodes[i]) for i in electrical}

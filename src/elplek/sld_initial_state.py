@@ -44,6 +44,7 @@ from .elplek_load_flow import elplek_nominal_load_admittance
 from .sld import SldComponent, SldDiagram, SldError
 from .sld_dynamic_fault import (
     _ComponentResults,
+    _Part,
     _nominal_sources,
     _part_currents,
     _passive_parts,
@@ -77,12 +78,8 @@ class UnsymmetricalLoadWarning(UserWarning):
 
 
 @dataclass(frozen=True)
-class SldInitialState(_ComponentResults):
-    """The voltages and currents of a diagram without a fault.
-
-    The values are rms phase values in volts and amperes, of phases a, b and c or of the
-    positive, negative and zero sequence.
-    """
+class _SteadyState(_ComponentResults):
+    """One state of a network."""
 
     data: SldLoadFlowNetwork
     _rows: dict[int, int] = field(repr=False)
@@ -106,6 +103,18 @@ class SldInitialState(_ComponentResults):
     def sequence_voltages(self, label: str, terminal: int = 0) -> PhaseCurrents:
         return _sequences(self._component_voltages(label, terminal))[0]
 
+    def _short_circuit(self, nodes: Sequence[Sequence[int | None]], side: set) -> np.ndarray:
+        return np.zeros_like(self._voltages[:, :, 0])
+
+
+@dataclass(frozen=True)
+class SldInitialState(_SteadyState):
+    """The voltages and currents of a diagram without a fault.
+
+    The values are rms phase values in volts and amperes, of phases a, b and c or of the
+    positive, negative and zero sequence.
+    """
+
     def neutral_voltage(self, label: str) -> complex:
         """The voltage between earth and the common point of an unsymmetrical load."""
         component = self.data.diagram.find(label)
@@ -116,9 +125,6 @@ class SldInitialState(_ComponentResults):
         if abs(earthing) < _NEARLY_UNEARTHED:
             return earthing * sum(currents)
         return self.voltages(label)[0] - phases[0] * currents[0]
-
-    def _short_circuit(self, nodes: Sequence[Sequence[int | None]], side: set) -> np.ndarray:
-        return np.zeros_like(self._voltages[:, :, 0])
 
 
 def _impedances(load: SldComponent) -> tuple[np.ndarray, complex]:
@@ -159,22 +165,36 @@ def _load_currents(
     return currents.reshape(count, 3)
 
 
-def solve_sld_initial_state(
-    diagram: SldDiagram, *, scenario: str | None = None
-) -> SldInitialState:
-    """Calculate the network without a fault, as Elplek's button "Yv=i" does.
+@dataclass(frozen=True)
+class _NominalNetwork:
+    """The sequence networks with the given voltages of the sources."""
 
-    ``scenario`` is the load scenario "A", "B" or "C".
-    """
-    data = sld_load_flow_network(
-        diagram, scenario=scenario, generator_powers=False, unsymmetrical_loads=True
-    )
+    data: SldLoadFlowNetwork
+    rows: dict[int, int]
+    parts: dict[int, _Part]
+    matrices: np.ndarray  # sequence, row, row
+    injected: np.ndarray  # of the positive sequence, by row
+    shunts: dict[int, tuple[int, np.ndarray]]  # row and admittances of the sequences
+    given: dict[int, complex]  # current of a source without its impedance
+    shown: dict[int, np.ndarray]  # the shown current for the one in the network
+
+    def currents(self, voltages: np.ndarray) -> dict[int, dict[int, np.ndarray]]:
+        """The currents into the components, by their places."""
+        into = _part_currents(self.data, self.parts, voltages, self.rows)
+        for place, (row, admittances) in self.shunts.items():
+            current = voltages[:, :, row] * admittances * self.shown.get(place, 1)
+            current[:, 0] -= self.given.get(place, 0)
+            into[place] = {0: current}
+        return into
+
+
+def _nominal_network(data: SldLoadFlowNetwork) -> _NominalNetwork:
     if not (data.feeders or data.generators):
         raise SldError("the diagram needs a feeder or a generator")
-    components = diagram.components
+    components = data.diagram.components
     rows = {bus: row for row, bus in enumerate(data.buses)}
     parts, matrices = _passive_parts(data, data.taps, rows, True)
-    shunts: dict[int, tuple[int, np.ndarray]] = {}  # row and admittances of the sequences
+    shunts: dict[int, tuple[int, np.ndarray]] = {}
     for place, load in zip(data.load_indices, data.loads, strict=True):
         admittance = elplek_nominal_load_admittance(load)
         shunts[place] = rows[load.bus_id], np.array([admittance, admittance, 0])
@@ -197,25 +217,43 @@ def solve_sld_initial_state(
         admittance = _motor_admittance(components[place])
         shunts[place] = rows[data._terminals(place)[0]], np.array([admittance, admittance, 0])
         shown[place] = np.array([1, 1 / (1 - 1j * negative.imag), 1])
+    for row, admittances in shunts.values():
+        matrices[:, row, row] += admittances
+    return _NominalNetwork(data, rows, parts, matrices, injected, shunts, given, shown)
+
+
+def solve_sld_initial_state(
+    diagram: SldDiagram, *, scenario: str | None = None
+) -> SldInitialState:
+    """Calculate the network without a fault, as Elplek's button "Yv=i" does.
+
+    ``scenario`` is the load scenario "A", "B" or "C".
+    """
+    data = sld_load_flow_network(
+        diagram, scenario=scenario, generator_powers=False, also=(_UNSYMMETRICAL,)
+    )
+    network = _nominal_network(data)
+    rows, matrices = network.rows, network.matrices
+    components = diagram.components
     unsymmetrical = [
         place for place, c in enumerate(components) if c.kind == _UNSYMMETRICAL and c.in_use
     ]
     at = [rows[data._terminals(place)[0]] for place in unsymmetrical]
-    for row, admittances in (*shunts.values(), *((row, _SMALL_ADMITTANCE) for row in at)):
-        matrices[:, row, row] += admittances
+    for row in at:
+        matrices[:, row, row] += _SMALL_ADMITTANCE
 
     voltages = np.zeros((1, 3, len(rows)), dtype=complex)
     currents = np.zeros((0, 3), dtype=complex)
     try:
         if at:
-            voltages[0, 0] = np.linalg.solve(matrices[0], injected)
+            voltages[0, 0] = np.linalg.solve(matrices[0], network.injected)
             open_voltages = voltages[0][:, at].T @ _TO_PHASES.T
             unit = np.eye(len(rows), dtype=complex)[:, at]
             effects = np.linalg.solve(matrices, np.stack([unit] * 3))[:, at]
             loads = [components[place] for place in unsymmetrical]
             currents = _load_currents(loads, open_voltages, effects) @ _TO_SEQUENCES.T
         injections = np.zeros((3, len(rows)), dtype=complex)
-        injections[0] = injected
+        injections[0] = network.injected
         for row, current in zip(at, currents, strict=True):
             injections[:, row] -= current
         # without unsymmetrical loads there is only the positive sequence
@@ -224,11 +262,7 @@ def solve_sld_initial_state(
     except np.linalg.LinAlgError as exc:
         raise SldError("a part of the diagram has no connection to a source or to earth") from exc
 
-    into = _part_currents(data, parts, voltages, rows)
-    for place, (row, admittances) in shunts.items():
-        current = voltages[:, :, row] * admittances * shown.get(place, 1)
-        current[:, 0] -= given.get(place, 0)
-        into[place] = {0: current}
+    into = network.currents(voltages)
     for place, current in zip(unsymmetrical, currents, strict=True):
         into[place] = {0: current[None, :]}
     return SldInitialState(data, rows, voltages, into)

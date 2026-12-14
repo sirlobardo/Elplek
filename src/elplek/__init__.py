@@ -82,6 +82,7 @@ from .sld_initial_state import (
     UnsymmetricalLoadWarning,
     solve_sld_initial_state,
 )
+from .sld_open_line import SldOpenLineFault, solve_sld_open_line_fault
 from .sld_distance_relays import (
     SldDistanceMeasurement,
     SldDistanceRelay,
@@ -294,6 +295,8 @@ __all__ = [
     "SldInitialState",
     "UnsymmetricalLoadWarning",
     "solve_sld_initial_state",
+    "SldOpenLineFault",
+    "solve_sld_open_line_fault",
     "SldDistanceMeasurement",
     "SldDistanceRelay",
     "sld_distance_relays",

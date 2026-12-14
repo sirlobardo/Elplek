@@ -1004,7 +1004,8 @@ Elplek solves it is not known.
 Refused: unsymmetrical loads, current drains, terminating
 stars, open-line faults and two feeders on one bus. Unsymmetrical loads have no
 part in Elplek's load flow and dynamic faults either; they have a calculation of
-their own, which is the next section.
+their own, which is the next section, and so have open-line faults. In its other
+calculations Elplek takes an open-line fault as a closed connection; the port refuses it.
 
 ### Unsymmetrical loads
 
@@ -1039,6 +1040,30 @@ one only calculates sequences without a source.
 
 From the source only: asynchronous motors and generators beside an unsymmetrical load, and a
 current transformer with the synchronous motor on its first side.
+
+### Open line faults
+
+`solve_sld_open_line_fault` (`src/elplek/sld_open_line.py`) ports Elplek's buttons for one
+and two open lines: `OpenLineFault` (`IEC.pas`), `OpenLineMat`, `OpenLineres` and the feeder's
+smallest impedance in `Feedmat` and `FeedNeg` (`elplex.pas`). The network is that of
+`solve_sld_initial_state`. Elplek finds the voltages at both ends of the open line from
+solutions with test voltages of 1000 V. The port solves the same linear conditions for the
+currents in the closed phases. The rules are in the module's docstring; starting from the
+state of a load flow is not ported.
+
+`reference-cases/compare_sld_open_line.py` compares 157 voltages and currents and their 143
+angles in five cases: one and two open lines in the loop of two parallel lines with mutual
+impedances, the first of these also with a feeder without impedance, and one and two open
+lines before a synchronous motor. All were calculated with the port before Elplek was read,
+and no rule was changed. Voltages above 10 V and currents above 10 A are within one unit of
+the last digit. Smaller ones differ by up to 0.006 V and 0.004 A. Elplek's method in single
+precision, repeated with eight orders of the buses, scatters by up to 0.008 V and 0.003 A,
+and by 0.008 A with the feeder without impedance; in double precision it gives the port's
+values. 29 of 29 changes of one rule each are detected by the tests.
+
+From the source only: the sign of the current of a current transformer directly beside the
+open line (Elplek's own box for the open line is compared), generators, and an open line
+drawn vertically.
 
 ### IEC 60909 faults from a diagram
 
