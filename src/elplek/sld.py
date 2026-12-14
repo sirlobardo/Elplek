@@ -535,6 +535,32 @@ def connect_sld(
     return tuple(tuple(entry) for entry in nodes)
 
 
+def _current_transformer_side(
+    diagram: SldDiagram, place: int
+) -> tuple[tuple[tuple[int | None, ...], ...], set[int | None]]:
+    """The nodes between current transformers, and those on one's first side.
+
+    The side of the current transformer at ``place`` in ``diagram.components`` reaches
+    as far as other current transformers lead.
+    """
+    nodes = connect_sld(diagram, through_current_transformers=False)
+    others = [
+        nodes[i][:2]
+        for i, c in enumerate(diagram.components)
+        if c.kind in _CURRENT_TRANSFORMERS and c.in_use and i != place
+    ]
+    first, second = nodes[place][:2]
+    side = {first}
+    while True:
+        reached = {node for ends in others if side & set(ends) for node in ends}
+        if reached <= side:
+            break
+        side |= reached
+    if second in side:
+        raise SldError(f"{diagram.components[place].label} is bridged by another connection")
+    return nodes, side
+
+
 def _middle_node(
     line: SldComponent,
     point_nodes: dict[tuple[int, int], int],

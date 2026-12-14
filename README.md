@@ -306,7 +306,8 @@ print(abs(result.solution.fault.phase_currents[0]), result.solution.peak_current
 print(result["G1"])
 ```
 
-It finds the voltage levels, the earthing of the generators and the power stations from
+`result[label]` has the initial currents of sources, lines, transformers and current
+transformers. It finds the voltage levels, the earthing of the generators and the power stations from
 the drawing. Series impedances, capacitors and a few other components are
 refused.
 `python-port/reference-cases/compare_sld_iec60909_fault.py` compares 181 faults with
@@ -338,7 +339,7 @@ load flow or, without one, as `scenario`. Where Elplek shows "negative resistanc
 "capacitive impedance !?" and goes on, the port gives a `MachineCouplingWarning`.
 
 `sld_relay_activations(result)` gives the time at which the overcurrent relays at each
-current transformer act in that fault, as Elplek shows it beside them:
+current transformer act in a dynamic or an IEC 60909 fault, as Elplek shows it beside them:
 
 ```python
 from elplek import sld_relay_activations
@@ -354,12 +355,16 @@ curve, without adding up the current before, and no relay clears the fault.
 A PGQ, electromechanical or recloser relay has an entry for each of its modules, with the
 current that it watches as `entry.quantity`: "P" for the largest phase, "G" for the sum of
 the phases and "Q" for the negative sequence. The two modules of a recloser relay for each
-quantity are told apart by `entry.unit`. Directional relays and user defined equations are
-refused, the distance and user defined relays are left out of the result, and relay times
-after IEC 60909 faults are not ported.
+quantity are told apart by `entry.unit`. User defined equations are refused, and the
+distance and user defined relays are left out of the result.
 
-`compare_sld_relays.py` and `compare_sld_combined_relays.py` in
-`python-port/reference-cases` compare 62 and 165 times with Elplek.
+After an IEC 60909 fault the relays get its initial current as a constant one, "Q" is the
+negative sequence current and not three times it, and the direction is not examined, so
+that a directional relay acts. After a dynamic fault directional relays are refused.
+
+`compare_sld_relays.py`, `compare_sld_combined_relays.py` and
+`compare_sld_iec60909_relays.py` in `python-port/reference-cases` compare 62, 165 and 134
+times with Elplek.
 The format and the checks are in `python-port/SLD_FORMAT.md`.
 
 ### Asynchronous-motor steady-state equivalent

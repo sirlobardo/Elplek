@@ -1,4 +1,4 @@
-"""Activation times of the overcurrent relays of a diagram, in a dynamic fault.
+"""Activation times of the overcurrent relays of a diagram.
 
 `sld_relay_activations` gives for every current transformer with relays the time that
 Elplek shows beside them (``TRelGroup.ActivationTime``, ``shortcmp.pas``). Its five simple
@@ -25,30 +25,50 @@ The modules get the largest phase current (P), the sum of the phases (G) or the 
 sequence current (Q), which counts three times unless the file says otherwise; a recloser
 relay has two modules of each. Their time is not below the smallest response time.
 
+After an IEC 60909 fault the only current is the initial one, taken as constant:
+
+* The definite times are again examined from the largest current downwards, and the first
+  one whose I0 is not above the current gives the result. The inverse time is that of the
+  curve at this current. It may lie above the smallest I0 and is not limited.
+* "Q" is the negative sequence current itself, whatever the file says. A "Sum Current
+  Transformer" gives the sum of the phases as all three phase currents
+  (``SumCurrents``, ``elplex.pas``), so that "P" is the sum, "G" three times the sum and
+  "Q" zero.
+* The direction is not examined. Elplek warns of this, and a directional relay acts.
+
 This is Elplek's rule, also where it differs from a real relay. The fault is never cleared
 by the relays.
 
 Refused are two inverse times at one current transformer, of which Elplek uses the first
-after a warning; a definite time that is not within the calculated instants, for which
-Elplek uses the current of the first one; a delta behind a sum current transformer; a
-combined relay that would act but is directional; and user defined equations. Only the
+after a warning; a delta behind a sum current transformer; user defined equations; and,
+in a dynamic fault, a definite time that is not within the calculated instants, for which
+Elplek uses the current of the first one, and a combined relay that would act but is
+directional. Only the
 main group of a combined relay's settings is used. The distance and user defined relays
 are left out.
 """
 
 from __future__ import annotations
 
+from cmath import exp
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from math import sqrt
+from math import pi, sqrt
 
 import numpy as np
 
-from .relay_curves import USER_EQUATIONS, ElectromechanicalCurve, PgqCurve, RecloserCurve
+from .relay_curves import (
+    MAX_TIME,
+    USER_EQUATIONS,
+    ElectromechanicalCurve,
+    PgqCurve,
+    RecloserCurve,
+)
 from .sld import SldComponent, SldDiagram, SldError
 from .sld_dynamic_fault import SldDynamicFault
+from .sld_iec60909 import SldIecFault
 from .sld_symbols import SLD_SYMBOLS
-from .symmetrical_components import sequence_to_phase_currents
+from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
 
 _DEFINITE_TIME = "relay"
 # alpha and beta (``InvTimePar``)
@@ -158,13 +178,13 @@ def _setting(component: SldComponent, name: str) -> float:
 
 
 def _relay_currents(
-    transformer: SldComponent, sequences: np.ndarray, triple_negative: bool
+    transformer: SldComponent, sequences: np.ndarray, triple_negative: bool | None
 ) -> dict[str, np.ndarray]:
     """The currents that relays get at every instant, by quantity (``GetCurrMagn``).
 
     ``sequences`` has the positive, negative and zero current of each instant. "Q" is
     three times the negative sequence current if ``triple_negative``, and always behind a
-    delta, which leaves nothing for "G".
+    delta, which leaves nothing for "G". With ``None`` it is never three times.
     """
     _, secondary, connection, ratio, mode = (
         _setting(transformer, f"p{number}") for number in range(1, 6)
@@ -181,11 +201,13 @@ def _relay_currents(
     delta = _has_delta(transformer)
     ground = np.abs(phases.sum(axis=1))
     largest = np.abs(phases).max(axis=1)
-    negative = np.abs(sequences[:, 1]) * (3 if triple_negative or delta else 1)
+    triple = triple_negative or (delta and triple_negative is not None)
+    negative = np.abs(sequences[:, 1]) * (3 if triple else 1)
     if transformer.kind == _SUM_TRANSFORMER:
         if delta:
             raise SldError(f"{transformer.label}: a delta behind a sum current transformer")
-        largest = ground
+        if triple_negative is not None:
+            largest = ground
     if delta:
         # a - b or a - c, and so on
         phases = (phases - np.roll(phases, -1 if connection == 1 else 1, axis=1)) / sqrt(3)
@@ -327,12 +349,26 @@ def _usable(settings: Sequence[tuple[float, float]]) -> tuple[float, float] | No
     return next((entry for entry in reversed(settings) if min(entry) > 0), None)
 
 
+def _constant_definite_time(
+    current: float, settings: Sequence[tuple[float, float]]
+) -> tuple[float | None, int]:
+    """`_definite_time` of a current that does not change.
+
+    ``GetTime`` finds no crossing, because an IEC calculation clears the instants.
+    """
+    for i, (level, delay) in enumerate(settings):
+        if min(level, delay) > 0 and current >= level:
+            return delay, i
+    return None, -1
+
+
 def _simple_activation(
     transformer: SldComponent,
     relays: Sequence[SldComponent],
-    times: Sequence[float],
+    times: Sequence[float] | None,
     currents: Sequence[float],
 ) -> SldRelayActivation:
+    """``times`` is ``None`` for the one constant current of an IEC 60909 fault."""
     inverse = [relay for relay in relays if relay.kind in _INVERSE_TIMES]
     if len(inverse) > 1:
         raise SldError(f"{transformer.label} has more than one inverse time relay")
@@ -342,16 +378,23 @@ def _simple_activation(
         key=lambda relay: -_setting(relay, "I0"),
     )
     settings = [(_setting(relay, "I0"), _setting(relay, "t")) for relay in definite]
-    for relay, entry in zip(definite, settings, strict=True):
-        _check_definite_times(relay.label, [entry], times[-1])
-    time, index = _definite_time(times, currents, settings)
+    if times is None:
+        time, index = _constant_definite_time(currents[0], settings)
+    else:
+        for relay, entry in zip(definite, settings, strict=True):
+            _check_definite_times(relay.label, [entry], times[-1])
+        time, index = _definite_time(times, currents, settings)
     acting = definite[index] if time is not None else None
     if time is None and inverse:
         relay = inverse[0]
         start, multiplier = _setting(relay, "Is"), _setting(relay, "k")
         if start > 0 and multiplier > 0:
             curve = _simple_curve(*_INVERSE_TIMES[relay.kind], start, multiplier)
-            time = _inverse_time(times, currents, curve, start, _usable(settings))
+            if times is None:
+                time = curve(currents[0])
+                time = time if time > 0 else None
+            else:
+                time = _inverse_time(times, currents, curve, start, _usable(settings))
             acting = relay if time is not None else None
     return SldRelayActivation(
         transformer.label,
@@ -364,11 +407,14 @@ def _simple_activation(
 def _combined_activation(
     transformer: SldComponent,
     relay: SldComponent,
-    times: Sequence[float],
+    times: Sequence[float] | None,
     currents: dict[str, list[float]],
     module: int,
 ) -> SldRelayActivation:
-    """One module of a combined relay, counted from 0."""
+    """One module of a combined relay, counted from 0.
+
+    ``times`` is ``None`` for the one constant current of an IEC 60909 fault.
+    """
     recloser = relay.kind == _RECLOSER
     modules = 6 if recloser else 3
 
@@ -381,7 +427,6 @@ def _combined_activation(
     start, factor = value(1 + shift), value(2 + shift)
     multiplier, adder, least_time = (value(row + shift) for row in (4, 5, 6))
     settings = [(value(row + shift), value(row + shift + 1)) for row in (8, 10, 12, 14)]
-    _check_definite_times(relay.label, settings, times[-1])
     quantity = _QUANTITIES[module // 2 if recloser else module]
     definite = sorted((entry for entry in settings if entry[0] > 0), key=lambda entry: -entry[0])
     crossing = quantity
@@ -391,7 +436,11 @@ def _combined_activation(
         crossing = "G" if module == 1 else "Q"
         if module > 2 and _has_delta(transformer):
             crossing = "P"
-    time, _ = _definite_time(times, currents[quantity], definite, currents[crossing])
+    if times is None:
+        time, _ = _constant_definite_time(currents[quantity][0], definite)
+    else:
+        _check_definite_times(relay.label, settings, times[-1])
+        time, _ = _definite_time(times, currents[quantity], definite, currents[crossing])
     if time is None and start > 0 and multiplier > 0:
         numbers = (start, max(factor, 1.0), multiplier, adder)
         if recloser:
@@ -401,12 +450,18 @@ def _combined_activation(
             if kind is PgqCurve and round(value(0)) >= USER_EQUATIONS:
                 raise SldError(f"{relay.label} has a user defined equation")
             curve = kind(*numbers, round(value(0)), round(value(1)))
-        time = _inverse_time(
-            times, currents[quantity], curve.time, curve.pickup, _usable(definite), least_time
-        )
+        if times is None:
+            time = curve.time(currents[quantity][0])
+            time = max(time, least_time) if time > 0 else None
+            if time == MAX_TIME and factor >= 1:
+                time = None
+        else:
+            time = _inverse_time(
+                times, currents[quantity], curve.time, curve.pickup, _usable(definite), least_time
+            )
         if time is not None and factor >= 1 and 0 < curve.current(time) < curve.least:
             time = None
-    if time is not None and value(18 + shift) != 0:
+    if times is not None and time is not None and value(18 + shift) != 0:
         raise SldError(f"{relay.label} is directional")
     return SldRelayActivation(
         transformer.label,
@@ -422,25 +477,44 @@ def _has_delta(transformer: SldComponent) -> bool:
     return all(0 < _setting(transformer, name) <= 2 for name in ("p3", "p5"))
 
 
-def sld_relay_activations(fault: SldDynamicFault) -> tuple[SldRelayActivation, ...]:
+def _initial_relay_currents(
+    transformer: SldComponent, phases: PhaseCurrents
+) -> dict[str, list[float]]:
+    """The currents that relays get after an IEC 60909 fault (``GetIEC_CTcurrent``)."""
+    if transformer.kind == _SUM_TRANSFORMER:
+        phases = (sum(phases),) * 3
+    turn = exp(2j * pi / 3)
+    a, b, c = phases
+    sequences = [a + turn * b + turn**2 * c, a + turn**2 * b + turn * c, a + b + c]
+    currents = _relay_currents(transformer, np.array([sequences]) / 3, None)
+    return {quantity: values.tolist() for quantity, values in currents.items()}
+
+
+def sld_relay_activations(
+    fault: SldDynamicFault | SldIecFault,
+) -> tuple[SldRelayActivation, ...]:
     """When the overcurrent relays of the fault's diagram act, by current transformer.
 
-    The currents are those of ``fault.times``; Elplek's own instants are the default of
-    `solve_sld_dynamic_fault`.
+    The currents of a dynamic fault are those of ``fault.times``; Elplek's own instants are
+    the default of `solve_sld_dynamic_fault`. That of an IEC 60909 fault is the initial one.
     """
-    diagram, times = fault.data.diagram, fault.times
-    if len(times) < 2:
+    diagram = fault.data.diagram
+    times = fault.times if isinstance(fault, SldDynamicFault) else None
+    if times is not None and len(times) < 2:
         raise ValueError("the relays need more than one instant")
     triple = diagram.three_times_negative is not False
     activations = []
     for place, relays in _relay_groups(diagram):
         transformer = diagram.components[place]
-        currents = {
-            quantity: values.tolist()
-            for quantity, values in _relay_currents(
-                transformer, fault._measured(place), triple
-            ).items()
-        }
+        if isinstance(fault, SldDynamicFault):
+            currents = {
+                quantity: values.tolist()
+                for quantity, values in _relay_currents(
+                    transformer, fault._measured(place), triple
+                ).items()
+            }
+        else:
+            currents = _initial_relay_currents(transformer, fault._measured(place))
         if relays[0].kind in _SIMPLE:
             activations.append(_simple_activation(transformer, relays, times, currents["P"]))
         else:

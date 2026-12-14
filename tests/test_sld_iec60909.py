@@ -73,8 +73,208 @@ def test_component_currents() -> None:
     assert into == solution.line_currents[0][0]
     assert abs(into[0]) == pytest.approx(abs(solution.fault.phase_currents[0]))
     assert abs(out[0]) == pytest.approx(0, abs=1e-6)
+    assert result["T1"] == solution.transformer_currents[0]
+    # the fault is at the end of the line, which carries what F1 and T1 give
+    for phase in range(3):
+        sources = result["F1"][0][phase] + result["T1"][0][phase]
+        assert abs(sources - into[phase]) < 0.05
     with pytest.raises(KeyError, match="no result"):
-        result["T1"]
+        result["Ld2"]
+
+
+FAULT_TYPES = (
+    "three_phase", "line_to_line_ab", "single_line_to_ground", "double_line_to_ground_ab",
+)  # fmt: skip
+UNITS = {
+    **reference.CONNECTIONS,
+    "Y-Y-Y": ("Trafo3w_d", {**reference.THREE_WINDING, "type": 1}),
+    "Y-Y-D": ("Trafo3w_d", {**reference.THREE_WINDING, "type": 2}),
+    "auto": ("Autotrafo_a", reference.AUTOTRANSFORMER),
+    "1:1": ("YDideal_a", {}),
+}
+
+
+def drawn_unit(name: str, label: str, x: int, y: int) -> SldComponent:
+    symbol, values = UNITS[name]
+    known = reference.SLD_PARAMETERS[reference.SLD_SYMBOLS[f"{symbol}_img"].kind][0]
+    return drawn(symbol, label, x, y, **{k: v for k, v in values.items() if k in known})
+
+
+@pytest.mark.parametrize("fault_type", FAULT_TYPES)
+@pytest.mark.parametrize("ideal", [False, True])
+@pytest.mark.parametrize("name", UNITS)
+def test_transformer_currents(name: str, ideal: bool, fault_type: str) -> None:
+    """The only source and the fault carry what the sides of the transformer do."""
+    unit = drawn_unit(name, "T1", 160, 160)
+    feeder = drawn("feeder_d", "F1", 160, 160, **FEEDER)
+    short = drawn("Short_d", "", *unit.points[1])
+    # at the fault, with the transformer on the first side
+    meter = drawn("CurrTrafo_l", "CT1", *unit.points[1])
+    load = drawn("Load_d", "Ld1", *meter.points[1])
+    moved = replace(short, left=short.left - 32)
+    result = solve_sld_iec_fault(
+        diagram(feeder, unit, meter, load, moved), fault_type, ideal_transformers=ideal
+    )
+    fault = result.solution.fault.phase_currents
+    assert result["T1"][1] == pytest.approx(fault, abs=0.05)
+    assert result["CT1"][0] == pytest.approx(fault, abs=0.05)
+    (source,) = result["F1"]
+    assert result["T1"][0] == pytest.approx([-value for value in source], abs=0.05)
+
+
+@pytest.mark.parametrize("fault_type", FAULT_TYPES)
+@pytest.mark.parametrize("turned", [False, True])
+def test_current_transformer_at_the_middle_of_a_line(turned: bool, fault_type: str) -> None:
+    """The short circuit hangs at the middle, behind a current transformer."""
+    sign = -1 if turned else 1
+
+    def check(drawing: SldDiagram) -> None:
+        short = next(c for c in drawing.components if c.kind == "Short Circuit")
+        x, y = short.points[0]
+        meter = drawn("CurrTrafo_d", "CT1", x, y)
+        if turned:
+            meter = drawn("CurrTrafo_u", "CT1", x, y + 32)
+        moved = replace(short, top=short.top + 32)
+        components = [moved if c is short else c for c in drawing.components]
+        result = solve_sld_iec_fault(replace(drawing, components=(*components, meter)), fault_type)
+        fault = result.solution.fault.phase_currents
+        assert abs(fault[0]) > 100
+        assert result["CT1"][0] == pytest.approx([sign * value for value in fault], abs=0.05)
+
+    line = drawn("Trline_r", "TL1", 160, 160, **{**reference.LINE_DATA, "S": 0, "s1": 0.3})
+    check(
+        diagram(
+            drawn("feeder_d", "F1", 160, 160, **FEEDER),
+            line,
+            drawn("feeder_d", "F2", 192, 160, **{**FEEDER, "X1": 0.8}),
+            drawn("Short_d", "", 176, 160),
+        )
+    )
+    check(reference.coupled(2, True, reference.readings.MIDDLE_2, "r"))
+
+
+@pytest.mark.parametrize("ideal", [False, True])
+def test_currents_of_two_transformers(ideal: bool) -> None:
+    """One behind the other, of kinds that the solution has in different places."""
+    first = drawn_unit("1:1", "T1", 160, 160)
+    second = drawn_unit("D-D", "T2", *first.points[1])
+    result = solve_sld_iec_fault(
+        diagram(
+            drawn("feeder_d", "F1", 160, 160, **FEEDER),
+            second,
+            first,
+            drawn("Short_d", "", *second.points[1]),
+        ),
+        ideal_transformers=ideal,
+    )
+    fault = result.solution.fault.phase_currents
+    assert result["T2"][1] == pytest.approx(fault, abs=0.05)
+    for sides in zip(result["T1"][1], result["T2"][0], strict=True):
+        assert sum(sides) == pytest.approx(0, abs=0.05)
+    assert result["T1"][0] == pytest.approx([-value for value in result["F1"][0]], abs=0.05)
+
+
+@pytest.mark.parametrize("fault_type", FAULT_TYPES)
+@pytest.mark.parametrize(
+    ("symbol", "values"),
+    [
+        ("feeder_d", {**FEEDER, "X1": 0.9}),
+        ("Gener_d", {**GENERATOR, "Vn": 20000}),
+        ("Asmot_d", {"Vn": 20000, "Pn": 1e6}),
+        ("Moto_d", {**reference.SYNCHRONOUS_MOTOR, "Vn": 20000}),
+    ],
+)
+def test_current_transformer_of_a_source(symbol: str, values: dict, fault_type: str) -> None:
+    """The current from the first terminal to the second, with nothing else on that side."""
+    meter = drawn("CurrTrafo_r", "CT1", 160, 160)
+    result = solve_sld_iec_fault(
+        diagram(
+            drawn(symbol, "X", *meter.points[0], **values),
+            meter,
+            drawn("feeder_d", "F1", *meter.points[1], **FEEDER),
+            drawn("Short_d", "", *meter.points[1]),
+        ),
+        fault_type,
+    )
+    assert abs(result["X"][0][0]) > 10
+    assert result["CT1"][0] == pytest.approx(result["X"][0])
+
+
+def test_current_transformers_at_the_ends_of_lines() -> None:
+    # the second one is turned, so that both have the line on their first side
+    before = drawn("CurrTrafo_l", "CT1", 160, 160)
+    line = drawn("Trline_r", "TL1", 160, 160, **reference.LINE_DATA)
+    after = drawn("CurrTrafo_r", "CT2", 192, 160)
+    result = solve_sld_iec_fault(
+        diagram(
+            drawn("feeder_d", "F1", 128, 160, **FEEDER),
+            before,
+            line,
+            after,
+            drawn("Short_d", "", 224, 160),
+        ),
+        "single_line_to_ground",
+    )
+    into, out = result["TL1"]
+    assert abs(into[0] - out[0]) > 1  # the charging
+    assert result["CT1"][0] == pytest.approx([-value for value in into])
+    assert result["CT2"][0] == pytest.approx(out)
+
+
+@pytest.mark.parametrize("line", [0, 1])
+def test_current_transformers_at_the_ends_of_coupled_lines(line: int) -> None:
+    drawing = reference.coupled(2, True, reference.readings.F9_BUS, "r")
+    lines = drawing.find("MU1")
+    first, second = lines.points[5 * line], lines.points[5 * line + 1]
+    meters = (drawn("CurrTrafo_l", "CT1", *first), drawn("CurrTrafo_r", "CT2", *second))
+    joined = drawn("CurrTrafo_l", "CT0", *lines.points[5 - 5 * line])
+    # in place of the bars, wires between the far terminals of the current transformers
+    others = [c for c in drawing.components if c.kind not in ("wire", "Feeder", "Short Circuit")]
+    left, right = meters[0].points[1], meters[1].points[1]
+    other = drawn("CurrTrafo_r", "CT3", *lines.points[6 - 5 * line])
+
+    def bar(x: int, ends: tuple[int, int]) -> SldComponent:
+        return reference._wire((x, min(ends)), (x, max(ends)))
+
+    result = solve_sld_iec_fault(
+        replace(
+            drawing,
+            components=(
+                *others, *meters, joined, other,
+                bar(left[0], (left[1], joined.points[1][1])),
+                bar(right[0], (right[1], other.points[1][1])),
+                drawn("feeder_d", "F8", *left, **FEEDER),
+                drawn("feeder_d", "F9", *right, **{**FEEDER, "X1": 2}),
+                drawn("Short_d", "", *right),
+            ),
+        ),
+        "single_line_to_ground",
+    )  # fmt: skip
+    currents = result["MU1"]
+    for name, number in (("CT1", line), ("CT0", 1 - line)):
+        assert result[name][0] == pytest.approx([-value for value in currents[2 * number]])
+    for name, number in (("CT2", line), ("CT3", 1 - line)):
+        assert result[name][0] == pytest.approx(currents[2 * number + 1])
+    assert abs(currents[0][0]) > 100
+
+
+def test_current_transformers_in_series_and_in_parallel() -> None:
+    def feeder_behind(*meters: SldComponent) -> SldDiagram:
+        return diagram(
+            drawn("feeder_d", "F1", 160, 160, **FEEDER), *meters, drawn("Short_d", "", 160, 224)
+        )
+
+    first, second = (drawn("CurrTrafo_d", f"CT{n}", 160, 128 + 32 * n) for n in (1, 2))
+    result = solve_sld_iec_fault(feeder_behind(first, second))
+    assert result["CT1"][0] == result["F1"][0]
+    assert result["CT2"][0] == pytest.approx(result["F1"][0])
+    bridge = reference._wire((160, 160), (160, 192))
+    result = solve_sld_iec_fault(feeder_behind(first, second, bridge))
+    with pytest.raises(SldError, match="CT1 is bridged"):
+        result["CT1"]
+    unused = replace(drawn("CurrTrafo_r", "CT3", 160, 160), in_use=False)
+    with pytest.raises(KeyError, match="CT3 has no result"):
+        solve_sld_iec_fault(feeder_behind(first, second, unused))["CT3"]
 
 
 def test_currents_of_coupled_lines() -> None:

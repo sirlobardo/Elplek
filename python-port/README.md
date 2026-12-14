@@ -60,6 +60,8 @@ validated for certified engineering use.
 - Elplek's IEC 60909 faults directly from a diagram (`solve_sld_iec_fault`).
 - Elplek's dynamic faults directly from a diagram (`solve_sld_dynamic_fault`),
   from the nominal state or from a load flow.
+- The activation times of overcurrent relays after both kinds of faults
+  (`sld_relay_activations`).
 
 ## Development and validation
 
@@ -77,8 +79,8 @@ comparators and saved Elplek `.sld`/text exports are under
 ## Limitations
 
 This port does not yet implement individual generator capability curves,
-constant-power load coupling to short-circuit calculations, distance, directional and
-user defined protection relays, relay times after IEC 60909 faults, or the original
+constant-power load coupling to short-circuit calculations, distance and user
+defined protection relays, directional relays in dynamic faults, or the original
 graphical interface. The transformer zero-sequence and magnetizing-branch models remain
 simplified.
 Check the root README and `SOURCE_MAP.md` for feature-specific assumptions and

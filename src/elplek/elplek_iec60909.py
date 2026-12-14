@@ -929,7 +929,9 @@ class ElplekIecFault:
     currents flow from each component into its bus, as phases (a, b, c), in
     the order the components were given. ``line_currents`` holds for each line
     the current into its "from" end and the current out of its "to" end, as
-    Elplek shows them. ``peak_current`` and
+    Elplek shows them. The currents of transformers flow from each side into its bus,
+    in the order of the buses, and so do those of the middle nodes of coupled lines, if
+    they have a bus. ``peak_current`` and
     ``breaking_current`` belong to phase a, which is always a faulted phase.
     """
 
@@ -943,6 +945,11 @@ class ElplekIecFault:
     line_currents: tuple[tuple[PhaseCurrents, PhaseCurrents], ...] = ()
     synchronous_motor_currents: tuple[PhaseCurrents, ...] = ()
     coupled_line_currents: tuple[tuple[tuple[PhaseCurrents, PhaseCurrents], ...], ...] = ()
+    coupled_middle_currents: tuple[tuple[PhaseCurrents, ...], ...] = ()
+    transformer_currents: tuple[tuple[PhaseCurrents, ...], ...] = ()
+    three_winding_currents: tuple[tuple[PhaseCurrents, ...], ...] = ()
+    autotransformer_currents: tuple[tuple[PhaseCurrents, ...], ...] = ()
+    ideal_unit_currents: tuple[tuple[PhaseCurrents, ...], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1106,8 +1113,12 @@ class _Equipment:
 
     def transfer(
         self, fault_bus: int, sequence: str, *, peak: bool = False, shifted: bool = True
-    ) -> tuple[np.ndarray, dict[int, int]]:
-        """Voltage at every bus for 1 A injected at the fault."""
+    ) -> tuple[np.ndarray, dict[int, int], list[np.ndarray]]:
+        """Voltage at every bus for 1 A injected at the fault, and where to find it.
+
+        The last result has the currents that transformers draw at their buses: those
+        with two windings, with three, the autotransformers and the ideal units.
+        """
         network = self.network(peak)
         index = network.bus_index
         admittance = build_sequence_ybus(network, sequence).copy()
@@ -1117,19 +1128,23 @@ class _Equipment:
         # These have no admittance matrix; their currents are further unknowns.
         extra = [(item.buses, *item.equations(sequence)) for item in self.autotransformers]
         extra += [(item.buses, *item.equations(sequence)) for item in self.ideal_units]
+        separate = len(extra)
+        parts = []
         for item, factor in zip(self.transformers, self.transformer_factors, strict=True):
             if self.ideal:
                 buses = (item.from_bus, item.to_bus)
                 extra.append((buses, *item.ideal_equations(sequence, shifted)))
                 continue
             ends = [index[item.from_bus], index[item.to_bus]]
-            admittance[np.ix_(ends, ends)] += item.admittance(sequence, factor, peak, shifted)
+            parts.append((ends, item.admittance(sequence, factor, peak, shifted)))
         for unit, factors in zip(self.three_windings, self.three_winding_factors, strict=True):
             if self.ideal:
                 extra.append((unit.buses, *unit.ideal_equations(sequence, shifted)))
                 continue
             ends = [index[bus] for bus in unit.buses]
-            admittance[np.ix_(ends, ends)] += unit.admittance(sequence, factors, peak, shifted)
+            parts.append((ends, unit.admittance(sequence, factors, peak, shifted)))
+        for ends, part in parts:
+            admittance[np.ix_(ends, ends)] += part
         for group in self.coupled_lines:
             part = group.admittance(sequence)
             ends = [index[bus] for bus in group.buses]
@@ -1150,9 +1165,16 @@ class _Equipment:
         injected = np.zeros(total, dtype=complex)
         injected[index[fault_bus]] = 1
         try:
-            return np.linalg.solve(matrix, injected)[:size], index
+            solution = np.linalg.solve(matrix, injected)
         except np.linalg.LinAlgError as exc:
             raise ValueError(f"Singular {sequence}-sequence network") from exc
+        drawn = [part @ solution[ends] for ends, part in parts]
+        unknown = []
+        for buses, _, _ in extra:
+            unknown.append(solution[size : size + len(buses)])
+            size += len(buses)
+        drawn += unknown[separate:] + unknown[:separate]
+        return solution[: len(index)], index, drawn
 
 
 def solve_elplek_iec_fault(
@@ -1221,13 +1243,14 @@ def solve_elplek_iec_fault(
         equipment = equipment.corrected(fault_bus_id)
 
     voltage = iec_voltage_factor(system_voltage) * system_voltage / sqrt(3)
-    positive, index = equipment.transfer(fault_bus_id, "positive")
+    positive, index, drawn = equipment.transfer(fault_bus_id, "positive")
     node = index[fault_bus_id]
     negative = zero = np.zeros_like(positive)
+    drawn_negative = drawn_zero = [np.zeros_like(values) for values in drawn]
     if fault_type != "three_phase":
-        negative, _ = equipment.transfer(fault_bus_id, "negative")
+        negative, _, drawn_negative = equipment.transfer(fault_bus_id, "negative")
         if fault_type != "line_to_line_ab":
-            zero, _ = equipment.transfer(fault_bus_id, "zero")
+            zero, _, drawn_zero = equipment.transfer(fault_bus_id, "zero")
     fault = solve_sequence_fault(
         fault_type,
         phase_voltage=voltage,
@@ -1272,7 +1295,7 @@ def solve_elplek_iec_fault(
             )
         )
 
-    coupled_currents = []
+    coupled_currents, coupled_middles = [], []
     for group in equipment.coupled_lines:
         flows = {
             name: group.admittance(name)
@@ -1294,8 +1317,29 @@ def solve_elplek_iec_fault(
                 for position in range(count)
             )
         )
+        coupled_middles.append(
+            tuple(
+                sequence_to_phase_currents(
+                    *(-complex(flows[name][row]) for name in ("zero", "positive", "negative"))
+                )
+                for row in range(2 * count, len(group.buses))
+            )
+        )
 
-    peak_transfer, _ = equipment.transfer(fault_bus_id, "positive", peak=True)
+    # What a unit draws while current is injected at the fault, it gives out in the fault.
+    unit_currents = [
+        tuple(
+            sequence_to_phase_currents(
+                complex(zero_part * fault.zero_current),
+                complex(positive_part * fault.positive_current),
+                complex(negative_part * fault.negative_current),
+            )
+            for positive_part, negative_part, zero_part in zip(*parts, strict=True)
+        )
+        for parts in zip(drawn, drawn_negative, drawn_zero, strict=True)
+    ]
+
+    peak_transfer, _, _ = equipment.transfer(fault_bus_id, "positive", peak=True)
     peak_impedance = complex(peak_transfer[node])
     ratio = _FREQUENCY_RATIO * abs(peak_impedance.real / peak_impedance.imag)
     peak_factor = 1.02 + 0.98 * exp(-3 * ratio)
@@ -1307,6 +1351,9 @@ def solve_elplek_iec_fault(
     first_generator = len(equipment.feeders)
     first_motor = first_generator + len(equipment.generators)
     first_synchronous = first_motor + len(equipment.motors)
+    first_three_winding = len(equipment.transformers)
+    first_autotransformer = first_three_winding + len(equipment.three_windings)
+    first_ideal = first_autotransformer + len(equipment.autotransformers)
     return ElplekIecFault(
         fault=fault,
         peak_factor=peak_factor,
@@ -1318,6 +1365,11 @@ def solve_elplek_iec_fault(
         line_currents=tuple(line_currents),
         synchronous_motor_currents=tuple(currents[first_synchronous:]),
         coupled_line_currents=tuple(coupled_currents),
+        coupled_middle_currents=tuple(coupled_middles),
+        transformer_currents=tuple(unit_currents[:first_three_winding]),
+        three_winding_currents=tuple(unit_currents[first_three_winding:first_autotransformer]),
+        autotransformer_currents=tuple(unit_currents[first_autotransformer:first_ideal]),
+        ideal_unit_currents=tuple(unit_currents[first_ideal:]),
     )
 
 
@@ -1327,7 +1379,7 @@ def _breaking_current(equipment: _Equipment, fault_bus: int, voltage: float) -> 
     Elplek turns each machine current by the phase shift of the transformers
     between it and the fault; leaving the shifts out has the same effect.
     """
-    transfer, index = equipment.transfer(fault_bus, "positive", shifted=False)
+    transfer, index, _ = equipment.transfer(fault_bus, "positive", shifted=False)
     fault_current = voltage / complex(transfer[index[fault_bus]])
     reduction = 0j
     impedances = equipment.source_impedances("positive", False)[len(equipment.feeders) :]

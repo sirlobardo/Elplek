@@ -67,7 +67,7 @@ from .mixed_machine_fault import (
 )
 from .model import AdmittanceBlock, Branch, Network
 from .sequence import FaultType
-from .sld import SldComponent, SldDiagram, SldError, connect_sld
+from .sld import SldComponent, SldDiagram, SldError, _current_transformer_side
 from .sld_iec60909 import _fault_bus, _feeder, _transformer
 from .sld_load_flow import (
     _MUTUAL,
@@ -229,21 +229,7 @@ class SldDynamicFault:
         """
         diagram = self.data.diagram
         label = diagram.components[place].label
-        nodes = connect_sld(diagram, through_current_transformers=False)
-        others = [
-            nodes[i][:2]
-            for i, c in enumerate(diagram.components)
-            if c.kind in _CURRENT_TRANSFORMERS and c.in_use and i != place
-        ]
-        first, second = nodes[place][:2]
-        side = {first}
-        while True:
-            reached = {node for ends in others if side & set(ends) for node in ends}
-            if reached <= side:
-                break
-            side |= reached
-        if second in side:
-            raise SldError(f"{label} is bridged by another connection")
+        nodes, side = _current_transformer_side(diagram, place)
         total = np.zeros_like(self._fault)
         if nodes[self._fault_place][0] in side:
             total = total - self._fault
@@ -772,12 +758,7 @@ def solve_sld_dynamic_fault(
     components = diagram.components
     if not (data.feeders or data.generators):
         raise SldError("the fault needs a feeder or a generator")
-    fault_bus = _fault_bus(diagram, data.nodes, fault_at)
-    fault_place = next(
-        i
-        for i, c in enumerate(components)
-        if (c.kind == "Short Circuit" and c.in_use if fault_at is None else c.label == fault_at)
-    )
+    fault_bus, fault_place = _fault_bus(diagram, data.nodes, fault_at)
     rows = {bus: row for row, bus in enumerate(data.buses)}
     if fault_bus not in rows:
         raise SldError("nothing in use is connected to the fault")

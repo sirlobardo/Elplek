@@ -19,6 +19,10 @@ comes from the drawing here, with the rules of the Delphi source:
   station (``FindPowerStations``). Buses, current transformers and relays do not
   count.
 * A line with something connected to its middle has two sections.
+* The current of a current transformer is what everything on its first side gives out,
+  as far as other current transformers lead (``TComp.SumCurr``). The zero sequence
+  charging current that Elplek adds to the ends of a line, but not to the network,
+  counts there.
 * Lines with mutual impedances always have a node in their middle. Their ends and
   middles count as connected, so that all have the same voltage level.
 
@@ -51,7 +55,7 @@ from .elplek_iec60909 import (
     solve_elplek_iec_fault,
 )
 from .sequence import FaultType
-from .sld import SldComponent, SldDiagram, SldError, connect_sld
+from .sld import SldComponent, SldDiagram, SldError, _current_transformer_side, connect_sld
 from .sld_load_flow import (
     _MUTUAL,
     _autotransformer,
@@ -81,6 +85,7 @@ _THREE_WINDING = "Three-winding transformer"
 _LINE = "Transmission line/km"
 _INDUCTION_MOTOR = "Asynchronous Motor or Generator"
 _IDEAL = "Ideal 1:1 YD transformer"
+_MEASURING = ("Current Transformer", "Sum Current Transformer")
 _TERMINALS = {
     **dict.fromkeys(_CONNECTIONS, 2),
     _THREE_WINDING: 3,
@@ -110,7 +115,7 @@ class SldIecNetwork:
 
     Buses have the node numbers of `connect_sld`. ``places`` has, for the fields
     of components, their places in ``diagram.components``; a line with two
-    sections occurs twice.
+    sections occurs twice. "fault" is the place of the component at the fault.
     """
 
     diagram: SldDiagram
@@ -162,10 +167,14 @@ class SldIecFault:
 
         Feeders, generators and motors have one entry, the current into their
         bus. Lines have two, into the first end and out of the second, and a
-        mutual impedance has these two for each of its lines. The currents of
-        transformers are not calculated.
+        mutual impedance has these two for each of its lines. Transformers have one
+        for each side, into its bus. A current transformer, also one for the sum,
+        has one, from its first terminal to its second one.
         """
         component = self.data.diagram.find(label)
+        if component.kind in _MEASURING and component.in_use:
+            place = next(i for i, c in enumerate(self.data.diagram.components) if c is component)
+            return (self._measured(place),)
         currents = {
             "feeders": self.solution.feeder_currents,
             "generators": self.solution.generator_currents,
@@ -182,6 +191,10 @@ class SldIecFault:
         ):
             if components[place] is component:
                 return tuple(current for ends in group for current in ends)
+        for name, units in self._transformer_currents().items():
+            for place, unit in zip(self.data.places[name], units, strict=True):
+                if components[place] is component:
+                    return unit
         sections = [
             value
             for place, value in zip(
@@ -192,6 +205,58 @@ class SldIecFault:
         if sections:
             return sections[0][0], sections[-1][1]
         raise KeyError(f"{component.kind} {label} has no result")
+
+    def _transformer_currents(self) -> dict[str, tuple[tuple[PhaseCurrents, ...], ...]]:
+        return {
+            "transformers": self.solution.transformer_currents,
+            "three_winding_transformers": self.solution.three_winding_currents,
+            "autotransformers": self.solution.autotransformer_currents,
+            "ideal_units": self.solution.ideal_unit_currents,
+        }
+
+    def _measured(self, place: int) -> PhaseCurrents:
+        """The current through the current transformer at this place."""
+        components = self.data.diagram.components
+        nodes, side = _current_transformer_side(self.data.diagram, place)
+        solution, places = self.solution, self.data.places
+        # what every component gives out at its nodes
+        flows: list[tuple[int | None, int, PhaseCurrents]] = [
+            (nodes[places["fault"][0]][0], -1, solution.fault.phase_currents)
+        ]
+        groups = {
+            "feeders": [(value,) for value in solution.feeder_currents],
+            "generators": [(value,) for value in solution.generator_currents],
+            "motors": [(value,) for value in solution.motor_currents],
+            "synchronous_motors": [(value,) for value in solution.synchronous_motor_currents],
+            **self._transformer_currents(),
+        }
+        for name, units in groups.items():
+            for other, unit in zip(places[name], units, strict=True):
+                # a transformer may have internal nodes after its terminals
+                flows += [(node, 1, value) for node, value in zip(nodes[other], unit, strict=False)]
+        seen: set[int] = set()
+        for other, ends in zip(places["lines"], solution.line_currents, strict=True):
+            sending, receiving = ends
+            first, second, *middle = nodes[other]
+            if middle:
+                first, second = (middle[0], second) if other in seen else (first, middle[0])
+            seen.add(other)
+            flows += [(first, -1, sending), (second, 1, receiving)]
+        for other, group, middles in zip(
+            places["coupled_lines"],
+            solution.coupled_line_currents,
+            solution.coupled_middle_currents,
+            strict=True,
+        ):
+            own = iter(_terminal_nodes(components[other], nodes[other]))
+            for (sending, receiving), middle_current in zip(group, middles, strict=True):
+                flows += [(next(own), -1, sending), (next(own), 1, receiving)]
+                flows.append((next(own), 1, middle_current))
+        a, b, c = (
+            sum((sign * value[phase] for node, sign, value in flows if node in side), 0j)
+            for phase in range(3)
+        )
+        return a, b, c
 
 
 def _feeder(component: SldComponent, bus: int) -> IecFeeder:
@@ -371,13 +436,15 @@ def _level(
 
 def _fault_bus(
     diagram: SldDiagram, nodes: Sequence[Sequence[int | None]], fault_at: str | None
-) -> int:
+) -> tuple[int, int]:
+    """The bus of the fault and the place of the component that marks it."""
     components = diagram.components
     if fault_at is None:
         places = [i for i, c in enumerate(components) if c.kind == "Short Circuit" and c.in_use]
         if len(places) != 1:
             raise SldError(f"the diagram has {len(places)} short circuits in use, not one")
-        found = {nodes[places[0]][0]}
+        place = places[0]
+        found = {nodes[place][0]}
     else:
         component = diagram.find(fault_at)
         place = next(i for i, c in enumerate(components) if c is component)
@@ -390,7 +457,7 @@ def _fault_bus(
     bus = found.pop()
     if not bus:
         raise SldError("the fault is not at a bus")
-    return bus
+    return bus, place
 
 
 def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldIecNetwork:
@@ -423,7 +490,8 @@ def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldI
             raise SldError(f"{component.kind} {component.label} has an earthed terminal")
         buses[place] = terminals
 
-    places: dict[str, tuple[int, ...]] = {}
+    fault_bus, fault_place = _fault_bus(diagram, nodes, fault_at)
+    places: dict[str, tuple[int, ...]] = {"fault": (fault_place,)}
 
     def build(name: str, make: Callable, *kinds: str) -> tuple:
         """All components of these kinds; ``make`` gives one or, for lines, several."""
@@ -446,7 +514,6 @@ def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldI
         return tuple(found)
 
     level = partial(_level, components=components, buses=buses)
-    fault_bus = _fault_bus(diagram, nodes, fault_at)
     return SldIecNetwork(
         diagram=diagram,
         places=places,

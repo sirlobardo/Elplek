@@ -1025,6 +1025,16 @@ diagrams made by the script, with Elplek's parameters and symbols but not its
 drawing. The 13 faults with mutual impedances use the symbols of the four directions
 in turn; the order of their points comes from the source only (`GetNnod`).
 
+`SldIecFault` also has the currents of transformers, out of each side into its bus, and
+of current transformers. Elplek adds up what everything on the first side of a current
+transformer gives out, as far as other current transformers lead (`TComp.SumCurr`,
+`CountConnectedComp`). It adds the zero sequence charging current to the ends of a line but
+not to the network, so that a current transformer beside the line shows the charging and
+one farther away does not. `compare_sld_iec60909_relays.py` has 46 currents of current
+transformers and faults, also with a line and a Y-D transformer beside one; all agree
+within half a unit of the last digit. The currents of the other transformers are checked
+only against the source and the fault at both sides of them.
+
 The following come from the source only: the choice between transformers that
 give a level different voltages, levels without a transformer, voltmeters and
 open breakers on a generator's bus, synchronous-motor reactances out of order,
@@ -1188,8 +1198,8 @@ instants, and Elplek the size and the angle of each phase. Refused are two inver
 at one current transformer, of which Elplek uses the first after a warning, a definite
 time beyond the calculated instants, for which Elplek takes the current of the first one,
 and a delta at a sum current transformer, which Elplek's dialog does not offer. Not
-ported: the distance and user defined relays, the summing current transformer with
-coefficients, and the times after an IEC 60909 fault.
+ported: the distance and user defined relays, and the summing current transformer with
+coefficients.
 
 ### Combined overcurrent relays of a diagram
 
@@ -1229,9 +1239,38 @@ in the search of a table that changes no result tested.
 
 Not compared, and only from the source: the factor of the electromechanical relays below
 their first current, the repeated values in some tables, the other recloser curves, and
-the quirk behind a delta beyond one module. Refused are directional relays that would act,
-and user defined equations (group 12). Of a combined relay's groups of settings only the
-main one is used.
+the quirk behind a delta beyond one module. Refused are directional relays that would act
+in a dynamic fault, and user defined equations (group 12). Of a combined relay's groups of
+settings only the main one is used.
+
+### Overcurrent relays after an IEC 60909 fault
+
+`TRelGroup.ActivationTime` is also used after these faults, with the current of
+`GetIEC_CTcurrent`. The same function of the port, `sld_relay_activations`, takes the result
+of `solve_sld_iec_fault`. The differences from a dynamic fault:
+
+- There is one current, the initial one. The first definite time, from the largest I0 down,
+  whose I0 the current reaches gives the result. `GetTime` finds no crossing, because
+  `CreateCurrT` clears the instants before the calculation.
+- An inverse time is that of the curve at this current. It may lie above the smallest I0
+  and has no upper limit; Elplek showed 1169 s.
+- Q is the negative sequence current, never three times it, whatever the option says and
+  also behind a delta.
+- Behind a sum current transformer all three phases have the sum (`SumCurrents`). P is
+  therefore the sum, G three times the sum and Q zero.
+- The direction is not examined. Elplek shows a warning sign, and the relay acts.
+- A module whose factor is a limit of the time acts at that limit even without current: the
+  "PGQ" relay with the factors 4 and 5 for G and Q shows 4.00 s and 5.00 s in a three-phase
+  fault.
+
+`reference-cases/compare_sld_iec60909_relays.py` compares 134 times, 107 modules that do not
+act and 46 currents in 10 cases, read on Elplek's screen on the network of the simple relays
+with its faults in "IEC 60909" mode. The port was complete before the times were read and
+was not changed afterwards. All agree within half a unit of the last decimal. Two times
+were cut off on the screen after four digits, and seven behind the text of another relay
+are left out. Undoing one rule at a time makes the comparison fail for 11 of 28 changes and
+the tests for all. From the source only: a current equal to I0, settings without a current
+or a time, and the smallest response time.
 
 ## Next development stages
 
@@ -1276,7 +1315,7 @@ main one is used.
    parameters and their nodes, and `src/elplek/sld_load_flow.py` runs the load
    flow from them and `src/elplek/sld_iec60909.py` the IEC 60909 faults. `src/elplek/sld_dynamic_fault.py`
    runs the dynamic faults. `src/elplek/sld_relays.py` gives the activation times of the
-   simple and combined overcurrent relays in them; the distance and user defined relays
+   simple and combined overcurrent relays in both kinds; the distance and user defined relays
    are not covered.
 6. Rebuild the GUI after the numerical models and file format are stable.
 
