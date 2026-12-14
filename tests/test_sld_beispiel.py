@@ -19,13 +19,17 @@ def test_the_whole_reports_are_read() -> None:
     example = reference.diagram()
     meters = {item.label for item in example.components if item.kind == "Current Transformer"}
     assert len(meters) == 16
-    for name in (*reference.IEC_EXPORTS.values(), reference.DYNAMIC_EXPORT):
+    for name in reference.IEC_EXPORTS.values():
         assert reference.read_report(name)[0].keys() == {"fault", *meters}
+    for name in reference.FLOW_EXPORTS:
+        assert reference.read_dynamic(name).keys() == meters
+    for name, (_, time, *_) in reference.DYNAMIC_EXPORTS.items():
+        assert reference.read_dynamic(name).keys() == (meters if time else {"fault", *meters})
 
 
 def test_currents_are_those_of_elplek() -> None:
     errors = reference.compare()
-    assert sum(not name.endswith("angle") for name in errors) == 5 * 17 * 3 + 4 * 2
+    assert sum(not name.endswith("angle") for name in errors) == (16 * 16 + 11) * 3 + 4 * 2
     assert {name: pair for name, pair in errors.items() if not pair[0] <= pair[1]} == {}
 
 

@@ -1115,14 +1115,18 @@ with them. This shows what the port accepts; only some of the results were compa
   are 1395 sizes with five digits and their angles (`exports/dynamic_ex3_*.txt`). The
   unsymmetrical faults led to the correction of `GetdIdI` described with
   `mixed_machine_fault.py`.
-- `beispiel.sld`: `reference-cases/compare_sld_beispiel.py` compares the four IEC 60909 faults
-  and the dynamic three-phase fault from the nominal state at the 16 current transformers, 263
-  sizes and 235 angles. In the latter Elplek showed 5373.9 A at the fault and the port 7169.8 A,
-  because load scenario A was selected in Elplek. `LoadStart` (`skemproc.pas`) gives a new load
+- `beispiel.sld`: `reference-cases/compare_sld_beispiel.py` compares the load flow, the state
+  with defined output voltages, the four IEC 60909 faults and ten pages of dynamic faults at the
+  16 current transformers, 809 sizes and 760 angles. With load scenario A Elplek showed 5373.9 A at the fault and the port 7169.8 A,
+  because of that scenario. `LoadStart` (`skemproc.pas`) gives a new load
   `1 1 1 1` in every scenario, and files up to version 0.9843 have no lines that replace this, so
   the load was 1 VA at 1 V. The port used the load's own data; `_load_scenarios` now does the
-  same as Elplek and gives 5373.89 A. The load flow, the other dynamic faults and the dynamic
-  fault without a scenario were not compared.
+  same as Elplek and gives 5373.89 A.
+
+  One difference is open: at the first instant of the line-to-earth fault the three motors have
+  0.10 to 0.25 A more in Elplek in every phase, for instance 356.11 A instead of 355.86 A at
+  CT4. This is about 1 % of what the fault changes there. At 0.1 s and at 3 s, and in the other
+  faults, the motors agree within 0.05 A.
 - `GPP.sld` and `autotrafo.sld` were not compared.
 - `faultest.sld` and `netdrw.sld`: a generator has no power, and Elplek's load flow stops
   with "nonpositive desired power in some generator(s)".
