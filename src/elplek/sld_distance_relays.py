@@ -47,7 +47,7 @@ from __future__ import annotations
 from cmath import exp, phase, rect
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from math import cos, pi, radians, tan
+from math import pi, radians, tan
 from typing import Literal
 
 import numpy as np
@@ -56,7 +56,15 @@ from .sld import SldComponent, SldDiagram, SldError, connect_sld
 from .sld_dynamic_fault import SldDynamicFault, _phase_lags
 from .sld_iec60909 import _LINE, _TERMINALS, SldIecFault, _level
 from .sld_load_flow import _terminal_nodes
-from .sld_relays import _SUM_TRANSFORMER, _current_point, _current_sources, _setting
+from .sld_relays import (
+    _SUM_TRANSFORMER,
+    _TURN,
+    _current_point,
+    _current_sources,
+    _is_in_direction,
+    _Measured,
+    _setting,
+)
 from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
 
 _MHO = "Mho distance relay"
@@ -66,7 +74,6 @@ _NO_CURRENT = 1e6 + 0j  # ohm, instead of a division by zero
 _UNDEFINED = complex(1.015625, 1.015625 / 2)  # ``Improbg``: neither voltage nor current
 _SMALL_IMPEDANCE = 0.01  # ohm
 _ROTATION = 31  # degrees, of the limits of ``PhaseZone``
-_TURN = rect(1.0, 2 * pi / 3)
 
 
 @dataclass(frozen=True)
@@ -101,29 +108,9 @@ class SldDistanceRelay:
         return self.ground if self.function == "ground" else self.phase
 
 
-@dataclass(frozen=True)
-class _Measured:
-    """The phase values at a relay, and what decides the direction at zero voltage."""
-
-    voltages: PhaseCurrents
-    currents: PhaseCurrents
-    prefault: complex  # of phase a, zero if not known
-    symmetrical: bool
-
-
 def _single(value: float) -> float:
     """Elplek's angles are single precision, so that the tangent of 90 degrees is negative."""
     return float(np.float32(value))
-
-
-def _sequences(phases: PhaseCurrents) -> tuple[complex, complex]:
-    """The positive and the negative sequence."""
-    a, b, c = phases
-    return (a + _TURN * b + _TURN**2 * c) / 3, (a + _TURN**2 * b + _TURN * c) / 3
-
-
-def _angle(value: complex) -> float:
-    return phase(value) if value else 0.0
 
 
 def _impedances(
@@ -350,23 +337,8 @@ def _looks_forward(relay: SldComponent, size: float) -> tuple[bool, float]:
 def _by_sequences(relay: SldComponent, size: float, measured: _Measured) -> bool:
     """``SeqZone``: the direction of a fault with nearly zero voltage."""
     forward, line = _looks_forward(relay, size)
-    voltage, negative_voltage = _sequences(measured.voltages)
-    current, negative_current = _sequences(measured.currents)
-    if measured.symmetrical:
-        if abs(voltage) < 0.1:
-            voltage = measured.prefault
-        power = (
-            abs(voltage) * abs(current) * cos(_angle(voltage) - _angle(current) - line)
-        )
-        least = 0.01 * abs(measured.prefault) if abs(measured.prefault) > 10 else 0.1
-        return power > least if forward else power < -least
-    size = abs(negative_current)
-    impedance = 1e6
-    if size > 0.001:
-        turned = negative_current * exp(1j * line)
-        impedance = (negative_voltage * turned.conjugate()).real / size**2
-    limit = 0.5 * _setting(relay, "p20" if relay.kind == _MHO else "p29")
-    return impedance < limit if forward else impedance > limit + 0.1
+    impedance = _setting(relay, "p20" if relay.kind == _MHO else "p29")
+    return _is_in_direction(measured, forward, impedance, line)
 
 
 def _by_phases(

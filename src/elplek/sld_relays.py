@@ -29,6 +29,22 @@ The modules get the largest phase current (P), the sum of the phases (G) or the 
 sequence current (Q), which counts three times unless the file says otherwise; a recloser
 or user defined relay has two modules of each. Their time is not below the smallest response time.
 
+A module of a combined relay may be directional. It looks only forward, and for a fault behind
+it Elplek writes "R" instead of the time. The direction is the one at the beginning of a
+dynamic fault, from the voltage where the relay is drawn (``SeqZone``, ``elplex.pas``):
+
+* After a three-phase fault it is forward when the positive sequence power at the angle of the
+  line is above 1 % of the voltage before the fault times 1 A. That voltage also takes the
+  place of one below 0.1 V.
+* After the other faults it is forward when the negative sequence impedance is below half of
+  the line's.
+* The current is the one that the relay gets, with the ratio and the delta of its current
+  transformer, but the voltage is the primary one. Nothing corrects the turn of a delta, and
+  an impedance from a secondary current is larger by the ratio. A "Sum Current Transformer"
+  gives no negative sequence current, so that unsymmetrical faults are reverse there.
+* A relay without a bus at its connection point measures zero voltage, and a
+  `RelayWithoutVoltageWarning` is given. Its three-phase faults are then all reverse.
+
 After an IEC 60909 fault the only current is the initial one, taken as constant:
 
 * The definite times are again examined from the largest current downwards, and the first
@@ -47,17 +63,17 @@ Refused are two inverse times at one current transformer, of which Elplek uses t
 after a warning; a delta behind a sum current transformer; user defined equations; a user
 defined curve with a point that is not positive before the last one; and, in a dynamic
 fault, a definite time that is not within the calculated instants, for which Elplek uses
-the current of the first one, and a combined relay that would act but is directional. Only
-the main group of a combined relay's settings is used. `sld_distance_relays` is for the
-distance relays.
+the current of the first one. Only the main group of a combined relay's settings is used.
+`sld_distance_relays` is for the distance relays.
 """
 
 from __future__ import annotations
 
-from cmath import exp
+import warnings
+from cmath import exp, phase
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from math import pi, sqrt
+from math import cos, pi, radians, sqrt
 
 import numpy as np
 
@@ -70,7 +86,13 @@ from .relay_curves import (
     RecloserCurve,
     UserDefinedCurve,
 )
-from .sld import SldComponent, SldDiagram, SldError
+from .sld import (
+    RelayWithoutVoltageWarning,
+    SldComponent,
+    SldDiagram,
+    SldError,
+    connect_sld,
+)
 from .sld_dynamic_fault import SldDynamicFault
 from .sld_iec60909 import SldIecFault
 from .sld_summing import SUMMING_TRANSFORMER, _setting, current_transformer_settings
@@ -96,6 +118,7 @@ _QUANTITIES = ("P", "G", "Q")  # phase, ground and negative sequence
 _SUM_TRANSFORMER = "Sum Current Transformer"
 _CURRENT_TRANSFORMERS = ("Current Transformer", _SUM_TRANSFORMER, SUMMING_TRANSFORMER)
 _LAST_TIME = 100.0  # s, the end of the search after the last definite time
+_TURN = exp(2j * pi / 3)
 
 
 @dataclass(frozen=True)
@@ -106,7 +129,8 @@ class SldRelayActivation:
     does. ``relays`` has the labels in the order of the drawing's components.
 
     A combined relay has one entry for each of its modules: ``quantity`` is "P", "G" or
-    "Q", and ``unit`` 2 for the second one of a recloser or user defined relay.
+    "Q", and ``unit`` 2 for the second one of a recloser or user defined relay. ``reverse``
+    tells that a directional one would act, but for a fault in the other direction.
     """
 
     current_transformer: str
@@ -115,6 +139,53 @@ class SldRelayActivation:
     relay: str | None
     quantity: str | None = None
     unit: int = 1
+    reverse: bool = False
+
+
+@dataclass(frozen=True)
+class _Measured:
+    """The phase values at a relay when the fault begins, for its direction."""
+
+    voltages: PhaseCurrents
+    currents: PhaseCurrents
+    prefault: complex  # voltage of phase a, zero if not known
+    symmetrical: bool
+
+
+def _sequences(phases: PhaseCurrents) -> tuple[complex, complex]:
+    """The positive and the negative sequence."""
+    a, b, c = phases
+    return (a + _TURN * b + _TURN**2 * c) / 3, (a + _TURN**2 * b + _TURN * c) / 3
+
+
+def _angle(value: complex) -> float:
+    return phase(value) if value else 0.0
+
+
+def _is_in_direction(
+    measured: _Measured, forward: bool, line_impedance: float, line_angle: float
+) -> bool:
+    """Whether the fault is ahead or, if not ``forward``, behind (``SeqZone``).
+
+    ``line_impedance`` is in ohm and ``line_angle`` in radians.
+    """
+    voltage, negative_voltage = _sequences(measured.voltages)
+    current, negative_current = _sequences(measured.currents)
+    if measured.symmetrical:
+        if abs(voltage) < 0.1:
+            voltage = measured.prefault
+        power = (
+            abs(voltage) * abs(current) * cos(_angle(voltage) - _angle(current) - line_angle)
+        )
+        least = 0.01 * abs(measured.prefault) if abs(measured.prefault) > 10 else 0.1
+        return power > least if forward else power < -least
+    size = abs(negative_current)
+    impedance = 1e6
+    if size > 0.001:
+        turned = negative_current * exp(1j * line_angle)
+        impedance = (negative_voltage * turned.conjugate()).real / size**2
+    limit = 0.5 * line_impedance
+    return impedance < limit if forward else impedance > limit + 0.1
 
 
 def _simple_relays(diagram: SldDiagram) -> dict[int, list[int]]:
@@ -194,6 +265,16 @@ def _current_point(relay: SldComponent) -> tuple[int, int]:
     return x - inner_x, y - inner_y + 16
 
 
+def _relay_phases(transformer: SldComponent, phases: np.ndarray) -> np.ndarray:
+    """The phase currents that relays get, by instant and phase (``ProcessCTcurr``)."""
+    secondary, connection, ratio, mode = current_transformer_settings(transformer)
+    scale = 1.0 if mode == 0 else 1 / ratio if mode == 1 else 1 / (ratio * secondary)
+    if _has_delta(transformer):
+        # a - b or a - c, and so on
+        phases = (phases - np.roll(phases, -1 if connection == 1 else 1, axis=1)) / sqrt(3)
+    return scale * phases
+
+
 def _relay_currents(
     transformer: SldComponent, sequences: np.ndarray, triple_negative: bool | None
 ) -> dict[str, np.ndarray]:
@@ -219,9 +300,12 @@ def _relay_currents(
         if triple_negative is not None:
             largest = ground
     if delta:
-        # a - b or a - c, and so on
-        phases = (phases - np.roll(phases, -1 if connection == 1 else 1, axis=1)) / sqrt(3)
-        largest, ground = np.abs(phases).max(axis=1), np.zeros(len(phases))
+        ground = np.zeros(len(phases))
+        return {
+            "P": np.abs(_relay_phases(transformer, phases)).max(axis=1),
+            "G": ground,
+            "Q": scale * negative,
+        }
     return {"P": scale * largest, "G": scale * ground, "Q": scale * negative}
 
 
@@ -420,10 +504,12 @@ def _combined_activation(
     times: Sequence[float] | None,
     currents: dict[str, list[float]],
     module: int,
+    measured: Callable[[], _Measured] | None = None,
 ) -> SldRelayActivation:
     """One module of a combined relay, counted from 0.
 
-    ``times`` is ``None`` for the one constant current of an IEC 60909 fault.
+    ``times`` is ``None`` for the one constant current of an IEC 60909 fault. Without
+    ``measured`` the direction is not examined.
     """
     two_units = relay.kind in _TWO_UNITS
     modules = 6 if two_units else 3
@@ -473,8 +559,11 @@ def _combined_activation(
             )
         if time is not None and factor >= 1 and 0 < curve.current(time) < curve.least:
             time = None
-    if times is not None and time is not None and value(18 + shift) != 0:
-        raise SldError(f"{relay.label} is directional")
+    reverse = False
+    if measured is not None and time is not None and value(18 + shift) != 0:
+        line_impedance, line_angle = value(19 + shift), radians(value(20 + shift))
+        if not _is_in_direction(measured(), True, line_impedance, line_angle):
+            time, reverse = None, True
     return SldRelayActivation(
         transformer.label,
         (relay.label,),
@@ -482,6 +571,7 @@ def _combined_activation(
         relay.label if time is not None else None,
         quantity,
         module % 2 + 1 if two_units else 1,
+        reverse,
     )
 
 
@@ -519,6 +609,42 @@ def _initial_relay_currents(
     return {quantity: values.tolist() for quantity, values in currents.items()}
 
 
+def _measured_by(
+    fault: SldDynamicFault, place: int, relay: SldComponent
+) -> Callable[[], _Measured]:
+    """What a combined relay at a current transformer gets when the fault begins."""
+
+    def measured() -> _Measured:
+        diagram = fault.data.diagram
+        index = next(i for i, other in enumerate(diagram.components) if other is relay)
+        row = fault._rows.get(connect_sld(diagram)[index][0])
+        voltages, prefault = (0j, 0j, 0j), 0j
+        if row is None:
+            warnings.warn(
+                f"{relay.label} is directional and not at a bus of the network: it measures "
+                "zero voltage, as in Elplek",
+                RelayWithoutVoltageWarning,
+                stacklevel=4,
+            )
+        else:
+            one, two, zero = fault._voltages[0, :, row]
+            voltages = sequence_to_phase_currents(zero, one, two)
+            prefault = complex(fault._prefault[row])
+        transformer = diagram.components[place]
+        first, second, earth = fault._measured(place)[0]
+        phases = np.array([sequence_to_phase_currents(earth, first, second)])
+        if transformer.kind == _SUM_TRANSFORMER:
+            phases = np.repeat(phases.sum(axis=1, keepdims=True), 3, axis=1)
+        return _Measured(
+            voltages,
+            tuple(_relay_phases(transformer, phases)[0]),
+            prefault,
+            fault.fault_type == "three_phase",
+        )
+
+    return measured
+
+
 def sld_relay_activations(
     fault: SldDynamicFault | SldIecFault,
 ) -> tuple[SldRelayActivation, ...]:
@@ -547,8 +673,13 @@ def sld_relay_activations(
         if relays[0].kind in _SIMPLE:
             activations.append(_simple_activation(transformer, relays, times, currents["P"]))
         else:
+            measured = (
+                _measured_by(fault, place, relays[0])
+                if isinstance(fault, SldDynamicFault)
+                else None
+            )
             activations += [
-                _combined_activation(transformer, relays[0], times, currents, module)
+                _combined_activation(transformer, relays[0], times, currents, module, measured)
                 for module in range(6 if relays[0].kind in _TWO_UNITS else 3)
             ]
     return tuple(activations)

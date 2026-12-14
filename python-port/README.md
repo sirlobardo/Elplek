@@ -86,8 +86,8 @@ comparators and saved Elplek `.sld`/text exports are under
 
 This port does not yet implement individual generator capability curves,
 constant-power load coupling to short-circuit calculations, user
-defined relay equations, directional relays in dynamic faults, or the original
-graphical interface. The transformer zero-sequence and magnetizing-branch models remain
+defined relay equations, or the original graphical interface.
+The transformer zero-sequence and magnetizing-branch models remain
 simplified.
 Check the root README and `SOURCE_MAP.md` for feature-specific assumptions and
 validation coverage.

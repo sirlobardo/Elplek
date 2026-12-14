@@ -147,11 +147,9 @@ def test_refusals() -> None:
         refused(USER_DEFINED, Module(1, 200, points=points), "a point that is not positive")
     late = Module(definite=((200, 20),))
     for symbol in (PGQ, ELECTROMECHANICAL, RECLOSER):
-        refused(symbol, Module(1, 200, 0.5, directional=1), "CT37-relay is directional")
         refused(symbol, late, "t = 20 s is not within")
-    # what never acts needs no direction, and what has no settings no equation
-    for module in (Module(1, 1e5, directional=1), Module(1, 0, group=12)):
-        assert activations(drawing({"CT37": relay(PGQ, module)}))[0].time_s is None
+    # what has no settings needs no equation
+    assert activations(drawing({"CT37": relay(PGQ, Module(1, 0, group=12))}))[0].time_s is None
 
 
 def test_recloser_watches_the_phases_behind_a_delta() -> None:

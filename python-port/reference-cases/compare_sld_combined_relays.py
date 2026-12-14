@@ -35,7 +35,7 @@ PGQ, ELECTROMECHANICAL, RECLOSER = "PGQrelay_d", "EMrelay_d", "RCrelay_d"
 USER_DEFINED = "UDrelay_d"
 # The rows of the settings, which have one column for each module
 ROWS = {"group": 0, "curve": 1, "Is": 2, "factor": 3, "k": 5, "adder": 6, "least": 7,
-        "definite": 9, "directional": 19}  # fmt: skip
+        "definite": 9, "directional": 19, "line": 20}  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -51,6 +51,7 @@ class Module:
     least: float = 0.0
     definite: tuple[tuple[float, float], ...] = ()  # I and t
     directional: float = 0.0
+    line: tuple[float, float] = (0.0, 0.0)  # impedance and angle
     points: tuple[tuple[float, float], ...] = ()  # of a user defined curve
     last: int | None = None  # what Elplek saves as the number of points
 
@@ -64,7 +65,12 @@ def settings(relay: Relay) -> dict[str, float]:
     two_units = symbol in (RECLOSER, USER_DEFINED)
     result = {}
     for column, module in enumerate(modules, start=1):
-        values = {ROWS[name]: getattr(module, name) for name in ROWS if name != "definite"}
+        values = {
+            row: getattr(module, name)
+            for name, row in ROWS.items()
+            if name not in ("definite", "line")
+        }
+        values[ROWS["line"]], values[ROWS["line"] + 1] = module.line
         for number, pair in enumerate(module.definite):
             for part, value in enumerate(pair):
                 values[ROWS["definite"] + 2 * number + part] = value

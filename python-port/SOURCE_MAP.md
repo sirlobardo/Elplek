@@ -1487,9 +1487,41 @@ in the search of a table that changes no result tested.
 
 Not compared, and only from the source: the factor of the electromechanical relays below
 their first current, the repeated values in some tables, the other recloser curves, and
-the quirk behind a delta beyond one module. Refused are directional relays that would act
-in a dynamic fault, and user defined equations (group 12). Of a combined relay's groups of
-settings only the main one is used.
+the quirk behind a delta beyond one module. Refused are user defined equations (group 12).
+Of a combined relay's groups of settings only the main one is used.
+
+### Directional overcurrent relays
+
+A module of a combined relay may be directional. After a dynamic fault `ActivationTime`
+(`shortcmp.pas`) then calls `SeqZone` (`elplex.pas`), which also tells the direction for
+the distance relays, and Elplek writes "R" when the fault is not ahead.
+`_is_in_direction` in `src/elplek/sld_relays.py` is the port for both. The rule is in the
+docstring of that module. What differs from a real relay:
+
+- The voltage is the primary one at the relay (`PGQrelayRes`), but `RelayCurrFromCT` puts
+  the current behind the ratio and the delta of the current transformer in place of the
+  primary one. The negative sequence impedance is larger by the ratio then, and a delta
+  turns the direction by 30 degrees, to one side in a three-phase fault and to the other
+  side in the negative sequence.
+- The direction is that of the first instant, whenever the module acts.
+- A relay that is not at a bus has zero voltage, also before the fault. A three-phase
+  fault is then reverse, and another one ahead if the impedance of the line is positive.
+- Elplek's window of the recloser relay accepts the impedance and the angle of the line
+  for the first module only and shows them for all, but the calculation reads those of each.
+
+`reference-cases/compare_sld_directional_relays.py` compares 41 times and 43 reverse faults
+in 23 faults, with primary and secondary currents, both deltas, two places of the short
+circuit and a relay without a voltage. The settings are within 1 % or half a degree of
+where the direction changes. All agree. Nothing was changed after Elplek was read, except
+that a relay without a voltage had been refused.
+
+On the screen the three-phase fault was first calculated with "use old initial state" and a
+state from before the relay was drawn. Both modules were reverse then, and one acted after
+"calculate initial st.". Elplek saves the voltage before the fault at the relay only when it
+calculates that state, which would explain it. The port always has this voltage.
+
+From the source only: a directional relay at a sum or a summing current transformer, and a
+"PGQ", electromechanical or user defined one, which differ in the places of the settings.
 
 ### User defined relays
 

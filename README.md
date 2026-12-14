@@ -411,7 +411,14 @@ equations are refused.
 
 After an IEC 60909 fault the relays get its initial current as a constant one, "Q" is the
 negative sequence current and not three times it, and the direction is not examined, so
-that a directional relay acts. After a dynamic fault directional relays are refused.
+that a directional relay acts.
+
+After a dynamic fault a directional module does not act if the fault is behind the relay.
+`entry.time_s` is then `None` and `entry.reverse` is true, where Elplek shows "R". Elplek
+compares the primary voltage with the current that the relay gets, so that the ratio of the
+current transformer belongs to the impedance of the line, and a delta turns the direction by 30
+degrees. The port does the same. A directional relay without a bus at its connection point
+measures zero voltage, and the port gives a `RelayWithoutVoltageWarning`.
 
 A "Summing Current Transformer" gives its relays the sum of its own and other current
 transformers' currents, each with a complex coefficient. `result.currents(label)` and
@@ -419,7 +426,8 @@ transformers' currents, each with a complex coefficient. `result.currents(label)
 
 `compare_sld_relays.py`, `compare_sld_combined_relays.py`,
 `compare_sld_iec60909_relays.py` and `compare_sld_summing_transformer.py` in
-`python-port/reference-cases` compare 62, 215, 184 and 36 times with Elplek.
+`python-port/reference-cases` compare 62, 215, 184 and 36 times with Elplek, and
+`compare_sld_directional_relays.py` compares 84 directions.
 
 `sld_distance_relays(result)` gives what the "Mho" and the polygonal distance relays
 measure in both kinds of faults, and the zone that this is in:

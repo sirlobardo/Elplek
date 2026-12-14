@@ -66,6 +66,10 @@ class SldError(ValueError):
     """The file does not follow the format."""
 
 
+class RelayWithoutVoltageWarning(UserWarning):
+    """A directional relay has no bus at its connection point and measures zero, as in Elplek."""
+
+
 class AutotransformerCurrentWarning(UserWarning):
     """A current transformer gets the secondary current of an autotransformer reversed."""
 
