@@ -262,27 +262,35 @@ def _parameter_sections(lines: _Lines, kind: str, version: int) -> Iterator[str]
             yield lines.next()
 
 
+_ADDED_TO_OVERCURRENT = (
+    (9612, 79, (31,) * 12),  # two more definite times
+    (9711, 89, (13,) * 3 + (19,) * 6),  # a spare setting, the time adder, the least time
+)
+# What relays got later: the first version with it, the full number of parameters, and the
+# places, counted from 1, at which Elplek adds a zero, one after the other
+_ADDED_TO_RELAYS = {
+    "PGQ Overcurrent relay": _ADDED_TO_OVERCURRENT,
+    "Electromechanical relay": _ADDED_TO_OVERCURRENT,
+    "Recloser relay": ((9612, 174, (73,) * 24),),
+    "User defined relay": ((9612, 1620, (73,) * 24),),
+    "Mho distance relay": ((9868, 65, (20, 16, 12, 8)),),  # a fifth zone
+    # the slope of the reactance line; a fifth zone and R-/R+; the angle delta
+    "Polygonal distance relay": (
+        (9851, 69, (5,)),
+        (9869, 76, (6, 15, 16, 21, 30, 31, 36)),
+        (9871, 77, (6,)),
+    ),
+}
+
+
 def _updated_parameters(
     kind: str, values: list[float | str], version: int
 ) -> tuple[float | str, ...]:
-    """Add Elplek's defaults and its conversions of older files.
-
-    The zeros that Elplek adds for new functions in old files are added for the
-    distance relays only.
-    """
-    if kind == "Mho distance relay" and version < 9868 and len(values) < 65:
-        for number in (20, 16, 12, 8):  # a fifth zone
-            values.insert(number - 1, 0.0)
-    if kind == "Polygonal distance relay":
-        # the slope of the reactance line; a fifth zone and R-/R+; the angle delta
-        for before, full, numbers in (
-            (9851, 69, (5,)),
-            (9869, 76, (6, 15, 16, 21, 30, 31, 36)),
-            (9871, 77, (6,)),
-        ):
-            if version < before and len(values) < full:
-                for number in numbers:
-                    values.insert(number - 1, 0.0)
+    """Add Elplek's defaults and its conversions of older files."""
+    for before, full, numbers in _ADDED_TO_RELAYS.get(kind, ()):
+        if version < before and len(values) < full:
+            for number in numbers:
+                values.insert(number - 1, 0.0)
     given = len(values)
     values = values + list(SLD_PARAMETERS[kind][1][given:])
     if kind in _TWO_WINDING:

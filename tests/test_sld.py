@@ -197,9 +197,19 @@ def test_transformer_parameters_of_old_files(version: str) -> None:
           *range(26, 30), 0, 30, 31]),
         ("Polygonal distance relay", 9870, 38, [1, 2, 3, 4, 5, 0, *range(6, 39)]),
         ("Polygonal distance relay", 9871, 39, list(range(1, 40))),
+        ("PGQ Overcurrent relay", 9611, 68,
+         [*range(1, 13), 0, 0, 0, *range(13, 16), *[0] * 6, *range(16, 31), *[0] * 12,
+          *range(31, 69)]),
+        ("Electromechanical relay", 9710, 80,
+         [*range(1, 13), 0, 0, 0, *range(13, 16), *[0] * 6, *range(16, 81)]),
+        ("Electromechanical relay", 9711, 89, list(range(1, 90))),
+        ("Recloser relay", 9611, 150, [*range(1, 73), *[0] * 24, *range(73, 151)]),
+        ("Recloser relay", 9612, 174, list(range(1, 175))),
+        ("User defined relay", 9611, 1596, [*range(1, 73), *[0] * 24, *range(73, 1597)]),
+        ("User defined relay", 9611, 1620, list(range(1, 1621))),
     ],
 )  # fmt: skip
-def test_distance_relays_of_old_files(
+def test_relays_of_old_files(
     kind: str, version: int, count: int, expected: list[int]
 ) -> None:
     """Elplek adds zeros for what the relays got later, such as a fifth zone."""

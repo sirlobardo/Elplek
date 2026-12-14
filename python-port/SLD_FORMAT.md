@@ -102,8 +102,14 @@ Elplek also converts:
   and a fifth zone (6, 15, 16, 21, 30, 31 and 36) before 0.9869, and for delta
   (6) before 0.9871.
 
-Elplek also adds parameters for new functions of the other relays. The reader
-leaves those as they are in the file.
+- before 0.9612, the combined overcurrent relays get zeros for two more definite
+  times: 12 at place 31 of a PGQ or electromechanical relay, and 24 at place 73
+  of a recloser or user defined one;
+- before 0.9711, a PGQ or electromechanical relay gets three zeros at place 13
+  and six at place 19, for the time adder and the least time.
+
+The zeros for overcurrent relays were not compared with Elplek; they are in
+`TCompSet.ReadAndRestoreComp` (`Skemadef.pas`).
 
 ## Connections
 
