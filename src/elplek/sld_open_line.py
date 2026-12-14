@@ -18,8 +18,13 @@ the closed phases. These rules of Elplek change the results:
 * The rule of `sld_initial_state` for the shown current of synchronous motors.
 
 Elplek can also start from the state of a load flow, which is not ported. Like Elplek, the
-port needs exactly one such component and no unsymmetrical loads. An earthed end is refused;
-Elplek has no equation for the current there.
+port needs exactly one such component and no unsymmetrical loads.
+
+**An earthed end is not at earth potential in Elplek.** The equation for the current there is
+empty, and ``CheckUnconnectedNodes`` puts a one into its diagonal. The current is then as
+large as the voltage of the component, in all sequences, so that a resistance of 1 ohm
+leads to earth from the second end, and one of -1 ohm from the first end. The port does the
+same. The voltage of the earthed end is given as zero.
 """
 
 from __future__ import annotations
@@ -34,6 +39,7 @@ from .sld_load_flow import _OPEN_LINE, _value, sld_load_flow_network
 from .sld_symbols import SLD_PARAMETERS
 
 _EARTH_ADMITTANCE = 2e-6
+_EARTHED_END_ADMITTANCE = -1.0  # S, of the first end; the opposite one at the second end
 _SMALLEST_FEEDER_IMPEDANCE = 0.001  # ohm
 
 
@@ -82,20 +88,30 @@ def solve_sld_open_line_fault(
     )
     network = _nominal_network(data)
     (place,) = places
-    ends = [network.rows[node] for node in data._terminals(place)]
-    if ends[0] == ends[1]:
+    nodes = data._terminals(place)
+    if nodes[0] == nodes[1]:
         raise SldError("both ends of the open line fault are on the same bus")
-    for row, admittance in zip(ends, (_EARTH_ADMITTANCE, -_EARTH_ADMITTANCE), strict=True):
-        network.matrices[:, row, row] += admittance
+    # an earthed end has the last row, which is not one of the network
+    buses = len(network.rows)
+    size = buses + (0 in nodes)
+    ends = [network.rows[node] if node else buses for node in nodes]
+    matrices = np.zeros((3, size, size), dtype=complex)
+    matrices[:, :buses, :buses] = network.matrices
+    injected = np.zeros(size, dtype=complex)
+    injected[:buses] = network.injected
+    for row, sign in zip(ends, (1, -1), strict=True):
+        matrices[:, row, row] += sign * (
+            _EARTHED_END_ADMITTANCE if row == buses else _EARTH_ADMITTANCE
+        )
 
     # 1 A from the first end to the second
-    unit = np.zeros(len(network.rows), dtype=complex)
+    unit = np.zeros(size, dtype=complex)
     unit[ends] = -1, 1
-    voltages = np.zeros((1, 3, len(network.rows)), dtype=complex)
+    voltages = np.zeros((1, 3, size), dtype=complex)
     closed = slice(3 - open_lines)
     try:
-        voltages[0, 0] = np.linalg.solve(network.matrices[0], network.injected)
-        effects = np.linalg.solve(network.matrices, np.stack([unit[:, None]] * 3))[:, :, 0]
+        voltages[0, 0] = np.linalg.solve(matrices[0], injected)
+        effects = np.linalg.solve(matrices, np.stack([unit[:, None]] * 3))[:, :, 0]
         drops = -effects @ unit  # voltage at the first end less that at the second
         loop = _TO_PHASES @ np.diag(drops) @ _TO_SEQUENCES
         across = _TO_PHASES[:, 0] * -(voltages[0, 0] @ unit)
@@ -105,6 +121,7 @@ def solve_sld_open_line_fault(
         raise SldError("a part of the diagram has no connection to a source or to earth") from exc
     currents = _TO_SEQUENCES @ phases
     voltages[0] += effects * currents[:, None]
+    voltages = voltages[:, :, :buses]
     into = network.currents(voltages)
     into[place] = {0: currents[None, :], 1: -currents[None, :]}
     return SldOpenLineFault(data, network.rows, voltages, into, open_lines)

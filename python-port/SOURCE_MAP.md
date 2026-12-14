@@ -1001,8 +1001,8 @@ opposite sign.
 The following come from the source only, without a reference from Elplek: D-Y
 and D-D transformers, "+30?" other than 0, fixed taps, parallel units, lines
 with a node at the middle, capacitors and generators in
-parallel units. `distDemo.sld` does not converge in 25 iterations; whether
-Elplek solves it is not known.
+parallel units. `distDemo.sld` does not converge in 25 iterations, because it has no
+solution; see "The diagrams that come with Elplek".
 
 Refused: unsymmetrical loads, current drains, open-line faults and two feeders on one bus.
 Unsymmetrical loads have no
@@ -1064,9 +1064,36 @@ precision, repeated with eight orders of the buses, scatters by up to 0.008 V an
 and by 0.008 A with the feeder without impedance; in double precision it gives the port's
 values. 29 of 29 changes of one rule each are detected by the tests.
 
-From the source only: the sign of the current of a current transformer directly beside the
-open line (Elplek's own box for the open line is compared), generators, and an open line
+An end of the open line may be at earth, as in Elplek's example `open.sld`. The equation of
+the current at this end is then empty. `CheckUnconnectedNodes` puts a one into its diagonal and
+`PosToNegMat` and `PosToZeroMat` keep it, so that Elplek has 1 ohm to earth there, or -1 ohm if
+it is the first end. The port follows the source in this; it was not compared with Elplek.
+
+From the source only: earthed ends, the sign of the current of a current transformer directly
+beside the open line (Elplek's own box for the open line is compared), generators, and an open line
 drawn vertically.
+
+### The diagrams that come with Elplek
+
+`elplek_0995.zip` has nine diagrams, and `tests/test_bundled_diagrams.py` runs the calculations
+with them. This shows what the port accepts; only some of the results were compared with Elplek.
+
+| Diagram | Load flow | Faults and relays |
+|---|---|---|
+| `GPP`, `autotrafo`, `beispiel`, `ex3` | calculated | calculated |
+| `distDemo` | has no solution | calculated |
+| `faultest`, `netdrw` | refused, also by Elplek | calculated |
+| `elgerd` | calculated | there is no short circuit in it |
+| `open` | refused | calculated as an open line fault |
+
+"Faults" are the four kinds, IEC 60909 and dynamic.
+
+- `distDemo.sld`: the load of 100 kVA is behind 9 + j10 ohm at 1000 V, which can supply
+  18.76 kVA at its power factor. The port converges up to this limit. Elplek shows "load flow
+  did not converge" and the initial state in such cases (`SolveLoadFlow`).
+- `faultest.sld` and `netdrw.sld`: a generator has no power, and Elplek's load flow stops
+  with "nonpositive desired power in some generator(s)".
+- `open.sld`: Elplek takes the open line as closed in a load flow. The port refuses it.
 
 ### Terminating stars
 

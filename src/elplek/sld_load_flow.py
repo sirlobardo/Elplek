@@ -655,7 +655,7 @@ def sld_load_flow_network(
     electrical = [i for i in in_use if components[i].kind in _TERMINALS]
     terminals = {i: _terminal_nodes(components[i], nodes[i]) for i in electrical}
     for index in electrical:
-        if components[index].kind not in (*_SERIES, _MUTUAL) and 0 in terminals[index]:
+        if components[index].kind not in (*_SERIES, _MUTUAL, _OPEN_LINE) and 0 in terminals[index]:
             label = f"{components[index].kind} {components[index].label}".strip()
             raise SldError(f"{label} has an earthed terminal")
     electrical = [i for i in electrical if any(terminals[i])]  # not from ground to ground

@@ -163,9 +163,46 @@ def test_generator_without_a_power_as_the_source() -> None:
     assert abs(fault.currents("G1")[0]) == pytest.approx(20000 / abs(impedance), rel=1e-3)
 
 
-def test_earthed_end_and_floating_part() -> None:
-    with pytest.raises(SldError, match="Open line fault OL has an earthed terminal"):
-        solve_sld_open_line_fault(diagram(LINE, drawn("ground_a", "", X + 16, Y)))
+SYMMETRICAL = {"R0": 0.04, "X0": 0.4, "R2": 0.04, "X2": 0.4, "Rg": 0}
+
+
+@pytest.mark.parametrize("open_lines", [1, 2])
+def test_second_end_earthed_by_one_ohm(open_lines: int) -> None:
+    """With equal sequences the phases do not act on each other."""
+    drawing = diagram(
+        drawn("imped_d", "Z1", X, Y, R=5, X=0),
+        drawn("OpenLine_a", "OL", X, Y + 32),
+        drawn("ground_a", "", X, Y + 48),
+        **SYMMETRICAL,
+    )
+    fault = solve_sld_open_line_fault(drawing, open_lines)
+    source = 20000 / sqrt(3)
+    currents = fault.currents("OL")
+    for phase in range(3 - open_lines):
+        expected = source * (A**2) ** phase / complex(5 + 0.04 + 1, 0.4)
+        assert currents[phase] == pytest.approx(expected, rel=1e-4)
+    np.testing.assert_allclose(currents[3 - open_lines :], 0, atol=1e-9)
+    assert fault.currents("Z1")[0] == pytest.approx(currents[0], rel=1e-4)
+    assert fault.voltages("OL")[0] == pytest.approx(currents[0] * 1, rel=1e-9)
+    assert fault.voltages("OL", 1) == (0, 0, 0)
+
+
+def test_first_end_earthed_by_minus_one_ohm() -> None:
+    line, earth = drawn("OpenLine_a", "OL", X, Y - 16), drawn("ground_a", "", X, Y - 16)
+    fault = solve_sld_open_line_fault(diagram(line, earth, **SYMMETRICAL))
+    current = -20000 / sqrt(3) / complex(0.04 - 1, 0.4)
+    assert fault.currents("OL")[0] == pytest.approx(current, rel=1e-4)
+    assert fault.currents("F1")[0] == pytest.approx(-current, rel=1e-4)
+    assert fault.voltages("OL") == (0, 0, 0)
+
+
+def test_both_ends_earthed() -> None:
+    ends = drawn("ground_a", "", X, Y + 32), drawn("ground_a", "", X, Y + 48)
+    with pytest.raises(SldError, match="same bus"):
+        solve_sld_open_line_fault(diagram(drawn("OpenLine_a", "OL", X, Y + 32), *ends))
+
+
+def test_floating_part() -> None:
     island = drawn("imped_l", "Z1", 480, 480, R=1, X=0)
     with pytest.raises(SldError, match="no connection to a source"):
         solve_sld_open_line_fault(diagram(LINE, island))
