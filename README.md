@@ -377,8 +377,8 @@ print([abs(current) for current in fault.currents("T1")])
 ```
 
 The result has the same methods for currents and voltages. An end of the open line that is
-earthed in the drawing has 1 ohm to earth, as in Elplek's source. `compare_sld_open_line.py`
-compares 157 of them with Elplek.
+earthed in the drawing has 1 ohm to earth, or -1 ohm if it is the first end, as in Elplek. `compare_sld_open_line.py`
+compares 203 of them with Elplek.
 
 `sld_relay_activations(result)` gives the time at which the overcurrent relays at each
 current transformer act in a dynamic or an IEC 60909 fault, as Elplek shows it beside them:

@@ -51,14 +51,20 @@ def test_open_lines_reproduce_elplek() -> None:
     assert not {name: pair for name, pair in errors.items() if not pair[0] <= pair[1]}
 
 
-@pytest.mark.parametrize("case", reference.CASES.values(), ids=reference.CASES)
-def test_conditions_at_the_open_line(case: reference.Case) -> None:
+@pytest.mark.parametrize("name", reference.CASES)
+def test_conditions_at_the_open_line(name: str) -> None:
+    case = reference.CASES[name]
     fault = solve_sld_open_line_fault(case.diagram, case.open_lines)
     assert fault.open_lines == case.open_lines
     closed = 3 - case.open_lines
     currents = fault.currents("OL")
     first, second = fault.voltages("OL"), fault.voltages("OL", 1)
     np.testing.assert_allclose(currents[closed:], 0, atol=1e-9)
+    if "end at earth" in name:
+        # 1 ohm from the second end or -1 ohm from the first one
+        size = np.abs(currents[:closed])
+        np.testing.assert_allclose(np.abs(np.add(first, second))[:closed], size, rtol=1e-9)
+        return
     np.testing.assert_allclose(first[:closed], second[:closed], rtol=1e-9)
     assert min(abs(u - v) for u, v in zip(first[closed:], second[closed:], strict=True)) > 100
     np.testing.assert_allclose(fault.currents("OL", 1), currents)

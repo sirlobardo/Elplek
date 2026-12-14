@@ -5,7 +5,9 @@ Run from the repository root after installing the Python package:
 
 The component "Open line fault" is in the network of `compare_sld_relays.py` with a Y-D
 transformer, either in the loop of the two parallel lines in the place of CT37 or before the
-synchronous motor in the place of CT38. Elplek calculated the cases on its screen with the
+synchronous motor in the place of CT38. The network of Elplek's example `open.sld` has the
+open line between an impedance and earth, with either end at earth. Elplek calculated the cases
+on its screen with the
 buttons for one and for two open lines; the drawing was not saved. A wire joins the open
 line to the next bus.
 
@@ -30,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from compare_sld_iec60909_fault import _changed, _drawn, _wire  # noqa: E402
+from compare_sld_iec60909_fault import SAVED, _changed, _drawn, _wire  # noqa: E402
 from compare_sld_relays import drawing as simple_drawing  # noqa: E402
 from compare_sld_unsymmetrical_load import T34  # noqa: E402
 from elplek.sld import SldComponent, SldDiagram  # noqa: E402
@@ -62,6 +64,21 @@ def drawing(
 IN_LOOP = drawing("CT37", (320, 352))
 STIFF = drawing("CT37", (320, 352), NO_IMPEDANCE)
 BEFORE_MOTOR = drawing("CT38", (384, 352))
+
+
+def earthed(end: int, resistance: float) -> SldDiagram:
+    """1000 V and a resistance before the open line, which has this end at earth."""
+    feeder = dict.fromkeys(("R1", "X1", "fi", "Rg", "Xg", "R0", "X0", "R2", "X2"), 0)
+    line, earth = (("OpenLine_a", (32, 480)), (32, 496)) if end else (
+        ("OpenLineh_a", (16, 480)), (16, 480)
+    )  # fmt: skip
+    components = (
+        _drawn("feeder_d", "F12", (32, 448), {"Vpp": 1000, **feeder}),
+        _drawn("imped_d", "Z4", (32, 448), {"R": resistance, "X": 0}),
+        _drawn(line[0], "OL", line[1], {}),
+        _drawn("ground_a", "", earth, {}),
+    )
+    return replace(SAVED, components=components)
 
 
 @dataclass(frozen=True)
@@ -158,6 +175,40 @@ CASES = {
                "Ms3": (0, 0)}},
         {"b": {"F11": (168.6, -122.4), "T34": (2.854, 147.8), "Ms3": (0, 0),
                "CT36": (54.19, 70.6), "OL": (0, 0), "OL 2": (0, 0)}},
+    ),
+    "one line, second end at earth": Case(
+        earthed(1, 1), 1,
+        {"a": {"Z4": (999.5, 30.0), "Z4 2": (499.7, 30.0)},
+         "b": {"Z4": (999.8, -90.0), "Z4 2": (763.6, -79.1)},
+         "c": {"Z4": (999.8, 150.0), "Z4 2": (763.6, 139.1)},
+         "positive": {"Z4": (999.7, 30.0), "Z4 2": (666.5, 30.0)},
+         "negative": {"Z4 2": (166.7, -150.0)}},
+        {"a": {"Z4": (288.6, 0.0)}, "b": {"Z4": (288.6, -120.0)}, "c": {"Z4": (0, 0)},
+         "positive": {"Z4": (192.4, 0.0)}, "negative": {"Z4": (96.16, 60.0)},
+         "zero": {"Z4": (96.21, -60.0)}},
+    ),
+    "two lines, second end at earth": Case(
+        earthed(1, 1), 2,
+        {"a": {"Z4": (999.8, 30.0), "Z4 2": (763.6, 40.9)},
+         "b": {"Z4": (1000.0, -90.0), "Z4 2": (1000.0, -90.0)},
+         "c": {"Z4": (999.8, 150.0), "Z4 2": (763.6, 139.1)},
+         "negative": {"Z4 2": (166.8, 150.0)}},
+        {"a": {"Z4": (288.6, 0.0), "OL": (288.6, 0.0), "OL 2": (288.6, 0.0)},
+         "b": {"Z4": (0, 0), "OL": (0, 0), "OL 2": (0, 0)},
+         "c": {"Z4": (0, 0), "OL": (0, 0), "OL 2": (0, 0)},
+         "negative": {"Z4": (96.19, 0.0)}, "zero": {"Z4": (96.19, 0.0)}},
+    ),
+    "one line, first end at earth": Case(
+        earthed(0, 5), 1,
+        {"a": {"Z4": (999.8, 30.0), "Z4 2": (249.9, -150.0)},
+         "b": {"Z4": (999.9, -90.0), "Z4 2": (520.4, -46.1)},
+         "c": {"Z4": (999.9, 150.0), "Z4 2": (520.4, 106.1)}},
+        {"a": {"Z4": (144.3, 0.0)}, "b": {"Z4": (144.3, -120.0)}, "c": {"Z4": (0, 0)}},
+    ),
+    "two lines, first end at earth": Case(
+        earthed(0, 5), 2,
+        {"a": {"Z4": (999.9, 30.0), "Z4 2": (520.4, 73.9)}},
+        {"a": {"Z4": (144.3, 0.0)}, "zero": {"Z4": (48.10, 0.0)}},
     ),
 }  # fmt: skip
 

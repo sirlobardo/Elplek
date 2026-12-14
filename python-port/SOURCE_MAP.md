@@ -1054,9 +1054,9 @@ solutions with test voltages of 1000 V. The port solves the same linear conditio
 currents in the closed phases. The rules are in the module's docstring; starting from the
 state of a load flow is not ported.
 
-`reference-cases/compare_sld_open_line.py` compares 157 voltages and currents and their 143
-angles in five cases: one and two open lines in the loop of two parallel lines with mutual
-impedances, the first of these also with a feeder without impedance, and one and two open
+`reference-cases/compare_sld_open_line.py` compares 203 voltages and currents and their 181
+angles in nine cases. Five are not earthed: one and two open lines in the loop of two
+parallel lines with mutual impedances, the first of these also with a feeder without impedance, and one and two open
 lines before a synchronous motor. All were calculated with the port before Elplek was read,
 and no rule was changed. Voltages above 10 V and currents above 10 A are within one unit of
 the last digit. Smaller ones differ by up to 0.006 V and 0.004 A. Elplek's method in single
@@ -1067,11 +1067,13 @@ values. 29 of 29 changes of one rule each are detected by the tests.
 An end of the open line may be at earth, as in Elplek's example `open.sld`. The equation of
 the current at this end is then empty. `CheckUnconnectedNodes` puts a one into its diagonal and
 `PosToNegMat` and `PosToZeroMat` keep it, so that Elplek has 1 ohm to earth there, or -1 ohm if
-it is the first end. The port follows the source in this; it was not compared with Elplek.
+it is the first end. The port follows this. The other four cases of the comparator have such an
+end, two of them in the network of `open.sld`: with one open line Elplek has 288.6 A in phases a
+and b, where an end at earth potential would give 577 A. The values were calculated before
+Elplek was read and agree within one unit of the last digit.
 
-From the source only: earthed ends, the sign of the current of a current transformer directly
-beside the open line (Elplek's own box for the open line is compared), generators, and an open line
-drawn vertically.
+From the source only: the sign of the current of a current transformer directly
+beside the open line (Elplek's own box for the open line is compared) and generators.
 
 ### The diagrams that come with Elplek
 
