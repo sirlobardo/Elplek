@@ -88,6 +88,7 @@ from .sld_load_flow import (
     _value,
     sld_load_flow_network,
 )
+from .sld_summing import SUMMING_TRANSFORMER, summed_currents
 from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
 from .synchronous_machine import AxisReactanceData, SynchronousMachineParameters
 from .ybus import build_sequence_ybus
@@ -102,7 +103,7 @@ _LINE = "Transmission line/km"
 _INDUCTION_MACHINE = "Asynchronous Motor or Generator"
 _SYNCHRONOUS_MOTOR = "Synch.Motor"
 _SHORTEST_MOTOR_TIME_CONSTANT = 0.01  # s, of T' (``GetSMotPar``)
-_CURRENT_TRANSFORMERS = ("Current Transformer", "Sum Current Transformer")
+_CURRENT_TRANSFORMERS = ("Current Transformer", "Sum Current Transformer", SUMMING_TRANSFORMER)
 _BOLTED_ADMITTANCE = 1e9  # of the largest one, as in `load_flow_fault_network`
 _FELT_CHANGE = 0.0025  # of the current before the fault, or A below 1 A
 
@@ -223,6 +224,14 @@ class SldDynamicFault:
         return -current if _gives_out(component, terminal) else current
 
     def _measured(self, place: int) -> np.ndarray:
+        """The current that a current transformer measures, which may be a weighted sum."""
+        diagram = self.data.diagram
+        if diagram.components[place].kind != SUMMING_TRANSFORMER:
+            return self._through(place)
+        added = summed_currents(diagram, place)
+        return sum(factor * self._through(other) for other, factor in added)
+
+    def _through(self, place: int) -> np.ndarray:
         """The current through a current transformer, a plain wire in the network.
 
         It is the current that everything on its first side gives out, as far

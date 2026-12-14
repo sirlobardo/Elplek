@@ -1198,8 +1198,7 @@ Differences: for a delta the port interpolates the difference of two phases betw
 instants, and Elplek the size and the angle of each phase. Refused are two inverse relays
 at one current transformer, of which Elplek uses the first after a warning, a definite
 time beyond the calculated instants, for which Elplek takes the current of the first one,
-and a delta at a sum current transformer, which Elplek's dialog does not offer. Not
-ported: the summing current transformer with coefficients.
+and a delta at a sum current transformer, which Elplek's dialog does not offer.
 
 ### Combined overcurrent relays of a diagram
 
@@ -1303,6 +1302,38 @@ were cut off on the screen after four digits, and seven behind the text of anoth
 are left out. Undoing one rule at a time makes the comparison fail for 11 of 28 changes and
 the tests for all. From the source only: a current equal to I0, and settings without a
 current or a time.
+
+### Summing current transformer
+
+`src/elplek/sld_summing.py` ports the weighted sum of the "Summing Current Transformer":
+`WeighedSumCurrent` and its place in `ResultsToComp` (`elplex.pas`), `GetCTmainPar` and
+`ProcessCTcurr` (`Skemproc.pas`), and `LinkSpecialCurrentTrafos` (`Skemadef.pas`). The sum
+takes the place of the transformer's own current in both kinds of faults, for overcurrent
+and distance relays. Its formula and the use of the file are in the module's docstring.
+Two results of Elplek depend on what the user did before:
+
+- A fault calculation adds the sequence currents, and the secondary current of a delta has
+  the phases of a positive sequence in all of them. Opening and closing the window of a
+  current transformer, or "apply" in the list of the added ones, adds the phase currents
+  instead. In one line-to-line fault phase a was 1508.9 A after the calculation and
+  1299.2 A after that. The port gives the first.
+- The coefficients belong to the rows of the list. When a file is read, the rows get the
+  current transformers in the order of the drawing's components. A list that was made in
+  another order therefore has other results after it is saved and read. The port does what
+  Elplek does on reading. On the screen the routine was seen after "undelete": it added
+  CT36 before CT38, while the list and the identifiers had CT38 first.
+
+`reference-cases/compare_sld_summing_transformer.py` compares 41 currents, 21 angles, 36
+times of a PGQ relay and 12 modules that do not act, in 17 faults of all types with both
+kinds of calculation. Primary currents are added, or secondary ones with both deltas. The
+port was complete before Elplek was read and was not changed afterwards, and all values
+are within the display. 25 changes of one rule each are detected by the tests.
+
+From the source only: a distance relay at a summing current transformer, a delta of its
+own, which Elplek's dialog does not offer, and the rule for an added one that is missing
+or not in use. Refused is a file in which more than ten current transformers would be
+added because identifiers are repeated. Elplek's "multiplier" of a current transformer has
+no effect in the routines that are ported here.
 
 ### Distance relays
 

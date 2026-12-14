@@ -362,9 +362,13 @@ After an IEC 60909 fault the relays get its initial current as a constant one, "
 negative sequence current and not three times it, and the direction is not examined, so
 that a directional relay acts. After a dynamic fault directional relays are refused.
 
-`compare_sld_relays.py`, `compare_sld_combined_relays.py` and
-`compare_sld_iec60909_relays.py` in `python-port/reference-cases` compare 62, 215 and 184
-times with Elplek.
+A "Summing Current Transformer" gives its relays the sum of its own and other current
+transformers' currents, each with a complex coefficient. `result.currents(label)` and
+`result[label]` give this sum, too.
+
+`compare_sld_relays.py`, `compare_sld_combined_relays.py`,
+`compare_sld_iec60909_relays.py` and `compare_sld_summing_transformer.py` in
+`python-port/reference-cases` compare 62, 215, 184 and 36 times with Elplek.
 
 `sld_distance_relays(result)` gives what the "Mho" and the polygonal distance relays
 measure in both kinds of faults, and the zone that this is in:

@@ -63,6 +63,9 @@ Feeder;2007 6 21 22 5 51 890 1                     status; identifier
   for its spaces.
 - A label `.` is an empty one, and old files have `nolabel`; both belong to
   components without a label, such as wires.
+- A "Summing Current Transformer" has the identifiers of the current transformers that it
+  adds in its sixth description, with a `$` after each. Elplek ignores their order when it
+  reads the file; see `src/elplek/sld_summing.py`.
 - The status repeats the component type, with these exceptions: a closed
   `Breaker` has `wire`, an open `breaker-2` has `open`, and a wire that is not
   in use has `nowire`. Old files have no identifier.

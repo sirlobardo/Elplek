@@ -74,6 +74,7 @@ from .sld_load_flow import (
     _value,
 )
 from .sld_load_flow import _TERMINALS as _LOAD_FLOW_TERMINALS
+from .sld_summing import SUMMING_TRANSFORMER, summed_currents
 from .symmetrical_components import PhaseCurrents
 
 _CONNECTIONS = {
@@ -86,7 +87,7 @@ _THREE_WINDING = "Three-winding transformer"
 _LINE = "Transmission line/km"
 _INDUCTION_MOTOR = "Asynchronous Motor or Generator"
 _IDEAL = "Ideal 1:1 YD transformer"
-_MEASURING = ("Current Transformer", "Sum Current Transformer")
+_MEASURING = ("Current Transformer", "Sum Current Transformer", SUMMING_TRANSFORMER)
 _TERMINALS = {
     **dict.fromkeys(_CONNECTIONS, 2),
     _THREE_WINDING: 3,
@@ -171,7 +172,8 @@ class SldIecFault:
         bus. Lines have two, into the first end and out of the second, and a
         mutual impedance has these two for each of its lines. Transformers have one
         for each side, into its bus. A current transformer, also one for the sum,
-        has one, from its first terminal to its second one.
+        has one, from its first terminal to its second one. A summing current transformer
+        has its weighted sum.
         """
         component = self.data.diagram.find(label)
         if component.kind in _MEASURING and component.in_use:
@@ -217,6 +219,18 @@ class SldIecFault:
         }
 
     def _measured(self, place: int) -> PhaseCurrents:
+        """What the current transformer at this place measures, maybe a weighted sum."""
+        diagram = self.data.diagram
+        if diagram.components[place].kind != SUMMING_TRANSFORMER:
+            return self._through(place)
+        added = [
+            [factor * current for current in self._through(other)]
+            for other, factor in summed_currents(diagram, place)
+        ]
+        a, b, c = (sum(phase) for phase in zip(*added, strict=True))
+        return a, b, c
+
+    def _through(self, place: int) -> PhaseCurrents:
         """The current through the current transformer at this place."""
         components = self.data.diagram.components
         nodes, side = _current_transformer_side(self.data.diagram, place)

@@ -19,6 +19,9 @@ long time inverse ones (Is and k), with ``t = k*beta/((I/Is)^alpha - 1)``.
 * If none acts, the inverse time is where the current meets its curve, beginning at the
   smallest I0. A relay does not add up the current of the instants before.
 
+A "Summing Current Transformer" gives the weighted sum of `sld_summing` in place of its
+own current, with its own ratio, connection and mode.
+
 The combined relays, "PGQ", electromechanical, recloser and user defined, follow the same
 rules, but each of their modules acts alone, with up to four definite times and a curve of
 `relay_curves`.
@@ -70,6 +73,7 @@ from .relay_curves import (
 from .sld import SldComponent, SldDiagram, SldError
 from .sld_dynamic_fault import SldDynamicFault
 from .sld_iec60909 import SldIecFault
+from .sld_summing import SUMMING_TRANSFORMER, _setting, current_transformer_settings
 from .sld_symbols import SLD_SYMBOLS
 from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
 
@@ -90,7 +94,7 @@ _TWO_UNITS = (_RECLOSER, _USER_DEFINED)  # two modules for each quantity
 _COMBINED = (_PGQ, _ELECTROMECHANICAL, *_TWO_UNITS)
 _QUANTITIES = ("P", "G", "Q")  # phase, ground and negative sequence
 _SUM_TRANSFORMER = "Sum Current Transformer"
-_CURRENT_TRANSFORMERS = ("Current Transformer", _SUM_TRANSFORMER)
+_CURRENT_TRANSFORMERS = ("Current Transformer", _SUM_TRANSFORMER, SUMMING_TRANSFORMER)
 _LAST_TIME = 100.0  # s, the end of the search after the last definite time
 
 
@@ -190,13 +194,6 @@ def _current_point(relay: SldComponent) -> tuple[int, int]:
     return x - inner_x, y - inner_y + 16
 
 
-def _setting(component: SldComponent, name: str) -> float:
-    value = component[name]
-    if not isinstance(value, (int, float)):
-        raise SldError(f"{component.label}: {name} is not a number")
-    return float(value)
-
-
 def _relay_currents(
     transformer: SldComponent, sequences: np.ndarray, triple_negative: bool | None
 ) -> dict[str, np.ndarray]:
@@ -206,14 +203,7 @@ def _relay_currents(
     three times the negative sequence current if ``triple_negative``, and always behind a
     delta, which leaves nothing for "G". With ``None`` it is never three times.
     """
-    _, secondary, connection, ratio, mode = (
-        _setting(transformer, f"p{number}") for number in range(1, 6)
-    )
-    # ``GetCTmainPar`` replaces what makes no sense
-    ratio = ratio if ratio > 0 else 1.0
-    secondary = secondary if secondary > 0 else 1.0
-    connection = connection if 0 <= connection <= 2 else 0.0
-    mode = mode if 0 <= mode <= 2 else 0.0
+    secondary, connection, ratio, mode = current_transformer_settings(transformer)
     scale = 1.0 if mode == 0 else 1 / ratio if mode == 1 else 1 / (ratio * secondary)
     phases = np.array(
         [sequence_to_phase_currents(zero, one, two) for one, two, zero in sequences]
@@ -512,7 +502,8 @@ def _user_points(
 
 
 def _has_delta(transformer: SldComponent) -> bool:
-    return all(0 < _setting(transformer, name) <= 2 for name in ("p3", "p5"))
+    _, connection, _, mode = current_transformer_settings(transformer)
+    return connection > 0 and mode > 0
 
 
 def _initial_relay_currents(
