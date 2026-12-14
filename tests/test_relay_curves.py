@@ -10,6 +10,7 @@ from elplek.relay_curves import (
     ElectromechanicalCurve,
     PgqCurve,
     RecloserCurve,
+    UserDefinedCurve,
     _tables,
 )
 
@@ -136,3 +137,68 @@ def test_recloser_tables() -> None:
     fast = RecloserCurve(100.0, 1.0, 0.001, 0.0, 1)
     assert fast.time(100 * currents[-1]) == pytest.approx(0.011)
     assert RecloserCurve(100.0, 1.0, 1.0, 0.0, 43).time(500) == -1
+
+
+def user(points: tuple[tuple[float, float], ...], last: int | None = None, **options: float):
+    settings = {"start": 100.0, "factor": 1.0, "multiplier": 1.0, "adder": 0.0, **options}
+    return UserDefinedCurve(points=points, last=len(points) if last is None else last, **settings)
+
+
+STEPS = ((1, 10), (2, 4), (2, 1.5), (4, 1.5), (6, 0.3))
+
+
+def test_user_defined_curve_at_a_current() -> None:
+    curve = user(STEPS)
+    assert curve.time(99) == -1
+    assert curve.time(100) == pytest.approx(10)
+    # halfway between the logarithms
+    assert curve.time(100 * 2**0.5) == pytest.approx(40**0.5)
+    # at a vertical part the longest time, and beyond the last point its time
+    assert curve.time(200) == pytest.approx(4)
+    assert curve.time(300) == pytest.approx(1.5)
+    assert curve.time(600) == curve.time(5000) == pytest.approx(0.3)
+    assert user(STEPS, multiplier=2, adder=0.5).time(300) == pytest.approx(3.5)
+    assert user(((2, 1),)).time(300) == 1
+    assert user(((1, 3), (1, 2), (2, 1))).time(100) == 3
+    assert user(()).time(300) == -1
+
+
+def test_user_defined_curve_at_a_time() -> None:
+    curve = user(STEPS)
+    assert curve.current(11) == curve.current(10) == pytest.approx(100)
+    assert curve.current(40**0.5) == pytest.approx(100 * 2**0.5)
+    assert curve.current(2) == pytest.approx(200)
+    assert curve.current(0.3) == curve.current(0.1) == pytest.approx(600)
+    assert user(STEPS, multiplier=2, adder=0.5).current(2 * 40**0.5 + 0.5) == pytest.approx(
+        100 * 2**0.5
+    )
+    # the middle of a level part in which the search ends
+    assert user(((1, 2), (3, 2))).current(2) == pytest.approx(200)
+    assert user(()).current(2) == 100
+
+
+def test_user_defined_curve_that_turns_back() -> None:
+    """Halving the interval does not find the first one that has the current."""
+    bent = user(((1, 8), (2, 4), (3, 2), (2.5, 1), (4, 0.6), (6, 0.3)))
+    share = log(2.7 / 2.5) / log(4 / 2.5)
+    assert bent.time(270) == pytest.approx(0.6**share)
+
+
+def test_least_time_of_a_user_defined_curve() -> None:
+    fast = ((1.5, 0.5), (6, 0.004))
+    # without an adder the multiplier does not count for the limit
+    assert user(fast, multiplier=3).time(600) == pytest.approx(0.012 + 0.007)
+    assert user(fast, multiplier=0.1, adder=0.001).time(600) == pytest.approx(0.011)
+    assert user(fast, multiplier=3, adder=0.001).time(600) == pytest.approx(0.013)
+    assert user(fast, adder=-1).time(600) == pytest.approx(0.011)
+    assert user(fast, adder=1500).time(600) == pytest.approx(1000.004)
+    # the limit needs the number of the last point
+    for last in (0, 3):
+        assert user(fast, last=last).time(600) == pytest.approx(0.004)
+
+
+def test_least_currents_of_a_user_defined_curve() -> None:
+    for factor in (1.5, 150.0):
+        curve = user(((2, 1),), factor=factor)
+        assert (curve.pickup, curve.least) == (200, 200 * factor)
+    assert user(()).pickup == 0

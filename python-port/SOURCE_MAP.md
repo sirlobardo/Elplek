@@ -1199,7 +1199,7 @@ instants, and Elplek the size and the angle of each phase. Refused are two inver
 at one current transformer, of which Elplek uses the first after a warning, a definite
 time beyond the calculated instants, for which Elplek takes the current of the first one,
 and a delta at a sum current transformer, which Elplek's dialog does not offer. Not
-ported: the user defined relays, and the summing current transformer with coefficients.
+ported: the summing current transformer with coefficients.
 
 ### Combined overcurrent relays of a diagram
 
@@ -1226,8 +1226,8 @@ Elplek does some things here that its dialogs do not suggest. They are ported as
   current, and the third to sixth for the negative sequence current, or from the fourth on
   for the phases behind a delta.
 
-`reference-cases/compare_sld_combined_relays.py` compares 165 times in 10 cases, and 114
-modules that do not act, read on Elplek's screen on the network of the simple relays. They
+`reference-cases/compare_sld_combined_relays.py` compares 165 times in 10 cases of these
+relays, and 114 modules that do not act, read on Elplek's screen on the network of the simple relays. They
 cover the curve groups 1 to 11 of the "PGQ" relay, the four makes of the electromechanical
 one, 16 of the 42 recloser curves, the two quirks above, the option for Q, a sum current
 transformer and a delta. All agree within half a unit of the last decimal and 0.1 %. The
@@ -1242,6 +1242,38 @@ their first current, the repeated values in some tables, the other recloser curv
 the quirk behind a delta beyond one module. Refused are directional relays that would act
 in a dynamic fault, and user defined equations (group 12). Of a combined relay's groups of
 settings only the main one is used.
+
+### User defined relays
+
+`UserDefinedCurve` in `src/elplek/relay_curves.py` ports `GetUDCurrOrTime`, `GetUDInterval`
+and `CheckedTimeAdder` (`userdef.pas`). The relay is a recloser relay with its own curves:
+up to 120 points for each of its six modules, with the current as a multiple of the set
+current. Everything else is as for the recloser relay, with these differences:
+
+- Between two points the logarithms are interpolated. Below the first current there is no
+  time, and above the last one its time holds. At a vertical part the longest time counts.
+- The pickup factor does not limit the time, however large it is. It multiplies the first
+  current of the curve, and a result at less current is dropped. The search for it begins
+  at the first current without the factor.
+- The time adder leaves at least 0.011 s at the last point. Without an adder the time
+  multiplier is forgotten in that check. The number of the last point is a parameter of its
+  own, and without it there is no check.
+- The interval is found by halving 120 places. Where the currents do not always rise, this
+  decides which part of the curve counts.
+
+`compare_sld_combined_relays.py` and `compare_sld_iec60909_relays.py` each have two cases
+more for these relays. They add 50 times and 46 modules that do not act in dynamic faults,
+and as many after IEC 60909 ones. The curves have a vertical and a level part, a current
+that goes back, 1 to 120 points or none; one takes 8 points of the fuse in Elplek's example
+`beispiel.sld`. All agree within half a unit of the last decimal and 0.1 % in dynamic faults.
+One time, 1000.97 s, was cut off after four digits. The port was complete before the times
+were read and was not changed afterwards. The tests detect all of 26 changes to the rules
+and to the reading of old files.
+
+From the source only: the middle of a level part in which the search ends. Refused is a
+curve with a point that is not positive before the last one. A combined relay that is not
+in use has no entry, as `FindGroups` intends; Elplek leaves its number of the group
+undefined, and on the screen it showed times in most faults.
 
 ### Overcurrent relays after an IEC 60909 fault
 
@@ -1264,13 +1296,13 @@ of `solve_sld_iec_fault`. The differences from a dynamic fault:
   fault.
 
 `reference-cases/compare_sld_iec60909_relays.py` compares 134 times, 107 modules that do not
-act and 46 currents in 10 cases, read on Elplek's screen on the network of the simple relays
-with its faults in "IEC 60909" mode. The port was complete before the times were read and
+act and 46 currents in 10 cases, besides those of the user defined relays, read on Elplek's
+screen on the network of the simple relays with its faults in "IEC 60909" mode. The port was complete before the times were read and
 was not changed afterwards. All agree within half a unit of the last decimal. Two times
 were cut off on the screen after four digits, and seven behind the text of another relay
 are left out. Undoing one rule at a time makes the comparison fail for 11 of 28 changes and
-the tests for all. From the source only: a current equal to I0, settings without a current
-or a time, and the smallest response time.
+the tests for all. From the source only: a current equal to I0, and settings without a
+current or a time.
 
 ### Distance relays
 
@@ -1355,8 +1387,7 @@ bottom line on the other side, sides that do not meet the bottom line, and a del
    flow from them and `src/elplek/sld_iec60909.py` the IEC 60909 faults. `src/elplek/sld_dynamic_fault.py`
    runs the dynamic faults. `src/elplek/sld_relays.py` gives the activation times of the
    simple and combined overcurrent relays in both kinds, and
-   `src/elplek/sld_distance_relays.py` what the distance relays measure; the user defined
-   relays are not covered.
+   `src/elplek/sld_distance_relays.py` what the distance relays measure.
 6. Rebuild the GUI after the numerical models and file format are stable.
 
 ## Important engineering distinction

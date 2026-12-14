@@ -19,11 +19,12 @@ long time inverse ones (Is and k), with ``t = k*beta/((I/Is)^alpha - 1)``.
 * If none acts, the inverse time is where the current meets its curve, beginning at the
   smallest I0. A relay does not add up the current of the instants before.
 
-The combined relays, "PGQ", electromechanical and recloser, follow the same rules, but each
-of their modules acts alone, with up to four definite times and a curve of `relay_curves`.
+The combined relays, "PGQ", electromechanical, recloser and user defined, follow the same
+rules, but each of their modules acts alone, with up to four definite times and a curve of
+`relay_curves`.
 The modules get the largest phase current (P), the sum of the phases (G) or the negative
 sequence current (Q), which counts three times unless the file says otherwise; a recloser
-relay has two modules of each. Their time is not below the smallest response time.
+or user defined relay has two modules of each. Their time is not below the smallest response time.
 
 After an IEC 60909 fault the only current is the initial one, taken as constant:
 
@@ -40,12 +41,12 @@ This is Elplek's rule, also where it differs from a real relay. The fault is nev
 by the relays.
 
 Refused are two inverse times at one current transformer, of which Elplek uses the first
-after a warning; a delta behind a sum current transformer; user defined equations; and,
-in a dynamic fault, a definite time that is not within the calculated instants, for which
-Elplek uses the current of the first one, and a combined relay that would act but is
-directional. Only the
-main group of a combined relay's settings is used. User defined relays are left out, and
-`sld_distance_relays` is for the distance relays.
+after a warning; a delta behind a sum current transformer; user defined equations; a user
+defined curve with a point that is not positive before the last one; and, in a dynamic
+fault, a definite time that is not within the calculated instants, for which Elplek uses
+the current of the first one, and a combined relay that would act but is directional. Only
+the main group of a combined relay's settings is used. `sld_distance_relays` is for the
+distance relays.
 """
 
 from __future__ import annotations
@@ -60,9 +61,11 @@ import numpy as np
 from .relay_curves import (
     MAX_TIME,
     USER_EQUATIONS,
+    USER_POINTS,
     ElectromechanicalCurve,
     PgqCurve,
     RecloserCurve,
+    UserDefinedCurve,
 )
 from .sld import SldComponent, SldDiagram, SldError
 from .sld_dynamic_fault import SldDynamicFault
@@ -82,7 +85,9 @@ _SIMPLE = (_DEFINITE_TIME, *_INVERSE_TIMES)
 _PGQ = "PGQ Overcurrent relay"
 _ELECTROMECHANICAL = "Electromechanical relay"
 _RECLOSER = "Recloser relay"
-_COMBINED = (_PGQ, _ELECTROMECHANICAL, _RECLOSER)
+_USER_DEFINED = "User defined relay"
+_TWO_UNITS = (_RECLOSER, _USER_DEFINED)  # two modules for each quantity
+_COMBINED = (_PGQ, _ELECTROMECHANICAL, *_TWO_UNITS)
 _QUANTITIES = ("P", "G", "Q")  # phase, ground and negative sequence
 _SUM_TRANSFORMER = "Sum Current Transformer"
 _CURRENT_TRANSFORMERS = ("Current Transformer", _SUM_TRANSFORMER)
@@ -97,7 +102,7 @@ class SldRelayActivation:
     does. ``relays`` has the labels in the order of the drawing's components.
 
     A combined relay has one entry for each of its modules: ``quantity`` is "P", "G" or
-    "Q", and ``unit`` 2 for the second one of a recloser relay.
+    "Q", and ``unit`` 2 for the second one of a recloser or user defined relay.
     """
 
     current_transformer: str
@@ -430,22 +435,22 @@ def _combined_activation(
 
     ``times`` is ``None`` for the one constant current of an IEC 60909 fault.
     """
-    recloser = relay.kind == _RECLOSER
-    modules = 6 if recloser else 3
+    two_units = relay.kind in _TWO_UNITS
+    modules = 6 if two_units else 3
 
     def value(row: int) -> float:
         """A setting by its place among those that every module has (``imagodef.pas``)."""
         return _setting(relay, f"p{modules * row + module + 1}")
 
     # the electromechanical and "PGQ" relays also have a group of curves
-    shift = 0 if recloser else 1
+    shift = 0 if two_units else 1
     start, factor = value(1 + shift), value(2 + shift)
     multiplier, adder, least_time = (value(row + shift) for row in (4, 5, 6))
     settings = [(value(row + shift), value(row + shift + 1)) for row in (8, 10, 12, 14)]
-    quantity = _QUANTITIES[module // 2 if recloser else module]
+    quantity = _QUANTITIES[module // 2 if two_units else module]
     definite = sorted((entry for entry in settings if entry[0] > 0), key=lambda entry: -entry[0])
     crossing = quantity
-    if recloser and module > 0:
+    if two_units and module > 0:
         # ``GetTime`` takes the module for the quantity: 2 is G and the others are Q,
         # but P behind a delta from the fourth on
         crossing = "G" if module == 1 else "Q"
@@ -458,7 +463,9 @@ def _combined_activation(
         time, _ = _definite_time(times, currents[quantity], definite, currents[crossing])
     if time is None and start > 0 and multiplier > 0:
         numbers = (start, max(factor, 1.0), multiplier, adder)
-        if recloser:
+        if relay.kind == _USER_DEFINED:
+            curve = UserDefinedCurve(*numbers, *_user_points(relay, module))
+        elif relay.kind == _RECLOSER:
             curve = RecloserCurve(*numbers, round(value(0)))
         else:
             kind = PgqCurve if relay.kind == _PGQ else ElectromechanicalCurve
@@ -484,8 +491,24 @@ def _combined_activation(
         time,
         relay.label if time is not None else None,
         quantity,
-        module % 2 + 1 if recloser else 1,
+        module % 2 + 1 if two_units else 1,
     )
+
+
+def _user_points(
+    relay: SldComponent, module: int
+) -> tuple[tuple[tuple[float, float], ...], int]:
+    """The currents and times of a user defined curve, and the number of its last point."""
+    first = 175 + 2 * USER_POINTS * module
+    points = [
+        (_setting(relay, f"p{number}"), _setting(relay, f"p{number + 1}"))
+        for number in range(first, first + 2 * USER_POINTS, 2)
+    ]
+    count = next((i for i, point in enumerate(points) if min(point) <= 0), USER_POINTS)
+    if any(any(point) for point in points[count:]):
+        raise SldError(f"{relay.label} has a curve with a point that is not positive")
+    # Elplek saves this number when the points change
+    return tuple(points[:count]), round(_setting(relay, f"p{175 + 12 * USER_POINTS + module}"))
 
 
 def _has_delta(transformer: SldComponent) -> bool:
@@ -535,6 +558,6 @@ def sld_relay_activations(
         else:
             activations += [
                 _combined_activation(transformer, relays[0], times, currents, module)
-                for module in range(6 if relays[0].kind == _RECLOSER else 3)
+                for module in range(6 if relays[0].kind in _TWO_UNITS else 3)
             ]
     return tuple(activations)

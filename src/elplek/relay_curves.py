@@ -6,6 +6,7 @@
 * `ElectromechanicalCurve`: tables of General Electric, Mitsubishi, Westinghouse and
   English Electric relays (``elmech.pas``), one for every step of the time multiplier.
 * `RecloserCurve`: 42 tables of 200 points (``recldata.pas``).
+* `UserDefinedCurve`: points that the user gives (``userdef.pas``).
 
 The tables are in ``relay_curves.json``. Between two points Elplek interpolates the
 logarithms of time and current.
@@ -17,6 +18,7 @@ Elplek demands of its result.
 
 The pickup factor multiplies the set current up to `FACTOR_LIMIT`. A larger one limits the
 time of the "PGQ" and recloser relays (``GetFactCrit``), but multiplies ``pickup`` too.
+With user defined points it multiplies only ``least``, whatever its size.
 """
 from __future__ import annotations
 
@@ -90,6 +92,7 @@ _CURVES = {
     6: len(_SPLIT), 8: len(_BASLER), 11: 1,
 }  # fmt: skip
 USER_EQUATIONS = 12  # the group of the user defined equations
+USER_POINTS = 120  # of one user defined curve
 _LEAST_MULTIPLIER = {
     1: 0.01, 2: 0.5, 3: 0.5, 4: 0.01, 5: 0.01, 6: 0.05, 7: 0.01, 8: 0.0, 9: 0.01, 10: 0.01,
 }  # fmt: skip
@@ -401,3 +404,90 @@ class RecloserCurve:
             else:
                 ratio = 0.5 * (currents[low] + currents[high])
         return ratio * max(self.start, 0.001)
+
+
+@dataclass(frozen=True)
+class UserDefinedCurve:
+    """The inverse time of one module of a "User defined relay".
+
+    ``points`` are pairs of a current, as a multiple of ``start``, and a time. Elplek
+    expects rising currents and falling times; it looks for its interval by halving,
+    which matters when they are not.
+    """
+
+    start: float  # Is
+    factor: float
+    multiplier: float
+    adder: float
+    points: tuple[tuple[float, float], ...]
+    last: int  # number of the point that limits the adder, from 1; 0 for none
+
+    @property
+    def pickup(self) -> float:
+        return self.points[0][0] * self.start if self.points else 0.0
+
+    @property
+    def least(self) -> float:
+        return self.factor * self.pickup
+
+    @cached_property
+    def _adder(self) -> float:
+        """The adder, which leaves at least 0.011 s (``CheckedTimeAdder``)."""
+        least = 0.0
+        if 1 <= self.last <= len(self.points):
+            # without an adder Elplek forgets the multiplier here
+            least = 0.011 - (self.multiplier if self.adder > 0 else 1.0) * self.points[
+                self.last - 1
+            ][1]
+        return least if self.adder < least else min(self.adder, 1000.0)
+
+    def _interval(self, value: float, column: int) -> tuple[int, int | None]:
+        """The indices around a current (0) or time (1) (``GetUDInterval``).
+
+        ``None`` stands for a value beyond the last point.
+        """
+        low, high, guess = 0, None, USER_POINTS - 1
+        unset = guess  # the lowest index known to have no point
+        while True:
+            if guess < len(self.points):
+                entry = self.points[guess][column]
+                if entry >= value if column == 0 else entry <= value:
+                    high = guess
+                else:
+                    low = guess
+            else:
+                unset = guess
+            if high is not None:
+                if high == low + 1:
+                    return low, high
+            elif unset <= low + 1:
+                return low, None
+            guess = (low + (unset if high is None else high)) // 2
+
+    def time(self, current: float) -> float:
+        ratio = current / self.start
+        if not self.points or ratio < self.points[0][0]:
+            return -1.0
+        low, high = self._interval(ratio, 0)
+        x1, time = self.points[low]
+        if high is not None:
+            x2, after = self.points[high]
+            if x1 != x2:
+                time = _on_logarithms(ratio, x1, x2, time, after)
+        return self.multiplier * time + self._adder
+
+    def current(self, time: float) -> float:
+        if not self.points:
+            return self.start
+        time = (time - self._adder) / self.multiplier
+        ratio = self.points[0][0]
+        if time <= self.points[0][1]:
+            low, high = self._interval(time, 1)
+            ratio, t1 = self.points[low]
+            if high is not None:
+                after, t2 = self.points[high]
+                if t1 != t2:
+                    ratio = _on_logarithms(time, t1, t2, ratio, after)
+                else:
+                    ratio = 0.5 * (ratio + after)
+        return ratio * self.start

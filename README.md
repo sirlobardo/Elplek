@@ -352,18 +352,18 @@ It covers the definite time relay and the normal, very, extremely and long time 
 ones. These are Elplek's rules: an inverse time is where the decaying current meets the
 curve, without adding up the current before, and no relay clears the fault.
 
-A PGQ, electromechanical or recloser relay has an entry for each of its modules, with the
-current that it watches as `entry.quantity`: "P" for the largest phase, "G" for the sum of
-the phases and "Q" for the negative sequence. The two modules of a recloser relay for each
-quantity are told apart by `entry.unit`. User defined equations are refused, and user defined
-relays are left out of the result.
+A PGQ, electromechanical, recloser or user defined relay has an entry for each of its
+modules, with the current that it watches as `entry.quantity`: "P" for the largest phase, "G" for the sum of
+the phases and "Q" for the negative sequence. The two modules that a recloser or
+user defined relay has for each quantity are told apart by `entry.unit`. User defined
+equations are refused.
 
 After an IEC 60909 fault the relays get its initial current as a constant one, "Q" is the
 negative sequence current and not three times it, and the direction is not examined, so
 that a directional relay acts. After a dynamic fault directional relays are refused.
 
 `compare_sld_relays.py`, `compare_sld_combined_relays.py` and
-`compare_sld_iec60909_relays.py` in `python-port/reference-cases` compare 62, 165 and 134
+`compare_sld_iec60909_relays.py` in `python-port/reference-cases` compare 62, 215 and 184
 times with Elplek.
 
 `sld_distance_relays(result)` gives what the "Mho" and the polygonal distance relays

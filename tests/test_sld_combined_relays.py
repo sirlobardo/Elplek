@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from elplek.relay_curves import USER_POINTS, _tables
 from elplek.sld import SldError
 from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
 from elplek.sld_relays import (
@@ -27,6 +28,7 @@ from compare_sld_combined_relays import (  # noqa: E402
     NONE,
     PGQ,
     RECLOSER,
+    USER_DEFINED,
     Module,
     drawing,
 )
@@ -41,7 +43,7 @@ def activations(diagram):
 
 
 def relay(symbol: str, *modules: Module):
-    count = 6 if symbol == RECLOSER else 3
+    count = 6 if symbol in (RECLOSER, USER_DEFINED) else 3
     return symbol, (*modules, *[NONE] * (count - len(modules)))
 
 
@@ -141,6 +143,8 @@ def test_refusals() -> None:
             activations(drawing({"CT37": relay(symbol, module)}))
 
     refused(PGQ, Module(1, 200, group=12), "CT37-relay has a user defined equation")
+    for points in (((1, 2), (2, 0), (3, 1)), ((0, 0), (2, 1)), ((1, 2), (-1, 0))):
+        refused(USER_DEFINED, Module(1, 200, points=points), "a point that is not positive")
     late = Module(definite=((200, 20),))
     for symbol in (PGQ, ELECTROMECHANICAL, RECLOSER):
         refused(symbol, Module(1, 200, 0.5, directional=1), "CT37-relay is directional")
@@ -162,3 +166,18 @@ def test_recloser_watches_the_phases_behind_a_delta() -> None:
     case = drawing({"CT38": (RECLOSER, tuple(modules))}, {"CT38": DELTAS["CT38"]})
     # the third one watches the negative sequence current, which is above 2 A all the time
     assert activations(case)[2].time_s is None
+
+
+def test_a_user_defined_relay_acts_like_a_recloser_relay() -> None:
+    """With the points of one of its curves."""
+    table = _tables()["recloser"]
+    curve = next(iter(table["curves"].values()))
+    points = tuple(zip(table["currents"], curve, strict=True))[:USER_POINTS]
+    settings = {"Is": 100, "k": 2, "adder": 0.1, "least": 0.2}
+    modules = [Module(1, **settings, points=points)] * 6
+    times = [
+        [entry.time_s for entry in activations(drawing({"CT37": relay(symbol, *modules)}))]
+        for symbol in (RECLOSER, USER_DEFINED)
+    ]
+    assert None not in times[0]
+    assert times[1] == pytest.approx(times[0])

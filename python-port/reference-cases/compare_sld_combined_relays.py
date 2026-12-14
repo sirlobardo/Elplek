@@ -5,9 +5,10 @@ Run from the repository root after installing the Python package:
 
 The combined relays are the "PGQ" and electromechanical ones, with one module for the
 largest phase current (P), one for the sum of the phases (G) and one for the negative
-sequence current (Q), and the recloser relay with two of each. The network and the current
-transformers are those of `compare_sld_relays.py`. Elplek calculated the faults on its
-screen; the drawing was not saved.
+sequence current (Q), and the recloser and user defined relays with two of each. The network
+and the current transformers are those of `compare_sld_relays.py`. Elplek calculated the
+faults on its screen; the drawing was not saved. The second modules of the user defined
+relays at CT37 were read without the relay at CT38, which covers them.
 
 Elplek writes the times of the modules that act with two decimals; the limits are those of
 `compare_sld_relays.py`.
@@ -25,11 +26,13 @@ from compare_sld_iec60909_fault import _drawn  # noqa: E402
 from compare_sld_mutual_fault import EARTH, LINES, LINES_EARTH, THREE_PHASE  # noqa: E402
 from compare_sld_relays import DEFINITE, DELTAS, WIDTH  # noqa: E402
 from compare_sld_relays import drawing as simple_drawing  # noqa: E402
+from elplek.relay_curves import USER_POINTS  # noqa: E402
 from elplek.sld import SldDiagram  # noqa: E402
 from elplek.sld_dynamic_fault import solve_sld_dynamic_fault  # noqa: E402
 from elplek.sld_relays import SldRelayActivation, sld_relay_activations  # noqa: E402
 
 PGQ, ELECTROMECHANICAL, RECLOSER = "PGQrelay_d", "EMrelay_d", "RCrelay_d"
+USER_DEFINED = "UDrelay_d"
 # The rows of the settings, which have one column for each module
 ROWS = {"group": 0, "curve": 1, "Is": 2, "factor": 3, "k": 5, "adder": 6, "least": 7,
         "definite": 9, "directional": 19}  # fmt: skip
@@ -48,6 +51,8 @@ class Module:
     least: float = 0.0
     definite: tuple[tuple[float, float], ...] = ()  # I and t
     directional: float = 0.0
+    points: tuple[tuple[float, float], ...] = ()  # of a user defined curve
+    last: int | None = None  # what Elplek saves as the number of points
 
 
 Relay = tuple[str, tuple[Module, ...]]  # symbol and modules
@@ -56,17 +61,23 @@ Relay = tuple[str, tuple[Module, ...]]  # symbol and modules
 def settings(relay: Relay) -> dict[str, float]:
     """The parameters p1, p2 ... of a combined relay."""
     symbol, modules = relay
-    recloser = symbol == RECLOSER
+    two_units = symbol in (RECLOSER, USER_DEFINED)
     result = {}
     for column, module in enumerate(modules, start=1):
         values = {ROWS[name]: getattr(module, name) for name in ROWS if name != "definite"}
         for number, pair in enumerate(module.definite):
             for part, value in enumerate(pair):
                 values[ROWS["definite"] + 2 * number + part] = value
-        if recloser:  # it has no groups
+        if two_units:  # they have no groups
             values = {row - 1: value for row, value in values.items() if row > 0}
         for row, value in values.items():
-            result[f"p{(6 if recloser else 3) * row + column}"] = value
+            result[f"p{(6 if two_units else 3) * row + column}"] = value
+        if symbol == USER_DEFINED:
+            first = 175 + 2 * USER_POINTS * (column - 1)
+            for number, value in enumerate(value for point in module.points for value in point):
+                result[f"p{first + number}"] = value
+            last = len(module.points) if module.last is None else module.last
+            result[f"p{175 + 12 * USER_POINTS + column - 1}"] = last
     return result
 
 
@@ -130,6 +141,36 @@ SPECIAL = {"transformers": {"CT38": DELTAS["CT38"]}, "sum_transformers": ("CT37"
 ELECTROMECHANICAL_2 = (ELECTROMECHANICAL, (
     Module(1, 90, 6, group=3, definite=((450, 0.2),)), NONE, Module(5, 150, 2, least=0.8),
 ))  # fmt: skip
+# Some points of a fuse in Elplek's example "beispiel.sld"
+FUSE = ((13.8786, 300.021), (13.8786, 277.508), (14.5028, 52.8706), (16.2541, 15.5),
+        (20.1327, 7.0487), (28.5983, 2.97678), (51.3336, 0.815332), (99.1214, 0.215636))
+# Other curves: a vertical and a level part; a time below Elplek's least one; currents that
+# do not always rise; as many points as there can be
+STEPS = ((1, 10), (2, 4), (2, 1.5), (4, 1.5), (6, 0.3))
+FAST = ((1.5, 0.5), (3, 0.02), (6, 0.004))
+BENT = ((1, 8), (2, 4), (3, 2), (2.5, 1), (4, 0.6), (6, 0.3))
+FULL = tuple((round(1 + 0.05 * i, 2), round(10 / (1 + 0.05 * i) ** 2, 4)) for i in range(120))
+USER_1 = {
+    "CT37": (USER_DEFINED, (
+        Module(1, 20, points=FUSE), Module(1, 300, points=STEPS), Module(1, 240, points=STEPS),
+        Module(1, 150, 0.5, points=FAST), Module(1, 150, 2, adder=0.3, points=STEPS),
+        Module(1, 100, 0.1, adder=0.001, points=FAST))),
+    "CT38": (USER_DEFINED, (
+        Module(1, 90, factor=1.5, points=STEPS), Module(1, 90, points=STEPS), NONE, NONE,
+        Module(1, 30, factor=2, points=FUSE),
+        Module(1, 60, definite=((800, 0.5),), points=STEPS))),
+}
+USER_2 = {
+    "CT37": (USER_DEFINED, (
+        Module(1, 20, factor=150, points=FUSE), Module(1, 300, least=2.5, points=STEPS),
+        Module(1, 200, points=((2, 1),)),
+        Module(1, 100, definite=((500, 0.1),), points=FAST), Module(1, 207, points=BENT),
+        Module(1, 170, points=FULL))),
+    "CT38": (USER_DEFINED, (
+        Module(1, 80, 0.1, adder=0.2, definite=((480, 0.02),), points=STEPS), Module(1, 100),
+        NONE, NONE, Module(1, 200, 3, adder=1500, points=FAST),
+        Module(1, 100, points=FAST, last=0))),
+}
 CASES = {
     "PGQ, groups 1, 2, 3, 4 and 8": Case(
         {"CT37": (PGQ, (Module(6, 300, 0.2), Module(9, 150, 1.5, 3), Module(3, 300, 2, 8))),
@@ -231,6 +272,28 @@ CASES = {
                   EARTH: (0.09, 0.42, 0.28)},
          "CT38": {name: TIMES_BEHIND_DELTA[name] for name in (LINES, LINES_EARTH, EARTH)}},
         **SPECIAL,
+    ),
+    "user defined": Case(
+        USER_1,
+        {"CT37": {THREE_PHASE: (1.52, 1.50, None, None, None, None),
+                  LINES: (1.96, 1.50, None, None, 0.90, 0.01),
+                  LINES_EARTH: (1.82, 1.50, 4.25, 0.02, 0.90, 0.01),
+                  EARTH: (3.40, 4.58, 1.50, 0.01, 3.30, 0.01)},
+         "CT38": {THREE_PHASE: (None, 8.79, None, None, None, None),
+                  LINES: (1.37, 1.37, None, None, 3.16, 0.50),
+                  LINES_EARTH: (1.50, 1.50, None, None, None, 0.30),
+                  EARTH: (1.50, 1.50, None, None, None, 0.30)}},
+    ),
+    "user defined, other settings": Case(
+        USER_2,
+        {"CT37": {THREE_PHASE: (None, 2.50, None, None, None, None),
+                  LINES: (None, 2.50, None, None, 0.31, 0.21),
+                  LINES_EARTH: (None, 2.50, 1.00, 0.01, 0.42, 0.28),
+                  EARTH: (None, 4.58, 1.00, 0.10, 0.92, 0.93)},
+         "CT38": {THREE_PHASE: (0.35, None, None, None, None, None),
+                  LINES: (0.25, None, None, None, None, 0.00),
+                  LINES_EARTH: (0.27, None, None, None, None, 0.00),
+                  EARTH: (0.35, None, None, None, None, 0.01)}},
     ),
 }  # fmt: skip
 
