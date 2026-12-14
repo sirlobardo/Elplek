@@ -97,8 +97,9 @@ Elplek also converts:
   and R0 (1 is used when it is not positive), and the parameters after it move
   by one place;
 - before 0.9671, the negative-sequence impedance of a feeder is the positive
-  one.
-
+  one;
+- a load of a file without scenarios (up to 0.9843) has `1 1 1 1` in all three, as a
+  new load does: 1 VA at 1 V;
 - before 0.9868, a "Mho" distance relay gets zeros for a fifth zone, as the
   parameters 8, 12, 16 and 20 of the old numbering;
 - a polygonal distance relay gets zeros for gamma (5) before 0.9851, for R-/R+

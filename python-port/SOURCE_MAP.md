@@ -1115,6 +1115,15 @@ with them. This shows what the port accepts; only some of the results were compa
   are 1395 sizes with five digits and their angles (`exports/dynamic_ex3_*.txt`). The
   unsymmetrical faults led to the correction of `GetdIdI` described with
   `mixed_machine_fault.py`.
+- `beispiel.sld`: `reference-cases/compare_sld_beispiel.py` compares the four IEC 60909 faults
+  and the dynamic three-phase fault from the nominal state at the 16 current transformers, 263
+  sizes and 235 angles. In the latter Elplek showed 5373.9 A at the fault and the port 7169.8 A,
+  because load scenario A was selected in Elplek. `LoadStart` (`skemproc.pas`) gives a new load
+  `1 1 1 1` in every scenario, and files up to version 0.9843 have no lines that replace this, so
+  the load was 1 VA at 1 V. The port used the load's own data; `_load_scenarios` now does the
+  same as Elplek and gives 5373.89 A. The load flow, the other dynamic faults and the dynamic
+  fault without a scenario were not compared.
+- `GPP.sld` and `autotrafo.sld` were not compared.
 - `faultest.sld` and `netdrw.sld`: a generator has no power, and Elplek's load flow stops
   with "nonpositive desired power in some generator(s)".
 - `open.sld`: Elplek takes the open line as closed in a load flow. The port refuses it.

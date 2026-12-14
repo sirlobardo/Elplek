@@ -89,6 +89,7 @@ from .ybus import build_ybus
 _SQRT3 = sqrt(3)
 _LINE = rect(_SQRT3, radians(30))  # phase-to-phase voltage, as displayed
 _MAGNETIZING_FRACTION = 0.004  # `CheckMagnetizingCurrent`
+_NEW_LOAD_SCENARIO = "1 1 1 1"  # `LoadStart`: VA, Vn, pf and m
 _SMALLEST_IMPEDANCE = 1e-4  # ``rmin``
 _SHORTEST_SECTION = 1e-3  # ``gssmin``
 _STIFF_IMPEDANCE = 1e-6j  # in place of an impedance of zero
@@ -617,9 +618,14 @@ def _load_parameters(values: Sequence[float]) -> ElplekLoadParameters:
 
 
 def _load_scenarios(component: SldComponent) -> dict[str, ElplekLoadParameters]:
-    """Lines A, B and C of a load; `GetLoadParam` skips one it cannot read."""
+    """Lines A, B and C of a load; `GetLoadParam` skips one it cannot read.
+
+    Files up to version 0.9843 have no such lines. Their loads keep the ones of a
+    new load (`LoadStart`), which are 1 VA at 1 V.
+    """
     scenarios = {}
-    for name, line in zip(ELPLEK_LOAD_SCENARIOS, component.sections):
+    sections = component.sections or (_NEW_LOAD_SCENARIO,) * len(ELPLEK_LOAD_SCENARIOS)
+    for name, line in zip(ELPLEK_LOAD_SCENARIOS, sections):
         try:
             values = [float(word.replace(",", ".")) for word in line.split()[:4]]
         except ValueError:
