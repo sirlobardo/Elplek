@@ -1151,6 +1151,46 @@ Refused: the components that the load flow refuses, and reactances or time const
 generators and synchronous motors out of order, which Elplek replaces after a warning.
 "Ideal transformer" is not saved in the file and is taken as off.
 
+### Overcurrent relays of a diagram
+
+`src/elplek/sld_relays.py` ports the activation time that Elplek shows beside its simple
+relays after a dynamic fault: `TRelGroup.ActivationTime` (`shortcmp.pas`), with `GetTime`,
+`GetCTCurr`, `GetCurrMagn`, `GetInvTime`, `TimeAtInvCurr`, `SecondaryCTCurrents` and
+`CurrentsFromDelta` (`Skemproc.pas`), the curves of `InvTimePar` (`relcurr.pas`) and the
+groups of `ConnectCurrTrafosAndRelays` (`nodes.pas`). The eight routines that 0.995 has in
+`Skemproc.pas` are equal in the older complete source.
+
+- The relays at one current transformer stand side by side and act as one. Their current
+  is the largest phase current at the calculated instants, or the sum of the phases behind
+  a sum current transformer, with straight lines between the instants.
+- The current transformer's setting mode gives primary amperes, secondary ones or
+  multiples of the nominal secondary current. A delta counts in the last two only. The
+  ratio that Elplek saves is divided by sqrt(3) with a delta.
+- The definite times are examined from the largest I0 down. One acts if the current at its
+  time is I0 or more, or when the current crosses I0 between its time and the next one's;
+  the last calculated interval is not searched. The first that acts gives the time, also
+  when the inverse relay would be faster.
+- The inverse relay acts where the current meets `k*beta/((I/Is)^alpha - 1)`, beginning at
+  the smallest I0 of the definite ones, or where the current passes between the two
+  characteristics at that I0. The current of the instants before is not added up.
+
+`reference-cases/compare_sld_relays.py` compares 62 activation times in 10 cases on the
+network of the synchronous motor, read beside the relays on Elplek's screen with two
+decimals: the five kinds of relay, one to three at a current transformer, the three
+setting modes, both deltas, a sum current transformer, all fault types, and faults from
+the nominal state and from a load flow. All agree within half a unit of the last decimal,
+but for one that is 0.000001 s beyond it, and the port was not changed after Elplek was
+read. Where a relay does not act in one program, it does not in the other. Undoing
+one rule at a time makes the comparison fail for 12 of 20 changes and the tests for all.
+
+Differences: for a delta the port interpolates the difference of two phases between the
+instants, and Elplek the size and the angle of each phase. Refused are two inverse relays
+at one current transformer, of which Elplek uses the first after a warning, a definite
+time beyond the calculated instants, for which Elplek takes the current of the first one,
+and a delta at a sum current transformer, which Elplek's dialog does not offer. Not
+ported: the distance, PGQ, electromechanical, recloser and user defined relays, the
+summing current transformer with coefficients, and the times after an IEC 60909 fault.
+
 ## Next development stages
 
 1. Couple asynchronous-machine states to the dynamic fault path, including
@@ -1193,7 +1233,8 @@ generators and synchronous motors out of order, which Elplek replaces after a wa
    `src/elplek/sld.py` reads the saved files, with the components, their
    parameters and their nodes, and `src/elplek/sld_load_flow.py` runs the load
    flow from them and `src/elplek/sld_iec60909.py` the IEC 60909 faults. `src/elplek/sld_dynamic_fault.py`
-   runs the dynamic faults. Relays are not covered.
+   runs the dynamic faults. `src/elplek/sld_relays.py` gives the activation times of the
+   simple overcurrent relays in them; the other relays are not covered.
 6. Rebuild the GUI after the numerical models and file format are stable.
 
 ## Important engineering distinction

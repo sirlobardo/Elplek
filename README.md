@@ -336,6 +336,23 @@ lines coupled by mutual impedances. `compare_sld_synchronous_motor_fault.py` add
 synchronous motor. A load scenario is given to the
 load flow or, without one, as `scenario`. Where Elplek shows "negative resistance !?" or
 "capacitive impedance !?" and goes on, the port gives a `MachineCouplingWarning`.
+
+`sld_relay_activations(result)` gives the time at which the overcurrent relays at each
+current transformer act in that fault, as Elplek shows it beside them:
+
+```python
+from elplek import sld_relay_activations
+
+for entry in sld_relay_activations(result):
+    print(entry.current_transformer, entry.relay, entry.time_s)
+```
+
+It covers the definite time relay and the normal, very, extremely and long time inverse
+ones. These are Elplek's rules: an inverse time is where the decaying current meets the
+curve, without adding up the current before, and no relay clears the fault. The distance,
+PGQ, electromechanical, recloser and user defined relays are left out of the result, and
+relay times after IEC 60909 faults are not ported.
+`python-port/reference-cases/compare_sld_relays.py` compares 62 times with Elplek.
 The format and the checks are in `python-port/SLD_FORMAT.md`.
 
 ### Asynchronous-motor steady-state equivalent

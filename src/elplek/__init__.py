@@ -77,6 +77,7 @@ from .sld_load_flow import (
     solve_sld_load_flow,
 )
 from .sld_dynamic_fault import SldDynamicFault, solve_sld_dynamic_fault
+from .sld_relays import SldRelayActivation, sld_relay_activations
 from .sld_iec60909 import (
     SldIecFault,
     SldIecNetwork,
@@ -280,6 +281,8 @@ __all__ = [
     "solve_sld_iec_fault",
     "SldDynamicFault",
     "solve_sld_dynamic_fault",
+    "SldRelayActivation",
+    "sld_relay_activations",
     "solve_elplek_iec_fault",
     "load_flow_prefault_state",
     "ELPLEK_UNGROUNDED_NEUTRAL",
