@@ -39,7 +39,8 @@ Elplek's flags for unconnected components depend on the units:
 Short circuits, earthing impedances, measuring transformers, relays and open
 breakers have no effect on these calculations. Unsymmetrical loads, current drains,
 terminating stars and open-line faults are refused, as is Elplek's button for ideal
-transformers, which is not in the file.
+transformers, which is not in the file. `sld_initial_state` has the calculation with
+unsymmetrical loads.
 """
 
 from __future__ import annotations
@@ -103,6 +104,7 @@ _AUTOTRANSFORMER = "Autotrafo"
 _IDEAL = "Ideal 1:1 YD transformer"
 _ISOLATING = "Isolating impedance"
 _MUTUAL = "Mutual impedance"
+_UNSYMMETRICAL = "Unsymmetrical load"
 _MUTUAL_FIRST_LINE = 91  # ``gMutuStrt``: the number of the first line's length
 _MUTUAL_LINE_VALUES = 7  # length, R, X, R0, X0, B and a spare one
 _BLOCKS = {_THREE_WINDING: 3, _AUTOTRANSFORMER: 3, _IDEAL: 2, _ISOLATING: 2}
@@ -111,11 +113,11 @@ _TERMINALS = {
     **dict.fromkeys(_TRANSFORMERS, 2),
     **dict.fromkeys(_SERIES, 2),
     **_BLOCKS,
-    **dict.fromkeys((*_MOTORS, "Feeder", "Generator", "Load"), 1),
+    **dict.fromkeys((*_MOTORS, "Feeder", "Generator", "Load", _UNSYMMETRICAL), 1),
     _MUTUAL: 0,  # three for each line
 }
 _NOT_PORTED = (
-    "Unsymmetrical load",
+    _UNSYMMETRICAL,
     "Load (current drain)",
     "Terminating Star",
     "Open line fault",
@@ -582,22 +584,28 @@ def _load_scenarios(component: SldComponent) -> dict[str, ElplekLoadParameters]:
 
 
 def sld_load_flow_network(
-    diagram: SldDiagram, *, scenario: str | None = None, generator_powers: bool = True
+    diagram: SldDiagram,
+    *,
+    scenario: str | None = None,
+    generator_powers: bool = True,
+    unsymmetrical_loads: bool = False,
 ) -> SldLoadFlowNetwork:
     """Build the data of Elplek's load flow from a diagram.
 
     ``scenario`` selects the load scenario "A", "B" or "C"; the file does not
     say which one Elplek has active. The load multiplier is the file's.
     ``generator_powers=False`` accepts generators without a power, as the
-    calculation with given output voltages does.
+    calculation with given output voltages does. ``unsymmetrical_loads=True`` accepts
+    these, whose buses are then among ``buses``; they are not among ``loads``.
     """
     nodes = connect_sld(diagram)
     components = diagram.components
     in_use = [i for i, component in enumerate(components) if component.in_use]
     for index in in_use:
-        if components[index].kind in _NOT_PORTED:
+        kind = components[index].kind
+        if kind in _NOT_PORTED and not (unsymmetrical_loads and kind == _UNSYMMETRICAL):
             raise NotImplementedError(
-                f"{components[index].kind} {components[index].label} is not ported"
+                f"{kind} {components[index].label} is not ported"
             )
     electrical = [i for i in in_use if components[i].kind in _TERMINALS]
     terminals = {i: _terminal_nodes(components[i], nodes[i]) for i in electrical}

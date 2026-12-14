@@ -287,7 +287,7 @@ print(abs(result["T1"].currents[0]), result["G1"].powers[0], result.taps)
 ```
 
 `calculation="output_voltages"` selects "Solve net with given generator OUTPUT voltage",
-and `scenario="A"` a load scenario. Unsymmetrical loads and a few other
+and `scenario="A"` a load scenario. Unsymmetrical loads (see below) and a few other
 components are refused, and so is a feeder on the bus of another one.
 `python-port/reference-cases/compare_sld_load_flow.py` compares 13 diagrams with Elplek,
 and `compare_sld_three_winding_fault.py` a network with a three-winding transformer, an
@@ -337,6 +337,23 @@ lines coupled by mutual impedances. `compare_sld_synchronous_motor_fault.py` add
 synchronous motor. A load scenario is given to the
 load flow or, without one, as `scenario`. Where Elplek shows "negative resistance !?" or
 "capacitive impedance !?" and goes on, the port gives a `MachineCouplingWarning`.
+
+`solve_sld_initial_state(...)` calculates the network without a fault and without a load
+flow, as Elplek's button "Yv=i" does. It is Elplek's only calculation with unsymmetrical
+loads:
+
+```python
+from elplek import solve_sld_initial_state
+
+state = solve_sld_initial_state(diagram)
+print([abs(current) for current in state.currents("T1")])
+```
+
+`state.voltages`, `state.sequence_currents` and `state.sequence_voltages` work in the same
+way, and `state.neutral_voltage(label)` gives the voltage at the common point of an
+unsymmetrical load. With such loads on both sides of a Y-D transformer Elplek's currents are
+wrong by a few percent; the port gives the same values with an `UnsymmetricalLoadWarning`.
+`compare_sld_unsymmetrical_load.py` compares 165 voltages and currents with Elplek.
 
 `sld_relay_activations(result)` gives the time at which the overcurrent relays at each
 current transformer act in a dynamic or an IEC 60909 fault, as Elplek shows it beside them:

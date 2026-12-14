@@ -60,6 +60,8 @@ validated for certified engineering use.
 - Elplek's IEC 60909 faults directly from a diagram (`solve_sld_iec_fault`).
 - Elplek's dynamic faults directly from a diagram (`solve_sld_dynamic_fault`),
   from the nominal state or from a load flow.
+- Elplek's calculation of a network without a fault, also with unsymmetrical loads
+  (`solve_sld_initial_state`).
 - The activation times of overcurrent relays after both kinds of faults
   (`sld_relay_activations`).
 

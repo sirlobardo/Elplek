@@ -136,8 +136,90 @@ def _sequences(values: np.ndarray) -> tuple[PhaseCurrents, ...]:
     return tuple((complex(a), complex(b), complex(c)) for a, b, c in values)
 
 
+class _ComponentResults:
+    """The voltages and currents of components, by time and sequence."""
+
+    data: SldLoadFlowNetwork
+    _rows: dict[int, int]
+    _voltages: np.ndarray
+    _into: dict[int, dict[int, np.ndarray]]
+
+    def _short_circuit(self, nodes: Sequence[Sequence[int | None]], side: set) -> np.ndarray:
+        """The current into a fault on this side of a current transformer."""
+        raise NotImplementedError
+
+    def _find(self, label: str) -> int:
+        components = self.data.diagram.components
+        component = self.data.diagram.find(label)
+        # `is`, because equal components may be drawn twice
+        return next(i for i, c in enumerate(components) if c is component)
+
+    def _terminals(self, place: int, terminal: int) -> tuple[int, ...]:
+        nodes = self.data._terminals(place)
+        if not 0 <= terminal < len(nodes):
+            label = self.data.diagram.components[place].label
+            raise KeyError(f"{label} has no terminal {terminal}")
+        return nodes
+
+    def _component_voltages(self, label: str, terminal: int) -> np.ndarray:
+        place = self._find(label)
+        if place not in self._into:
+            raise KeyError(f"{label} has no voltage")
+        node = self._terminals(place, terminal)[terminal]
+        if node == 0:
+            return np.zeros_like(self._voltages[:, :, 0])
+        return self._voltages[:, :, self._rows[node]]
+
+    def _component_currents(self, label: str, terminal: int) -> np.ndarray:
+        place = self._find(label)
+        component = self.data.diagram.components[place]
+        if component.kind in _CURRENT_TRANSFORMERS and component.in_use:
+            return self._measured(place)
+        if place not in self._into:
+            raise KeyError(f"{component.kind} {label} has no current")
+        into = self._into[place]
+        self._terminals(place, terminal)  # raises for a terminal that does not exist
+        if terminal not in into:
+            # an earthed end returns the current of the other one
+            return into[1 - terminal] * (1 if terminal else -1)
+        current = into[terminal]
+        return -current if _gives_out(component, terminal) else current
+
+    def _measured(self, place: int) -> np.ndarray:
+        """The current that a current transformer measures, which may be a weighted sum."""
+        diagram = self.data.diagram
+        if diagram.components[place].kind != SUMMING_TRANSFORMER:
+            return self._through(place)
+        added = summed_currents(diagram, place)
+        return sum(factor * self._through(other) for other, factor in added)
+
+    def _through(self, place: int) -> np.ndarray:
+        """The current through a current transformer, a plain wire in the network.
+
+        It is the current that everything on its first side gives out, as far
+        as other current transformers lead.
+        """
+        diagram = self.data.diagram
+        label = diagram.components[place].label
+        nodes, side = _current_transformer_side(diagram, place)
+        total = -self._short_circuit(nodes, side)
+        for other, values in self._into.items():
+            ends = _ends(self.data, other)
+            component = diagram.components[other]
+            own = nodes[other]
+            if component.kind == _MUTUAL:
+                own = _terminal_nodes(component, own)
+            at = [end for end in range(len(ends)) if own[end] in side]
+            for end in at:
+                if ends.count(ends[end]) > 1 and component.kind != _MUTUAL:
+                    raise SldError(f"{component.label} has two ends on the bus of {label}")
+                if end in values:
+                    total = total - values[end]
+        return total
+
+
 @dataclass(frozen=True)
-class SldDynamicFault:
+class SldDynamicFault(_ComponentResults):
     """A dynamic fault of a diagram at ``times``, in seconds.
 
     The values are rms phase values in volts and amperes; `currents` and
@@ -186,76 +268,10 @@ class SldDynamicFault:
     def sequence_voltages(self, label: str, terminal: int = 0) -> tuple[PhaseCurrents, ...]:
         return _sequences(self._component_voltages(label, terminal))
 
-    def _find(self, label: str) -> int:
-        components = self.data.diagram.components
-        component = self.data.diagram.find(label)
-        # `is`, because equal components may be drawn twice
-        return next(i for i, c in enumerate(components) if c is component)
-
-    def _terminals(self, place: int, terminal: int) -> tuple[int, ...]:
-        nodes = self.data._terminals(place)
-        if not 0 <= terminal < len(nodes):
-            label = self.data.diagram.components[place].label
-            raise KeyError(f"{label} has no terminal {terminal}")
-        return nodes
-
-    def _component_voltages(self, label: str, terminal: int) -> np.ndarray:
-        place = self._find(label)
-        if place not in self._into:
-            raise KeyError(f"{label} has no voltage")
-        node = self._terminals(place, terminal)[terminal]
-        if node == 0:
-            return np.zeros_like(self._fault)
-        return self._voltages[:, :, self._rows[node]]
-
-    def _component_currents(self, label: str, terminal: int) -> np.ndarray:
-        place = self._find(label)
-        component = self.data.diagram.components[place]
-        if component.kind in _CURRENT_TRANSFORMERS and component.in_use:
-            return self._measured(place)
-        if place not in self._into:
-            raise KeyError(f"{component.kind} {label} has no current")
-        into = self._into[place]
-        self._terminals(place, terminal)  # raises for a terminal that does not exist
-        if terminal not in into:
-            # an earthed end returns the current of the other one
-            return into[1 - terminal] * (1 if terminal else -1)
-        current = into[terminal]
-        return -current if _gives_out(component, terminal) else current
-
-    def _measured(self, place: int) -> np.ndarray:
-        """The current that a current transformer measures, which may be a weighted sum."""
-        diagram = self.data.diagram
-        if diagram.components[place].kind != SUMMING_TRANSFORMER:
-            return self._through(place)
-        added = summed_currents(diagram, place)
-        return sum(factor * self._through(other) for other, factor in added)
-
-    def _through(self, place: int) -> np.ndarray:
-        """The current through a current transformer, a plain wire in the network.
-
-        It is the current that everything on its first side gives out, as far
-        as other current transformers lead.
-        """
-        diagram = self.data.diagram
-        label = diagram.components[place].label
-        nodes, side = _current_transformer_side(diagram, place)
-        total = np.zeros_like(self._fault)
+    def _short_circuit(self, nodes: Sequence[Sequence[int | None]], side: set) -> np.ndarray:
         if nodes[self._fault_place][0] in side:
-            total = total - self._fault
-        for other, values in self._into.items():
-            ends = _ends(self.data, other)
-            component = diagram.components[other]
-            own = nodes[other]
-            if component.kind == _MUTUAL:
-                own = _terminal_nodes(component, own)
-            at = [end for end in range(len(ends)) if own[end] in side]
-            for end in at:
-                if ends.count(ends[end]) > 1 and component.kind != _MUTUAL:
-                    raise SldError(f"{component.label} has two ends on the bus of {label}")
-                if end in values:
-                    total = total - values[end]
-        return total
+            return self._fault
+        return np.zeros_like(self._fault)
 
 
 def _line_zero(component: SldComponent, network: Network, nodes: Sequence[int]) -> np.ndarray:
@@ -332,6 +348,49 @@ def _passive_part(
         zero if earth else None,
         network.blocks[0] if network.blocks else None,
     )
+
+
+def _passive_parts(
+    data: SldLoadFlowNetwork, taps: Sequence[float], rows: dict[int, int], earth: bool
+) -> tuple[dict[int, _Part], np.ndarray]:
+    """The parts by their places, and the matrices of the three sequences.
+
+    Loads and machines that turn synchronously are not among them.
+    """
+    tap_of = dict(zip(data.transformer_indices, taps, strict=True))
+    parts = {
+        place: _passive_part(data, place, tap_of.get(place, 0.0), rows, earth)
+        for place in (*data.transformer_indices, *data.passive_indices)
+        if data.diagram.components[place].kind != _SYNCHRONOUS_MOTOR
+    }
+    matrices = np.zeros((3, len(rows), len(rows)), dtype=complex)
+    for part in parts.values():
+        at = np.ix_(part.rows, part.rows)
+        for matrix, own in zip(matrices, (part.positive, part.negative, part.zero), strict=True):
+            if own is not None:
+                matrix[at] += own
+    return parts, matrices
+
+
+def _part_currents(
+    data: SldLoadFlowNetwork, parts: dict[int, _Part], voltages: np.ndarray, rows: dict[int, int]
+) -> dict[int, dict[int, np.ndarray]]:
+    """The currents into the ends of the passive parts, by their places."""
+    into: dict[int, dict[int, np.ndarray]] = {}
+    for place, part in parts.items():
+        if part.block is not None:
+            into[place] = _block_currents(part.block, voltages, rows, part.zero is not None)
+            continue
+        currents = np.zeros((len(voltages), 3, len(part.rows)), dtype=complex)
+        for sequence, matrix in enumerate((part.positive, part.negative, part.zero)):
+            if matrix is not None:
+                currents[:, sequence] = voltages[:, sequence][:, part.rows] @ matrix.T
+        into[place] = {
+            end: currents[:, :, part.rows.index(rows[node])]
+            for end, node in enumerate(_ends(data, place))
+            if node
+        }
+    return into
 
 
 def _machine(
@@ -425,6 +484,14 @@ def _source_impedances(data: SldLoadFlowNetwork) -> list[tuple[complex, complex]
     return result
 
 
+def _nominal_sources(data: SldLoadFlowNetwork) -> list[complex]:
+    """The given voltages of the feeders and of the generators."""
+    return [voltage for _, voltage, _ in data.feeders] + [
+        complex(g.voltage_magnitude * np.exp(1j * np.radians(g.angle_deg)))
+        for g in data.generators
+    ]
+
+
 def _prefault_state(
     data: SldLoadFlowNetwork,
     load_flow: SldLoadFlowResult | None,
@@ -444,10 +511,7 @@ def _prefault_state(
     buses = [bus for bus, _, _ in data.feeders] + [g.bus_id for g in data.generators]
     impedances = [z for _, _, z in data.feeders] + [g.impedance for g in data.generators]
     if load_flow is None:
-        internal = [voltage for _, voltage, _ in data.feeders] + [
-            complex(g.voltage_magnitude * np.exp(1j * np.radians(g.angle_deg)))
-            for g in data.generators
-        ]
+        internal = _nominal_sources(data)
     else:
         flow = load_flow.load_flow
         internal = [
@@ -672,20 +736,7 @@ def _results(
     before = state.bus_voltages()
     prefault = np.array([before[bus] for bus in rows]) * phases
 
-    into: dict[int, dict[int, np.ndarray]] = {}
-    for place, part in parts.items():
-        if part.block is not None:
-            into[place] = _block_currents(part.block, voltages, rows, part.zero is not None)
-            continue
-        currents = np.zeros((count, 3, len(part.rows)), dtype=complex)
-        for sequence, matrix in enumerate((part.positive, part.negative, part.zero)):
-            if matrix is not None:
-                currents[:, sequence] = voltages[:, sequence][:, part.rows] @ matrix.T
-        into[place] = {
-            end: currents[:, :, part.rows.index(rows[node])]
-            for end, node in enumerate(_ends(data, place))
-            if node
-        }
+    into = _part_currents(data, parts, voltages, rows)
     machines = [
         place
         for place in data.passive_indices
@@ -777,21 +828,8 @@ def solve_sld_dynamic_fault(
         raise SldError("nothing in use is connected to the fault")
 
     earth = fault_type in ("single_line_to_ground", "double_line_to_ground_ab")
-    tap_of = dict(zip(data.transformer_indices, taps, strict=True))
-    parts = {
-        place: _passive_part(data, place, tap_of.get(place, 0.0), rows, earth)
-        for place in (*data.transformer_indices, *data.passive_indices)
-        if components[place].kind != _SYNCHRONOUS_MOTOR
-    }
+    parts, (positive, negative, zero) = _passive_parts(data, taps, rows, earth)
     sequences = _source_impedances(data)
-    size = len(rows)
-    positive, negative, zero = np.zeros((3, size, size), dtype=complex)
-    for part in parts.values():
-        at = np.ix_(part.rows, part.rows)
-        positive[at] += part.positive
-        negative[at] += part.negative
-        if part.zero is not None:
-            zero[at] += part.zero
     try:
         state = _prefault_state(data, load_flow, positive, load_admittances, rows)
         phases = _relative_phases(data, parts, rows, fault_bus)

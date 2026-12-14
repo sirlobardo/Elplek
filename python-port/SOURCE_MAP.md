@@ -1004,7 +1004,41 @@ Elplek solves it is not known.
 Refused: unsymmetrical loads, current drains, terminating
 stars, open-line faults and two feeders on one bus. Unsymmetrical loads have no
 part in Elplek's load flow and dynamic faults either; they have a calculation of
-their own (`UnsymmLoad2`, `allshort.pas`), which is not ported.
+their own, which is the next section.
+
+### Unsymmetrical loads
+
+`solve_sld_initial_state` (`src/elplek/sld_initial_state.py`) ports Elplek's button "Yv=i",
+"solve network as such": `AdmatOper`, and with unsymmetrical loads `UnsymmLoad2`,
+`UnsymmMat` and `EquationsForCurrents2` (`allshort.pas`, `elplex.pas`). The network is the
+one from which a dynamic fault starts without a load flow, and `SldDynamicFault` and
+`SldInitialState` share the code for it. The rules are in the module's docstring. Two
+results of Elplek are not those of the circuit, and the port follows both:
+
+- With unsymmetrical loads on both sides of a transformer that turns the phases, the
+  currents do not fit the impedances of the loads, because the effects of the loads on each
+  other are exchanged. In the two cases below they are wrong by 1 to 3 %. The port gives an
+  `UnsymmetricalLoadWarning`; Elplek says nothing.
+- A synchronous motor takes a negative-sequence current that fits its impedance, but its
+  result box has that current divided by 1 - jX2. In the case without earth below it has
+  92.72 A in phase a where the current transformer beside it has 91.37 A.
+
+`reference-cases/compare_sld_unsymmetrical_load.py` compares 165 voltages and currents and
+their 164 angles in six cases: none, one and two unsymmetrical loads, one behind a Y-D
+transformer, and one on each side of it with and without an earthed neutral. All are within
+the display, but the neutral voltage with 1e6 ohm to earth, which differs by up to 1.1 V in
+390 V. Single precision has steps of 0.06 ohm there, and errors of half a step move this
+voltage in the port by up to 20 V.
+
+The port was written before Elplek was read. The first case with a load then showed another
+current at the current transformer of the synchronous motor: the port had the motor's
+negative-sequence impedance in a fault. `SMotmat` and `SMotNeg2` explained the difference,
+and this one rule was changed. The current in the motor's own box was predicted with it
+before it was read. 28 of 29 changes of one rule each are detected by the tests; the other
+one only calculates sequences without a source.
+
+From the source only: asynchronous motors and generators beside an unsymmetrical load, and a
+current transformer with the synchronous motor on its first side.
 
 ### IEC 60909 faults from a diagram
 
