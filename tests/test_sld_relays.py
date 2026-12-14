@@ -15,6 +15,7 @@ from elplek.sld_relays import (
     _inverse_time,
     _relay_currents,
     _relay_groups,
+    _simple_curve,
     sld_relay_activations,
 )
 
@@ -38,6 +39,16 @@ def groups(diagram: SldDiagram) -> dict[str, list[str]]:
         diagram.components[place].label: [relay.label for relay in relays]
         for place, relays in _relay_groups(diagram)
     }
+
+
+def inverse_time(
+    times: tuple[float, ...],
+    currents: tuple[float, ...],
+    curve: tuple[float, float, float, float],
+    definite: tuple[float, float] | None,
+) -> float | None:
+    """With a curve of alpha, beta, Is and k."""
+    return _inverse_time(times, currents, _simple_curve(*curve), curve[2], definite)
 
 
 def activations(diagram: SldDiagram, **options) -> dict[str, SldRelayActivation]:
@@ -106,37 +117,34 @@ def test_inverse_time_of_a_constant_current() -> None:
     constant = (6.0,) * len(TIMES)
 
     def time(curve: tuple[float, float], start: float, multiplier: float) -> float | None:
-        return _inverse_time(TIMES, constant, (*curve, start, multiplier), None)
+        return inverse_time(TIMES, constant, (*curve, start, multiplier), None)
 
     assert time(NORMAL_INVERSE, 2.0, 0.1) == pytest.approx(0.1 * 0.14 / (3**0.02 - 1))
     assert time(VERY_INVERSE, 2.0, 0.1) == pytest.approx(0.1 * 13.5 / 2)
     # the curve lies beyond the calculated instants, or the current is not above Is
     assert time(VERY_INVERSE, 2.0, 1.0) is None
     assert time(VERY_INVERSE, 6.0, 0.1) is None
-    # no settings
-    assert time(VERY_INVERSE, 0.0, 0.1) is None
-    assert time(VERY_INVERSE, 2.0, 0.0) is None
 
 
 def test_inverse_time_of_a_current_that_exceeds_the_start_later() -> None:
     late = (1.0, 1.0, 3.0, 3.0, 3.0)
     # 3 A are 1.5 Is
     for multiplier, expected in ((0.12, 0.12 * 13.5 / 0.5), (0.2, None)):
-        time = _inverse_time(TIMES, late, (*VERY_INVERSE, 2.0, multiplier), None)
+        time = inverse_time(TIMES, late, (*VERY_INVERSE, 2.0, multiplier), None)
         assert time == (pytest.approx(expected) if expected else None)
 
 
 def test_inverse_time_beside_a_definite_one() -> None:
     curve = (*VERY_INVERSE, 2.0, 0.1)
     # at 7 A the curve needs 0.54 s and the definite time 3 s; the current is there at 1.5 s
-    assert _inverse_time(TIMES, FALLING, curve, (7.0, 3.0)) == pytest.approx(1.5)
+    assert inverse_time(TIMES, FALLING, curve, (7.0, 3.0)) == pytest.approx(1.5)
     # the curve does not count above the definite time's current, at 6 A from 2 s on
-    assert _inverse_time(TIMES, FALLING, curve, (6.0, 1.5)) is None
+    assert inverse_time(TIMES, FALLING, curve, (6.0, 1.5)) is None
     # with a level that the current never reaches, the curve alone counts
-    alone = _inverse_time(TIMES, FALLING, curve, None)
+    alone = inverse_time(TIMES, FALLING, curve, None)
     assert alone is not None
     assert 0.1 < alone < 0.5
-    assert _inverse_time(TIMES, FALLING, curve, (12.0, 3.0)) == pytest.approx(alone)
+    assert inverse_time(TIMES, FALLING, curve, (12.0, 3.0)) == pytest.approx(alone)
 
 
 def transformer(symbol: str = "CurrTrafo_r", **parameters: float) -> SldComponent:
@@ -152,7 +160,7 @@ def test_current_of_the_relays() -> None:
     sequences = np.array([[one, two, phases.sum() / 3]])
 
     def current(component: SldComponent) -> float:
-        return float(_relay_currents(component, sequences)[0])
+        return float(_relay_currents(component, sequences, True)["P"][0])
 
     assert current(transformer()) == pytest.approx(4)
     ratio = {"p1": 100, "p2": 5, "p4": 20}
@@ -178,6 +186,12 @@ def test_a_definite_time_goes_before_a_faster_inverse_one() -> None:
     alone = activations(drawing({"CT38": (inverse,)}))["CT38"].time_s
     assert alone is not None
     assert alone < 0.2
+
+
+def test_an_inverse_time_without_settings() -> None:
+    for settings in ((0, 0.1), (90, 0)):
+        entry = activations(drawing({"CT38": ((VERY, *settings),)}))["CT38"]
+        assert (entry.time_s, entry.relay) == (None, None)
 
 
 def test_refusals() -> None:

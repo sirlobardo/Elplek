@@ -349,10 +349,17 @@ for entry in sld_relay_activations(result):
 
 It covers the definite time relay and the normal, very, extremely and long time inverse
 ones. These are Elplek's rules: an inverse time is where the decaying current meets the
-curve, without adding up the current before, and no relay clears the fault. The distance,
-PGQ, electromechanical, recloser and user defined relays are left out of the result, and
-relay times after IEC 60909 faults are not ported.
-`python-port/reference-cases/compare_sld_relays.py` compares 62 times with Elplek.
+curve, without adding up the current before, and no relay clears the fault.
+
+A PGQ, electromechanical or recloser relay has an entry for each of its modules, with the
+current that it watches as `entry.quantity`: "P" for the largest phase, "G" for the sum of
+the phases and "Q" for the negative sequence. The two modules of a recloser relay for each
+quantity are told apart by `entry.unit`. Directional relays and user defined equations are
+refused, the distance and user defined relays are left out of the result, and relay times
+after IEC 60909 faults are not ported.
+
+`compare_sld_relays.py` and `compare_sld_combined_relays.py` in
+`python-port/reference-cases` compare 62 and 165 times with Elplek.
 The format and the checks are in `python-port/SLD_FORMAT.md`.
 
 ### Asynchronous-motor steady-state equivalent

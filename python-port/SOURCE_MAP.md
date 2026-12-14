@@ -1188,8 +1188,50 @@ instants, and Elplek the size and the angle of each phase. Refused are two inver
 at one current transformer, of which Elplek uses the first after a warning, a definite
 time beyond the calculated instants, for which Elplek takes the current of the first one,
 and a delta at a sum current transformer, which Elplek's dialog does not offer. Not
-ported: the distance, PGQ, electromechanical, recloser and user defined relays, the
-summing current transformer with coefficients, and the times after an IEC 60909 fault.
+ported: the distance and user defined relays, the summing current transformer with
+coefficients, and the times after an IEC 60909 fault.
+
+### Combined overcurrent relays of a diagram
+
+`src/elplek/sld_relays.py` also gives the times of the "PGQ", electromechanical and recloser
+relays. `src/elplek/relay_curves.py` has their inverse characteristics: the formulas of
+`PQTimeOrCurr` (`relcurr.pas`) and the tables of `elmech.pas` and `recldata.pas`, which are
+in `relay_curves.json`. The array lengths agree with the declarations in the source.
+
+- A module gets the largest phase current (P), the sum of the phases (G) or the negative
+  sequence current (Q). Q counts three times unless "Use I2 (not 3*I2) in relays" is
+  selected, and always behind a delta, where G is zero. Behind a sum current transformer P
+  is the sum, too.
+- Each module acts alone, by the rules of the simple relays, with up to four definite times.
+- A combined relay gets its current at a fixed point of its picture, 16 px below the
+  corner, and not at its connection point, which is for the voltage (`FindCTcurr`,
+  `elplex.pas`). It may be at the current transformer or at the right end of a simple relay.
+
+Elplek does some things here that its dialogs do not suggest. They are ported as they are:
+
+- A pickup factor above 3 is a limit of the time instead (`GetFactCrit`), but the search for
+  the inverse time still begins at that multiple of the set current.
+- After a definite time, `GetTime` takes the number of a recloser relay's module for the
+  quantity. The second phase module then waits for the sum of the phases to cross its
+  current, and the third to sixth for the negative sequence current, or from the fourth on
+  for the phases behind a delta.
+
+`reference-cases/compare_sld_combined_relays.py` compares 165 times in 10 cases, and 114
+modules that do not act, read on Elplek's screen on the network of the simple relays. They
+cover the curve groups 1 to 11 of the "PGQ" relay, the four makes of the electromechanical
+one, 16 of the 42 recloser curves, the two quirks above, the option for Q, a sum current
+transformer and a delta. All agree within half a unit of the last decimal and 0.1 %. The
+settings were pasted into the relays from the clipboard. The calculated times were not
+changed after Elplek was read; the place where the relays get their current was, since the
+first ones drawn at their connection point showed no times. Undoing one rule at a time makes
+the comparison fail for 23 of 36 changes and the tests for 35. The last one is a shortcut
+in the search of a table that changes no result tested.
+
+Not compared, and only from the source: the factor of the electromechanical relays below
+their first current, the repeated values in some tables, the other recloser curves, and
+the quirk behind a delta beyond one module. Refused are directional relays that would act,
+and user defined equations (group 12). Of a combined relay's groups of settings only the
+main one is used.
 
 ## Next development stages
 
@@ -1234,7 +1276,8 @@ summing current transformer with coefficients, and the times after an IEC 60909 
    parameters and their nodes, and `src/elplek/sld_load_flow.py` runs the load
    flow from them and `src/elplek/sld_iec60909.py` the IEC 60909 faults. `src/elplek/sld_dynamic_fault.py`
    runs the dynamic faults. `src/elplek/sld_relays.py` gives the activation times of the
-   simple overcurrent relays in them; the other relays are not covered.
+   simple and combined overcurrent relays in them; the distance and user defined relays
+   are not covered.
 6. Rebuild the GUI after the numerical models and file format are stable.
 
 ## Important engineering distinction
