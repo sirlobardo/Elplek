@@ -57,7 +57,8 @@ validated for certified engineering use.
   components, parameters and nodes, see `SLD_FORMAT.md`.
 - Elplek's load flow directly from a diagram (`solve_sld_load_flow`), with tap
   changers, load scenarios and given output voltages.
-- Elplek's IEC 60909 faults directly from a diagram (`solve_sld_iec_fault`).
+- Elplek's IEC 60909 faults directly from a diagram (`solve_sld_iec_fault`),
+  also with impedances, capacitors, isolating and sequence impedances.
 - Elplek's dynamic faults directly from a diagram (`solve_sld_dynamic_fault`),
   from the nominal state or from a load flow.
 - Terminating stars in these calculations, except the IEC 60909 faults.

@@ -216,7 +216,7 @@ treats the transformer's phase shift as Elplek does and has no such difference.
 ### IEC 60909 short-circuit currents
 
 `solve_elplek_iec_fault(...)` ports Elplek's "IEC 60909" mode for feeders,
-synchronous generators, induction motors, loads, lines and two-winding
+synchronous generators, induction motors, loads, lines, impedances, capacitors and two-winding
 transformers (Y-D, D-Y, Y-Y and D-D, with earthed wyes). It gives the initial, peak and breaking currents of the
 three-phase, line-to-earth, line-to-line and line-to-line-to-earth faults, and
 the initial current of every component:
@@ -314,10 +314,12 @@ print(result["G1"])
 
 `result[label]` has the initial currents of sources, lines, transformers and current
 transformers. It finds the voltage levels, the earthing of the generators and the power stations from
-the drawing. Series impedances, capacitors and a few other components are
+the drawing. Unsymmetrical loads, current drains, terminating stars and open lines are
 refused.
 `python-port/reference-cases/compare_sld_iec60909_fault.py` compares 181 faults with
 Elplek; most of the diagrams are the saved one with changes made in the script.
+`compare_sld_iec60909_impedances.py` compares 15 faults with impedances, capacitors, isolating
+and sequence impedances.
 
 `solve_sld_dynamic_fault(...)` calculates the dynamic fault in the same way, from the
 nominal state or, with `load_flow=`, from a load flow of the diagram:

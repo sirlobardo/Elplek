@@ -23,6 +23,8 @@ comes from the drawing here, with the rules of the Delphi source:
   as far as other current transformers lead (``TComp.SumCurr``). The zero sequence
   charging current that Elplek adds to the ends of a line, but not to the network,
   counts there.
+* Impedances, capacitors, isolating and sequence impedances connect buses of one level.
+  Their ends may be at earth, except those of an isolating impedance.
 * Lines with mutual impedances always have a node in their middle. Their ends and
   middles count as connected, so that all have the same voltage level.
 
@@ -30,8 +32,7 @@ The tap parameters are not used. Two settings of Elplek are not in the file and
 are arguments: "IEC impedance correction" and the button "ideal transformer".
 The option "3w trafo impedances checked" is taken as off.
 
-Impedances, capacitors, isolating and sequence impedances, unsymmetrical loads,
-current drains, terminating stars and open-line faults are refused.
+Unsymmetrical loads, current drains, terminating stars and open-line faults are refused.
 """
 
 from __future__ import annotations
@@ -44,12 +45,16 @@ from .elplek_iec60909 import (
     _LOAD_CONDUCTANCE,
     ElplekIecFault,
     IecAutotransformer,
+    IecCapacitor,
     IecCoupledLines,
     IecFeeder,
     IecGenerator,
     IecIdealTransformer,
+    IecImpedance,
     IecInductionMotor,
     IecLine,
+    IecPassive,
+    IecSequenceImpedance,
     IecSynchronousMotor,
     IecThreeWindingTransformer,
     IecTransformer,
@@ -58,8 +63,10 @@ from .elplek_iec60909 import (
 from .sequence import FaultType
 from .sld import SldComponent, SldDiagram, SldError, _current_transformer_side, connect_sld
 from .sld_load_flow import (
+    _ISOLATING,
     _MUTUAL,
     _autotransformer,
+    _capacitor_admittance,
     _clock,
     _coupled_lines,
     _earthing,
@@ -87,6 +94,7 @@ _THREE_WINDING = "Three-winding transformer"
 _LINE = "Transmission line/km"
 _INDUCTION_MOTOR = "Asynchronous Motor or Generator"
 _IDEAL = "Ideal 1:1 YD transformer"
+_EARTHED = ("Impedance", "Capacitor", "Sequence Impedance")  # may have an end at earth
 _MEASURING = ("Current Transformer", "Sum Current Transformer", SUMMING_TRANSFORMER)
 _TERMINALS = {
     **dict.fromkeys(_CONNECTIONS, 2),
@@ -94,14 +102,11 @@ _TERMINALS = {
     "Autotrafo": 3,
     _IDEAL: 2,
     _LINE: 2,
+    **dict.fromkeys((*_EARTHED, _ISOLATING), 2),
     _MUTUAL: 0,  # three for each line
     **dict.fromkeys(("Feeder", "Generator", "Load", _INDUCTION_MOTOR, "Synch.Motor"), 1),
 }
 _NOT_PORTED = (
-    "Impedance",
-    "Capacitor",
-    "Isolating impedance",
-    "Sequence Impedance",
     "Unsymmetrical load",
     "Load (current drain)",
     "Terminating Star",
@@ -136,6 +141,7 @@ class SldIecNetwork:
     ideal_units: tuple[IecIdealTransformer, ...]
     coupled_lines: tuple[IecCoupledLines, ...]
     other_buses: tuple[int, ...]
+    impedances: tuple[IecPassive, ...]
 
     def solve(
         self,
@@ -169,7 +175,8 @@ class SldIecFault:
         """The initial phase currents of a component, by its label.
 
         Feeders, generators and motors have one entry, the current into their
-        bus. Lines have two, into the first end and out of the second, and a
+        bus. Lines, impedances and capacitors have two, into the first end and out of
+        the second; at its first end an isolating impedance has none. A
         mutual impedance has these two for each of its lines. Transformers have one
         for each side, into its bus. A current transformer, also one for the sum,
         has one, from its first terminal to its second one. A summing current transformer
@@ -195,6 +202,11 @@ class SldIecFault:
         ):
             if components[place] is component:
                 return tuple(current for ends in group for current in ends)
+        for place, ends in zip(
+            self.data.places["impedances"], self.solution.impedance_currents, strict=True
+        ):
+            if components[place] is component:
+                return ends
         for name, units in self._transformer_currents().items():
             for place, unit in zip(self.data.places[name], units, strict=True):
                 if components[place] is component:
@@ -256,6 +268,10 @@ class SldIecFault:
             zero = sum(changes) / 3
             a, b, c = (-_LOAD_CONDUCTANCE * (change - zero) for change in changes)
             flows.append((nodes[other][0], 1, (a, b, c)))
+        for other, (into, out) in zip(
+            places["impedances"], solution.impedance_currents, strict=True
+        ):
+            flows += [(nodes[other][0], -1, into), (nodes[other][1], 1, out)]
         seen: set[int] = set()
         for other, ends in zip(places["lines"], solution.line_currents, strict=True):
             sending, receiving = ends
@@ -387,6 +403,18 @@ def _synchronous_motor(component: SldComponent, bus: int, level: float) -> IecSy
     )
 
 
+def _passive(component: SldComponent, buses: tuple[int, int], frequency: float) -> IecPassive:
+    if component.kind == "Capacitor":
+        return IecCapacitor(*buses, _capacitor_admittance(component, frequency))
+    if component.kind == "Sequence Impedance":
+        return IecSequenceImpedance(
+            *buses,
+            *(complex(_value(component, f"R{n}"), _value(component, f"X{n}")) for n in (1, 2, 0)),
+        )
+    impedance = complex(_value(component, "R"), _value(component, "X"))
+    return IecImpedance(*buses, impedance, isolating=component.kind == _ISOLATING)
+
+
 def _line_sections(component: SldComponent, nodes: Sequence[int]) -> list[IecLine]:
     impedance = _line_impedance(component, "R", "X")
     zero = _line_impedance(component, "R0", "X0")
@@ -412,6 +440,8 @@ def _level(
     def is_transformer(place: int) -> bool:
         return components[place].kind in (*_CONNECTIONS, _THREE_WINDING)
 
+    # earth does not connect
+    buses = {place: tuple(node for node in nodes if node) for place, nodes in buses.items()}
     group = {bus}
     while True:
         joined = {
@@ -515,7 +545,9 @@ def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldI
         # a line may have a third node, in its middle
         own = nodes[place] if component.kind == _LINE else _terminal_nodes(component, nodes[place])
         terminals = tuple(int(node or 0) for node in own)
-        if 0 in terminals:
+        if component.kind in _EARTHED and not any(terminals):
+            continue  # from earth to earth
+        if 0 in terminals and component.kind not in _EARTHED:
             raise SldError(f"{component.kind} {component.label} has an earthed terminal")
         buses[place] = terminals
 
@@ -570,6 +602,12 @@ def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldI
         ideal_units=build("ideal_units", _ideal_transformer, _IDEAL),
         coupled_lines=build("coupled_lines", _coupled_lines, _MUTUAL),
         other_buses=tuple(others),
+        impedances=build(
+            "impedances",
+            partial(_passive, frequency=diagram.frequency),
+            *_EARTHED,
+            _ISOLATING,
+        ),
     )
 
 

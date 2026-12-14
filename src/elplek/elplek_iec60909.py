@@ -22,6 +22,8 @@ In IEC mode Elplek sets every source to zero and puts the voltage
 * synchronous motor: as a generator with power factor 0.8, an isolated neutral
   and the negative-sequence reactance ``(Xd'' + Xq'') / 2``;
 * induction motor: the impedance of its starting current, with a fixed R/X;
+* impedance, capacitor and sequence impedance: their own admittance, without correction;
+* isolating impedance: the same, but its first bus does not feel its current;
 * load: 1 microsiemens, so that no bus is left floating.
 
 Loads and the prefault state have no other effect. ``solve_elplek_iec_fault``
@@ -32,7 +34,10 @@ Where Elplek departs from a plain reading of the method, the port follows
 Elplek:
 
 * in the 20 Hz network an induction motor keeps its 50 Hz reactance, and so do
-  autotransformers and coupled lines;
+  autotransformers, coupled lines and sequence impedances;
+* for an impedance R + jX that network has the susceptance of 50 Hz times 2.5, or 0.4 if
+  X is negative, and the same conductance. This is right only for R = 0. An isolating
+  impedance has the two factors exchanged;
 * the negative-sequence resistance of a synchronous machine has its correction applied
   twice (``Kg^2 Rs``), because Elplek corrects the already corrected matrix;
 * neutral impedances are not corrected;
@@ -82,6 +87,7 @@ from math import exp, isfinite, log, pi, sqrt
 
 import numpy as np
 
+from .impedance import impedance_admittance
 from .model import Branch, Bus, Network, Shunt
 from .sequence import FaultType, SequenceFaultResult, solve_sequence_fault
 from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
@@ -92,6 +98,7 @@ _DELTA_EARTH_CONDUCTANCE = 1e-6
 # An ideal winding without zero-sequence current may leave its bus floating. Elplek's
 # matrix solver then puts 1e-10 in place of the zero on the diagonal.
 _FLOATING_CONDUCTANCE = 1e-10
+_STIFF_IMPEDANCE = 1e-6j  # in place of a sequence impedance of zero
 _FREQUENCY_RATIO = 0.4  # 20 Hz / 50 Hz
 _CONNECTIONS = ("Y-Y", "Y-D", "D-Y", "D-D")
 _FAULT_TYPES = (
@@ -792,6 +799,82 @@ class IecLine:
 
 
 @dataclass(frozen=True, slots=True)
+class IecImpedance:
+    """Elplek's "Impedance", the same in all sequences; bus 0 is earth.
+
+    An ``isolating`` one feeds ``to_bus`` from the voltage of ``from_bus``, which carries no
+    current for it.
+    """
+
+    from_bus: int
+    to_bus: int
+    impedance: complex
+    isolating: bool = False
+
+    def __post_init__(self) -> None:
+        if not isfinite(abs(self.impedance)):
+            raise ValueError("impedance must be finite")
+
+    def admittance(self, sequence: str, peak: bool = False) -> complex:
+        """`AdmImp`, and `Impedmat` or `Isolmat` for the 20 Hz network."""
+        value = impedance_admittance(self.impedance.real, self.impedance.imag)
+        if not peak:
+            return value
+        inductive = value.imag < 0
+        divided = inductive != self.isolating
+        scale = 1 / _FREQUENCY_RATIO if divided else _FREQUENCY_RATIO
+        return complex(value.real, value.imag * scale)
+
+
+@dataclass(frozen=True, slots=True)
+class IecCapacitor:
+    """A series capacitor, or with bus 0, which is earth, one that is earthed."""
+
+    from_bus: int
+    to_bus: int
+    susceptance: float
+    isolating: bool = field(default=False, init=False)
+
+    def __post_init__(self) -> None:
+        if not (isfinite(self.susceptance) and self.susceptance >= 0):
+            raise ValueError("susceptance must be finite and non-negative")
+
+    def admittance(self, sequence: str, peak: bool = False) -> complex:
+        """`Capmat`."""
+        return 1j * self.susceptance * (_FREQUENCY_RATIO if peak else 1.0)
+
+
+@dataclass(frozen=True, slots=True)
+class IecSequenceImpedance:
+    """An impedance with a value for each sequence; bus 0 is earth."""
+
+    from_bus: int
+    to_bus: int
+    positive: complex
+    negative: complex
+    zero: complex
+    isolating: bool = field(default=False, init=False)
+
+    def __post_init__(self) -> None:
+        if self.from_bus == self.to_bus:
+            raise ValueError("A sequence impedance must connect two different buses")
+        if not all(isfinite(abs(z)) for z in (self.positive, self.negative, self.zero)):
+            raise ValueError("impedances must be finite")
+
+    def admittance(self, sequence: str, peak: bool = False) -> complex:
+        """`Z012Mat`, `Z012Neg` and `Z012Zero`, with any value as it is."""
+        return 1 / (getattr(self, sequence) or _STIFF_IMPEDANCE)
+
+
+IecPassive = IecImpedance | IecCapacitor | IecSequenceImpedance
+
+
+def _through(item: IecPassive, voltages: Sequence[complex], sequence: str) -> complex:
+    """The current from the first bus to the second one."""
+    return item.admittance(sequence) * (voltages[0] - voltages[1])
+
+
+@dataclass(frozen=True, slots=True)
 class IecCoupledLines:
     """Parallel lines with mutual impedances, Elplek's "Mutual impedance".
 
@@ -931,7 +1014,8 @@ class ElplekIecFault:
     the current into its "from" end and the current out of its "to" end, as
     Elplek shows them. The currents of transformers flow from each side into its bus,
     in the order of the buses, and so do those of the middle nodes of coupled lines, if
-    they have a bus. ``peak_current`` and
+    they have a bus. ``impedance_currents`` are like ``line_currents``; the first one is
+    zero for an isolating impedance. ``peak_current`` and
     ``breaking_current`` belong to phase a, which is always a faulted phase.
     ``voltage_changes`` has for every bus what the fault adds to its voltages between
     phases and earth, and ``prefault_voltage`` is that of phase a at the fault.
@@ -952,6 +1036,7 @@ class ElplekIecFault:
     three_winding_currents: tuple[tuple[PhaseCurrents, ...], ...] = ()
     autotransformer_currents: tuple[tuple[PhaseCurrents, ...], ...] = ()
     ideal_unit_currents: tuple[tuple[PhaseCurrents, ...], ...] = ()
+    impedance_currents: tuple[tuple[PhaseCurrents, PhaseCurrents], ...] = ()
     prefault_voltage: float = 0.0
     voltage_changes: dict[int, PhaseCurrents] = field(default_factory=dict)
 
@@ -976,6 +1061,7 @@ class _Equipment:
     ideal_units: tuple[IecIdealTransformer, ...]
     ideal: bool
     other_buses: tuple[int, ...] = ()
+    impedances: tuple[IecPassive, ...] = ()
 
     @property
     def buses(self) -> set[int]:
@@ -993,7 +1079,8 @@ class _Equipment:
             *self.ideal_units,
         ):
             result.update(group.buses)
-        return result
+        result.update(bus for item in self.impedances for bus in (item.from_bus, item.to_bus))
+        return result - {0}
 
     def power_stations(self) -> list[tuple[int, int, list[int]]]:
         """(bus, transformer index, generator indices) of every power station."""
@@ -1004,6 +1091,9 @@ class _Equipment:
         others.update(bus for item in self.lines for bus in (item.from_bus, item.to_bus))
         for group in (*self.autotransformers, *self.coupled_lines, *self.ideal_units):
             others.update(group.buses)
+        for item in self.impedances:
+            if not item.isolating:
+                others.update((item.from_bus, item.to_bus))
         result = []
         for bus in dict.fromkeys(item.bus_id for item in self.generators):
             if bus in others:
@@ -1154,6 +1244,14 @@ class _Equipment:
             ends = [index[bus] for bus in group.buses]
             # Lines may share a bus, so the same place can occur more than once.
             np.add.at(admittance, np.ix_(ends, ends), part)
+        for item in self.impedances:
+            value = item.admittance(sequence, peak)
+            for bus, other in ((item.from_bus, item.to_bus), (item.to_bus, item.from_bus)):
+                if not bus or (item.isolating and bus == item.from_bus):
+                    continue
+                admittance[index[bus], index[bus]] += value
+                if other:
+                    admittance[index[bus], index[other]] -= value
         size = len(index)
         total = size + sum(len(buses) for buses, _, _ in extra)
         matrix = np.zeros((total, total), dtype=complex)
@@ -1198,6 +1296,7 @@ def solve_elplek_iec_fault(
     coupled_lines: Sequence[IecCoupledLines] = (),
     ideal_units: Sequence[IecIdealTransformer] = (),
     other_buses: Sequence[int] = (),
+    impedances: Sequence[IecPassive] = (),
     impedance_correction: bool = True,
     ideal_transformers: bool = False,
 ) -> ElplekIecFault:
@@ -1214,7 +1313,8 @@ def solve_elplek_iec_fault(
     and three-winding transformer, not the autotransformers, keeps only its ratio,
     phase shift and neutral impedances. ``ideal_units`` are components of their own.
     ``other_buses`` have a component without any current, such as a voltmeter, which
-    still keeps a generator there from forming a power station.
+    still keeps a generator there from forming a power station. ``impedances`` do so too,
+    except isolating ones.
     """
     if fault_type not in _FAULT_TYPES:
         raise ValueError(f"fault_type must be one of {', '.join(_FAULT_TYPES)}")
@@ -1240,6 +1340,7 @@ def solve_elplek_iec_fault(
         tuple(ideal_units),
         ideal_transformers,
         tuple(other_buses),
+        tuple(impedances),
     )
     if fault_bus_id not in equipment.buses:
         raise ValueError(f"Unknown fault bus id: {fault_bus_id}")
@@ -1330,6 +1431,18 @@ def solve_elplek_iec_fault(
             )
         )
 
+    impedance_currents = []
+    for item in equipment.impedances:
+        into = {}
+        for name, transfer, current in sequences:
+            ends = [
+                -complex(transfer[index[bus]] * current) if bus else 0j
+                for bus in (item.from_bus, item.to_bus)
+            ]
+            into[name] = _through(item, ends, name)
+        out = sequence_to_phase_currents(into["zero"], into["positive"], into["negative"])
+        impedance_currents.append(((0j, 0j, 0j) if item.isolating else out, out))
+
     # What a unit draws while current is injected at the fault, it gives out in the fault.
     unit_currents = [
         tuple(
@@ -1374,6 +1487,7 @@ def solve_elplek_iec_fault(
         three_winding_currents=tuple(unit_currents[first_three_winding:first_autotransformer]),
         autotransformer_currents=tuple(unit_currents[first_autotransformer:first_ideal]),
         ideal_unit_currents=tuple(unit_currents[first_ideal:]),
+        impedance_currents=tuple(impedance_currents),
         prefault_voltage=voltage,
         voltage_changes={
             bus: sequence_to_phase_currents(

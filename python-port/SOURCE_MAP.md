@@ -1132,12 +1132,45 @@ differ by more than 0.5 %, after a warning; this is refused here, because the
 result would depend on the order of the drawing. Induction-motor data that Elplek
 replaces after a warning are refused too.
 
-Refused components: impedances, capacitors, isolating and sequence
-impedances, unsymmetrical loads, current drains, terminating stars and open-line
-faults. "IEC impedance correction", "ideal transformer" and "3w trafo impedances
+Refused components: unsymmetrical loads, current drains, terminating stars and
+open-line faults. "IEC impedance correction", "ideal transformer" and "3w trafo impedances
 checked" are not saved in the file; the first two are arguments and the third is
 taken as off. `ex3.sld`, Elplek's own IEC 60909 example, has its short circuit at a
 power station with an auxiliary transformer and is refused for that reason.
+
+#### Impedances and capacitors
+
+Impedances (`Impedmat`, `AdmImp`), capacitors (`Capmat`), isolating impedances (`Isolmat`)
+and sequence impedances (`Z012Mat`, `Z012Neg`, `Z012Zero`) enter an IEC 60909 fault with
+their own admittance and no correction factor. They are the argument `impedances` of
+`solve_elplek_iec_fault`. The bus before an isolating impedance does not feel its current, so
+that a fault behind one gets `c Un / (sqrt(3) Z)`, whatever the network is.
+
+In the 20 Hz network of the peak current Elplek departs from R + j0.4X, and the port follows:
+
+- an impedance keeps its 50 Hz conductance, and its susceptance is multiplied by 2.5, or by
+  0.4 if it is capacitive. This is right only for R = 0;
+- an isolating impedance has these two factors exchanged. The fault behind 3 + j4 ohm has a
+  peak current of 4035.5 A in Elplek and here, for 2540.3 A initially;
+- a sequence impedance is not changed at all.
+
+All four connect the buses of one voltage level; earth does not connect. An impedance, a
+capacitor or a sequence impedance on the generator's bus ends a power station and an isolating
+impedance does not (`FindPowerStations`).
+
+`reference-cases/compare_sld_iec60909_impedances.py` has 15 faults behind each of the four
+components: 216 currents, and the delta winding currents of a Y-D transformer with their
+angles. The network was edited on Elplek's screen and not saved. The expected values were
+calculated before Elplek was read, and nothing was changed in the calculation afterwards. All
+agree within one unit of the last digit but one: a generator current of 2841.8 A, where the
+port has 2841.91 A. A solution of the network in single precision moves it by 0.002 A only, so
+that the reason is not known; `compare_iec60909_fault.py` has remainders of the same kind. The
+power station with an isolating impedance is one of the cases (646.7 A from the generator;
+it would be 682.7 A if the impedance counted).
+
+The following come from the source only: a capacitive impedance at 20 Hz, components with an
+end at earth other than a capacitor, the other three components ending a power station, and
+negative resistances and impedances of zero.
 
 ### Dynamic faults from a diagram
 
