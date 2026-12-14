@@ -1,0 +1,37 @@
+ 
+      14.12.2026   7:51:47 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: four generator power plant
+      Comments: 
+      No of components: 56
+      Line to line fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                              Ia   phase          Ib   phase          Ic   phase   
+                           31597   -52.4       31597   127.6           0     0.0
+ 
+ Peak current     Ip =  8.166E4
+ Breaking current Ib =   3.16E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                              I0   phase   
+                               0     0.0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                              Ia   phase          Ib   phase          Ic   phase   
+CT1                       1873.8   137.3      936.58   -42.7      937.21   -42.7
+CT2                       6917.6   137.3      6916.1   -42.7      1.5514   -49.5
+CT3                       6618.6   137.3      6617.1   -42.7      1.4835   -49.5
+CT4                        15651   127.5       15651   -52.5           0     0.0
+CT5                       4599.5   -59.6      4600.3   120.4     0.75769   -49.4
+CT6                        27039   128.8       27039   -51.2     0.76224   -49.8
+CT7                      0.95178   120.1     0.95174   -60.0           0     0.0
+CT8                       4599.5   -59.6      4600.3   120.4     0.75769   -49.4
+CT9                       4599.5   -59.6      4600.3   120.4     0.75769   -49.4
+CT10                     0.95389   120.0     0.95343   -60.0           0     0.0
+CT21                      4599.5   -59.6      4600.3   120.4     0.75769   -49.4
+CT22                      4599.5   -59.6      4600.3   120.4     0.75769   -49.4
+CT23                      4599.5   -59.6      4600.3   120.4     0.75769   -49.4
+CT24                      4599.5   -59.6      4600.3   120.4     0.75769   -49.4
+

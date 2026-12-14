@@ -57,14 +57,18 @@ def read_page(name: str) -> dict[str, Values]:
 
 
 def _at(times: tuple[float, ...], currents, time: float) -> Values:
-    """Elplek's `GetCTCurr`: size and angle linear between the calculated instants."""
+    """Elplek's `GetCTCurr`: size and angle linear between the calculated instants.
+
+    The angles are those from -180 to 180 degrees, so one that passes 180 between two instants
+    is shown with a value on the other side of the circle.
+    """
     after = min(bisect_right(times, time), len(times) - 1)
     part = (time - times[after - 1]) / (times[after] - times[after - 1])
     values = []
     for old, new in zip(currents[after - 1], currents[after], strict=True):
-        turned = degrees(phase(new / old)) if old else 0.0
         size = abs(old) + part * (abs(new) - abs(old))
-        values.append((size, degrees(phase(old)) + part * turned))
+        angle = degrees(phase(old)) + part * degrees(phase(new) - phase(old))
+        values.append((size, angle))
     return values
 
 

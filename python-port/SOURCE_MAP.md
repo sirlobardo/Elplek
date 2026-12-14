@@ -1090,8 +1090,8 @@ with them. This shows what the port accepts; only some of the results were compa
 
 | Diagram | Load flow | Faults and relays |
 |---|---|---|
-| `GPP`, `autotrafo`, `beispiel` | calculated | calculated |
-| `ex3` | calculated, but not by Elplek | calculated |
+| `autotrafo`, `beispiel` | calculated | calculated |
+| `ex3`, `GPP` | calculated, but not by Elplek | calculated |
 | `distDemo` | has no solution | calculated |
 | `faultest`, `netdrw` | refused, also by Elplek | calculated |
 | `elgerd` | calculated | there is no short circuit in it |
@@ -1106,8 +1106,8 @@ with them. This shows what the port accepts; only some of the results were compa
   440.98 A at G1. The port finds a solution with 7423.2 A at G1 after four corrections, with the
   starting values and the stopping limit of `SolveLoadFlow`; the last average correction is
   0.0002 where 1.27 is allowed. Solving the network in single precision gave 0.0008. Why
-  Elplek does not converge was not found. With "defined output voltages" both have a solution,
-  and it is the same.
+  Elplek does not converge was not found; see also `GPP.sld` below. With "defined output
+  voltages" both have a solution, and it is the same.
 
   `reference-cases/compare_sld_dynamic_ex3.py` compares that state and eight pages of dynamic
   faults at the 51 current transformers: the four faults at the first instant and two of them
@@ -1117,17 +1117,33 @@ with them. This shows what the port accepts; only some of the results were compa
   `mixed_machine_fault.py`.
 - `beispiel.sld`: `reference-cases/compare_sld_beispiel.py` compares the load flow, the state
   with defined output voltages, the four IEC 60909 faults and ten pages of dynamic faults at the
-  16 current transformers, 809 sizes and 760 angles. With load scenario A Elplek showed 5373.9 A at the fault and the port 7169.8 A,
-  because of that scenario. `LoadStart` (`skemproc.pas`) gives a new load
-  `1 1 1 1` in every scenario, and files up to version 0.9843 have no lines that replace this, so
-  the load was 1 VA at 1 V. The port used the load's own data; `_load_scenarios` now does the
-  same as Elplek and gives 5373.89 A.
+  16 current transformers, 809 sizes and 760 angles. With load scenario A Elplek showed
+  5373.9 A at the fault and the port 7169.8 A, because of that scenario. `LoadStart`
+  (`skemproc.pas`) gives a new load `1 1 1 1` in every scenario, and files up to version 0.9843
+  have no lines that replace this, so the load was 1 VA at 1 V. The port used the load's own
+  data; `_load_scenarios` now does the same as Elplek and gives 5373.89 A.
 
   One difference is open: at the first instant of the line-to-earth fault the three motors have
   0.10 to 0.25 A more in Elplek in every phase, for instance 356.11 A instead of 355.86 A at
   CT4. This is about 1 % of what the fault changes there. At 0.1 s and at 3 s, and in the other
   faults, the motors agree within 0.05 A.
-- `GPP.sld` and `autotrafo.sld` were not compared.
+- `GPP.sld`: `reference-cases/compare_sld_gpp.py` compares the state with defined output
+  voltages, the four IEC 60909 faults and five pages of dynamic faults at the 14 current
+  transformers. Nothing in the port had to be changed. Elplek shows some angles at 0.1 s up to
+  73 degrees off, because `GetCTCurr` interpolates between -180 and 180 degrees linearly; the
+  port gives phasors at the calculated instants and does not interpolate.
+
+  Elplek's load flow "did not converge" here either, and shows 163.47 A at each generator. The
+  port converges after two corrections with 146.89 A. The cause was not found. The four
+  generators are parallel, but `ex3.sld` has only one. `LoadFlowCalculation` was repeated
+  outside the port for this network, with its full matrix, `CLUdecomp` and the search for
+  parallel generators: it converges in double and in single precision, the latter down to an
+  average correction of 0.0001 where 0.66 is allowed. If the first generator were flagged by
+  `Unconnected`, the load flow would converge neither here nor in `ex3.sld`, as in Elplek, but
+  its current is far above the limit in both (163 A against 10 A, 447 A against 262 A), and
+  nothing in the source was found that would flag it. Faults that start from that state were
+  not compared.
+- `autotrafo.sld` was not compared.
 - `faultest.sld` and `netdrw.sld`: a generator has no power, and Elplek's load flow stops
   with "nonpositive desired power in some generator(s)".
 - `open.sld`: Elplek takes the open line as closed in a load flow. The port refuses it.
