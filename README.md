@@ -322,7 +322,8 @@ Elplek; most of the diagrams are the saved one with changes made in the script.
 `compare_sld_iec60909_impedances.py` compares 15 faults with impedances, capacitors, isolating
 and sequence impedances. `compare_sld_iec60909_auxiliary.py` compares 8 faults at a power station
 with an auxiliary transformer, where the result depends on the place of the short circuit in the
-drawing.
+drawing. `compare_sld_iec60909_ex3.py` compares the four faults of `ex3.sld`, the IEC 60909 example
+that comes with Elplek, at its 51 current transformers.
 
 `solve_sld_dynamic_fault(...)` calculates the dynamic fault in the same way, from the
 nominal state or, with `load_flow=`, from a load flow of the diagram:

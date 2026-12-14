@@ -1167,8 +1167,16 @@ replaces after a warning are refused too.
 Refused components: unsymmetrical loads, current drains, terminating stars and
 open-line faults. "IEC impedance correction", "ideal transformer" and "3w trafo impedances
 checked" are not saved in the file; the first two are arguments and the third is
-taken as off. `ex3.sld`, Elplek's own IEC 60909 example, is calculated, but its
-currents were not compared with Elplek.
+taken as off.
+
+`reference-cases/compare_sld_iec60909_ex3.py` compares the four faults of `ex3.sld`, Elplek's
+own IEC 60909 example, unchanged: a power station with 26 induction motors behind a
+three-winding auxiliary transformer. The report window of Elplek gave 624 sizes with five
+digits, their angles and the peak and breaking currents (`exports/iec_ex3_*.txt`). The expected
+values were calculated before Elplek was read, and nothing was changed in the calculation
+afterwards. The three-phase fault has 90159 A and a peak of 242.0 kA in both. The largest
+difference of an initial current, apart from the rounding, is near 0.2 A, beside a fault of 91 kA.
+The comparison does not show that Elplek's results are those that the standard prints.
 
 #### Auxiliary transformer of a power station
 
@@ -1191,10 +1199,14 @@ a second generator at the lines, drawn after or before that of the station (1344
 12834.3 A for the same fault). The expected values were calculated before Elplek was read,
 and nothing was changed in the calculation afterwards. The largest difference is 0.34 A.
 
-The following come from the source only: branches with a current transformer, a relay, a
-breaker or a bus, crossings, several auxiliary transformers or generators on the bus,
-three-winding auxiliary transformers and several stations. Elplek solves a spanning tree of the
-connections and the port all of them, so that rings of wires could give another answer.
+`ex3.sld` has its fault between two current transformers on the branch to a three-winding
+auxiliary transformer. Elplek counts it as on the branch, like the port (90159 A; at the bus it
+would be 97918 A).
+
+The following come from the source only: branches with a relay, a breaker or a bus, crossings,
+several auxiliary transformers or generators on the bus and several stations. Elplek solves a
+spanning tree of the connections and the port all of them, so that rings of wires could give
+another answer.
 
 #### Impedances and capacitors
 
