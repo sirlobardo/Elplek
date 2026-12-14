@@ -14,7 +14,8 @@ step (``TGenMot.RotorDQEquations``):
   ``Ik = sum_j Hkj*Vj(ij) + Hkf*Vf + Hka*Ia`` from the hybrid ``dI/dIV``
   entries (``GetdIdIVp`` and ``GetdIdI``; ``GetdIdV`` is the same without
   asynchronous machines), ``Vj(ij)`` the internal voltage of machine ``j``'s
-  rotor currents;
+  rotor currents. ``GetdIdI`` (``_asynchronous_current_ratio``) is not the
+  hybrid entry when there is more than one asynchronous machine;
 * asynchronous rows: the self, machine and feeder terms of
   ``asynchronous_fault.step_asynchronous_network_state``, with each
   synchronous machine entered as a source (``jdir = -1``) whose current is
@@ -198,6 +199,41 @@ def _admittance_at_fixed_machine_voltages(network: AsynchronousFaultNetwork) -> 
     return np.linalg.solve(feedback, network.feeder_admittance)
 
 
+def _asynchronous_current_ratio(network: AsynchronousFaultNetwork) -> np.ndarray:
+    """``GetdIdI`` of the sources' currents to the asynchronous machines' currents.
+
+    Elplek changes the voltage of one asynchronous machine and divides the change
+    of a source's current by the change of that machine's own current. The other
+    asynchronous machines keep their voltages meanwhile, not their currents, so
+    with more than one machine this is not ``feeder_current_ratio``, the hybrid
+    ``GetdIdIV``.
+    """
+    if not len(network.machines):
+        return network.feeder_current_ratio
+    admittance = np.linalg.inv(
+        network.impedance - network.feeder_transfer @ network.feeder_current_ratio
+    )
+    return network.feeder_current_ratio @ admittance / np.diag(admittance)
+
+
+def _steady_asynchronous_currents(
+    network: AsynchronousFaultNetwork, source_currents: np.ndarray
+) -> np.ndarray:
+    """Steady-state fault currents with the machines as their prefault impedances.
+
+    ``source_currents`` are the sources' currents without asynchronous currents.
+    """
+    load = np.array(
+        [p.terminal_voltage / p.terminal_current - p.internal_impedance for p in network.machines]
+    )
+    return np.linalg.solve(
+        network.impedance
+        - network.feeder_transfer @ network.feeder_current_ratio
+        + np.diag(load),
+        network.feeder_transfer @ source_currents,
+    )
+
+
 def mixed_fault_initial_state(fault: MixedMachineFault) -> MixedFaultState:
     """Initial synchronous voltage changes and asynchronous currents.
 
@@ -210,7 +246,9 @@ def mixed_fault_initial_state(fault: MixedMachineFault) -> MixedFaultState:
     changes of their currents as well. The entries that belong together,
     ``GetdIdIV``, are commented out beside it in ``ConstrVoltEq`` and
     ``ConstrCurrEq``; the steps after the first instant use them. This mixture
-    is kept, because Elplek's values show it. The asynchronous rows extend
+    is kept, because Elplek's values show it. In the synchronous rows the
+    asynchronous currents count by their change from the steady-state fault, times
+    ``GetdIdI`` (``_asynchronous_current_ratio``). The asynchronous rows extend
     ``asynchronous_network_initial_currents`` with the synchronous machines as
     sources, ``(Z - j*Xk)*x - Zav*Iv = -j*(Xk*Io + 1.5*omega*Msr*J)``. All are
     solved together. Like the asynchronous initial currents, this combination
@@ -241,6 +279,13 @@ def mixed_fault_initial_state(fault: MixedMachineFault) -> MixedFaultState:
                 network.feeder_current_ratio[v, j]
             )
 
+    # The synchronous rows start from the steady-state fault and use GetdIdI.
+    ratio = _asynchronous_current_ratio(network)
+    iv_steady = iv_fixed
+    if n and k:
+        steady = _steady_asynchronous_currents(network, iv_fixed)
+        iv_steady = iv_fixed + (network.feeder_current_ratio - ratio) @ steady
+
     matrix = np.zeros((size, size))
     rhs = np.zeros(size)
     for s, item in enumerate(fault.synchronous):
@@ -248,8 +293,13 @@ def mixed_fault_initial_state(fault: MixedMachineFault) -> MixedFaultState:
         if d_reactance <= 0 or q_reactance <= 0:
             raise AsynchronousMotorError("Initial state requires positive Xd-Xd'' and Xd-Xq''")
         to_machine = _complex_matrix(item.unit.conjugate())
-        rows = to_machine @ iv_rows[item.index]
-        fixed = (iv_fixed[item.index] - item.prefault_current) * item.unit.conjugate()
+        current_rows = iv_rows[item.index].copy()
+        for j in range(n):
+            current_rows[:, 2 * k + 2 * j : 2 * k + 2 * j + 2] = _complex_matrix(
+                ratio[item.index, j]
+            )
+        rows = to_machine @ current_rows
+        fixed = (iv_steady[item.index] - item.prefault_current) * item.unit.conjugate()
         # dVd + dX*Im(I - Ild) = 0 ; dVq - dXq*Re(I - Ild) = 0
         matrix[2 * s] = d_reactance * rows[1]
         matrix[2 * s, 2 * s] += 1.0
@@ -390,6 +440,12 @@ def step_mixed_fault_state(
             )
 
     old_sources = _sample(fault, time, state).feeder_currents
+    # The synchronous rows count the asynchronous currents by GetdIdI.
+    ratio = _asynchronous_current_ratio(network)
+    old_machine_currents = np.asarray(state.asynchronous_states) / old_rotation
+    old_for_synchronous = old_sources + (
+        (ratio - network.feeder_current_ratio) @ old_machine_currents
+    )
     matrix = np.zeros((size, size))
     rhs = np.zeros(size)
 
@@ -397,9 +453,14 @@ def step_mixed_fault_state(
         inductance, resistance, mutual = _rotor_matrices(item)
         rows = slice(4 * s, 4 * s + 4)
         to_machine = item.unit.conjugate()
-        current_rows = _complex_matrix(to_machine) @ iv_rows[item.index]
+        source_rows = iv_rows[item.index].copy()
+        for j in range(n):
+            source_rows[:, 4 * k + 2 * j : 4 * k + 2 * j + 2] = _complex_matrix(
+                ratio[item.index, j] / new_rotation[j]
+            )
+        current_rows = _complex_matrix(to_machine) @ source_rows
         fixed = iv_fixed[item.index] * to_machine
-        old = old_sources[item.index] * to_machine
+        old = old_for_synchronous[item.index] * to_machine
         matrix[rows] = _flux_rows(mutual, current_rows[0], current_rows[1])
         matrix[rows, rows] += inductance + resistance * dt / 2
         rhs[rows] = (

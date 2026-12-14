@@ -922,7 +922,15 @@ internal voltages, and then add the effect of their changed currents through
 `dIdI` as well. `GetdIdIV`, which goes with that term and is used by
 `RotorDQEquations` in the steps that follow, is commented out beside it. The port
 repeats this; with `GetdIdIV` the first instant was wrong by up to 18 A in 16.6 kA
-at a generator and 2 A in 143 A at a motor. The difference exists only with
+at a generator and 2 A in 143 A at a motor. `GetdIdI` is not an entry of `GetdIdIV`
+either: `Find_dIdV` changes the voltage of one asynchronous machine and divides the change of
+the synchronous machine's current by that of the asynchronous machine's own, while the other
+asynchronous machines keep their voltages. `ConstrVoltEq` multiplies it by the difference from
+the steady-state fault current, and `RotorDQEquations` uses it in the synchronous rows
+(`_asynchronous_current_ratio`). With one asynchronous machine both are the same. The port
+had the entry of `GetdIdIV` in both places until the comparison with `ex3.sld`, whose 26
+motors made the generator's first current up to 20 A in 36.9 kA too small in unsymmetrical
+faults. The difference exists only with
 synchronous and asynchronous machines together;
 as for the feeders, this combination was checked against Elplek rather than
 derived from `ConstrCurrEq` term by term.
@@ -1082,7 +1090,8 @@ with them. This shows what the port accepts; only some of the results were compa
 
 | Diagram | Load flow | Faults and relays |
 |---|---|---|
-| `GPP`, `autotrafo`, `beispiel`, `ex3` | calculated | calculated |
+| `GPP`, `autotrafo`, `beispiel` | calculated | calculated |
+| `ex3` | calculated, but not by Elplek | calculated |
 | `distDemo` | has no solution | calculated |
 | `faultest`, `netdrw` | refused, also by Elplek | calculated |
 | `elgerd` | calculated | there is no short circuit in it |
@@ -1093,6 +1102,19 @@ with them. This shows what the port accepts; only some of the results were compa
 - `distDemo.sld`: the load of 100 kVA is behind 9 + j10 ohm at 1000 V, which can supply
   18.76 kVA at its power factor. The port converges up to this limit. Elplek shows "load flow
   did not converge" and the initial state in such cases (`SolveLoadFlow`).
+- `ex3.sld`: Elplek shows "load flow did not converge" and the nominal initial state, with
+  440.98 A at G1. The port finds a solution with 7423.2 A at G1 after four corrections, with the
+  starting values and the stopping limit of `SolveLoadFlow`; the last average correction is
+  0.0002 where 1.27 is allowed. Solving the network in single precision gave 0.0008. Why
+  Elplek does not converge was not found. With "defined output voltages" both have a solution,
+  and it is the same.
+
+  `reference-cases/compare_sld_dynamic_ex3.py` compares that state and eight pages of dynamic
+  faults at the 51 current transformers: the four faults at the first instant and two of them
+  at 0.1 s from the nominal state, and two from the state with defined output voltages. These
+  are 1395 sizes with five digits and their angles (`exports/dynamic_ex3_*.txt`). The
+  unsymmetrical faults led to the correction of `GetdIdI` described with
+  `mixed_machine_fault.py`.
 - `faultest.sld` and `netdrw.sld`: a generator has no power, and Elplek's load flow stops
   with "nonpositive desired power in some generator(s)".
 - `open.sld`: Elplek takes the open line as closed in a load flow. The port refuses it.

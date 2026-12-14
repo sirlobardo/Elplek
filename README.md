@@ -346,7 +346,8 @@ reactances or time constants out of order, are refused.
 `compare_sld_three_winding_fault.py` and `compare_sld_mutual_fault.py` do so for faults
 with a line, with the other transformer connections, with the other transformers and with
 lines coupled by mutual impedances. `compare_sld_synchronous_motor_fault.py` adds a
-synchronous motor. A load scenario is given to the
+synchronous motor, and `compare_sld_dynamic_ex3.py` compares faults of `ex3.sld`, which comes
+with Elplek and has a generator and 26 induction motors. A load scenario is given to the
 load flow or, without one, as `scenario`. Where Elplek shows "negative resistance !?" or
 "capacitive impedance !?" and goes on, the port gives a `MachineCouplingWarning`.
 
