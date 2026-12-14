@@ -66,7 +66,14 @@ from .elplek_iec60909 import (
     solve_elplek_iec_fault,
 )
 from .sequence import FaultType
-from .sld import SldComponent, SldDiagram, SldError, _current_transformer_side, connect_sld
+from .sld import (
+    SldComponent,
+    SldDiagram,
+    SldError,
+    _current_transformer_side,
+    _warn_reversed_secondary,
+    connect_sld,
+)
 from .sld_load_flow import (
     _ISOLATING,
     _MUTUAL,
@@ -271,6 +278,10 @@ class SldIecFault:
             for other, unit in zip(places[name], units, strict=True):
                 # a transformer may have internal nodes after its terminals
                 flows += [(node, 1, value) for node, value in zip(nodes[other], unit, strict=False)]
+                if name == "autotransformers" and nodes[other][1] in side:
+                    # `AutoTrafoRes` reverses the secondary current
+                    _warn_reversed_secondary(components[place].label)
+                    flows.append((nodes[other][1], -2, unit[1]))
         for other, bus in zip(places["load_buses"], self.data.load_buses, strict=True):
             # the small conductance in place of a load, which has no zero sequence
             changes = solution.voltage_changes[bus]

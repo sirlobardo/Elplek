@@ -16,6 +16,7 @@ build the networks of the solvers.
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from os import PathLike
@@ -63,6 +64,10 @@ _UNINTERPRETED = "}\xa4\x80]^\xbd"
 
 class SldError(ValueError):
     """The file does not follow the format."""
+
+
+class AutotransformerCurrentWarning(UserWarning):
+    """A current transformer gets the secondary current of an autotransformer reversed."""
 
 
 @dataclass(frozen=True)
@@ -580,6 +585,16 @@ def _current_transformer_side(
     if second in side:
         raise SldError(f"{diagram.components[place].label} is bridged by another connection")
     return nodes, side
+
+
+def _warn_reversed_secondary(label: str) -> None:
+    """`AutoTrafoRes` gives the secondary current of an autotransformer the wrong sign."""
+    warnings.warn(
+        f"{label} shows the secondary current of the autotransformer on its first side "
+        "reversed, as in Elplek",
+        AutotransformerCurrentWarning,
+        stacklevel=5,
+    )
 
 
 def _middle_node(

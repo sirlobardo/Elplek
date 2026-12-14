@@ -84,6 +84,8 @@ def flow_current(example: SldDiagram, flow: SldLoadFlowResult, label: str) -> Va
         for terminal, (point, current) in enumerate(zip(points, state.currents)):
             if point in side:
                 gives = terminal > 0 or item.kind in ("Feeder", "Generator")
+                if item.kind == "Autotrafo" and terminal == 1:
+                    gives = False  # `AutoTrafoRes` reverses the secondary current
                 total += current if gives else -current
     angle = degrees(phase(total))
     return [(abs(total), angle - turn) for turn in (0, 120, 240)]

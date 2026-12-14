@@ -68,7 +68,13 @@ from .mixed_machine_fault import (
 )
 from .model import AdmittanceBlock, Branch, Network
 from .sequence import FaultType
-from .sld import SldComponent, SldDiagram, SldError, _current_transformer_side
+from .sld import (
+    SldComponent,
+    SldDiagram,
+    SldError,
+    _current_transformer_side,
+    _warn_reversed_secondary,
+)
 from .sld_iec60909 import _fault_bus, _feeder, _transformer
 from .sld_load_flow import (
     _MUTUAL,
@@ -203,7 +209,8 @@ class _ComponentResults:
         """The current through a current transformer, a plain wire in the network.
 
         It is the current that everything on its first side gives out, as far
-        as other current transformers lead.
+        as other current transformers lead. Elplek reverses the secondary current
+        of an autotransformer there (`AutoTrafoRes`), and so does this.
         """
         diagram = self.data.diagram
         label = diagram.components[place].label
@@ -228,7 +235,11 @@ class _ComponentResults:
                 if ends.count(ends[end]) > 1 and component.kind != _MUTUAL:
                     raise SldError(f"{component.label} has two ends on the bus of {label}")
                 if end in values:
-                    total = total - values[end]
+                    if component.kind == "Autotrafo" and end == 1:
+                        _warn_reversed_secondary(label)
+                        total = total + values[end]
+                    else:
+                        total = total - values[end]
         return total
 
 

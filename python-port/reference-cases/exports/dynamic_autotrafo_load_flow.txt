@@ -1,0 +1,11 @@
+ 
+      14.12.2026   8:09:26 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: 
+      Comments: 
+      No of components: 7
+      Load flow calculation
+ 
+      The phase currents Ia, Ib, Ic in the current transformers
+                              Ia   phase          Ib   phase          Ic   phase   
+CT4                       5.2473    -2.1      5.2473  -122.1      5.2473   117.9
+CT5                       10.495   177.9      10.495    57.9      10.495   -62.1

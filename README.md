@@ -301,6 +301,10 @@ current transformer with the star on its first side shows a current without that
 as in Elplek, and the port gives a `TerminatingStarWarning`. `compare_sld_terminating_star.py`
 compares 148 voltages and currents with Elplek.
 
+A current transformer with the secondary side of an autotransformer on its first side gets that
+current reversed, also as in Elplek, and the port gives an `AutotransformerCurrentWarning`. The
+currents of the autotransformer itself are not reversed.
+
 `solve_sld_iec_fault(...)` calculates the IEC 60909 fault at the diagram's short circuit,
 or at the bus of the component named with `fault_at`:
 
@@ -348,9 +352,10 @@ with a line, with the other transformer connections, with the other transformers
 lines coupled by mutual impedances. `compare_sld_synchronous_motor_fault.py` adds a
 synchronous motor, and `compare_sld_dynamic_ex3.py` compares faults of `ex3.sld`, which comes
 with Elplek and has a generator and 26 induction motors. `compare_sld_beispiel.py` compares the
-load flow and the IEC 60909 and dynamic faults of `beispiel.sld`, and `compare_sld_gpp.py` the
-faults of `GPP.sld` with four generators, both also from Elplek. A load scenario is given to the
-load flow or, without one, as `scenario`. Where Elplek shows "negative resistance !?" or
+load flow and the IEC 60909 and dynamic faults of `beispiel.sld`, `compare_sld_autotrafo.py` those
+of `autotrafo.sld`, and `compare_sld_gpp.py` the faults of `GPP.sld` with four generators, all
+also from Elplek. A load scenario is given to the load flow or, without one, as `scenario`.
+Where Elplek shows "negative resistance !?" or
 "capacitive impedance !?" and goes on, the port gives a `MachineCouplingWarning`.
 
 `solve_sld_initial_state(...)` calculates the network without a fault and without a load

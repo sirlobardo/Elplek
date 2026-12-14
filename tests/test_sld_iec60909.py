@@ -7,7 +7,12 @@ from pathlib import Path
 import pytest
 
 from elplek.elplek_iec60909 import IecFeeder, IecGenerator, IecTransformer, solve_elplek_iec_fault
-from elplek.sld import SldComponent, SldDiagram, SldError
+from elplek.sld import (
+    AutotransformerCurrentWarning,
+    SldComponent,
+    SldDiagram,
+    SldError,
+)
 from elplek.sld_iec60909 import sld_iec_network, solve_sld_iec_fault
 
 REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
@@ -117,7 +122,12 @@ def test_transformer_currents(name: str, ideal: bool, fault_type: str) -> None:
     )
     fault = result.solution.fault.phase_currents
     assert result["T1"][1] == pytest.approx(fault, abs=0.05)
-    assert result["CT1"][0] == pytest.approx(fault, abs=0.05)
+    if name == "auto":  # as `AutoTrafoRes`
+        with pytest.warns(AutotransformerCurrentWarning, match="CT1"):
+            measured = [-value for value in result["CT1"][0]]
+    else:
+        measured = result["CT1"][0]
+    assert measured == pytest.approx(fault, abs=0.05)
     (source,) = result["F1"]
     assert result["T1"][0] == pytest.approx([-value for value in source], abs=0.05)
 

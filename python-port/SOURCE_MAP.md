@@ -1004,7 +1004,7 @@ five other components, a three-winding transformer (Y-Y-D and Y-Y-Y), an
 autotransformer (delta and star tertiary), an ideal Y-D transformer (both phase
 shifts), a sequence impedance and an isolating impedance. All values agree within
 the display. Elplek shows the secondary current of an autotransformer with the
-opposite sign.
+opposite sign (`AutoTrafoRes`; see `autotrafo.sld` below).
 
 The following come from the source only, without a reference from Elplek: D-Y
 and D-D transformers, "+30?" other than 0, fixed taps, parallel units, lines
@@ -1143,7 +1143,16 @@ with them. This shows what the port accepts; only some of the results were compa
   its current is far above the limit in both (163 A against 10 A, 447 A against 262 A), and
   nothing in the source was found that would flag it. Faults that start from that state were
   not compared.
-- `autotrafo.sld` was not compared.
+- `autotrafo.sld`: `reference-cases/compare_sld_autotrafo.py` compares the load flow, the state
+  with defined output voltages, the four IEC 60909 faults and six dynamic faults at the two
+  current transformers, 110 sizes and 71 angles. The sizes agreed at once. The angles of CT5,
+  between the autotransformer and the load, were 180 degrees off: `AutoTrafoRes` (`elplex.pas`)
+  saves the negative of the secondary current as the current out of the autotransformer, for the
+  boxes and for `SumCurr`. That is right for the two-winding transformers, whose secondary
+  current flows in, but in `AutoTrafoeqD` and `AutoTrafoeqY` it flows out. The port reverses the
+  current at such a current transformer too and gives an `AutotransformerCurrentWarning`. Where
+  something else is on the same first side, Elplek's sum is then wrong in size as well; this and
+  the IEC 60909 faults follow the source, without a reference from Elplek.
 - `faultest.sld` and `netdrw.sld`: a generator has no power, and Elplek's load flow stops
   with "nonpositive desired power in some generator(s)".
 - `open.sld`: Elplek takes the open line as closed in a load flow. The port refuses it.
