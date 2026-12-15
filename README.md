@@ -469,6 +469,9 @@ Elplek that was published in 2009: example 6 of E. N. Belyaeva's book on short-c
 currents, as shown on the wiki relayprotection.pbworks.com, and the same network calculated
 again in Elplek 0.995. The published currents belong to the network with r and x of one line
 exchanged; see `python-port/SOURCE_MAP.md`.
+`python-port/reference-cases/compare_sld_gai_2021_fig6.py` compares a line-to-earth fault
+published with Elplek in 2021 by Gai, Bodunov and Zhiltsov, and the same network in
+Elplek 0.995.
 
 The format and the checks are in `python-port/SLD_FORMAT.md`.
 

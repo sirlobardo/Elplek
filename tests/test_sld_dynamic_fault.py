@@ -19,6 +19,7 @@ import compare_sld_belyaeva_example6 as belyaeva  # noqa: E402
 import compare_sld_dynamic_connection_fault as connection_reference  # noqa: E402
 import compare_sld_dynamic_fault as reference  # noqa: E402
 import compare_sld_dynamic_line_fault as line_reference  # noqa: E402
+import compare_sld_gai_2021_fig6 as gai  # noqa: E402
 import compare_sld_mutual_fault as mutual_reference  # noqa: E402
 import compare_sld_synchronous_motor_fault as motor_reference  # noqa: E402
 import compare_sld_three_winding_fault as winding_reference  # noqa: E402
@@ -564,4 +565,11 @@ def test_a_published_calculation() -> None:
     """Example 6 of Belyaeva's book as published with Elplek in 2009, and in Elplek 0.995."""
     errors = belyaeva.compare()
     assert len(errors) == 9
+    assert all(error <= limit for error, limit in errors.values())
+
+
+def test_a_published_line_to_earth_fault() -> None:
+    """Fig. 6 of Gai, Bodunov and Zhiltsov (2021), and the same network in Elplek 0.995."""
+    errors = gai.compare()
+    assert len(errors) == 3
     assert all(error <= limit for error, limit in errors.values())

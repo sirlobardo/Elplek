@@ -1738,7 +1738,7 @@ polygons with the region between their lines. Undoing one rule at a time makes t
 cases of `corners`: reversed zones with a delta above 90 degrees or a side that meets the
 bottom line on the other side, sides that do not meet the bottom line, and a delta above 180.
 
-### A published calculation
+### Published calculations
 
 `reference-cases/compare_sld_belyaeva_example6.py` compares a calculation with Elplek that
 was published in April 2009 on the page "Elplek" of the wiki relayprotection.pbworks.com:
@@ -1760,6 +1760,20 @@ gave 7540.6, 2726.9 and 524.68 A at -90.0, -52.7 and -22.8 degrees; the three sh
 were switched with "in use/not in use" on the screen. The port gives the same within half a
 unit of the last digit. The 160 kVA transformer has uk = 4.5 %, which the book does not give;
 it carries no current in these faults.
+
+`reference-cases/compare_sld_gai_2021_fig6.py` compares fig. 6 of O. Gai, V. Bodunov and
+A. Zhiltsov, "Features of asymmetric short circuit currents calculation in the Elplek
+software product" (Energetika i avtomatika No. 4, 2021): a line-to-earth fault at a
+158 kV three-winding transformer fed by one of two parallel lines. The article shows
+Elplek's box, 654.7 - j3427.4 A with a feeder of j1 ohm and 694.9 - j3522.2 A with a feeder
+without impedance. The port gives 654.68 - j3427.09 A for the first. Elplek wants R2 and R3
+of a three-winding transformer in ohm at the voltage of their own winding; the article's
+0.896 ohm at 158 kV is referred to 38.5 and 11 kV, which it does not give.
+`sld/gai_2021_fig6.sld` is this network; Elplek 0.995 gave 3489.1 A at -79.2 degrees, which
+the port matches within half a unit, and 3589.8 A at -78.8 degrees with the feeder's
+impedances set to 0 on the screen. The port refuses a feeder without impedance in a
+dynamic fault: `Feedmat` makes the feeder's current an unknown, so Elplek takes a source
+without impedance, while the port's nodal admittances need 1/Z.
 
 ## Next development stages
 
