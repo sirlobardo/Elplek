@@ -160,4 +160,5 @@ def test_the_number_of_the_curve() -> None:
     times = [entry.time_s for entry in sld_relay_activations(fault)]
     assert times == pytest.approx([1.2839, 3.0, 5.0, 2.1399, 2.0, 4.0], abs=1e-4)
     times = [entry.time_s for entry in sld_relay_activations(fault, folder_equations=())]
-    assert times[0] == 4.0 and times[3] == pytest.approx(7.6423, abs=1e-4)
+    assert times[0] == pytest.approx(4.0, abs=1e-12)
+    assert times[3] == pytest.approx(7.6423, abs=1e-4)

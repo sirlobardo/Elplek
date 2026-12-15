@@ -571,5 +571,65 @@ def test_a_published_calculation() -> None:
 def test_a_published_line_to_earth_fault() -> None:
     """Fig. 6 of Gai, Bodunov and Zhiltsov (2021), and the same network in Elplek 0.995."""
     errors = gai.compare()
-    assert len(errors) == 3
+    assert len(errors) == 6
     assert all(error <= limit for error, limit in errors.values())
+
+
+def _gai_feeder(reactance: float) -> SldDiagram:
+    """Fig. 6 of Gai et al. with the feeder's X1 and X2, and 0.0001 ohm in the zero sequence."""
+    diagram = read_sld(gai.DIAGRAM)
+    return replace(diagram, components=tuple(
+        _changed(c, R1=0, X1=reactance, R2=0, X2=reactance, R0=1e-4, X0=0)
+        if c.kind == "Feeder" else c
+        for c in diagram.components
+    ))  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "kind", ["three_phase", "single_line_to_ground", "line_to_line_ab", "double_line_to_ground_ab"]
+)
+def test_a_feeder_without_impedance_is_the_limit_of_small_ones(kind: str) -> None:
+    """``V + Z I = E`` as in ``Feedmat``: no 1/Z, so Z = 0 is the limit, without noise."""
+    def values(reactance: float) -> np.ndarray:
+        fault = solve_sld_dynamic_fault(_gai_feeder(reactance), kind, times=[0])
+        return np.array([fault.fault_currents[0], fault.sequence_currents("F2")[0]])
+
+    small, smaller, ideal = values(1e-4), values(1e-5), values(0)
+    limit = smaller - (small - smaller) / 9  # the change is linear in the reactance
+    assert np.abs(small - ideal).max() > 1e-3
+    assert ideal == pytest.approx(limit, abs=1e-5)
+
+
+@pytest.mark.parametrize("kind", ["three_phase", "single_line_to_ground"])
+def test_a_feeder_without_impedance_after_a_load_flow(kind: str) -> None:
+    """With a generator, motors and loads, from a load flow, at two instants."""
+    base = winding_reference.drawing("", winding_reference.N4)
+
+    def values(reactance: float) -> np.ndarray:
+        diagram = replace(base, components=tuple(
+            _changed(c, R1=0, X1=reactance, R2=0, X2=reactance, R0=1e-4, X0=0)
+            if c.kind == "Feeder" else c
+            for c in base.components
+        ))  # fmt: skip
+        flow = solve_sld_load_flow(diagram, tap_changers=False)
+        fault = solve_sld_dynamic_fault(diagram, kind, load_flow=flow, times=[0, 0.1])
+        return np.array([fault.fault_currents, fault.currents("F10")])
+
+    small, smaller, ideal = values(1e-4), values(1e-5), values(0)
+    assert np.abs(small - ideal).max() > 1e-3
+    assert ideal == pytest.approx(smaller - (small - smaller) / 9, abs=1e-5)
+
+
+def test_refused_feeders_without_impedance() -> None:
+    diagram = _gai_feeder(0)
+    at_the_feeder = replace(diagram, components=(
+        *(replace(c, in_use=False) if c.kind == "Short Circuit" else c
+          for c in diagram.components),
+        _drawn("Short_d", "", (128, 64), {}),
+    ))  # fmt: skip
+    with pytest.raises(SldError, match="fault is at a feeder without impedance"):
+        solve_sld_dynamic_fault(at_the_feeder, "single_line_to_ground")
+    (feeder,) = [c for c in diagram.components if c.kind == "Feeder"]
+    second = replace(diagram, components=(*diagram.components, replace(feeder, label="F3")))
+    with pytest.raises(SldError, match="two feeders without impedance on one bus"):
+        solve_sld_dynamic_fault(second, "three_phase")

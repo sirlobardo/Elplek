@@ -1347,6 +1347,19 @@ networks without generators or without induction machines, so that all diagrams 
 the same way. The current of a current transformer, which is a plain connection in
 the network, is the sum of what everything on its first side gives out.
 
+A feeder may have no impedance. `Feedmat` (`elplex.pas`) writes a feeder as the equation
+V + Z I = E with its current as an unknown, so Elplek takes Z = 0, and so does `FeedNeg`
+(`twoshort.pas`) in the negative sequence; `Feedzero` (`earthflt.pas`) puts 0.0001 ohm
+into a zero sequence without impedance. The port solves the positive sequence in the same
+form (`solve_with_feeders`, `make_nodal_asynchronous_network`), also the derivatives
+dI/dE of the sources, which it used to form as (1 - Zn/Z)/Z. That expression loses its
+digits as Z becomes small: with 1 nohm in place of 0 a fault current moved by 1e-5 of
+itself. In the negative sequence the bus of such a feeder is held at 0 V, and the feeder
+carries what the rest of the bus takes. A fault at that bus is refused, its current has no
+limit, and so are two such feeders on one bus. A fault from a load flow takes such a
+feeder as well. IEC 60909 faults and the initial state still refuse it; the open line fault
+gives it 0.001 ohm, as Elplek does.
+
 In `RotorDQEquations` Elplek sets small components of the impedances between
 machines to zero and reports negative ones, and takes the phase shifts of the
 transformers out first (``GetRelativePhase``, ``DetermineRelativePhase`` in
@@ -1771,9 +1784,9 @@ of a three-winding transformer in ohm at the voltage of their own winding; the a
 0.896 ohm at 158 kV is referred to 38.5 and 11 kV, which it does not give.
 `sld/gai_2021_fig6.sld` is this network; Elplek 0.995 gave 3489.1 A at -79.2 degrees, which
 the port matches within half a unit, and 3589.8 A at -78.8 degrees with the feeder's
-impedances set to 0 on the screen. The port refuses a feeder without impedance in a
-dynamic fault: `Feedmat` makes the feeder's current an unknown, so Elplek takes a source
-without impedance, while the port's nodal admittances need 1/Z.
+impedances set to 0 on the screen; the port gives 3589.81 A at -78.84 degrees, see
+"Dynamic faults from a diagram". The published values lie 0.27 and 0.29 A from Elplek
+0.995's and are compared within 0.05 %.
 
 ## Next development stages
 

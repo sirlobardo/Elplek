@@ -377,11 +377,12 @@ def _across_open_lines(
         side |= reached
 
 
-def _feeder(component: SldComponent, bus: int) -> IecFeeder:
+def _feeder(component: SldComponent, bus: int, *, ideal: bool = False) -> IecFeeder:
+    """``ideal`` takes a feeder without impedance, a voltage source as in ``Feedmat``."""
     impedance = complex(max(_value(component, "R1"), 0.0), max(_value(component, "X1"), 0.0))
     negative = complex(_value(component, "R2"), _value(component, "X2"))
     zero = complex(max(_value(component, "R0"), 0.0), max(_value(component, "X0"), 0.0))
-    if impedance == 0 or negative == 0:
+    if not ideal and (impedance == 0 or negative == 0):
         raise ValueError("a feeder without impedance is not ported")
     return IecFeeder(
         bus,

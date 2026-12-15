@@ -584,11 +584,56 @@ class NodalAsynchronousMachine:
 
 @dataclass(frozen=True, slots=True)
 class NodalFeeder:
-    """A feeder: constant internal ``voltage`` behind ``impedance`` at ``node``."""
+    """A feeder: constant internal ``voltage`` behind ``impedance`` at ``node``.
+
+    ``impedance`` may be zero: like ``Feedmat``, the feeder is the equation
+    ``V + Z I = E`` with its current ``I`` as an unknown, see `solve_with_feeders`.
+    """
 
     node: int
     impedance: complex
     voltage: complex
+
+
+def _with_feeders(
+    node_admittance: np.ndarray, nodes: Sequence[int], impedances: Sequence[complex]
+) -> np.ndarray:
+    """The extended matrix of ``Feedmat``: ``Y V - I = J`` and ``V + Z I = E`` per source.
+
+    The unknowns are the node voltages and then the currents out of the sources.
+    """
+    size, count = len(node_admittance), len(nodes)
+    matrix = np.zeros((size + count, size + count), dtype=complex)
+    matrix[:size, :size] = node_admittance
+    for number, (node, impedance) in enumerate(zip(nodes, impedances, strict=True)):
+        matrix[node, size + number] = -1
+        matrix[size + number, node] = 1
+        matrix[size + number, size + number] = impedance
+    return matrix
+
+
+def solve_with_feeders(
+    node_admittance: np.ndarray,
+    feeders: Sequence[NodalFeeder],
+    injection: np.ndarray | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Node voltages and the currents out of ``feeders``, also those without impedance.
+
+    ``node_admittance`` holds the network without the feeders and ``injection`` the
+    other currents into the nodes.
+    """
+    size = len(node_admittance)
+    matrix = _with_feeders(
+        np.asarray(node_admittance, dtype=complex),
+        [item.node for item in feeders],
+        [complex(item.impedance) for item in feeders],
+    )
+    rhs = np.zeros(len(matrix), dtype=complex)
+    if injection is not None:
+        rhs[:size] = injection
+    rhs[size:] = [item.voltage for item in feeders]
+    solution = np.linalg.solve(matrix, rhs)
+    return solution[:size], solution[size:]
 
 
 @dataclass(frozen=True, slots=True)
@@ -626,7 +671,9 @@ def make_nodal_asynchronous_network(
     behind its impedance. The source admittance matrix
     ``dI_a/dV_b = (delta_ab - Zn[a, b]/Z_b)/Z_a``, with ``Zn`` the inverse of
     the nodal matrix including the source impedances, is inverted to ``dV/dI``
-    and split into the machine and hybrid feeder entries.
+    and split into the machine and hybrid feeder entries. The sources are solved as
+    ``V + Z I = E`` with their currents as unknowns, so a feeder may have no
+    impedance; ``dI/dE`` is then the block of the currents.
 
     Phase shifts of D-Y transformers are not represented: quantities on the
     far side of such a transformer must be referred through it as a pure
@@ -655,20 +702,12 @@ def make_nodal_asynchronous_network(
     impedances = [item.machine.derivative_impedance for item in machines] + [
         item.impedance for item in feeders
     ]
-    if any(impedance == 0 for impedance in impedances):
-        raise AsynchronousMotorError("source impedances must be nonzero")
+    if any(impedance == 0 for impedance in impedances[: len(machines)]):
+        raise AsynchronousMotorError("machine impedances must be nonzero")
 
-    with_sources = admittance.copy()
-    for node, impedance in zip(nodes, impedances):
-        with_sources[node, node] += 1 / impedance
-    inverse = np.linalg.inv(with_sources)
-    count = len(nodes)
-    source_admittance = np.empty((count, count), dtype=complex)
-    for a in range(count):
-        for b in range(count):
-            source_admittance[a, b] = (
-                (1.0 if a == b else 0.0) - inverse[nodes[a], nodes[b]] / impedances[b]
-            ) / impedances[a]
+    source_admittance = np.linalg.inv(_with_feeders(admittance, nodes, impedances))[
+        size:, size:
+    ]  # dI/dE, currents out of the sources
     impedance = np.linalg.inv(source_admittance)  # V = Z*I, currents out of sources
     n = len(machines)
     feeder_block = impedance[n:, n:]
@@ -685,15 +724,12 @@ def make_nodal_asynchronous_network(
     )
 
     # Transient network: machines are current sinks, feeders stay sources.
-    faulted = admittance.copy()
-    injection = np.zeros(size, dtype=complex)
-    for item in feeders:
-        faulted[item.node, item.node] += 1 / item.impedance
-        injection[item.node] += item.voltage / item.impedance
-    faulted_inverse = np.linalg.inv(faulted)
-    per_machine = -faulted_inverse[:, [item.node for item in machines]]
+    faulted_inverse = np.linalg.inv(
+        _with_feeders(admittance, [item.node for item in feeders], impedances[n:])
+    )
+    per_machine = -faulted_inverse[:size, [item.node for item in machines]]
     return NodalAsynchronousNetwork(
         network=network,
-        voltage_from_feeders=faulted_inverse @ injection,
+        voltage_from_feeders=faulted_inverse[:size, size:] @ feeder_voltage,
         voltage_per_machine_current=per_machine,
     )

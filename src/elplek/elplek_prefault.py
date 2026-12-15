@@ -37,6 +37,7 @@ from .asynchronous_fault import (
     NodalFeeder,
     make_decoupled_asynchronous_machine,
     make_nodal_asynchronous_network,
+    solve_with_feeders,
 )
 from .asynchronous_motor import (
     AsynchronousMotorEquivalent,
@@ -90,13 +91,15 @@ class LoadFlowPrefaultState:
 
     def bus_voltages(self) -> dict[int, complex]:
         """Solve the linear network; this returns the load-flow voltages."""
-        admittance = self.node_admittance.copy()
-        injection = np.zeros(len(self.bus_index), dtype=complex)
-        for source in self.sources:
-            admittance[source.node, source.node] += 1 / source.impedance
-            injection[source.node] += source.voltage / source.impedance
-        voltages = np.linalg.solve(admittance, injection)
-        return {bus_id: complex(voltages[i]) for bus_id, i in self.bus_index.items()}
+        return self.solve()[0]
+
+    def solve(self) -> tuple[dict[int, complex], tuple[complex, ...]]:
+        """The bus voltages and the currents out of the sources, also those without impedance."""
+        voltages, currents = solve_with_feeders(self.node_admittance, self.sources)
+        return (
+            {bus_id: complex(voltages[i]) for bus_id, i in self.bus_index.items()},
+            tuple(complex(current) for current in currents),
+        )
 
 
 def load_flow_prefault_state(
@@ -179,7 +182,8 @@ def load_flow_fault_network(
         fault_admittance = 1 / complex(fault_impedance)
     else:
         largest = max(
-            np.abs(admittance).max(), *(1 / abs(source.impedance) for source in state.sources)
+            [np.abs(admittance).max()]
+            + [1 / abs(source.impedance) for source in state.sources if source.impedance]
         )
         fault_admittance = _BOLTED_FAULT_RATIO * largest
     machines = []

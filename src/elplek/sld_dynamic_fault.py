@@ -18,7 +18,9 @@ generators, with the internal voltage of its current before the fault (``SMotmat
 The positive-sequence network is the one of `sld_load_flow`. The others differ:
 
 * Feeders have R2 + jX2 and R0 + jX0, with three times Rg + jXg (``FeedNeg``,
-  ``Feedzero``).
+  ``Feedzero``). A feeder may have no impedance: as in ``Feedmat`` it is the equation
+  V + Z I = E with its current as an unknown, its bus is held at 0 V in the negative
+  sequence, and its zero sequence has 0.0001 ohm. A fault at its bus is refused.
 * Generators have Rs + jX2, or X" when X2 is negative, and Rs + jX0 with three
   times the earthing impedance drawn at their neutral, or 1e6 + j1e6 ohm
   without one (``GeneratNeg2``, ``Generzero``).
@@ -483,8 +485,32 @@ def _synchronous_motor_impedances(component: SldComponent) -> tuple[complex, com
     return complex(max(_value(component, "Rs"), 0.0), negative), complex(inf)
 
 
-def _source_impedances(data: SldLoadFlowNetwork) -> list[tuple[complex, complex]]:
-    """Negative and zero sequence, of the feeders, the generators and the motors."""
+def _hold_at_zero(matrix: np.ndarray, rows: Sequence[int]) -> None:
+    """The equations of these nodes become V = 0: a feeder without impedance."""
+    for row in rows:
+        matrix[row, :] = 0
+        matrix[:, row] = 0
+        matrix[row, row] = 1
+
+
+def _ideal_feeder_buses(data: SldLoadFlowNetwork) -> list[int]:
+    """The buses of the feeders without impedance in the positive or negative sequence."""
+    components = data.diagram.components
+    buses = []
+    for place, (bus, _, impedance) in zip(data.feeder_indices, data.feeders, strict=True):
+        negative = _feeder(components[place], bus, ideal=True).negative
+        if impedance == 0 or negative == 0:
+            buses.append(bus)
+    return buses
+
+
+def _source_impedances(
+    data: SldLoadFlowNetwork, *, ideal: bool = False
+) -> list[tuple[complex, complex]]:
+    """Negative and zero sequence, of the feeders, the generators and the motors.
+
+    ``ideal`` takes feeders without impedance.
+    """
     components = data.diagram.components
     earthings: dict[tuple[int, int], SldComponent] = {}
     for component in components:
@@ -493,7 +519,7 @@ def _source_impedances(data: SldLoadFlowNetwork) -> list[tuple[complex, complex]
     result = []
     for place, (bus, _, _) in zip(data.feeder_indices, data.feeders, strict=True):
         try:
-            feeder = _feeder(components[place], bus)
+            feeder = _feeder(components[place], bus, ideal=ideal)
         except ValueError as exc:
             raise SldError(f"Feeder {components[place].label}: {exc}") from exc
         result.append((feeder.negative, feeder.zero + 3 * feeder.neutral))
@@ -573,9 +599,14 @@ def _prefault_state(
         running[rows[bus], rows[bus]] += steady
         motors.append((bus, steady, complex(_value(component, "Rs"), _value(component, "Xd"))))
     if load_flow is None:
-        voltages = replace(state, node_admittance=running).bus_voltages()
+        voltages, solved = replace(state, node_admittance=running).solve()
     else:
         voltages = load_flow.load_flow.bus_voltages
+        flow = load_flow.load_flow
+        solved = tuple(
+            (flow.slack_powers[bus] / flow.bus_voltages[bus]).conjugate()
+            for bus, _, _ in data.feeders
+        ) + tuple(flow.generator_currents)
     buses += [bus for bus, _, _ in motors]
     state = replace(
         state,
@@ -592,8 +623,12 @@ def _prefault_state(
     return replace(
         state,
         source_currents=tuple(
-            complex((source.voltage - voltages[bus]) / source.impedance)
-            for source, bus in zip(state.sources, buses, strict=True)
+            complex(
+                (source.voltage - voltages[bus]) / source.impedance
+                if source.impedance
+                else solved[number]
+            )
+            for number, (source, bus) in enumerate(zip(state.sources, buses, strict=True))
         ),
         asynchronous_voltages=tuple(complex(voltages[m.bus_id]) for m in machines),
     )
@@ -718,10 +753,13 @@ def _results(
     phases: np.ndarray,
     unbalanced: UnbalancedLoadFlowFault | None,
     samples: Sequence[MixedFaultSample],
+    passive_negative: np.ndarray,
 ) -> SldDynamicFault:
     """Node voltages and component currents of every sample.
 
     ``state`` and the samples are without the phase shifts; ``phases`` has them.
+    ``passive_negative`` is the negative sequence without the feeders that have no
+    impedance there; their currents are what the rest of their bus takes.
     """
     rows = state.bus_index
     count = len(samples)
@@ -734,7 +772,8 @@ def _results(
             faulted[row, row] -= 1 / machine.equivalent.impedance
         node = rows[fault_bus]
         bolted = _BOLTED_ADMITTANCE * max(
-            np.abs(faulted).max(), *(1 / abs(source.impedance) for source in state.sources)
+            [np.abs(faulted).max()]
+            + [1 / abs(source.impedance) for source in state.sources if source.impedance]
         )
         faulted[node, node] += bolted
         inverse = np.linalg.inv(faulted)
@@ -785,7 +824,10 @@ def _results(
         turn = phases[source.node]
         current[:, 0] = [-sample.feeder_currents[number] * turn for sample in samples]
         for sequence, impedance in enumerate(sequences[number], start=1):
-            current[:, sequence] = voltages[:, sequence, source.node] / impedance
+            if impedance:
+                current[:, sequence] = voltages[:, sequence, source.node] / impedance
+            elif sequence == 1:
+                current[:, 1] = -(voltages[:, 1] @ passive_negative.T)[:, source.node]
         into[place] = {0: current}
     internal = {}
     for number, (place, source) in enumerate(zip(places, state.sources, strict=True)):
@@ -857,9 +899,14 @@ def solve_sld_dynamic_fault(
            for i, c in enumerate(components)):  # fmt: skip
         raise SldError("the fault is at a terminating star, which is a short circuit itself")
 
+    ideal = _ideal_feeder_buses(data)
+    if fault_bus in ideal:
+        raise SldError("the fault is at a feeder without impedance: its current has no limit")
+    if len(set(ideal)) < len(ideal):
+        raise SldError("two feeders without impedance on one bus are not ported")
     earth = fault_type in ("single_line_to_ground", "double_line_to_ground_ab")
     parts, (positive, negative, zero) = _passive_parts(data, taps, rows, earth)
-    sequences = _source_impedances(data)
+    sequences = _source_impedances(data, ideal=True)
     try:
         state = _prefault_state(data, load_flow, positive, load_admittances, rows)
         phases = _relative_phases(data, parts, rows, fault_bus)
@@ -867,9 +914,12 @@ def solve_sld_dynamic_fault(
         for load, value in zip(data.loads, load_admittances, strict=True):
             negative[rows[load.bus_id], rows[load.bus_id]] += value
         for source, (second, earthed) in zip(state.sources, sequences, strict=True):
-            negative[source.node, source.node] += 1 / second
+            if second:
+                negative[source.node, source.node] += 1 / second
             if earth:
                 zero[source.node, source.node] += 1 / earthed
+        passive_negative = negative.copy()
+        _hold_at_zero(negative, [s.node for s, (z, _) in zip(state.sources, sequences) if not z])
         machines = [
             _machine(component, max(_value(component, "paral"), 1.0), diagram.frequency)
             for component in (components[place] for place in data.generator_indices)
@@ -902,5 +952,5 @@ def solve_sld_dynamic_fault(
         raise SldError("a part of the diagram has no connection to a source or to earth") from exc
     return _results(
         data, fault_type, fault_bus, fault_place, parts, sequences, load_admittances,
-        state, phases, unbalanced, samples,
+        state, phases, unbalanced, samples, passive_negative,
     )  # fmt: skip

@@ -17,45 +17,62 @@ The article gives no secondary voltages; `sld/gai_2021_fig6.sld` takes 38.5 and 
 Elplek wants R2 and R3 of a three-winding transformer in ohm at the voltage of their own
 winding, so the file has 0.896 ohm referred to them. The feeder has j1 ohm. Elplek 0.995
 opened the file and gave 3489.1 A at -79.2 degrees in its report. With the feeder's
-impedances set to 0 on the screen, it gave 3589.8 A at -78.8 degrees; the port does not
-take a feeder without impedance in a dynamic fault, so that case is not compared.
+impedances set to 0 on the screen, it gave 3589.8 A at -78.8 degrees. A feeder without
+impedance is a voltage source, as in `Feedmat`, with 0.0001 ohm in the zero sequence.
 
 The limits for Elplek 0.995 are half a unit of the last digit written and 0.1 degrees. The
-published value came from another version and inputs the article does not all give: it
-lies 0.27 A from Elplek 0.995's size. It is compared within 0.05 %.
+published values came from another version and inputs the article does not all give: they
+lie 0.27 and 0.29 A from Elplek 0.995's sizes. They are compared within 0.05 %.
 """
 
 from __future__ import annotations
 
+import sys
 from cmath import phase
+from dataclasses import replace
 from math import degrees
 from pathlib import Path
 
-from elplek.sld import read_sld
-from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from compare_sld_iec60909_fault import _changed  # noqa: E402
+from elplek.sld import SldDiagram, read_sld  # noqa: E402
+from elplek.sld_dynamic_fault import solve_sld_dynamic_fault  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 DIAGRAM = HERE / "sld" / "gai_2021_fig6.sld"
 PUBLISHED_LIMIT = 5e-4  # of the current
 
-ELPLEK_0995 = ("3489.1", -79.2)  # size as written, angle in degrees
-PUBLISHED = complex(654.7, -3427.4)
-# with the feeder's impedances set to 0, not compared: the port refuses it
-WITHOUT_IMPEDANCE = (("3589.8", -78.8), complex(694.9, -3522.2))
+# feeder: Elplek 0.995's size as written and angle in degrees, and the published box
+READINGS = {
+    "j1 ohm": (("3489.1", -79.2), complex(654.7, -3427.4)),
+    "without impedance": (("3589.8", -78.8), complex(694.9, -3522.2)),
+}
+
+
+def without_impedance(diagram: SldDiagram) -> SldDiagram:
+    """The feeder with R and X set to 0 in the three sequences, as on Elplek's screen."""
+    zero = dict.fromkeys(("R1", "X1", "R0", "X0", "R2", "X2"), 0)
+    components = tuple(
+        _changed(c, **zero) if c.kind == "Feeder" else c for c in diagram.components
+    )
+    return replace(diagram, components=components)
 
 
 def compare() -> dict[str, tuple[float, float]]:
     """Error and limit of every value."""
-    fault = solve_sld_dynamic_fault(read_sld(DIAGRAM), "single_line_to_ground", times=[0])
-    current = fault.fault_currents[0][0]
-    written, angle = ELPLEK_0995
-    decimals = len(written.partition(".")[2])
-    difference = (degrees(phase(current)) - angle + 180) % 360 - 180
-    return {
-        "Elplek 0.995": (abs(abs(current) - float(written)), 0.5 * 10.0**-decimals),
-        "Elplek 0.995, angle": (abs(difference), 0.1),
-        "published": (abs(current - PUBLISHED), PUBLISHED_LIMIT * abs(PUBLISHED)),
-    }
+    diagram = read_sld(DIAGRAM)
+    errors = {}
+    for name, ((written, angle), published) in READINGS.items():
+        network = diagram if name == "j1 ohm" else without_impedance(diagram)
+        fault = solve_sld_dynamic_fault(network, "single_line_to_ground", times=[0])
+        current = fault.fault_currents[0][0]
+        decimals = len(written.partition(".")[2])
+        difference = (degrees(phase(current)) - angle + 180) % 360 - 180
+        errors[f"{name}, Elplek 0.995"] = abs(abs(current) - float(written)), 0.5 * 10.0**-decimals
+        errors[f"{name}, Elplek 0.995, angle"] = abs(difference), 0.1
+        errors[f"{name}, published"] = abs(current - published), PUBLISHED_LIMIT * abs(published)
+    return errors
 
 
 def main() -> None:
