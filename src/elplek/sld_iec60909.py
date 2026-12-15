@@ -573,7 +573,7 @@ def _level(
 
 
 def _fault_bus(
-    diagram: SldDiagram, nodes: Sequence[Sequence[int | None]], fault_at: str | None
+    diagram: SldDiagram, nodes: Sequence[Sequence[int | None]], fault_at: str | int | None
 ) -> tuple[int, int]:
     """The bus of the fault and the place of the component that marks it."""
     components = diagram.components
@@ -584,8 +584,11 @@ def _fault_bus(
         place = places[0]
         found = {nodes[place][0]}
     else:
-        component = diagram.find(fault_at)
-        place = next(i for i, c in enumerate(components) if c is component)
+        if isinstance(fault_at, int):
+            place, component = fault_at, components[fault_at]
+        else:
+            component = diagram.find(fault_at)
+            place = next(i for i, c in enumerate(components) if c is component)
         if component.kind in _LOAD_FLOW_TERMINALS:
             found = set(_terminal_nodes(component, nodes[place]))
         else:
@@ -637,12 +640,15 @@ def _at_auxiliary(data: SldIecNetwork, nodes: Sequence[Sequence[int | None]]) ->
     )
 
 
-def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldIecNetwork:
+def sld_iec_network(
+    diagram: SldDiagram, *, fault_at: str | int | None = None
+) -> SldIecNetwork:
     """Build the data of an IEC 60909 fault from a diagram.
 
     The fault is at the diagram's only short circuit in use. ``fault_at`` puts
     it on the bus of the component with that label instead, as if the short
-    circuit were drawn there.
+    circuit were drawn there, or of the component at that place in
+    ``diagram.components``.
     """
     nodes = _close_open_lines(diagram, connect_sld(diagram))
     components = diagram.components

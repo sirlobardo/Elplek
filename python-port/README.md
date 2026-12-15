@@ -63,6 +63,8 @@ validated for certified engineering use.
   from the nominal state or from a load flow.
 - Elplek's sequence impedances at a fault, its button "Z012"
   (`solve_sld_sequence_impedances`).
+- Elplek's IEC 60909 faults at all buses, its menu item "Short Circuit all buses"
+  (`solve_sld_iec_all_buses`); its superposition and Z012 methods are not ported.
 - Terminating stars in these calculations; the IEC 60909 faults leave them out, as Elplek
   does.
 - Elplek's calculation of a network without a fault, also with unsymmetrical loads

@@ -1505,6 +1505,32 @@ transformer and 26 asynchronous motors), as it is and with a tap of 5 % set in T
 `z012_synchronous_motor.sld` is `sync_two_generator_asm_fault.sld` with a synchronous
 motor in place of the asynchronous one; it was compared in the same way.
 
+### IEC 60909 faults at all buses
+
+`elplek.sld_iec_all_buses.solve_sld_iec_all_buses` ports the IEC method of Elplek's menu item
+"Short Circuit all buses" (`TAllShortForm` in `allshort.pas`): `SolveNet` with
+`appl_op = 14` for the three-phase fault (`elplex.pas`) and `AsymmFaults` for the others.
+The network is built once, as for an IEC 60909 fault, and Elplek neglects the short circuits
+drawn in it. A test current of 1000 A at each place gives Z1, Z2 and Z0 there; with the fault
+impedance Zf of the dialog and c Un / sqrt(3) of that place the currents are those of the
+usual formulas, Zf in the path to earth in the line-line-earth fault. Elplek keeps only the
+sizes of the currents. The places are the buses, the voltmeters or both, and always the short
+circuits in use; a place at a feeder without impedance is refused.
+
+The correction factors of a power station come from `FindPowerStations` (`nodes.pas`), which
+runs once: a fault is in the station only if the drawn short circuit is at its generators
+(`short_pwr`, `short_aux`), and then at every place. So in all-bus mode a fault at a station's
+generator bus can differ from a single fault there.
+
+Compared with Elplek 0.995's report: `ex3.sld`, whose short circuit is at the generator by
+the auxiliary transformer, with the four fault types at its six buses, with Zf = 0 and
+1 + j2 ohm: all 144 sizes agree to the digits shown, one in its last digit (10.706 A for
+10.707 A). And `beispiel.sld`, whose short circuit is elsewhere, with Zf = 0: at the station's
+bus B13 Elplek has 36931 A, where a single fault gives 36481 A and the port 36928 A. The
+others agree within the limits of this diagram's single faults (`compare_sld_beispiel.py`),
+2e-4 of the current and 0.05 A. The superposition and Z012 methods of the dialog are not
+ported.
+
 ### Overcurrent relays of a diagram
 
 `src/elplek/sld_relays.py` ports the activation time that Elplek shows beside its simple
