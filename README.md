@@ -464,6 +464,12 @@ settings that have nothing to do with it, and the port follows them; they are li
 `python-port/SOURCE_MAP.md`. `compare_sld_distance_relays.py` compares 106 zones and 201
 magnitudes and angles of impedances with Elplek.
 
+`python-port/reference-cases/compare_sld_belyaeva_example6.py` compares a calculation with
+Elplek that was published in 2009: example 6 of E. N. Belyaeva's book on short-circuit
+currents, as shown on the wiki relayprotection.pbworks.com, and the same network calculated
+again in Elplek 0.995. The published currents belong to the network with r and x of one line
+exchanged; see `python-port/SOURCE_MAP.md`.
+
 The format and the checks are in `python-port/SLD_FORMAT.md`.
 
 ### Asynchronous-motor steady-state equivalent

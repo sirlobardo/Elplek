@@ -15,6 +15,7 @@ from elplek.sld_load_flow import solve_sld_load_flow
 REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
 sys.path.insert(0, str(REFERENCE_CASES))
 
+import compare_sld_belyaeva_example6 as belyaeva  # noqa: E402
 import compare_sld_dynamic_connection_fault as connection_reference  # noqa: E402
 import compare_sld_dynamic_fault as reference  # noqa: E402
 import compare_sld_dynamic_line_fault as line_reference  # noqa: E402
@@ -557,3 +558,10 @@ def test_fault_behind_an_isolating_impedance_is_not_felt(fault_type: str) -> Non
     # on the bus of the feeder, which is earthed, the same generator does feel it
     felt = solve_sld_dynamic_fault(drawing, fault_type, fault_at="F1", times=[0.0, 0.1])
     assert felt.currents("G1")[0] != felt.currents("G1")[1]
+
+
+def test_a_published_calculation() -> None:
+    """Example 6 of Belyaeva's book as published with Elplek in 2009, and in Elplek 0.995."""
+    errors = belyaeva.compare()
+    assert len(errors) == 9
+    assert all(error <= limit for error, limit in errors.values())

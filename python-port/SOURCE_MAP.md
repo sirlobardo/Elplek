@@ -1738,6 +1738,29 @@ polygons with the region between their lines. Undoing one rule at a time makes t
 cases of `corners`: reversed zones with a delta above 90 degrees or a side that meets the
 bottom line on the other side, sides that do not meet the bottom line, and a delta above 180.
 
+### A published calculation
+
+`reference-cases/compare_sld_belyaeva_example6.py` compares a calculation with Elplek that
+was published in April 2009 on the page "Elplek" of the wiki relayprotection.pbworks.com:
+example 6 of E. N. Belyaeva's book "Kak rasschitat' tok korotkogo zamykaniya" (1983, pages
+45 to 47), three-phase faults at 10.5 kV in a 37/10.5 kV network with two transformers, a
+cable and two overhead lines. The page shows the result boxes: -j7540.2 A at K-1,
+1650.9 - j2171.0 A at K-2 and 484.0 - j203.1 A at K-3, and compares their sizes with the
+book's 7550, 2670 and 530 A.
+
+With the book's data the port gives 7540.6, 2662.6 and 529.3 A; the last two agree with the
+book's own sums of impedances (r = 1.15 and x = 1.964 ohm to K-2). The impedances behind the
+2009 currents at K-2 and K-3 are 1.345 + j1.769 and 10.645 + j4.469 ohm: those of the book's
+network with r and x of the line Z5 exchanged. The port with that Z5 gives -j7540.6,
+1650.7 - j2170.5 and 483.8 - j203.0 A, within 0.05 % of the 2009 boxes, which came from an
+older version and from parameters the page does not give.
+
+`sld/belyaeva_example6.sld` is this network, with Z5 as in 2009. Elplek 0.995 opened it and
+gave 7540.6, 2726.9 and 524.68 A at -90.0, -52.7 and -22.8 degrees; the three short circuits
+were switched with "in use/not in use" on the screen. The port gives the same within half a
+unit of the last digit. The 160 kVA transformer has uk = 4.5 %, which the book does not give;
+it carries no current in these faults.
+
 ## Next development stages
 
 1. Couple asynchronous-machine states to the dynamic fault path, including
