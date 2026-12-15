@@ -116,7 +116,7 @@ class PgqCurve:
 
     def __post_init__(self) -> None:
         if self.group >= USER_EQUATIONS:
-            raise ValueError("user defined equations are not supported")
+            raise ValueError("a user defined equation has an EquationCurve")
         # ``PQTimeOrCurr`` limits what is outside the tables
         object.__setattr__(self, "group", max(self.group, 1))
         object.__setattr__(self, "curve", int(_limited(self.curve, 1, _CURVES[self.group])))

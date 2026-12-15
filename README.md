@@ -406,8 +406,10 @@ curve, without adding up the current before, and no relay clears the fault.
 A PGQ, electromechanical, recloser or user defined relay has an entry for each of its
 modules, with the current that it watches as `entry.quantity`: "P" for the largest phase, "G" for the sum of
 the phases and "Q" for the negative sequence. The two modules that a recloser or
-user defined relay has for each quantity are told apart by `entry.unit`. User defined
-equations are refused.
+user defined relay has for each quantity are told apart by `entry.unit`. A "PGQ" module may
+have a user defined equation (group 12) that the file contains; `elplek.relay_equations`
+calculates it with the rules of Elplek's parser. A remainder of a division by zero (`MOD`) stops Elplek's whole
+calculation, and the port then raises `SldError`.
 
 After an IEC 60909 fault the relays get its initial current as a constant one, "Q" is the
 negative sequence current and not three times it, and the direction is not examined, so
@@ -428,6 +430,7 @@ transformers' currents, each with a complex coefficient. `result.currents(label)
 `compare_sld_iec60909_relays.py` and `compare_sld_summing_transformer.py` in
 `python-port/reference-cases` compare 62, 215, 184 and 36 times with Elplek, and
 `compare_sld_directional_relays.py` compares 84 directions.
+`compare_sld_relay_equations.py` compares 18 equations in 48 modules.
 
 `sld_distance_relays(result)` gives what the "Mho" and the polygonal distance relays
 measure in both kinds of faults, and the zone that this is in:

@@ -59,8 +59,13 @@ After an IEC 60909 fault the only current is the initial one, taken as constant:
 This is Elplek's rule, also where it differs from a real relay. The fault is never cleared
 by the relays.
 
+A "PGQ" module may have a user defined equation, which the file holds by the name and text
+in the relay's information; `elplek.relay_equations` has the parser. A remainder of a
+division by zero stops Elplek's calculation with "Division by zero", and refuses the fault.
+
 Refused are two inverse times at one current transformer, of which Elplek uses the first
-after a warning; a delta behind a sum current transformer; user defined equations; a user
+after a warning; a delta behind a sum current transformer; a user defined equation that the
+file does not contain, as Elplek may take it from a file in its own folder; a user
 defined curve with a point that is not positive before the last one; and, in a dynamic
 fault, a definite time that is not within the calculated instants, for which Elplek uses
 the current of the first one. Only the main group of a combined relay's settings is used.
@@ -85,6 +90,12 @@ from .relay_curves import (
     PgqCurve,
     RecloserCurve,
     UserDefinedCurve,
+)
+from .relay_equations import (
+    EquationCurve,
+    RelayEquation,
+    RelayEquationStop,
+    relay_equations,
 )
 from .sld import (
     RelayWithoutVoltageWarning,
@@ -117,6 +128,8 @@ _COMBINED = (_PGQ, _ELECTROMECHANICAL, *_TWO_UNITS)
 _QUANTITIES = ("P", "G", "Q")  # phase, ground and negative sequence
 _SUM_TRANSFORMER = "Sum Current Transformer"
 _CURRENT_TRANSFORMERS = ("Current Transformer", _SUM_TRANSFORMER, SUMMING_TRANSFORMER)
+_PARAMETER_SETS = 6
+_EQUATION_LINES = 6  # of a "PGQ" relay's information for one group of settings
 _LAST_TIME = 100.0  # s, the end of the search after the last definite time
 _TURN = exp(2j * pi / 3)
 
@@ -505,6 +518,7 @@ def _combined_activation(
     currents: dict[str, list[float]],
     module: int,
     measured: Callable[[], _Measured] | None = None,
+    equations: Sequence[RelayEquation] = (),
 ) -> SldRelayActivation:
     """One module of a combined relay, counted from 0.
 
@@ -545,9 +559,12 @@ def _combined_activation(
             curve = RecloserCurve(*numbers, round(value(0)))
         else:
             kind = PgqCurve if relay.kind == _PGQ else ElectromechanicalCurve
-            if kind is PgqCurve and round(value(0)) >= USER_EQUATIONS:
-                raise SldError(f"{relay.label} has a user defined equation")
-            curve = kind(*numbers, round(value(0)), round(value(1)))
+            if kind is PgqCurve and round(value(0)) == USER_EQUATIONS:
+                curve = EquationCurve(*numbers, _relay_equation(relay, module, equations))
+            elif kind is PgqCurve and round(value(0)) > USER_EQUATIONS:
+                raise SldError(f"{relay.label} has an unknown group of curves")
+            else:
+                curve = kind(*numbers, round(value(0)), round(value(1)))
         if times is None:
             time = curve.time(currents[quantity][0])
             time = max(time, least_time) if time > 0 else None
@@ -573,6 +590,22 @@ def _combined_activation(
         module % 2 + 1 if two_units else 1,
         reverse,
     )
+
+
+def _relay_equation(
+    relay: SldComponent, module: int, equations: Sequence[RelayEquation]
+) -> RelayEquation:
+    """The equation of a module of a "PGQ" relay (``FindEquations``, ``skemadef.pas``).
+
+    The additional information of the relay, after its groups of settings and their
+    descriptions, has the name and the text of each module's equation for each group.
+    """
+    information = relay.sections[2 * _PARAMETER_SETS :]
+    place = _EQUATION_LINES * (round(_setting(relay, "p88")) - 1) + 2 * module
+    for equation in equations:
+        if place >= 0 and (equation.name, equation.text) == information[place : place + 2]:
+            return equation
+    raise SldError(f"{relay.label} has a user defined equation that is not in the file")
 
 
 def _user_points(
@@ -658,6 +691,7 @@ def sld_relay_activations(
     if times is not None and len(times) < 2:
         raise ValueError("the relays need more than one instant")
     triple = diagram.three_times_negative is not False
+    equations = relay_equations(diagram.other_lines)
     activations = []
     for place, relays in _relay_groups(diagram):
         transformer = diagram.components[place]
@@ -678,8 +712,14 @@ def sld_relay_activations(
                 if isinstance(fault, SldDynamicFault)
                 else None
             )
-            activations += [
-                _combined_activation(transformer, relays[0], times, currents, module, measured)
-                for module in range(6 if relays[0].kind in _TWO_UNITS else 3)
-            ]
+            try:
+                activations += [
+                    _combined_activation(
+                        transformer, relays[0], times, currents, module, measured, equations
+                    )
+                    for module in range(6 if relays[0].kind in _TWO_UNITS else 3)
+                ]
+            except RelayEquationStop as error:
+                # Elplek shows "Division by zero" and draws no time of this and later relays
+                raise SldError(f"{relays[0].label}: Elplek stops at {error}") from error
     return tuple(activations)

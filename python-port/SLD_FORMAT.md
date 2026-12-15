@@ -29,6 +29,12 @@ says what the line, or the next one, is:
 | `^` | 5E | drawing element | same line |
 | `½` | BD | equation of a PQ relay | same line |
 
+The `½` lines come after the components. `½½` begins an equation; the others are the lines
+of an `.equ` file, a number of a kind of data and then the data on the next line: 13 the
+name, 14 the text, 12 `name;value` of a name, 15 `caption;place` of the relay's current,
+multiplier or adder, and other numbers the drawing. Elplek leaves out the last `½` line of
+the file and an equation whose name and text it already has.
+
 Elplek skips a line without a flag; the `2` that ends a component is one.
 The reader gives the other skipped lines in `ignored_lines`. It keeps the lines
 from `}` on as they are, in `other_lines`.
@@ -83,6 +89,9 @@ Some types have more lines before the `2`:
 | PGQ overcurrent and electromechanical relay | 6 parameter groups; 6 descriptions from 0.9614 | after 0.9612 |
 | Recloser and user defined relay | 6 parameter groups and 6 descriptions; 36 curves for the latter | after 0.9614 |
 | User defined, recloser, PGQ relay | information up to `end of info` | after 0.9740, 0.9742, 0.9904 |
+
+The information has up to 36 lines, six for each group of settings and two for each module,
+`...` for an empty one. For a PGQ module with an equation they are its name and text.
 
 `src/elplek/sld_symbols.py` has the drawings, parameter names and defaults.
 

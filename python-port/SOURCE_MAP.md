@@ -1487,7 +1487,7 @@ in the search of a table that changes no result tested.
 
 Not compared, and only from the source: the factor of the electromechanical relays below
 their first current, the repeated values in some tables, the other recloser curves, and
-the quirk behind a delta beyond one module. Refused are user defined equations (group 12).
+the quirk behind a delta beyond one module. User defined equations (group 12) are below.
 Of a combined relay's groups of settings only the main one is used.
 
 ### Directional overcurrent relays
@@ -1522,6 +1522,37 @@ calculates that state, which would explain it. The port always has this voltage.
 
 From the source only: a directional relay at a sum or a summing current transformer, and a
 "PGQ", electromechanical or user defined one, which differ in the places of the settings.
+
+### User defined equations of PGQ relays
+
+Group 12 of a "PGQ" module is an equation (`TEquation`, `pqequation.pas`), and the curve
+number chooses it from Elplek's list: first the `.equ` files of its folder, then those of the
+diagram in their order (`AddEquations`, `skemadef.pas`). `PQTimeOrCurr` (`relcurr.pas`)
+calculates it at I/Is, or at 1.002 below Is, with the multiplier and the adder in the places
+that the equation names; an error gives no time. `src/elplek/relay_equations.py` is the
+port, and `_relay_equation` in `src/elplek/sld_relays.py` finds the equation by the name and
+text in the relay's information, the only reliable link: `FindEquations` runs while the
+components are read, before the equations of the file are in the list, so that the number is
+meant for Elplek's own folder. An equation of the file with the name and text of one in the
+folder gets the folder's values. The port refuses an equation that is not in the file.
+
+`TMathParser` is not in the source. Its rules were read in the code of `elplek.exe` 0.995,
+disassembled without running it, and are in the docstring of `relay_equations.py`. Two of
+them are faults of the reader of numbers: after a number that begins with a point it leaves
+out the next character, since it adds a zero in front and goes on by the new length, and it
+gives `5.` to `Val`, which refuses a point at the end. `MOD` divides integers, and a divisor
+rounded to zero raises an exception that nothing catches: Elplek shows "Division by zero"
+and draws no more relay times.
+
+`reference-cases/compare_sld_relay_equations.py` compares 21 times and 27 modules that do
+not act in three dynamic faults, on a file written for this, with 18 equations that test the
+rules, and the stop in the fault to earth. The port was not changed by the comparison except
+for the two faults of the reader of numbers and the stop: it gave a time for
+`.5E1+5.+1e-1-M` and no time for `M MOD 0.4`. Elplek writes two decimals.
+
+Not compared: the time below Is and with the pickup factor above 3, `CalculateCurrent` (the
+current for a time, which the coordination uses), the precision of 80 bits, with which a
+number may be as large as 1e4932, equations from `.equ` files, and an IEC 60909 fault.
 
 ### User defined relays
 
