@@ -17,8 +17,13 @@ the closed phases. These rules of Elplek change the results:
   impedance becomes this resistance (``Feedmat``, ``FeedNeg``).
 * The rule of `sld_initial_state` for the shown current of synchronous motors.
 
-Elplek can also start from the state of a load flow, which is not ported. Like Elplek, the
-port needs exactly one such component and no unsymmetrical loads.
+With "use old initial state" Elplek starts from the last load flow instead (``ConstrMatr``
+with ``IsInitState``): the feeders and generators have their internal voltages from it, the
+loads its impedances V/I and the transformers its taps (``Feedmat``, ``Genmat``,
+``LoadImped``, ``Trafoimp``). Motors are the same impedances in both. Pass the load flow
+as ``load_flow``; in it, as in every calculation but this one, the open line is closed.
+
+Like Elplek, the port needs exactly one such component and no unsymmetrical loads.
 
 **An earthed end is not at earth potential in Elplek.** The equation for the current there is
 empty, and ``CheckUnconnectedNodes`` puts a one into its diagonal. The current is then as
@@ -34,8 +39,9 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from .sld import SldComponent, SldDiagram, SldError
+from .sld_dynamic_fault import _load_flow_sources
 from .sld_initial_state import _TO_PHASES, _TO_SEQUENCES, _nominal_network, _SteadyState
-from .sld_load_flow import _OPEN_LINE, _value, sld_load_flow_network
+from .sld_load_flow import _OPEN_LINE, SldLoadFlowResult, _value, sld_load_flow_network
 from .sld_symbols import SLD_PARAMETERS
 
 _EARTH_ADMITTANCE = 2e-6
@@ -70,24 +76,46 @@ def _with_impedance(component: SldComponent) -> SldComponent:
 
 
 def solve_sld_open_line_fault(
-    diagram: SldDiagram, open_lines: int = 1, *, scenario: str | None = None
+    diagram: SldDiagram,
+    open_lines: int = 1,
+    *,
+    scenario: str | None = None,
+    load_flow: SldLoadFlowResult | None = None,
 ) -> SldOpenLineFault:
     """Calculate the steady state with one or two open phases at the "Open line fault".
 
     ``open_lines`` is 1 to open phase c and 2 to open b and c. ``scenario`` is the load
-    scenario "A", "B" or "C".
+    scenario "A", "B" or "C". ``load_flow`` is a result of `solve_sld_load_flow` for the
+    same diagram, for "use old initial state"; it brings its own scenario.
     """
     if open_lines not in (1, 2):
         raise ValueError("open_lines must be 1 or 2")
     places = [i for i, c in enumerate(diagram.components) if c.kind == _OPEN_LINE and c.in_use]
     if len(places) != 1:
         raise SldError(f"the diagram has {len(places)} open line faults instead of one")
-    diagram = replace(diagram, components=tuple(map(_with_impedance, diagram.components)))
-    data = sld_load_flow_network(
-        diagram, scenario=scenario, generator_powers=False, also=(_OPEN_LINE,)
-    )
-    network = _nominal_network(data)
     (place,) = places
+    if load_flow is not None:
+        if scenario is not None:
+            raise ValueError("give the scenario to the load flow")
+        if load_flow.data.diagram != diagram:
+            raise ValueError("the load flow is of another diagram")
+    diagram = replace(diagram, components=tuple(map(_with_impedance, diagram.components)))
+    data = sld_load_flow_network(diagram, scenario=scenario, generator_powers=False)
+    # the open line is not part of the network in its own calculation
+    data = replace(data, passive_indices=tuple(i for i in data.passive_indices if i != place))
+    if load_flow is None:
+        network = _nominal_network(data)
+    else:
+        flow = load_flow.load_flow
+        network = _nominal_network(
+            data,
+            taps=load_flow.taps,
+            load_admittances=[
+                current / flow.bus_voltages[load.bus_id]
+                for load, current in zip(load_flow.data.loads, flow.load_currents, strict=True)
+            ],
+            source_voltages=_load_flow_sources(load_flow.data, load_flow),
+        )
     nodes = data._terminals(place)
     if nodes[0] == nodes[1]:
         raise SldError("both ends of the open line fault are on the same bus")

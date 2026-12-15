@@ -38,11 +38,14 @@ Elplek's flags for unconnected components depend on the units:
 * A terminating star connects the three phases with each other, which is a short
   circuit of its bus here (`Starmat`). In the zero sequence it carries a current only
   with a grounding impedance at its neutral (`Starzero`).
+* An "Open line fault" is closed: both ends have the same voltage (`OpenLineMat`). It is
+  1e-6 ohm here, like the other stiff connections; the conductances of +-2 uS that Elplek
+  adds to its ends are left out, since they cancel when both ends have one voltage.
 
 Short circuits, earthing impedances, measuring transformers, relays and open
-breakers have no effect on these calculations. Unsymmetrical loads, current drains
-and open-line faults are refused, as is Elplek's button for ideal transformers, which is
-not in the file. `sld_initial_state` has the calculation with unsymmetrical loads.
+breakers have no effect on these calculations. Unsymmetrical loads and current drains
+are refused, as is Elplek's button for ideal transformers, which is not in the file.
+`sld_initial_state` has the calculation with unsymmetrical loads.
 """
 
 from __future__ import annotations
@@ -125,7 +128,6 @@ _TERMINALS = {
 _NOT_PORTED = (
     _UNSYMMETRICAL,
     "Load (current drain)",
-    _OPEN_LINE,
 )
 
 
@@ -205,6 +207,8 @@ class SldLoadFlowNetwork:
             _add_coupled_lines(network, component, terminals)
         elif component.kind == "Sequence Impedance":
             _add_sequence_impedance(network, component, terminals)
+        elif component.kind == _OPEN_LINE:
+            _add_closed_line(network, component, terminals)
         elif component.kind == "Transmission line/km":
             _add_line(network, component, tuple(int(n or 0) for n in self.nodes[index]))
         elif component.kind in _MOTORS:
@@ -536,6 +540,14 @@ def _add_sequence_impedance(
     network.add_block(AdmittanceBlock(terminals, positive, component.label, negative, zero))
 
 
+def _add_closed_line(
+    network: Network, component: SldComponent, terminals: tuple[int, ...]
+) -> None:
+    """`OpenLineMat` outside the open line fault: both ends have the same voltage."""
+    through = np.array([[1, -1], [-1, 1]]) / _STIFF_IMPEDANCE
+    network.add_block(AdmittanceBlock(terminals, through, component.label, through, through))
+
+
 def _line_impedance(component: SldComponent, resistance: str, reactance: str) -> complex:
     """`LineImped` and `LineZeroImped`: ohms of the whole line, not below the minimum."""
     length = max(_value(component, "len"), 0.001) / _parallel(component, "parall")
@@ -750,7 +762,7 @@ def sld_load_flow_network(
         load_indices=of_kind("Load"),
         tap_changers=tuple(tap_changers),
         transformer_indices=transformer_indices,
-        passive_indices=of_kind(*_SERIES, *_BLOCKS, _MUTUAL, *_MOTORS),
+        passive_indices=of_kind(*_SERIES, *_BLOCKS, _MUTUAL, *_MOTORS, _OPEN_LINE),
         taps=tuple(_fixed_tap(components[index]) for index in transformer_indices),
     )
 

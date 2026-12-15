@@ -19,7 +19,7 @@ REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "referen
 sys.path.insert(0, str(REFERENCE_CASES))
 
 import compare_sld_open_line as reference  # noqa: E402
-from compare_sld_iec60909_fault import _changed, _drawn  # noqa: E402
+from compare_sld_iec60909_fault import _changed, _drawn, _wire  # noqa: E402
 from compare_sld_unsymmetrical_load import U1  # noqa: E402
 
 A = complex(-0.5, sqrt(3) / 2)
@@ -140,13 +140,45 @@ def test_refused_diagrams() -> None:
         solve_sld_open_line_fault(replace(LOADED, components=LOADED.components[1:]))
 
 
-def test_other_calculations_refuse_open_lines() -> None:
-    drawing = replace(LOADED, components=(*LOADED.components, drawn("Short_d", "", X, Y)))
+def test_other_calculations_close_the_open_line() -> None:
+    """``OpenLineMat`` gives both ends one voltage outside the open line fault."""
+    short = drawn("Short_d", "", X, Y)
+    drawing = replace(LOADED, components=(*LOADED.components, short))
+    wired = replace(drawing, components=tuple(
+        _wire(*LINE.points[:2]) if c is LINE else c for c in drawing.components
+    ))  # fmt: skip
     for calculate in (solve_sld_initial_state, solve_sld_load_flow,
-                      lambda d: solve_sld_dynamic_fault(d, "three_phase"),
-                      lambda d: solve_sld_iec_fault(d, "three_phase")):  # fmt: skip
-        with pytest.raises(NotImplementedError, match="Open line fault OL is not ported"):
-            calculate(drawing)
+                      lambda d: solve_sld_dynamic_fault(d, "three_phase", times=[0])):  # fmt: skip
+        got, expected = (
+            np.ravel(r["L1"].currents if hasattr(r, "states") else r.currents("L1"))
+            for r in (calculate(drawing), calculate(wired))
+        )
+        np.testing.assert_allclose(got, expected, rtol=1e-6, atol=1e-3)
+    flow = solve_sld_load_flow(drawing)
+    assert abs(flow["OL"].currents[0]) == pytest.approx(abs(flow["L1"].currents[0]), rel=1e-6)
+    with pytest.raises(NotImplementedError, match="Open line fault OL is not ported"):
+        solve_sld_iec_fault(drawing, "three_phase")
+
+
+def test_from_a_load_flow() -> None:
+    """``ConstrMatr`` with ``IsInitState``: the load is the impedance V/I of the load flow."""
+    impedance = drawn("imped_r", "Z1", X + 16, Y, R=2, X=10)
+    end = impedance.points[1]
+    weak = diagram(LINE, impedance, drawn("Load_d", "L1", *end, VA=4e6, Vn=20000, pf=0.8, m=1))
+    flow = solve_sld_load_flow(weak)
+    fault = solve_sld_open_line_fault(weak, load_flow=flow)
+    (load,) = flow.data.loads
+    voltage = flow.load_flow.bus_voltages[load.bus_id]
+    admittance = flow.load_flow.load_currents[0] / voltage
+    positive = fault.sequence_currents("L1")[0] / fault.sequence_voltages("L1")[0]
+    assert positive == pytest.approx(admittance, rel=1e-9)
+    assert abs(voltage) < 0.95 * 20000 / sqrt(3)  # far from the nominal impedance
+    nominal = solve_sld_open_line_fault(weak)
+    assert abs(fault.currents("L1")[0] - nominal.currents("L1")[0]) > 1
+    with pytest.raises(ValueError, match="scenario to the load flow"):
+        solve_sld_open_line_fault(weak, scenario="A", load_flow=flow)
+    with pytest.raises(ValueError, match="another diagram"):
+        solve_sld_open_line_fault(LOADED, load_flow=flow)
 
 
 def test_load_scenario() -> None:
@@ -212,3 +244,11 @@ def test_floating_part() -> None:
     island = drawn("imped_l", "Z1", 480, 480, R=1, X=0)
     with pytest.raises(SldError, match="no connection to a source"):
         solve_sld_open_line_fault(diagram(LINE, island))
+
+
+def test_from_a_load_flow_reproduces_elplek() -> None:
+    import compare_sld_open_line_load_flow as from_flow
+
+    errors = from_flow.compare()
+    assert len(errors) == 36
+    assert all(error <= limit for error, limit in errors.values())

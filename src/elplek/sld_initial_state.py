@@ -188,15 +188,27 @@ class _NominalNetwork:
         return into
 
 
-def _nominal_network(data: SldLoadFlowNetwork) -> _NominalNetwork:
+def _nominal_network(
+    data: SldLoadFlowNetwork,
+    *,
+    taps: Sequence[float] | None = None,
+    load_admittances: Sequence[complex] | None = None,
+    source_voltages: Sequence[complex] | None = None,
+) -> _NominalNetwork:
+    """The network with the given voltages, or with what a load flow gives in their place."""
     if not (data.feeders or data.generators):
         raise SldError("the diagram needs a feeder or a generator")
     components = data.diagram.components
     rows = {bus: row for row, bus in enumerate(data.buses)}
-    parts, matrices = _passive_parts(data, data.taps, rows, True)
+    parts, matrices = _passive_parts(data, data.taps if taps is None else taps, rows, True)
+    if load_admittances is None:
+        load_admittances = [elplek_nominal_load_admittance(load) for load in data.loads]
+    if source_voltages is None:
+        source_voltages = _nominal_sources(data)
     shunts: dict[int, tuple[int, np.ndarray]] = {}
-    for place, load in zip(data.load_indices, data.loads, strict=True):
-        admittance = elplek_nominal_load_admittance(load)
+    for place, load, admittance in zip(
+        data.load_indices, data.loads, load_admittances, strict=True
+    ):
         shunts[place] = rows[load.bus_id], np.array([admittance, admittance, 0])
     sequences = _source_impedances(data)
     sources = [(bus, z) for bus, _, z in data.feeders]
@@ -205,7 +217,7 @@ def _nominal_network(data: SldLoadFlowNetwork) -> _NominalNetwork:
     given = {}
     places = (*data.feeder_indices, *data.generator_indices)
     for place, (bus, impedance), others, voltage in zip(
-        places, sources, sequences[: len(places)], _nominal_sources(data), strict=True
+        places, sources, sequences[: len(places)], source_voltages, strict=True
     ):
         shunts[place] = rows[bus], 1 / np.array([impedance, *others])
         given[place] = voltage / impedance

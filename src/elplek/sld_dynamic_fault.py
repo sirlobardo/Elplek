@@ -513,6 +513,20 @@ def _nominal_sources(data: SldLoadFlowNetwork) -> list[complex]:
     ]
 
 
+def _load_flow_sources(data: SldLoadFlowNetwork, load_flow: SldLoadFlowResult) -> list[complex]:
+    """The internal voltages of the feeders and generators in a load flow.
+
+    ``data`` gives the feeders' impedances; ``Feedmat`` and ``Genmat`` take these voltages
+    with "use old initial state".
+    """
+    flow = load_flow.load_flow
+    return [
+        flow.bus_voltages[bus]
+        + impedance * (flow.slack_powers[bus] / flow.bus_voltages[bus]).conjugate()
+        for bus, _, impedance in data.feeders
+    ] + [complex(voltage) for voltage in flow.generator_internal_voltages]
+
+
 def _prefault_state(
     data: SldLoadFlowNetwork,
     load_flow: SldLoadFlowResult | None,
@@ -531,15 +545,7 @@ def _prefault_state(
         admittance[rows[load.bus_id], rows[load.bus_id]] += value
     buses = [bus for bus, _, _ in data.feeders] + [g.bus_id for g in data.generators]
     impedances = [z for _, _, z in data.feeders] + [g.impedance for g in data.generators]
-    if load_flow is None:
-        internal = _nominal_sources(data)
-    else:
-        flow = load_flow.load_flow
-        internal = [
-            flow.bus_voltages[bus]
-            + impedance * (flow.slack_powers[bus] / flow.bus_voltages[bus]).conjugate()
-            for bus, _, impedance in data.feeders
-        ] + [complex(voltage) for voltage in flow.generator_internal_voltages]
+    internal = _nominal_sources(data) if load_flow is None else _load_flow_sources(data, load_flow)
     machines = tuple(
         PrefaultAsynchronousMachine(
             data._terminals(place)[0], _motor_equivalent(data.diagram.components[place])

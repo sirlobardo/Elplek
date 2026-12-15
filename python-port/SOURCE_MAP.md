@@ -1059,8 +1059,20 @@ and two open lines: `OpenLineFault` (`IEC.pas`), `OpenLineMat`, `OpenLineres` an
 smallest impedance in `Feedmat` and `FeedNeg` (`elplex.pas`). The network is that of
 `solve_sld_initial_state`. Elplek finds the voltages at both ends of the open line from
 solutions with test voltages of 1000 V. The port solves the same linear conditions for the
-currents in the closed phases. The rules are in the module's docstring; starting from the
-state of a load flow is not ported.
+currents in the closed phases. The rules are in the module's docstring.
+
+In every other calculation `OpenLineMat` gives both ends one voltage, so the open line is
+closed; `sld_load_flow` makes it a connection of 1e-6 ohm. Elplek's IEC 60909 faults do the
+same, but `sld_iec60909` still refuses the component. With "use old initial state" the open
+line fault starts from the last load flow (`ConstrMatr` with `IsInitState`): feeders and
+generators have their internal voltages from it, loads its V/I and transformers its taps, as
+in the dynamic faults. Motors are the same impedances with or without it.
+
+`reference-cases/compare_sld_open_line_load_flow.py` compares the case "one line in a loop"
+written to `sld/open_line_load_flow.sld`: Elplek's load flow with the line closed, and from
+it one and two open lines, 18 currents and their angles at two current transformers from
+the report. All are within 0.0015 A and 0.05 degrees. From the nominal state CT36 would
+carry 53.078 A where Elplek shows 54.172 A.
 
 `reference-cases/compare_sld_open_line.py` compares 203 voltages and currents and their 181
 angles in nine cases. Five are not earthed: one and two open lines in the loop of two
@@ -1095,7 +1107,7 @@ with them. This shows what the port accepts; only some of the results were compa
 | `distDemo` | has no solution | calculated |
 | `faultest`, `netdrw` | refused, also by Elplek | calculated |
 | `elgerd` | calculated | there is no short circuit in it |
-| `open` | refused | calculated as an open line fault |
+| `open` | refused: no generator and no load | calculated as an open line fault |
 
 "Faults" are the four kinds, IEC 60909 and dynamic.
 
@@ -1155,7 +1167,8 @@ with them. This shows what the port accepts; only some of the results were compa
   the IEC 60909 faults follow the source, without a reference from Elplek.
 - `faultest.sld` and `netdrw.sld`: a generator has no power, and Elplek's load flow stops
   with "nonpositive desired power in some generator(s)".
-- `open.sld`: Elplek takes the open line as closed in a load flow. The port refuses it.
+- `open.sld`: Elplek takes the open line as closed in a load flow, and so does the port. Its
+  load flow is refused here because the network has no generator and no load.
 
 ### Terminating stars
 

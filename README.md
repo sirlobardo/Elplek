@@ -288,8 +288,9 @@ print(abs(result["T1"].currents[0]), result["G1"].powers[0], result.taps)
 ```
 
 `calculation="output_voltages"` selects "Solve net with given generator OUTPUT voltage",
-and `scenario="A"` a load scenario. Unsymmetrical loads, open lines (see below) and a few
-other components are refused, and so is a feeder on the bus of another one.
+and `scenario="A"` a load scenario. Unsymmetrical loads and current drains are refused, and
+so is a feeder on the bus of another one. An "Open line fault" is closed here and in the
+dynamic faults, as in Elplek; the IEC 60909 faults still refuse it.
 `python-port/reference-cases/compare_sld_load_flow.py` compares 13 diagrams with Elplek,
 and `compare_sld_three_winding_fault.py` a network with a three-winding transformer, an
 autotransformer, an ideal Y-D transformer and sequence and isolating impedances. Lines with
@@ -388,7 +389,9 @@ print([abs(current) for current in fault.currents("T1")])
 
 The result has the same methods for currents and voltages. An end of the open line that is
 earthed in the drawing has 1 ohm to earth, or -1 ohm if it is the first end, as in Elplek. `compare_sld_open_line.py`
-compares 203 of them with Elplek.
+compares 203 of them with Elplek. With `load_flow=solve_sld_load_flow(diagram)` the fault
+starts from that load flow, as with Elplek's "use old initial state";
+`compare_sld_open_line_load_flow.py` compares this case.
 
 `sld_relay_activations(result)` gives the time at which the overcurrent relays at each
 current transformer act in a dynamic or an IEC 60909 fault, as Elplek shows it beside them:

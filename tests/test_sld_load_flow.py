@@ -319,7 +319,7 @@ def test_unsupported_networks_are_refused() -> None:
         solve_sld_load_flow(diagram(feeder(), feeder(label="F2"), load(32)))
     with pytest.raises(SldError, match="earthed terminal"):
         solve_sld_load_flow(diagram(feeder(), load(32), ground))
-    with pytest.raises(NotImplementedError, match="Open line fault"):
+    with pytest.raises(SldError, match="generator or a load"):
         solve_sld_load_flow(reference_sample("open.sld"))
     with pytest.raises(ValueError, match="calculation"):
         solve_sld_load_flow(diagram(feeder(), load(32)), calculation="fault")
