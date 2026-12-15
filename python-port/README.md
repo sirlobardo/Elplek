@@ -75,6 +75,7 @@ validated for certified engineering use.
   open line, as Elplek does.
 - The activation times of overcurrent relays after both kinds of faults
   (`sld_relay_activations`).
+- Elplek's shunt capacitor calculator (`elplek.capacitor_bank.capacitor_bank`).
 
 ## Development and validation
 

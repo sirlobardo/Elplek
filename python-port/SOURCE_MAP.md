@@ -1885,6 +1885,31 @@ impedances set to 0 on the screen; the port gives 3589.81 A at -78.84 degrees, s
 "Dynamic faults from a diagram". The published values lie 0.27 and 0.29 A from Elplek
 0.995's and are compared within 0.05 %.
 
+## Calculators of the menu "Advanced"
+
+### Shunt capacitor calculator
+
+`elplek.capacitor_bank.capacitor_bank` ports the window "Shunt Capacitor Calculator"
+(`TCapForm.CalculateButClick`, `capcalc.pas`): the capacitance and current of one capacitor,
+the voltage over it, the current, capacitance and impedance of one branch, the current and
+reactive power of one step and of the bank, and, for two wyes with connected neutrals and
+faulted capacitors, the neutral current and the overvoltage. The defaults are those of the
+window. Elplek calculates in single precision with pi = 3.14159265 and sqrt(3) = 1.7320508;
+the port does not, which is far below the five digits shown. Values that Elplek marks in
+yellow, and more faulted capacitors than are in parallel, where it shows "?", are refused.
+`capacitor_bank_parameters` is the copy button (`CopyParam`), which takes one capacitor's
+voltage, numbers in parallel and in series and 2 pi f V^2 C as its reactive power from a
+capacitor of the diagram; no diagram at hand has a capacitor, so it is checked only against
+that formula.
+
+Compared with Elplek 0.995's window to the five digits it shows: the defaults (a wye at
+50 Hz), a delta at 60 Hz with three steps, and three steps of two connected wyes with one
+and with two faulted capacitors and of two earthed wyes.
+
+The other calculators of the menu are not ported: "k0 calculator" (`k0calc.pas`),
+"Impedance sum" (`impedcalc.pas`) and "Relay coordination calculator" (`relcalc.pas`).
+"Protection Calculator" starts a separate program, `matrixpr.exe`, whose source is not here.
+
 ## Next development stages
 
 1. Couple asynchronous-machine states to the dynamic fault path, including
