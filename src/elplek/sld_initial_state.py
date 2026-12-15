@@ -3,7 +3,8 @@
 `solve_sld_initial_state` ports Elplek's button "Yv=i", "solve network as such". The network
 is the one from which a dynamic fault starts without a load flow: the given voltages of
 feeders and generators behind their impedances, constant impedances as loads and the tap
-changers where their parameters say (``SolveNet``, ``elplex.pas``).
+changers where their parameters say (``SolveNet``, ``elplex.pas``). A feeder may have no
+impedance (``Feedmat``): it then holds the voltage of its bus.
 
 An "Unsymmetrical load" has an impedance in each phase, divided by its multiplier, and one
 from their common point to earth, which is not divided. Elplek calculates only this state
@@ -45,6 +46,7 @@ from .sld import SldComponent, SldDiagram, SldError
 from .sld_dynamic_fault import (
     _ComponentResults,
     _Part,
+    _hold_at_zero,
     _nominal_sources,
     _part_currents,
     _passive_parts,
@@ -177,13 +179,54 @@ class _NominalNetwork:
     shunts: dict[int, tuple[int, np.ndarray]]  # row and admittances of the sequences
     given: dict[int, complex]  # current of a source without its impedance
     shown: dict[int, np.ndarray]  # the shown current for the one in the network
+    # A feeder without impedance in the positive or negative sequence: its row, its
+    # admittances (0 where it has no impedance) and the voltage that it holds there.
+    held: dict[int, tuple[int, np.ndarray, np.ndarray]] = field(default_factory=dict)
 
     def currents(self, voltages: np.ndarray) -> dict[int, dict[int, np.ndarray]]:
-        """The currents into the components, by their places."""
+        """The currents into the components, by their places, but not the held feeders."""
         into = _part_currents(self.data, self.parts, voltages, self.rows)
         for place, (row, admittances) in self.shunts.items():
             current = voltages[:, :, row] * admittances * self.shown.get(place, 1)
             current[:, 0] -= self.given.get(place, 0)
+            into[place] = {0: current}
+        return into
+
+    def solve(self, matrix: np.ndarray, sequence: int, injected: np.ndarray) -> np.ndarray:
+        """The voltages of one sequence, with the buses of held feeders at their voltage.
+
+        ``injected`` may have more than one column; each is then solved with the held
+        buses at 0 V, as the effect of a current.
+        """
+        held = [
+            (row, voltages[sequence])
+            for row, admittances, voltages in self.held.values()
+            if admittances[sequence] == 0 and sequence < 2
+        ]
+        if not held:
+            return np.linalg.solve(matrix, injected)
+        matrix = matrix.copy()
+        injected = injected.copy()
+        rows = [row for row, _ in held]
+        if injected.ndim == 1:
+            injected -= matrix[:, rows] @ np.array([value for _, value in held])
+        _hold_at_zero(matrix, rows)
+        for row, value in held:
+            injected[row] = value if injected.ndim == 1 else 0
+        return np.linalg.solve(matrix, injected)
+
+    def held_currents(
+        self, matrices: np.ndarray, voltages: np.ndarray, injections: np.ndarray
+    ) -> dict[int, dict[int, np.ndarray]]:
+        """The currents into the held feeders: what their buses do not take otherwise."""
+        into = {}
+        for place, (row, admittances, _) in self.held.items():
+            current = voltages[:, :, row] * admittances
+            current[:, 0] -= self.given.get(place, 0)
+            for sequence in (0, 1):
+                if admittances[sequence] == 0:
+                    taken = voltages[:, sequence] @ matrices[sequence][row]
+                    current[:, sequence] = injections[sequence, row] - taken
             into[place] = {0: current}
         return into
 
@@ -215,13 +258,22 @@ def _nominal_network(
     sources += [(generator.bus_id, generator.impedance) for generator in data.generators]
     injected = np.zeros(len(rows), dtype=complex)
     given = {}
+    held: dict[int, tuple[int, np.ndarray, np.ndarray]] = {}
     places = (*data.feeder_indices, *data.generator_indices)
     for place, (bus, impedance), others, voltage in zip(
         places, sources, sequences[: len(places)], source_voltages, strict=True
     ):
-        shunts[place] = rows[bus], 1 / np.array([impedance, *others])
-        given[place] = voltage / impedance
-        injected[rows[bus]] += given[place]
+        admittances = np.array([1 / z if z else 0j for z in (impedance, *others)])
+        if impedance:
+            given[place] = voltage / impedance
+            injected[rows[bus]] += given[place]
+        if impedance and others[0]:
+            shunts[place] = rows[bus], admittances
+            continue
+        if any(rows[bus] == row for row, _, _ in held.values()):
+            raise SldError("two feeders without impedance on one bus are not ported")
+        held[place] = rows[bus], admittances, np.array([voltage, 0, 0])
+        matrices[:, rows[bus], rows[bus]] += admittances
     shown = {}
     for place, (negative, _) in zip(
         _synchronous_motors(data), sequences[len(places) :], strict=True
@@ -231,7 +283,7 @@ def _nominal_network(
         shown[place] = np.array([1, 1 / (1 - 1j * negative.imag), 1])
     for row, admittances in shunts.values():
         matrices[:, row, row] += admittances
-    return _NominalNetwork(data, rows, parts, matrices, injected, shunts, given, shown)
+    return _NominalNetwork(data, rows, parts, matrices, injected, shunts, given, shown, held)
 
 
 def solve_sld_initial_state(
@@ -258,10 +310,12 @@ def solve_sld_initial_state(
     currents = np.zeros((0, 3), dtype=complex)
     try:
         if at:
-            voltages[0, 0] = np.linalg.solve(matrices[0], network.injected)
+            voltages[0, 0] = network.solve(matrices[0], 0, network.injected)
             open_voltages = voltages[0][:, at].T @ _TO_PHASES.T
             unit = np.eye(len(rows), dtype=complex)[:, at]
-            effects = np.linalg.solve(matrices, np.stack([unit] * 3))[:, at]
+            effects = np.stack(
+                [network.solve(matrices[sequence], sequence, unit) for sequence in range(3)]
+            )[:, at]
             loads = [components[place] for place in unsymmetrical]
             currents = _load_currents(loads, open_voltages, effects) @ _TO_SEQUENCES.T
         injections = np.zeros((3, len(rows)), dtype=complex)
@@ -270,11 +324,14 @@ def solve_sld_initial_state(
             injections[:, row] -= current
         # without unsymmetrical loads there is only the positive sequence
         for sequence in range(3 if at else 1):
-            voltages[0, sequence] = np.linalg.solve(matrices[sequence], injections[sequence])
+            voltages[0, sequence] = network.solve(
+                matrices[sequence], sequence, injections[sequence]
+            )
     except np.linalg.LinAlgError as exc:
         raise SldError("a part of the diagram has no connection to a source or to earth") from exc
 
     into = network.currents(voltages)
+    into.update(network.held_currents(matrices, voltages, injections))
     for place, current in zip(unsymmetrical, currents, strict=True):
         into[place] = {0: current[None, :]}
     return SldInitialState(data, rows, voltages, into)

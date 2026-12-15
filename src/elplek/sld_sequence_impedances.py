@@ -153,7 +153,7 @@ def solve_sld_sequence_impedances(
     for bus, _, impedance in data.feeders:
         if impedance:
             passive[rows[bus], rows[bus]] += 1 / impedance
-    sequences = _source_impedances(data, ideal=True)
+    sequences = _source_impedances(data)
     sources = [bus for bus, _, _ in data.feeders]
     sources += [g.bus_id for g in data.generators]
     sources += [data._terminals(place)[0] for place in _synchronous_motors(data)]

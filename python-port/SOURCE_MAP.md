@@ -1053,6 +1053,13 @@ one only calculates sequences without a source.
 From the source only: asynchronous motors and generators beside an unsymmetrical load, and a
 current transformer with the synchronous motor on its first side.
 
+A feeder may have no impedance, as in `Feedmat`: its bus is held at its voltage in the
+positive sequence and at 0 V in the negative one where it has no impedance there, and its
+current is what the rest of its bus takes, also with an unsymmetrical load there. Two such
+feeders on one bus are refused. With feeder F1 of `lf_asm_prefault_fault.sld` set to 0 ohm
+on screen, Elplek 0.995 showed 244.4 A at -149.5 deg in phase b of F1 and 60.6 A at
+-160.2 deg in G1 (236.1 A at -149.8 deg in F1 as saved); the port gives the same.
+
 ### Open line faults
 
 `solve_sld_open_line_fault` (`src/elplek/sld_open_line.py`) ports Elplek's buttons for one
@@ -1366,8 +1373,8 @@ digits as Z becomes small: with 1 nohm in place of 0 a fault current moved by 1e
 itself. In the negative sequence the bus of such a feeder is held at 0 V, and the feeder
 carries what the rest of the bus takes. A fault at that bus is refused, its current has no
 limit, and so are two such feeders on one bus. A fault from a load flow takes such a
-feeder as well, and so does an IEC 60909 fault (see there); the initial state still
-refuses it, and the open line fault gives it 0.001 ohm, as Elplek does.
+feeder as well, and so do an IEC 60909 fault and the initial state (see there); the open
+line fault gives it 0.001 ohm, as Elplek does.
 
 In `RotorDQEquations` Elplek sets small components of the impedances between
 machines to zero and reports negative ones, and takes the phase shifts of the

@@ -504,12 +504,10 @@ def _ideal_feeder_buses(data: SldLoadFlowNetwork) -> list[int]:
     return buses
 
 
-def _source_impedances(
-    data: SldLoadFlowNetwork, *, ideal: bool = False
-) -> list[tuple[complex, complex]]:
+def _source_impedances(data: SldLoadFlowNetwork) -> list[tuple[complex, complex]]:
     """Negative and zero sequence, of the feeders, the generators and the motors.
 
-    ``ideal`` takes feeders without impedance.
+    A feeder may have no impedance in the negative sequence.
     """
     components = data.diagram.components
     earthings: dict[tuple[int, int], SldComponent] = {}
@@ -517,12 +515,8 @@ def _source_impedances(
         if component.in_use and component.kind == "Grounding Impedance":
             earthings.setdefault(component.points[0], component)
     result = []
-    for place, (bus, _, impedance) in zip(data.feeder_indices, data.feeders, strict=True):
+    for place, (bus, _, _) in zip(data.feeder_indices, data.feeders, strict=True):
         feeder = _feeder(components[place], bus)
-        if not ideal and (impedance == 0 or feeder.negative == 0):
-            raise SldError(
-                f"Feeder {components[place].label}: a feeder without impedance is not ported"
-            )
         result.append((feeder.negative, feeder.zero + 3 * feeder.neutral))
     for place in data.generator_indices:
         component = components[place]
@@ -907,7 +901,7 @@ def solve_sld_dynamic_fault(
         raise SldError("two feeders without impedance on one bus are not ported")
     earth = fault_type in ("single_line_to_ground", "double_line_to_ground_ab")
     parts, (positive, negative, zero) = _passive_parts(data, taps, rows, earth)
-    sequences = _source_impedances(data, ideal=True)
+    sequences = _source_impedances(data)
     try:
         state = _prefault_state(data, load_flow, positive, load_admittances, rows)
         phases = _relative_phases(data, parts, rows, fault_bus)

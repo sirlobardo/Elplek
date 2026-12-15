@@ -203,9 +203,10 @@ def test_refused_diagrams() -> None:
     alone = diagram(load())
     with pytest.raises(SldError, match="needs a feeder or a generator"):
         solve_sld_initial_state(replace(alone, components=alone.components[1:]))
-    with pytest.raises(SldError, match="F1: a feeder without impedance"):
+    feeder = _changed(alone.components[0], R1=0, X1=0)
+    with pytest.raises(SldError, match="two feeders without impedance on one bus"):
         solve_sld_initial_state(
-            replace(alone, components=(_changed(alone.components[0], R1=0, X1=0), load()))
+            replace(alone, components=(feeder, replace(feeder, label="F2"), load()))
         )
     with pytest.raises(SldError, match="no connection to a source"):
         solve(load(), drawn("imped_l", "Z1", 480, 480, R=1, X=0))
@@ -257,3 +258,47 @@ def test_scenario_and_generators_without_a_power() -> None:
     assert without != drawing.components
     state = solve_sld_initial_state(replace(drawing, components=without))
     assert abs(state.currents("CTM")[0]) == pytest.approx(own)
+
+
+@pytest.mark.parametrize("case", ["no unsymmetrical load", "one load"])
+def test_a_feeder_without_impedance_is_the_limit_of_small_ones(case: str) -> None:
+    """`Feedmat` takes Z = 0: the feeder holds its voltage at its bus."""
+    original = reference.drawing(*reference.CASES[case].added)
+    labels = [c.label for c in original.components if c.in_use and c.label]
+
+    def solved(impedance: float) -> np.ndarray:
+        drawing = replace(original, components=tuple(
+            _changed(c, R1=0, X1=impedance, R2=0, X2=impedance) if c.kind == "Feeder" else c
+            for c in original.components
+        ))  # fmt: skip
+        state = solve_sld_initial_state(drawing)
+        values = []
+        for label in labels:
+            for result in (state.currents, state.voltages):
+                try:
+                    values += [*result(label)]
+                except KeyError:  # a wire has no current, a current transformer no voltage
+                    continue
+        return np.array(values)
+
+    ideal, small, smaller = solved(0.0), solved(1e-4), solved(1e-5)
+    assert len(ideal) > 20
+    assert ideal == pytest.approx(smaller - (small - smaller) / 9, abs=1e-6)
+
+
+def test_elplek_0995_with_a_feeder_without_impedance() -> None:
+    """Elplek's boxes after "Yv=i", with feeder F1 as saved and at 0 ohm on screen."""
+    saved = read_sld(REFERENCE_CASES / "sld" / "lf_asm_prefault_fault.sld")
+    ideal = replace(saved, components=tuple(
+        _changed(c, R1=0, X1=0, R0=0, X0=0, R2=0, X2=0) if c.kind == "Feeder" else c
+        for c in saved.components
+    ))  # fmt: skip
+    # phase b, as Elplek shows it
+    for drawing, label, size, angle in (
+        (saved, "F1", 236.1, -149.8),
+        (ideal, "F1", 244.4, -149.5),
+        (ideal, "G1", 60.6, -160.2),
+    ):
+        current = solve_sld_initial_state(drawing).currents(label)[1]
+        assert abs(current) == pytest.approx(size, abs=0.05), label
+        assert np.degrees(np.angle(current)) == pytest.approx(angle, abs=0.05), label
