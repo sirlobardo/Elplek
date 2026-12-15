@@ -36,11 +36,15 @@ The tap parameters are not used. Two settings of Elplek are not in the file and
 are arguments: "IEC impedance correction" and the button "ideal transformer".
 The option "3w trafo impedances checked" is taken as off.
 
-Unsymmetrical loads, current drains, terminating stars and open-line faults are refused.
+A terminating star carries no current in these faults (``Starmat``, ``Starzero``): Elplek
+leaves it out, and so does the port, with a `TerminatingStarWarning`.
+
+Unsymmetrical loads, current drains and open-line faults are refused.
 """
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, fields, replace
 from functools import partial
@@ -122,9 +126,17 @@ _TERMINALS = {
 _NOT_PORTED = (
     "Unsymmetrical load",
     "Load (current drain)",
-    "Terminating Star",
     "Open line fault",
 )
+_STAR = "Terminating Star"
+
+
+class TerminatingStarWarning(UserWarning):
+    """Elplek leaves out the current of a terminating star.
+
+    It does so in a current transformer of a dynamic fault, and in IEC 60909 faults.
+    """
+
 _INCONSISTENT = 0.005  # `TVoltComp.Trafo`
 _SMALLEST_FEEDER_RESISTANCE = 1e-4  # `Feedzero`
 
@@ -595,6 +607,12 @@ def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldI
             continue
         if component.kind in _NOT_PORTED:
             raise NotImplementedError(f"{component.kind} {component.label} is not ported")
+        if component.kind == _STAR:
+            warnings.warn(
+                "Elplek leaves out the terminating star in IEC 60909 faults",
+                TerminatingStarWarning,
+                stacklevel=2,
+            )
         if component.kind == "Grounding Impedance":
             earthings.setdefault(component.points[0], component)
         if component.kind == "Voltmeter" or component.status == "open":

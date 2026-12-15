@@ -1180,7 +1180,18 @@ the last digit. 18 of 18 changes of one rule each are detected by the tests.
 
 Refused, because Elplek's equations are then singular or wrong according to the source: a
 fault at the bus of a star, two stars on one bus and another component at the neutral. In IEC
-60909 faults Elplek sets the current of a star to zero; stars are refused there.
+60909 faults (`IECFault`, `IECEarth`, `IECPeak`) `Starmat` sets the current of a star to zero
+and its neutral voltage to zero; `Starzero` keeps the current at zero in the zero sequence. A
+star is then no part of the network, and `sld_iec60909` leaves it out with a
+`TerminatingStarWarning`. Without a grounding impedance `Starzero` replaces the equation of
+the neutral by a second "current = zero", so that the neutral voltage has no equation; the
+other unknowns do not depend on it.
+
+`reference-cases/compare_sld_iec_terminating_star.py` compares the four IEC 60909 faults of
+`sld/iec_terminating_star.sld`, the network above written to a file, with both stars: 39
+currents and 21 angles from Elplek's report, among them 0 A in the current transformer at
+the star. The report writes currents below 0.1 A as 0 (`smalcur` in `OutputCurrents`,
+`skemproc.pas`).
 
 From the source only: a star together with open lines.
 
@@ -1224,8 +1235,10 @@ differ by more than 0.5 %, after a warning; this is refused here, because the
 result would depend on the order of the drawing. Induction-motor data that Elplek
 replaces after a warning are refused too.
 
-Refused components: unsymmetrical loads, current drains, terminating stars and
-open-line faults. "IEC impedance correction", "ideal transformer" and "3w trafo impedances
+Refused components: unsymmetrical loads, current drains and open-line faults. Elplek
+turns off its fault, load-flow and tap buttons while a diagram has an unsymmetrical load
+(`UnsymmEditChange`, `imagopas.pas`). Terminating stars carry no current here, see
+"Terminating stars". "IEC impedance correction", "ideal transformer" and "3w trafo impedances
 checked" are not saved in the file; the first two are arguments and the third is
 taken as off.
 

@@ -426,12 +426,11 @@ def test_motor_values_that_elplek_replaces(values: dict[str, float], message: st
         sld_iec_network(station(motor))
 
 
-@pytest.mark.parametrize("kind", ["Drain_d", "Unsymm_d", "Star_d"])
+@pytest.mark.parametrize("kind", ["Drain_d", "Unsymm_d"])
 def test_components_that_are_not_ported(kind: str) -> None:
     symbols = {
         "Drain_d": "Load (current drain)",
         "Unsymm_d": "Unsymmetrical load",
-        "Star_d": "Terminating Star",
     }
     component = replace(drawn("Load_d", "X", 160, 160), kind=symbols[kind])
     with pytest.raises(NotImplementedError, match="X is not ported"):

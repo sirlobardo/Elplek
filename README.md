@@ -296,10 +296,11 @@ autotransformer, an ideal Y-D transformer and sequence and isolating impedances.
 mutual impedances are compared in `compare_sld_mutual_fault.py`.
 
 A "Terminating Star" connects the three phases with each other, with or without a grounding
-impedance at its neutral. It takes part in all calculations but the IEC 60909 faults. A
-current transformer with the star on its first side shows a current without that of the star,
-as in Elplek, and the port gives a `TerminatingStarWarning`. `compare_sld_terminating_star.py`
-compares 148 voltages and currents with Elplek.
+impedance at its neutral. A current transformer with the star on its first side shows a
+current without that of the star, as in Elplek, and the port gives a `TerminatingStarWarning`.
+`compare_sld_terminating_star.py` compares 148 voltages and currents with Elplek. In the IEC
+60909 faults Elplek gives a star no current at all; the port leaves it out as well, with the
+same warning, and `compare_sld_iec_terminating_star.py` compares the four faults.
 
 A current transformer with the secondary side of an autotransformer on its first side gets that
 current reversed, also as in Elplek, and the port gives an `AutotransformerCurrentWarning`. The
@@ -319,8 +320,8 @@ print(result["G1"])
 
 `result[label]` has the initial currents of sources, lines, transformers and current
 transformers. It finds the voltage levels, the earthing of the generators and the power stations from
-the drawing. Unsymmetrical loads, current drains, terminating stars and open lines are
-refused.
+the drawing. Unsymmetrical loads, current drains and open lines are refused. Elplek itself
+turns its fault buttons off while a diagram has an unsymmetrical load.
 `python-port/reference-cases/compare_sld_iec60909_fault.py` compares 181 faults with
 Elplek; most of the diagrams are the saved one with changes made in the script.
 `compare_sld_iec60909_impedances.py` compares 15 faults with impedances, capacitors, isolating

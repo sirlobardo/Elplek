@@ -156,11 +156,48 @@ def test_refused_diagrams() -> None:
         solve_sld_dynamic_fault(
             diagram(IMPEDANCE, STAR, drawn("Short_d", "", X + 32, Y)), times=[0]
         )
-    with pytest.raises(NotImplementedError):
-        solve_sld_iec_fault(diagram(FAULT, STAR), "three_phase")
 
 
 def test_load_flow_with_a_star() -> None:
     load = drawn("Load_d", "L1", X, Y, VA=1e6, Vn=20000, pf=0.9, m=1)
     result = solve_sld_load_flow(diagram(IMPEDANCE, STAR, load))
     assert result["Z1"].currents[0] == pytest.approx(20000 / sqrt(3) / (30 + 10j), rel=1e-6)
+
+
+@pytest.mark.parametrize("earthed", [True, False])
+@pytest.mark.parametrize(
+    "fault_type",
+    ["three_phase", "line_to_line_ab", EARTH_FAULT, "double_line_to_ground_ab"],
+)
+def test_iec_faults_leave_the_stars_out(fault_type: str, earthed: bool) -> None:
+    """``Starmat`` and ``Starzero`` give a star no current in IEC 60909 faults."""
+    drawing = reference.drawing(reference.GROUNDING if earthed else None)
+    without = replace(
+        drawing,
+        components=tuple(c for c in drawing.components if c.kind != "Terminating Star"),
+    )
+    with pytest.warns(TerminatingStarWarning, match="leaves out the terminating star"):
+        result = solve_sld_iec_fault(drawing, fault_type)
+    expected = solve_sld_iec_fault(without, fault_type)
+    assert result.solution.fault.phase_currents == pytest.approx(
+        expected.solution.fault.phase_currents
+    )
+    assert np.ravel(result["T34"]) == pytest.approx(np.ravel(expected["T34"]))
+    for label in ("Z1", "Z2", "CT36"):
+        assert np.abs(result[label]).max() == pytest.approx(0, abs=1e-9)
+
+
+def test_a_fault_at_a_star_in_iec_60909() -> None:
+    with pytest.warns(TerminatingStarWarning):
+        result = solve_sld_iec_fault(diagram(FAULT, STAR), "three_phase")
+    assert result.solution.fault.phase_currents == pytest.approx(
+        solve_sld_iec_fault(diagram(FAULT), "three_phase").solution.fault.phase_currents
+    )
+
+
+def test_iec_faults_reproduce_elplek() -> None:
+    import compare_sld_iec_terminating_star as iec
+
+    errors = iec.compare()
+    assert len(errors) == 60
+    assert all(error <= limit for error, limit in errors.values())

@@ -75,7 +75,7 @@ from .sld import (
     _current_transformer_side,
     _warn_reversed_secondary,
 )
-from .sld_iec60909 import _fault_bus, _feeder, _transformer
+from .sld_iec60909 import TerminatingStarWarning, _fault_bus, _feeder, _transformer
 from .sld_load_flow import (
     _MUTUAL,
     _STAR,
@@ -114,10 +114,6 @@ _SHORTEST_MOTOR_TIME_CONSTANT = 0.01  # s, of T' (``GetSMotPar``)
 _CURRENT_TRANSFORMERS = ("Current Transformer", "Sum Current Transformer", SUMMING_TRANSFORMER)
 _BOLTED_ADMITTANCE = 1e9  # of the largest one, as in `load_flow_fault_network`
 _FELT_CHANGE = 0.0025  # of the current before the fault, or A below 1 A
-
-
-class TerminatingStarWarning(UserWarning):
-    """A current transformer does not get the current of a terminating star."""
 
 
 @dataclass(frozen=True)
