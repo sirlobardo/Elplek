@@ -156,8 +156,25 @@ def test_other_calculations_close_the_open_line() -> None:
         np.testing.assert_allclose(got, expected, rtol=1e-6, atol=1e-3)
     flow = solve_sld_load_flow(drawing)
     assert abs(flow["OL"].currents[0]) == pytest.approx(abs(flow["L1"].currents[0]), rel=1e-6)
-    with pytest.raises(NotImplementedError, match="Open line fault OL is not ported"):
-        solve_sld_iec_fault(drawing, "three_phase")
+    for fault_type in ("three_phase", "single_line_to_ground"):
+        got, expected = (
+            solve_sld_iec_fault(d, fault_type).solution.fault.phase_currents
+            for d in (drawing, wired)
+        )
+        np.testing.assert_allclose(got, expected, rtol=1e-9)
+
+
+def test_iec_faults_reproduce_elplek() -> None:
+    import compare_sld_iec_open_line as iec
+
+    errors = iec.compare()
+    assert len(errors) == 81
+    assert all(error <= limit for error, limit in errors.values())
+
+
+def test_iec_faults_refuse_an_open_line_at_earth() -> None:
+    with pytest.raises(NotImplementedError, match="with an end at earth is not ported"):
+        solve_sld_iec_fault(reference.earthed(0, 10), "three_phase")
 
 
 def test_from_a_load_flow() -> None:

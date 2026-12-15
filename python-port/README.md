@@ -66,7 +66,8 @@ validated for certified engineering use.
 - Elplek's calculation of a network without a fault, also with unsymmetrical loads
   (`solve_sld_initial_state`).
 - Elplek's calculation with one or two open phases of a line
-  (`solve_sld_open_line_fault`), also from a load flow.
+  (`solve_sld_open_line_fault`), also from a load flow; the other calculations close the
+  open line, as Elplek does.
 - The activation times of overcurrent relays after both kinds of faults
   (`sld_relay_activations`).
 

@@ -311,7 +311,13 @@ def test_neutral_needs_an_earthing_impedance_at_its_point() -> None:
 
 @pytest.mark.parametrize(
     ("symbol", "ends"),
-    [("VoltMeter_a", True), ("CurrTrafo_d", False), ("Relay_a", False), ("bush_a", False)],
+    [
+        ("VoltMeter_a", True),
+        ("OpenLineh_a", True),
+        ("CurrTrafo_d", False),
+        ("Relay_a", False),
+        ("bush_a", False),
+    ],
 )
 def test_what_ends_a_power_station(symbol: str, ends: bool) -> None:
     joined = station(drawn(symbol, "X", 160, 192))

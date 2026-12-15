@@ -289,8 +289,8 @@ print(abs(result["T1"].currents[0]), result["G1"].powers[0], result.taps)
 
 `calculation="output_voltages"` selects "Solve net with given generator OUTPUT voltage",
 and `scenario="A"` a load scenario. Unsymmetrical loads and current drains are refused, and
-so is a feeder on the bus of another one. An "Open line fault" is closed here and in the
-dynamic faults, as in Elplek; the IEC 60909 faults still refuse it.
+so is a feeder on the bus of another one. An "Open line fault" is closed here, in the
+dynamic faults and in the IEC 60909 faults, as in Elplek.
 `python-port/reference-cases/compare_sld_load_flow.py` compares 13 diagrams with Elplek,
 and `compare_sld_three_winding_fault.py` a network with a three-winding transformer, an
 autotransformer, an ideal Y-D transformer and sequence and isolating impedances. Lines with
@@ -321,7 +321,9 @@ print(result["G1"])
 
 `result[label]` has the initial currents of sources, lines, transformers and current
 transformers. It finds the voltage levels, the earthing of the generators and the power stations from
-the drawing. Unsymmetrical loads, current drains and open lines are refused. Elplek itself
+the drawing. An open line is closed, as in Elplek, and `compare_sld_iec_open_line.py`
+compares this. Unsymmetrical loads, current drains and an open line with an end at earth are
+refused. Elplek itself
 turns its fault buttons off while a diagram has an unsymmetrical load.
 `python-port/reference-cases/compare_sld_iec60909_fault.py` compares 181 faults with
 Elplek; most of the diagrams are the saved one with changes made in the script.

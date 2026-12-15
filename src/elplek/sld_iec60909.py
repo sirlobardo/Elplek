@@ -39,7 +39,11 @@ The option "3w trafo impedances checked" is taken as off.
 A terminating star carries no current in these faults (``Starmat``, ``Starzero``): Elplek
 leaves it out, and so does the port, with a `TerminatingStarWarning`.
 
-Unsymmetrical loads, current drains and open-line faults are refused.
+An "Open line fault" is closed (``OpenLineMat`` outside the open line fault): its ends are
+one bus here. It still counts as another component on the bus of a generator, and a current
+transformer beside it measures what passes it (``OpenLineres``). An end at earth is refused.
+
+Unsymmetrical loads and current drains are refused.
 """
 
 from __future__ import annotations
@@ -126,9 +130,9 @@ _TERMINALS = {
 _NOT_PORTED = (
     "Unsymmetrical load",
     "Load (current drain)",
-    "Open line fault",
 )
 _STAR = "Terminating Star"
+_OPEN_LINE = "Open line fault"
 
 
 class TerminatingStarWarning(UserWarning):
@@ -274,6 +278,7 @@ class SldIecFault:
         """The current through the current transformer at this place."""
         components = self.data.diagram.components
         nodes, side = _current_transformer_side(self.data.diagram, place)
+        side = _across_open_lines(self.data.diagram, nodes, side)
         solution, places = self.solution, self.data.places
         # what every component gives out at its nodes
         flows: list[tuple[int | None, int, PhaseCurrents]] = [
@@ -327,6 +332,49 @@ class SldIecFault:
             for phase in range(3)
         )
         return a, b, c
+
+
+def _close_open_lines(
+    diagram: SldDiagram, nodes: tuple[tuple[int | None, ...], ...]
+) -> tuple[tuple[int | None, ...], ...]:
+    """The nodes with both ends of every open line in use joined into one."""
+    joined: dict[int, int] = {}
+
+    def root(node: int) -> int:
+        while node in joined:
+            node = joined[node]
+        return node
+
+    for component, own in zip(diagram.components, nodes, strict=True):
+        if component.kind != _OPEN_LINE or not component.in_use:
+            continue
+        if not all(own[:2]):
+            raise NotImplementedError(
+                f"{component.kind} {component.label} with an end at earth is not ported"
+            )
+        first, second = sorted(root(int(node or 0)) for node in own[:2])
+        if first != second:
+            joined[second] = first
+    return tuple(
+        tuple(node if node is None else root(node) for node in own) for own in nodes
+    )
+
+
+def _across_open_lines(
+    diagram: SldDiagram, nodes: Sequence[Sequence[int | None]], side: set[int | None]
+) -> set[int | None]:
+    """The side of a current transformer with what the open lines in use pass to it."""
+    ends = [
+        set(own[:2])
+        for component, own in zip(diagram.components, nodes, strict=True)
+        if component.kind == _OPEN_LINE and component.in_use
+    ]
+    side = set(side)
+    while True:
+        reached = {node for pair in ends if side & pair for node in pair}
+        if reached <= side:
+            return side
+        side |= reached
 
 
 def _feeder(component: SldComponent, bus: int) -> IecFeeder:
@@ -597,7 +645,7 @@ def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldI
     it on the bus of the component with that label instead, as if the short
     circuit were drawn there.
     """
-    nodes = connect_sld(diagram)
+    nodes = _close_open_lines(diagram, connect_sld(diagram))
     components = diagram.components
     buses: dict[int, tuple[int, ...]] = {}
     others: list[int] = []
@@ -615,7 +663,7 @@ def sld_iec_network(diagram: SldDiagram, *, fault_at: str | None = None) -> SldI
             )
         if component.kind == "Grounding Impedance":
             earthings.setdefault(component.points[0], component)
-        if component.kind == "Voltmeter" or component.status == "open":
+        if component.kind in ("Voltmeter", _OPEN_LINE) or component.status == "open":
             others.extend(node for node in nodes[place] if node)
         if component.kind not in _TERMINALS:
             continue

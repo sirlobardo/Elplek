@@ -1012,11 +1012,12 @@ with a node at the middle, capacitors and generators in
 parallel units. `distDemo.sld` does not converge in 25 iterations, because it has no
 solution; see "The diagrams that come with Elplek".
 
-Refused: unsymmetrical loads, current drains, open-line faults and two feeders on one bus.
+Refused: unsymmetrical loads, current drains and two feeders on one bus.
 Unsymmetrical loads have no
 part in Elplek's load flow and dynamic faults either; they have a calculation of
 their own, which is the next section, and so have open-line faults. In its other
-calculations Elplek takes an open-line fault as a closed connection; the port refuses it.
+calculations Elplek takes an open-line fault as a closed connection, and so does the port
+(see "Open line faults").
 
 ### Unsymmetrical loads
 
@@ -1062,8 +1063,15 @@ solutions with test voltages of 1000 V. The port solves the same linear conditio
 currents in the closed phases. The rules are in the module's docstring.
 
 In every other calculation `OpenLineMat` gives both ends one voltage, so the open line is
-closed; `sld_load_flow` makes it a connection of 1e-6 ohm. Elplek's IEC 60909 faults do the
-same, but `sld_iec60909` still refuses the component. With "use old initial state" the open
+closed; `sld_load_flow` makes it a connection of 1e-6 ohm. In the IEC 60909 faults
+`sld_iec60909` makes its two ends one bus. The open line still counts as another component
+on the bus of a generator (`FindPowerStations`), and `OpenLineres` saves its current, so that
+a current transformer beside it measures what passes it. An end at earth is refused there.
+`reference-cases/compare_sld_iec_open_line.py` compares the four faults of the case "one
+line in a loop" (`sld/iec_open_line.sld`) with Elplek's report: fault, zero-sequence, peak
+and breaking currents and CT36 and CT38, where CT38 has only the open line on its first
+side. All 47 currents and 34 angles agree; they were calculated before Elplek was read.
+With "use old initial state" the open
 line fault starts from the last load flow (`ConstrMatr` with `IsInitState`): feeders and
 generators have their internal voltages from it, loads its V/I and transformers its taps, as
 in the dynamic faults. Motors are the same impedances with or without it.
@@ -1248,7 +1256,8 @@ differ by more than 0.5 %, after a warning; this is refused here, because the
 result would depend on the order of the drawing. Induction-motor data that Elplek
 replaces after a warning are refused too.
 
-Refused components: unsymmetrical loads, current drains and open-line faults. Elplek
+Refused components: unsymmetrical loads, current drains and an open-line fault with an
+end at earth; other open lines are closed, see "Open line faults". Elplek
 turns off its fault, load-flow and tap buttons while a diagram has an unsymmetrical load
 (`UnsymmEditChange`, `imagopas.pas`). Terminating stars carry no current here, see
 "Terminating stars". "IEC impedance correction", "ideal transformer" and "3w trafo impedances
