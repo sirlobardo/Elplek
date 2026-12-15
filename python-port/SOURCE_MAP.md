@@ -1486,7 +1486,8 @@ Compared with Elplek 0.995 on screen, to the digits it shows: the Gai diagram of
 `sync_two_generator_asm_fault.sld` (two generators, an asynchronous motor and a load),
 where all six impedances differ, and Elplek's example `ex3.sld` (a three-winding
 transformer and 26 asynchronous motors), as it is and with a tap of 5 % set in T4 on screen.
-Not compared: synchronous motors, which none of these diagrams has.
+`z012_synchronous_motor.sld` is `sync_two_generator_asm_fault.sld` with a synchronous
+motor in place of the asynchronous one; it was compared in the same way.
 
 ### Overcurrent relays of a diagram
 

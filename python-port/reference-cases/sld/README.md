@@ -377,6 +377,22 @@ CT7 within 20.0 A and 0.24 deg, CT1 within 1.9 A and 0.24 deg. Python's initial
 G1 current is 9620.5 A at -103.16 deg, 8.8 A below the result box; the cause
 has not been identified.
 
+## Sequence impedances with a synchronous motor
+
+`z012_synchronous_motor.sld` is `sync_two_generator_asm_fault.sld` with the
+induction motor Asm1 replaced by the synchronous motor Ms1 at the same point
+(12 kV, Rs 0.05, Xd 9, X' 2.2, X" 1.3, Xq' 2.6, Xq" 1.4 ohm, load 5 MW, 6 MVA).
+Elplek 0.995 opened it and its button "Z012" showed, in ohm:
+
+| Impedance | Value |
+|---|---|
+| Thevenin ZT | 33.86 + j70.351 |
+| Transient ZT, Z2, Z0 | 4.8512 + j23.713, 3.9691 + j19.872, 2.3474 + j8.8935 |
+| Subtransient Z1, Z2, Z0 | 3.9632 + j19.839, 3.9691 + j19.872, 2.3474 + j8.8935 |
+
+`tests/test_sld_sequence_impedances.py` compares them with
+`solve_sld_sequence_impedances`.
+
 ## Synchronous generator behind a Y-D transformer
 
 `sync_yd_generator_fault.sld` is `asm_yd_coupled_fault.sld` with Asm1 replaced

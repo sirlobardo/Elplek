@@ -108,3 +108,22 @@ def test_elplek_0995_with_a_three_winding_transformer_and_a_tap(tap: float) -> N
         value = getattr(found, name)
         assert value.real == pytest.approx(resistance, abs=6e-5), name
         assert value.imag == pytest.approx(reactance, abs=6e-5), name
+
+
+def test_elplek_0995_with_a_synchronous_motor() -> None:
+    """`sync_two_generator_asm_fault.sld` with a synchronous motor for the asynchronous one."""
+    found = solve_sld_sequence_impedances(
+        read_sld(REFERENCE_CASES / "sld" / "z012_synchronous_motor.sld")
+    )
+    shown = {
+        "thevenin": (33.86, 70.351),
+        "transient": (4.8512, 23.713),
+        "transient_negative": (3.9691, 19.872),
+        "positive": (3.9632, 19.839),
+        "negative": (3.9691, 19.872),
+        "zero": (2.3474, 8.8935),
+    }
+    for name, (resistance, reactance) in shown.items():
+        value = getattr(found, name)
+        assert value.real == pytest.approx(resistance, abs=6e-4), name
+        assert value.imag == pytest.approx(reactance, abs=6e-4), name
