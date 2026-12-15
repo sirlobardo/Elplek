@@ -86,9 +86,10 @@ comparators and saved Elplek `.sld`/text exports are under
 
 ## Limitations
 
-This port does not yet implement individual generator capability curves,
-constant-power load coupling to short-circuit calculations, or the
-original graphical interface.
+This port has no graphical interface. Elplek 0.995 has no generator
+capability curves or reactive limits, so neither has the port. Current drains,
+which Elplek 0.995 has disabled, and an open line with an end at earth in IEC
+60909 faults are refused.
 The transformer zero-sequence and magnetizing-branch models remain
 simplified.
 Check the root README and `SOURCE_MAP.md` for feature-specific assumptions and
