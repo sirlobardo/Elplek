@@ -104,9 +104,9 @@ def test_modules() -> None:
     # a definite time goes first
     definite = replace(inverse, definite=((500, 9.0), (100, 1.0), (800, 0.1)))
     assert times(motor_relay(definite))[0] == 9
+    # InverseEPAC.equ of Elplek's folder is the same curve
     equation = replace(inverse, group=12)
-    with pytest.raises(SldError, match="user defined equation"):
-        times(motor_relay(equation))
+    assert times(motor_relay(equation))[0] == pytest.approx(fast)
 
 
 def test_a_directional_module_acts() -> None:

@@ -1530,11 +1530,19 @@ number chooses it from Elplek's list: first the `.equ` files of its folder, then
 diagram in their order (`AddEquations`, `skemadef.pas`). `PQTimeOrCurr` (`relcurr.pas`)
 calculates it at I/Is, or at 1.002 below Is, with the multiplier and the adder in the places
 that the equation names; an error gives no time. `src/elplek/relay_equations.py` is the
-port, and `_relay_equation` in `src/elplek/sld_relays.py` finds the equation by the name and
-text in the relay's information, the only reliable link: `FindEquations` runs while the
-components are read, before the equations of the file are in the list, so that the number is
-meant for Elplek's own folder. An equation of the file with the name and text of one in the
-folder gets the folder's values. The port refuses an equation that is not in the file.
+port, and `_relay_equation` in `src/elplek/sld_relays.py` picks the equation. The number is
+rounded and kept within the list; without any equation there is no time. `FindEquations`
+replaces the number while the components are read, with that of the equation of the list
+that has the name and text in the relay's information. The equations of the file are not in
+the list yet, so that it finds only those of Elplek's folder, and an equation of the file
+with the name and text of one in the folder gets the folder's values.
+
+The list is never cleared (`FreeEquLists` runs only when Elplek closes), so that it also
+holds the equations of every file opened before, which the numbers of a later file may
+reach. `sld_relay_activations` takes the folder's equations as `folder_equations`, by
+default those of Elplek 0.995, which has only `InverseEPAC.equ`: the list of an Elplek that
+was just started. The `.equ` files are in the folder of `elplek.exe` and the folders right
+under it, in the order of `FindFirst`, which the port leaves to the caller.
 
 `TMathParser` is not in the source. Its rules were read in the code of `elplek.exe` 0.995,
 disassembled without running it, and are in the docstring of `relay_equations.py`. Two of
@@ -1550,9 +1558,18 @@ rules, and the stop in the fault to earth. The port was not changed by the compa
 for the two faults of the reader of numbers and the stop: it gave a time for
 `.5E1+5.+1e-1-M` and no time for `M MOD 0.4`. Elplek writes two decimals.
 
+`reference-cases/compare_sld_relay_folder.py` compares the choice of the equation: the
+number of a folder's equation replaced by name and text, a number above the list, 0 and 2.5
+(rounded to 2), a name of the file that is not yet known and two equations with the same
+name and text. Elplek had opened the other file before, and its readings agree with the port
+only with those 18 equations in the list; the port, which had picked the equations by name
+and text in the file, was changed for this. Elplek's own window of a relay refuses 2.5 as
+the number.
+
 Not compared: the time below Is and with the pickup factor above 3, `CalculateCurrent` (the
 current for a time, which the coordination uses), the precision of 80 bits, with which a
-number may be as large as 1e4932, equations from `.equ` files, and an IEC 60909 fault.
+number may be as large as 1e4932, `.equ` files other than `InverseEPAC.equ`, the other
+groups of settings, and an IEC 60909 fault.
 
 ### User defined relays
 

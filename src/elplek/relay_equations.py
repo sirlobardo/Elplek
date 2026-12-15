@@ -29,9 +29,10 @@ above the range of a double is infinite.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from math import atan, cos, exp, fmod, inf, isfinite, log, sin, sqrt
+from pathlib import Path
 
 from .relay_curves import FACTOR_LIMIT
 
@@ -300,10 +301,35 @@ def parse_relay_equation(lines: Iterable[str]) -> RelayEquation:
     return RelayEquation(name, text, tuple(values[:_VALUES]), **places)
 
 
-def relay_equations(lines: Iterable[str]) -> tuple[RelayEquation, ...]:
-    """The equations in the lines of an ``.sld`` file that begin with `EQUATION_FLAG`.
+def read_relay_equation(path: str | Path) -> RelayEquation:
+    """The equation of an ``.equ`` file."""
+    return parse_relay_equation(Path(path).read_text(encoding="latin-1").splitlines())
 
-    As in Elplek an equation counts only once, by its name and text.
+
+# What Elplek 0.995 reads from the ``.equ`` files of its folder when it starts: the one file
+# that comes with it, ``InverseEPAC.equ``
+ELPLEK_EQUATIONS = (
+    RelayEquation(
+        "Inverse EPAQ equation",
+        "((A*Td+K1)/(M^P-Q))+B*Td+K2",
+        (("M", 1.01), ("A", 0.14), ("B", 0.0), ("P", 0.02), ("Q", 1.0), ("K1", 0.0),
+         ("K2", 0.0), ("Td", 1.0)),  # fmt: skip
+        current=0,
+        multiplier=7,
+        adder=6,
+    ),
+)
+
+
+def relay_equations(
+    lines: Iterable[str], folder: Sequence[RelayEquation] = ()
+) -> tuple[RelayEquation, ...]:
+    """Elplek's list of equations: ``folder``, then those of an ``.sld`` file.
+
+    ``folder`` has the equations that Elplek read when it started, and the equations of the
+    file are in its lines that begin with `EQUATION_FLAG` (``AddEquations``,
+    ``skemadef.pas``). As in Elplek an equation counts only once, by its name and text.
+    Elplek does not clear the list when it opens another file; here it was just started.
     """
     blocks: list[list[str]] = []
     # Elplek leaves out the last line, which is about the drawing in the files that it writes
@@ -312,7 +338,7 @@ def relay_equations(lines: Iterable[str]) -> tuple[RelayEquation, ...]:
             blocks.append([])
         elif line and blocks:
             blocks[-1].append(line)
-    result: dict[tuple[str, str], RelayEquation] = {}
+    result = {(equation.name, equation.text): equation for equation in folder}
     for equation in map(parse_relay_equation, blocks):
         if equation.name and equation.text:
             result.setdefault((equation.name, equation.text), equation)

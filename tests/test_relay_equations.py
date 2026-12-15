@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python-port" / "reference-cases"))
 import compare_sld_relay_equations as reference  # noqa: E402
+import compare_sld_relay_folder as folder  # noqa: E402
 
 from elplek import read_sld, sld_relay_activations, solve_sld_dynamic_fault  # noqa: E402
 from elplek.relay_curves import PgqCurve  # noqa: E402
 from elplek.relay_equations import (  # noqa: E402
+    ELPLEK_EQUATIONS,
     ERROR,
     EquationCurve,
     RelayEquation,
@@ -138,3 +142,22 @@ def test_the_stop_refuses_the_fault() -> None:
     fault = solve_sld_dynamic_fault(reference.diagram(), reference.LINES)
     with pytest.raises(SldError, match="R5: Elplek stops"):
         sld_relay_activations(fault)
+
+
+def test_the_equation_of_elplek_s_folder() -> None:
+    with ZipFile(ROOT / "elplek_0995.zip") as archive:
+        (name,) = [name for name in archive.namelist() if name.endswith(".equ")]
+        lines = archive.read(name).decode("latin-1").splitlines()
+    assert (parse_relay_equation(lines),) == ELPLEK_EQUATIONS
+
+
+def test_the_number_of_the_curve() -> None:
+    assert all(port == elplek for port, elplek in folder.compare().values())
+    # Elplek just started: the number 3 is "Three", 2.5 is "Two" and 4 is "Four", and the
+    # equation of the file with the name and text of InverseEPAC.equ has its values
+    diagram = replace(read_sld(folder.FILE), three_times_negative=False)
+    fault = solve_sld_dynamic_fault(diagram, reference.EARTH)
+    times = [entry.time_s for entry in sld_relay_activations(fault)]
+    assert times == pytest.approx([1.2839, 3.0, 5.0, 2.1399, 2.0, 4.0], abs=1e-4)
+    times = [entry.time_s for entry in sld_relay_activations(fault, folder_equations=())]
+    assert times[0] == 4.0 and times[3] == pytest.approx(7.6423, abs=1e-4)

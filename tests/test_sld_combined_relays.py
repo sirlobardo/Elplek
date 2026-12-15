@@ -137,12 +137,22 @@ def test_a_pgq_relay_acts_like_simple_ones(fault_type: str) -> None:
         assert sld_relay_activations(fault)[0].time_s == pytest.approx(expected)
 
 
+def test_the_equation_of_elplek_s_folder() -> None:
+    """Curve 1 of group 12 is InverseEPAC.equ, the normal inverse curve of group 1."""
+    inverse = drawing({"CT37": relay(PGQ, Module(1, 200))})
+    equation = drawing({"CT37": relay(PGQ, Module(1, 200, group=12))})
+    (time, *_) = (entry.time_s for entry in activations(inverse))
+    assert time is not None
+    assert next(entry.time_s for entry in activations(equation)) == pytest.approx(time)
+    fault = solve_sld_dynamic_fault(equation, "single_line_to_ground")
+    assert sld_relay_activations(fault, folder_equations=())[0].time_s is None
+
+
 def test_refusals() -> None:
     def refused(symbol: str, module: Module, message: str) -> None:
         with pytest.raises(SldError, match=message):
             activations(drawing({"CT37": relay(symbol, module)}))
 
-    refused(PGQ, Module(1, 200, group=12), "CT37-relay has a user defined equation")
     for points in (((1, 2), (2, 0), (3, 1)), ((0, 0), (2, 1)), ((1, 2), (-1, 0))):
         refused(USER_DEFINED, Module(1, 200, points=points), "a point that is not positive")
     late = Module(definite=((200, 20),))
