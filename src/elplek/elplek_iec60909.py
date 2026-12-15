@@ -3,7 +3,8 @@
 In IEC mode Elplek sets every source to zero and puts the voltage
 ``-c Un / sqrt(3)`` at the fault, with these impedances in ohms:
 
-* feeder: its impedance times the voltage factor c of its nominal voltage;
+* feeder: its impedance times the voltage factor c of its nominal voltage; without
+  impedance it holds its bus at 0 V (``PutFeedmat``);
 * generator: ``Kg (Rs + jXd'')`` with ``Kg = c (Vs/Vn) / (1 + xd'' sin phi)``;
 * transformer: ``KT (R + jX)`` with ``KT = 0.95 c / (1 + 0.6 xT)`` and c of the
   lower of its two system voltages; its no-load reactance is kept;
@@ -1220,17 +1221,23 @@ class _Equipment:
 
     def transfer(
         self, fault_bus: int, sequence: str, *, peak: bool = False, shifted: bool = True
-    ) -> tuple[np.ndarray, dict[int, int], list[np.ndarray]]:
+    ) -> tuple[np.ndarray, dict[int, int], list[np.ndarray], dict[int, complex]]:
         """Voltage at every bus for 1 A injected at the fault, and where to find it.
 
-        The last result has the currents that transformers draw at their buses: those
-        with two windings, with three, the autotransformers and the ideal units.
+        The third result has the currents that transformers draw at their buses: those
+        with two windings, with three, the autotransformers and the ideal units. The
+        last one has, for each source without impedance, what V/Z is for the others: the
+        current from its bus into it, by its place among the sources. Elplek's
+        ``PutFeedmat`` writes V = 0 for it, with its current as a further unknown.
         """
         network = self.network(peak)
         index = network.bus_index
         admittance = build_sequence_ybus(network, sequence).copy()
-        for bus, impedance in self.source_impedances(sequence, peak):
-            if impedance is not None:
+        held = {}
+        for place, (bus, impedance) in enumerate(self.source_impedances(sequence, peak)):
+            if impedance == 0:
+                held[place] = index[bus]
+            elif impedance is not None:
                 admittance[index[bus], index[bus]] += 1 / impedance
         # These have no admittance matrix; their currents are further unknowns.
         extra = [(item.buses, *item.equations(sequence)) for item in self.autotransformers]
@@ -1266,9 +1273,12 @@ class _Equipment:
                 if other:
                     admittance[index[bus], index[other]] -= value
         size = len(index)
-        total = size + sum(len(buses) for buses, _, _ in extra)
+        total = size + sum(len(buses) for buses, _, _ in extra) + len(held)
         matrix = np.zeros((total, total), dtype=complex)
         matrix[:size, :size] = admittance
+        for row, node in enumerate(held.values(), start=total - len(held)):
+            matrix[node, row] = 1  # the current from its bus into the source, as V/Z
+            matrix[row, node] = 1  # and its voltage, which is 0
         first = size
         for buses, currents, voltages in extra:
             ends = [index[bus] for bus in buses]
@@ -1289,7 +1299,8 @@ class _Equipment:
             unknown.append(solution[size : size + len(buses)])
             size += len(buses)
         drawn += unknown[separate:] + unknown[:separate]
-        return solution[: len(index)], index, drawn
+        given = dict(zip(held, solution[total - len(held) :], strict=True))
+        return solution[: len(index)], index, drawn, given
 
 
 def _equipment(
@@ -1402,14 +1413,21 @@ def solve_elplek_iec_fault(
         equipment = equipment.corrected(fault_bus_id, fault_at_auxiliary)
 
     voltage = iec_voltage_factor(system_voltage) * system_voltage / sqrt(3)
-    positive, index, drawn = equipment.transfer(fault_bus_id, "positive")
+    positive, index, drawn, given = equipment.transfer(fault_bus_id, "positive")
     node = index[fault_bus_id]
+    sources = equipment.source_impedances("positive", False)
+    if any(bus == fault_bus_id and impedance == 0 for bus, impedance in sources):
+        raise ValueError("the fault is at a feeder without impedance: its current has no limit")
     negative = zero = np.zeros_like(positive)
     drawn_negative = drawn_zero = [np.zeros_like(values) for values in drawn]
+    given_negative: dict[int, complex] = {}
+    given_zero: dict[int, complex] = {}
     if fault_type != "three_phase":
-        negative, _, drawn_negative = equipment.transfer(fault_bus_id, "negative")
+        negative, _, drawn_negative, given_negative = equipment.transfer(
+            fault_bus_id, "negative"
+        )
         if fault_type != "line_to_line_ab":
-            zero, _, drawn_zero = equipment.transfer(fault_bus_id, "zero")
+            zero, _, drawn_zero, given_zero = equipment.transfer(fault_bus_id, "zero")
     fault = solve_sequence_fault(
         fault_type,
         phase_voltage=voltage,
@@ -1422,15 +1440,19 @@ def solve_elplek_iec_fault(
         ("negative", negative, fault.negative_current),
         ("zero", zero, fault.zero_current),
     )
+    givens = {"positive": given, "negative": given_negative, "zero": given_zero}
     impedances = {name: equipment.source_impedances(name, False) for name, _, _ in sequences}
     currents: list[PhaseCurrents] = []
     for position, (bus, _) in enumerate(impedances["positive"]):
         parts = {}
         for name, transfer, current in sequences:
             impedance = impedances[name][position][1]
-            parts[name] = (
-                0j if impedance is None else complex(transfer[index[bus]] * current / impedance)
-            )
+            if impedance is None:
+                parts[name] = 0j
+            elif impedance == 0:
+                parts[name] = complex(givens[name].get(position, 0j) * current)
+            else:
+                parts[name] = complex(transfer[index[bus]] * current / impedance)
         currents.append(
             sequence_to_phase_currents(parts["zero"], parts["positive"], parts["negative"])
         )
@@ -1510,7 +1532,7 @@ def solve_elplek_iec_fault(
         for parts in zip(drawn, drawn_negative, drawn_zero, strict=True)
     ]
 
-    peak_transfer, _, _ = equipment.transfer(fault_bus_id, "positive", peak=True)
+    peak_transfer, _, _, _ = equipment.transfer(fault_bus_id, "positive", peak=True)
     peak_impedance = complex(peak_transfer[node])
     ratio = _FREQUENCY_RATIO * abs(peak_impedance.real / peak_impedance.imag)
     peak_factor = 1.02 + 0.98 * exp(-3 * ratio)
@@ -1560,7 +1582,7 @@ def _breaking_current(equipment: _Equipment, fault_bus: int, voltage: float) -> 
     Elplek turns each machine current by the phase shift of the transformers
     between it and the fault; leaving the shifts out has the same effect.
     """
-    transfer, index, _ = equipment.transfer(fault_bus, "positive", shifted=False)
+    transfer, index, _, _ = equipment.transfer(fault_bus, "positive", shifted=False)
     fault_current = voltage / complex(transfer[index[fault_bus]])
     reduction = 0j
     impedances = equipment.source_impedances("positive", False)[len(equipment.feeders) :]

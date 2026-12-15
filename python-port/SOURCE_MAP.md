@@ -1226,6 +1226,15 @@ connected to its bus (`FindPowerStations`). The module docstring has the rules.
 For the last one `solve_elplek_iec_fault` has the argument `other_buses`: in
 Elplek a voltmeter on the generator's bus is enough to end a power station.
 
+A feeder may have no impedance: `Feedmat` gives it c Z, which stays 0, and `PutFeedmat`
+keeps its current as an unknown. The port does the same (`_Equipment.transfer`), holding
+its bus at 0 V, and gives that current for the feeder's share of the fault; a fault at
+that bus is refused, as its current has no limit. With the feeder of the Gai diagram
+(see "Published calculations") set to 0 ohm on screen, Elplek 0.995 showed 4893.8 A for
+it in a three-phase fault and 683.4 A in phase b in a line-to-earth fault; the port
+gives the same. With its j1 ohm, Elplek gave Ik" = 4653.6 A at -75.1 deg and ip = 9616 A
+in the three-phase fault, as the port does.
+
 `reference-cases/compare_sld_iec60909_fault.py` runs 181 faults and compares 2063
 values with the readings of `compare_iec60909_fault.py`, within the same limits.
 Those readings were made with the diagram edited on the screen and not saved.
@@ -1357,8 +1366,8 @@ digits as Z becomes small: with 1 nohm in place of 0 a fault current moved by 1e
 itself. In the negative sequence the bus of such a feeder is held at 0 V, and the feeder
 carries what the rest of the bus takes. A fault at that bus is refused, its current has no
 limit, and so are two such feeders on one bus. A fault from a load flow takes such a
-feeder as well. IEC 60909 faults and the initial state still refuse it; the open line fault
-gives it 0.001 ohm, as Elplek does.
+feeder as well, and so does an IEC 60909 fault (see there); the initial state still
+refuses it, and the open line fault gives it 0.001 ohm, as Elplek does.
 
 In `RotorDQEquations` Elplek sets small components of the impedances between
 machines to zero and reports negative ones, and takes the phase shifts of the

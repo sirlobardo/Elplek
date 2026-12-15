@@ -498,7 +498,7 @@ def _ideal_feeder_buses(data: SldLoadFlowNetwork) -> list[int]:
     components = data.diagram.components
     buses = []
     for place, (bus, _, impedance) in zip(data.feeder_indices, data.feeders, strict=True):
-        negative = _feeder(components[place], bus, ideal=True).negative
+        negative = _feeder(components[place], bus).negative
         if impedance == 0 or negative == 0:
             buses.append(bus)
     return buses
@@ -517,11 +517,12 @@ def _source_impedances(
         if component.in_use and component.kind == "Grounding Impedance":
             earthings.setdefault(component.points[0], component)
     result = []
-    for place, (bus, _, _) in zip(data.feeder_indices, data.feeders, strict=True):
-        try:
-            feeder = _feeder(components[place], bus, ideal=ideal)
-        except ValueError as exc:
-            raise SldError(f"Feeder {components[place].label}: {exc}") from exc
+    for place, (bus, _, impedance) in zip(data.feeder_indices, data.feeders, strict=True):
+        feeder = _feeder(components[place], bus)
+        if not ideal and (impedance == 0 or feeder.negative == 0):
+            raise SldError(
+                f"Feeder {components[place].label}: a feeder without impedance is not ported"
+            )
         result.append((feeder.negative, feeder.zero + 3 * feeder.neutral))
     for place in data.generator_indices:
         component = components[place]

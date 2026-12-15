@@ -4,6 +4,7 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from elplek.elplek_iec60909 import IecFeeder, IecGenerator, IecTransformer, solve_elplek_iec_fault
@@ -453,9 +454,56 @@ def test_wrong_diagrams() -> None:
         sld_iec_network(station(**{"+30?": 2}))
     with pytest.raises(SldError, match="T1: reactance must be"):
         sld_iec_network(station(X=0))
-    with pytest.raises(SldError, match="F2: a feeder without impedance"):
-        sld_iec_network(station(drawn("feeder_d", "F2", 160, 160, Vpp=20000, R1=0, X1=0)))
+    with pytest.raises(ValueError, match="fault is at a feeder without impedance"):
+        solve_sld_iec_fault(
+            station(drawn("feeder_d", "F2", 160, 160, Vpp=20000, R1=0, X1=0)), "three_phase"
+        )
     with pytest.raises(SldError, match="Ld1 has an earthed terminal"):
         sld_iec_network(
             station(drawn("ground_a", "", 320, 320), drawn("Load_d", "Ld1", 320, 320))
         )
+
+
+@pytest.mark.parametrize(
+    "fault_type",
+    ["three_phase", "line_to_line_ab", "double_line_to_ground_ab", "single_line_to_ground"],
+)
+def test_a_feeder_without_impedance_is_the_limit_of_small_ones(fault_type: str) -> None:
+    """`Feedmat` gives the feeder c Z: without impedance, it is a voltage source."""
+    import compare_sld_gai_2021_fig6 as gai
+
+    from elplek.sld import read_sld
+
+    original = read_sld(gai.DIAGRAM)
+
+    def solved(reactance: float):
+        diagram = replace(original, components=tuple(
+            reference._changed(c, R1=0, X1=reactance, R2=0, X2=reactance)
+            if c.kind == "Feeder" else c
+            for c in original.components
+        ))  # fmt: skip
+        fault = solve_sld_iec_fault(diagram, fault_type)
+        return np.array(
+            [*fault.solution.fault.phase_currents, *fault.solution.feeder_currents[0]]
+        )
+
+    ideal, small, smaller = solved(0.0), solved(1e-4), solved(1e-5)
+    assert ideal == pytest.approx(smaller - (small - smaller) / 9, abs=1e-5)
+
+
+def test_elplek_0995_with_a_feeder_without_impedance() -> None:
+    """What Elplek 0.995 showed for the Gai diagram, with its feeder as saved and at 0 ohm."""
+    import compare_sld_gai_2021_fig6 as gai
+
+    from elplek.sld import read_sld
+
+    saved = read_sld(gai.DIAGRAM)
+    fault = solve_sld_iec_fault(saved, "three_phase").solution
+    assert abs(fault.fault.phase_currents[0]) == pytest.approx(4653.6, abs=0.05)
+    assert fault.peak_current == pytest.approx(9616, abs=0.5)
+    assert abs(fault.feeder_currents[0][1]) == pytest.approx(4653.0, abs=0.05)
+    ideal = gai.without_impedance(saved)
+    fault = solve_sld_iec_fault(ideal, "three_phase").solution
+    assert abs(fault.feeder_currents[0][1]) == pytest.approx(4893.8, abs=0.05)
+    fault = solve_sld_iec_fault(ideal, "single_line_to_ground").solution
+    assert abs(fault.feeder_currents[0][1]) == pytest.approx(683.4, abs=0.05)
