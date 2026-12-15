@@ -23,29 +23,21 @@ circuit drawn in the diagram is at the generators' bus, and then for every place
 
 from __future__ import annotations
 
-from cmath import exp, pi
 from dataclasses import dataclass
 from math import sqrt
 
 from .elplek_iec60909 import _equipment, iec_voltage_factor
 from .sld import SldDiagram, SldError
+from .sld_all_buses import FAULTS as _FAULTS
+from .sld_all_buses import fault_currents, places_of_faults
 from .sld_iec60909 import sld_iec_network
 
-_A = exp(2j * pi / 3)
-_INJECTED = 1000.0
-_FAULTS = (
-    "three_phase",
-    "line_to_line_ab",
-    "single_line_to_ground",
-    "double_line_to_ground_ab",
-)
 _SEQUENCES = {
     "three_phase": ("positive",),
     "line_to_line_ab": ("positive", "negative"),
     "single_line_to_ground": ("positive", "negative", "zero"),
     "double_line_to_ground_ab": ("positive", "negative", "zero"),
 }
-_PLACES = {"buses": ("bus",), "voltmeters": ("Voltmeter",), "both": ("bus", "Voltmeter")}
 
 
 @dataclass(frozen=True)
@@ -68,49 +60,12 @@ class SldAllBusesFault:
         )
 
 
-def _changes(currents: tuple[complex, complex, complex], z1: complex, z2: complex, z0: complex):
-    """Phase voltage changes for phase currents injected at the fault (V = Z I)."""
-    a, b, c = currents
-    positive = z1 * (a + _A * b + _A**2 * c) / 3
-    negative = z2 * (a + _A**2 * b + _A * c) / 3
-    zero = z0 * (a + b + c) / 3
-    return (
-        positive + negative + zero,
-        _A**2 * positive + _A * negative + zero,
-        _A * positive + _A**2 * negative + zero,
-    )
-
-
 def _fault(
     fault_type: str, voltage: float, z1: complex, z2: complex, z0: complex, zf: complex
 ) -> tuple[float, float, float]:
     """``AsymmFaults`` and ``SolveNet`` for one place; ``voltage`` is c Un / sqrt(3)."""
-    if fault_type == "three_phase":
-        size = abs(voltage / (z1 + zf))
-        return size, size, size
-    if fault_type == "line_to_line_ab":
-        drop_a, drop_b, _ = _changes((_INJECTED, -_INJECTED, 0), z1, z2, z0)
-        factor = (drop_a - drop_b) / -_INJECTED
-        current = complex(1.5 * voltage, 0.5 * sqrt(3) * voltage) / (zf - factor)
-        return abs(current), abs(current), 0.0
-    if fault_type == "single_line_to_ground":
-        drop_a, _, _ = _changes((-_INJECTED, 0, 0), z1, z2, z0)
-        current = -voltage / (drop_a / -_INJECTED + zf)
-        return abs(current), 0.0, 0.0
-    first = _changes((-_INJECTED, 0, 0), z1, z2, z0)
-    second = _changes((_INJECTED, -_INJECTED, 0), z1, z2, z0)
-    aa = first[0] / -_INJECTED + zf
-    ba = first[1] / -_INJECTED + zf
-    ab = second[0] / -_INJECTED
-    bb = second[1] / -_INJECTED
-    va = complex(-voltage, 0)
-    vb = complex(0.5 * voltage, sqrt(3) * 0.5 * voltage)
-    determinant = aa * bb - ba * ab
-    if abs(determinant) <= 1e-5:
-        return 0.0, 0.0, 0.0
-    in_b = (aa * vb - ba * va) / determinant
-    in_a = (bb * va - ab * vb) / determinant - in_b
-    return abs(in_a), abs(in_b), 0.0
+    a, b, c = fault_currents(fault_type, voltage, z1, z2, z0, zf)
+    return abs(a), abs(b), abs(c)
 
 
 def solve_sld_iec_all_buses(
@@ -131,13 +86,8 @@ def solve_sld_iec_all_buses(
     """
     if fault_type not in _FAULTS:
         raise ValueError(f"fault_type must be one of {', '.join(_FAULTS)}")
-    if places not in _PLACES:
-        raise ValueError(f"places must be one of {', '.join(_PLACES)}")
-    kinds = (*_PLACES[places], "Short Circuit")
     components = diagram.components
-    found = [i for i, c in enumerate(components) if c.in_use and c.kind in kinds]
-    if not found:
-        raise SldError("the diagram has no place for a fault")
+    found = places_of_faults(diagram, places)
     drawn = [i for i in found if components[i].kind == "Short Circuit"]
     station_fault, at_auxiliary = None, False
     if drawn:

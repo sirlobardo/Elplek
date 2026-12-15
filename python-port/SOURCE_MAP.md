@@ -1528,8 +1528,33 @@ the auxiliary transformer, with the four fault types at its six buses, with Zf =
 10.707 A). And `beispiel.sld`, whose short circuit is elsewhere, with Zf = 0: at the station's
 bus B13 Elplek has 36931 A, where a single fault gives 36481 A and the port 36928 A. The
 others agree within the limits of this diagram's single faults (`compare_sld_beispiel.py`),
-2e-4 of the current and 0.05 A. The superposition and Z012 methods of the dialog are not
-ported.
+2e-4 of the current and 0.05 A.
+
+### Superposition and Z012 at all buses
+
+`elplek.sld_all_buses` ports the other two methods of the dialog. Both use the network of
+`ConstrMatr` with `Superpos` (`elplex.pas`), built once: generators with Rs + jX", without
+correction factors, synchronous motors with X" at least 0.001 ohm, asynchronous machines with
+`Zdd`, and the rest as in the calculation without a fault, terminating stars included. It is
+the network of the button "Z012" with the stars in, and the module shares it with
+`sld_sequence_impedances`. A test current at each place gives Z1, Z2 and Z0, as for the IEC
+method.
+
+`solve_sld_superposition_all_buses` ("Superpos") gives the complex phase currents from the
+voltage before the fault: that of "Yv=i" with the loads at their nominal impedance, or with
+"old init.state" the load flow's, the loads at V/I and the transformers at its taps
+(`GetPref`, `UseInitSt`). `solve_sld_sequence_impedances_all_buses` ("Z012") gives the
+impedances, parts below 0.0005 ohm set to 0 as `AsymmFaults` does. Its negative sequence
+differs from that of the button: `ASMotNeg` (`twoshort.pas`) leaves the asynchronous machines
+at `Zdd` when `appl_op = 14` and the method is not "Superpos", where the button turns them to
+the impedance of the slip 2 - s. In `beispiel.sld` Elplek therefore shows Z2 = Z1 at all buses.
+
+Compared with Elplek 0.995's report of `beispiel.sld`, buses, Zf = 0: "Superpos", the four
+fault types without and with the old initial state of a load flow, sizes and angles of the
+currents; and "Z012", the sizes and angles of the 39 impedances. All agree within the limits
+of `compare_sld_beispiel.py`, 2e-4 of the current and 0.05 A, and the impedances to the
+digits shown. At the drawn short circuit of `ex3.sld` the superposition is the dynamic fault
+at t = 0.
 
 ### Overcurrent relays of a diagram
 
