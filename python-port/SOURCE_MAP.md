@@ -1459,6 +1459,34 @@ Refused: the components that the load flow refuses, and reactances or time const
 generators and synchronous motors out of order, which Elplek replaces after a warning.
 "Ideal transformer" is not saved in the file and is taken as off.
 
+### Sequence impedances of a diagram
+
+`elplek.sld_sequence_impedances.solve_sld_sequence_impedances` ports Elplek's button
+"Z012" (`ZthButClick` in `imagopas.pas`, then `IECEarthFault` in `iec.pas` with
+`appl_but = 15`). Elplek builds the network of an IEC 60909 line-to-earth fault, but with
+c = 1 (`VoltageFactor`) and no correction factors; transformers are at their tap
+(`Trafoimp`), loads have their nominal impedance (`Loadmat`) and lines their capacitance
+(`TrSmat`). The port builds it from the passive parts of the dynamic faults, with
+terminating stars left out. A test current at the fault gives:
+
+- the Thevenin impedance with Rs + jXd of generators (`GetACSpar`) and synchronous motors
+  (`SMotmat`) and the asynchronous machine's equivalent circuit at its slip (`Zapp`);
+- the transient one with Rs + jX' and without asynchronous machines (`ASMotmat` gives
+  them 1e6 + j1e6 ohm), and its negative sequence;
+- the subtransient Z1 with Rs + jX" and the machine's R1 + j(X1 + X2 X3/(X2 + X3))
+  (`Zdd`), with Z2 and Z0 as in the dynamic faults.
+
+Generator reactances follow `ReadGenReact`: divided by the number of units, and X' at
+least 1.5 X" when it is not above X". A synchronous motor's X" is at least 0.001 ohm. A
+feeder without impedance holds its bus at 0 V. Elplek also prints a Z0 under the transient
+impedances; it is the same Z0.
+
+Compared with Elplek 0.995 on screen, to the digits it shows: the Gai diagram of
+"Published calculations" with the feeder at 0 ohm (no machines), and
+`sync_two_generator_asm_fault.sld` (two generators, an asynchronous motor and a load),
+where all six impedances differ. Not compared: synchronous motors, three-winding
+transformers and taps in this calculation.
+
 ### Overcurrent relays of a diagram
 
 `src/elplek/sld_relays.py` ports the activation time that Elplek shows beside its simple

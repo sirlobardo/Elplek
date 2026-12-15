@@ -61,6 +61,8 @@ validated for certified engineering use.
   also with impedances, capacitors, isolating and sequence impedances.
 - Elplek's dynamic faults directly from a diagram (`solve_sld_dynamic_fault`),
   from the nominal state or from a load flow.
+- Elplek's sequence impedances at a fault, its button "Z012"
+  (`solve_sld_sequence_impedances`).
 - Terminating stars in these calculations; the IEC 60909 faults leave them out, as Elplek
   does.
 - Elplek's calculation of a network without a fault, also with unsymmetrical loads
