@@ -1484,8 +1484,9 @@ impedances; it is the same Z0.
 Compared with Elplek 0.995 on screen, to the digits it shows: the Gai diagram of
 "Published calculations" with the feeder at 0 ohm (no machines), and
 `sync_two_generator_asm_fault.sld` (two generators, an asynchronous motor and a load),
-where all six impedances differ. Not compared: synchronous motors, three-winding
-transformers and taps in this calculation.
+where all six impedances differ, and Elplek's example `ex3.sld` (a three-winding
+transformer and 26 asynchronous motors), as it is and with a tap of 5 % set in T4 on screen.
+Not compared: synchronous motors, which none of these diagrams has.
 
 ### Overcurrent relays of a diagram
 

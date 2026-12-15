@@ -13,7 +13,7 @@ REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "referen
 sys.path.insert(0, str(REFERENCE_CASES))
 
 import compare_sld_gai_2021_fig6 as gai  # noqa: E402
-from compare_sld_iec60909_fault import _drawn  # noqa: E402
+from compare_sld_iec60909_fault import _changed, _drawn  # noqa: E402
 
 MACHINES = REFERENCE_CASES / "sld" / "sync_two_generator_asm_fault.sld"
 
@@ -72,3 +72,39 @@ def test_elplek_0995_with_machines() -> None:
         value = getattr(found, name)
         assert value.real == pytest.approx(resistance, abs=6e-4), name
         assert value.imag == pytest.approx(reactance, abs=6e-4), name
+
+
+_EX3 = {
+    0.0: {
+        "thevenin": (0.0124, 0.2504),
+        "transient": (0.0022, 0.1807),
+        "transient_negative": (0.0015, 0.1456),
+        "positive": (0.0021, 0.1361),
+        "negative": (0.0023, 0.1361),
+        "zero": (0.0017, 0.1303),
+    },
+    5.0: {
+        "thevenin": (0.0134, 0.2621),
+        "transient": (0.0023, 0.1868),
+        "transient_negative": (0.0015, 0.1495),
+        "positive": (0.0021, 0.1395),
+        "negative": (0.0024, 0.1396),
+        "zero": (0.0018, 0.1334),
+    },
+}
+
+
+@pytest.mark.parametrize("tap", sorted(_EX3))
+def test_elplek_0995_with_a_three_winding_transformer_and_a_tap(tap: float) -> None:
+    """Elplek's example `ex3.sld`, and with a tap of 5 % in T4 set on screen."""
+    from compare_sld_iec60909_ex3 import diagram
+
+    example = diagram()
+    example = replace(example, components=tuple(
+        _changed(c, tap=tap) if c.label == "T4" else c for c in example.components
+    ))  # fmt: skip
+    found = solve_sld_sequence_impedances(example)
+    for name, (resistance, reactance) in _EX3[tap].items():
+        value = getattr(found, name)
+        assert value.real == pytest.approx(resistance, abs=6e-5), name
+        assert value.imag == pytest.approx(reactance, abs=6e-5), name
