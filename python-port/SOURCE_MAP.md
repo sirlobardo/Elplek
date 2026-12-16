@@ -2059,6 +2059,16 @@ time. After the line to line fault Elplek writes the sum of the phases as single
 rounding, up to 1e-3 A, where the port writes 3 I0, exactly 0, and one current differs in
 its last digit (664.8 against 664.7 A).
 
+`format_impedances_with_time` and `write_impedances_with_time` port "Save Impedances with
+Time" (`SaveImpedMenuClick`; `SaveImpedancesToFile`): the head with the position of the
+button "auto", "phase" or "grnd", and for each distance relay the phase and ground
+impedances at each time (`GroundAndPhaseImped`) from the phase voltages of its node
+(`SaveDistVolt`, `SavePhaseVolt`) and the currents its current transformer keeps, rebuilt
+from their magnitudes and angles. Not yet compared with a file of Elplek: at the first
+instant the impedances are those of `sld_distance_relays`, which were. A relay on a "Sum
+Current Transformer" after a three-phase fault is refused (`TCurrT.SaveCurr` keeps no phase
+currents for it).
+
 ### k0 calculator
 
 The item "k0 calculator" starts a program of its own, `k0calcpr.exe` (`TK0Form`,

@@ -1,4 +1,4 @@
-"""Elplek's "Save Currents with Time" of a dynamic fault.
+"""Elplek's "Save Currents with Time" and "Save Impedances with Time" of a dynamic fault.
 
 The menu item "File", "Save Currents with Time..." (``SaveCurrMenuClick``, ``imagopas.pas``)
 writes the currents of the current transformers at each time of the last fault
@@ -19,8 +19,18 @@ angles of the phases, and **with Elplek's slip: the imaginary part of phase c is
 the magnitude of phase a** (``Ic := cplx(apw*cos(fc), apu*sin(fc))``). The port keeps it, so
 that its columns are those that Elplek writes.
 
-Elplek asks whether to write all the transformers or only those selected by a right click;
-``labels`` gives the selection. The date and time are in the format of Elplek's Windows
+"Save Impedances with Time" (``SaveImpedMenuClick``; ``SaveImpedancesToFile``) writes, for
+each "Mho" and polygonal distance relay, the phase impedances ab, bc and ca and the ground
+impedances a, b and c at each time (``GroundAndPhaseImped``, `sld_distance_relays`): from
+the phase voltages of the relay's node (``SaveDistVolt``, ``SavePhaseVolt``) and the
+currents of its current transformer as Elplek keeps them, above, magnitude and angle. Its
+head tells the position of the button "auto", "phase" or "grnd" of Elplek's window, which
+changes nothing in the values. A relay without a current transformer has no currents. After
+a three-phase fault Elplek keeps no phase currents for a "Sum Current Transformer", and the
+port refuses a relay on one.
+
+Elplek asks whether to write all the transformers or relays or only those selected by a
+right click; ``labels`` gives the selection. The date and time are in the format of Elplek's Windows
 (``d.m.yyyy`` and ``TimeToStr``) on the computer the reference files were written on.
 """
 
@@ -34,7 +44,9 @@ from os import PathLike
 
 from .delphi_format import general, single
 from .sld import SldError, connect_sld
+from .sld_distance_relays import _MHO, _POLYGONAL, _UNDEFINED, _impedances, _phase_values
 from .sld_dynamic_fault import SldDynamicFault
+from .sld_relays import _current_point, _current_sources, _setting
 
 _WRITTEN = ("Current Transformer", "Summing Current Transformer")
 _FAULT_NAMES = {
@@ -140,6 +152,18 @@ def _sequence_text(row: tuple[float, ...]) -> str:
     )  # fmt: skip
 
 
+def _head(result: SldDynamicFault, when: datetime | None) -> list[str]:
+    """The title, ``DateToStr`` and ``TimeToStr`` as in the reference files, and the fault."""
+    when = when or datetime.now()
+    hour = when.hour % 12 or 12
+    clock = f"{hour}:{when.minute:02d}:{when.second:02d} {'AM' if when.hour < 12 else 'PM'}"
+    return [
+        result.data.diagram.title,
+        f"{when.day}.{when.month}.{when.year}   {clock}",
+        _FAULT_NAMES[result.fault_type],
+    ]
+
+
 def format_currents_with_time(
     result: SldDynamicFault,
     *,
@@ -149,15 +173,7 @@ def format_currents_with_time(
     """The text of Elplek's "Save Currents with Time" after ``result``, lines ending in
     CR LF. ``labels`` selects current transformers; by default all are written."""
     diagram = result.data.diagram
-    when = when or datetime.now()
-    hour = when.hour % 12 or 12
-    clock = f"{hour}:{when.minute:02d}:{when.second:02d} {'AM' if when.hour < 12 else 'PM'}"
-    lines = [
-        diagram.title,
-        f"{when.day}.{when.month}.{when.year}   {clock}",
-        _FAULT_NAMES[result.fault_type],
-        fault_position_text(result),
-    ]
+    lines = [*_head(result, when), fault_position_text(result)]
     unsymmetrical = result.fault_type != "three_phase"
     chosen = None if labels is None else set(labels)
     for component in diagram.components:
@@ -191,4 +207,118 @@ def write_currents_with_time(
         stream.write(text)
 
 
-__all__ = ["fault_position_text", "format_currents_with_time", "write_currents_with_time"]
+_BUTTON = {
+    "auto": (
+        '"auto"',
+        "The type 21N equation (Zgr) is used for the line to earth fault,",
+        " and the type 21 equation (Zph) for the other faults.",
+    ),
+    "phase": (
+        '"phase"',
+        "The type 21 equation (Zph) is used in the short circuit calculations",
+        "",
+    ),
+    "grnd": (
+        '"grnd"',
+        "The type 21N equation (Zgr) is used in the short circuit calculations",
+        "",
+    ),
+}
+_TITLE = (
+    "   time Zph(ab)  phase Zph(bc)  phase Zph(ca)  phase  Zgr(a)  phase  Zgr(b)  phase"
+    "  Zgr(c)  phase"
+)
+
+
+def _kept_currents(row: tuple[float, ...]) -> tuple[list[complex], complex]:
+    """The phase currents and their sum from the magnitudes and angles of a row."""
+    values = [
+        complex(size * math.cos(math.radians(angle)), size * math.sin(math.radians(angle)))
+        for size, angle in zip(row[0::2], row[1::2], strict=True)
+    ]
+    return values[:3], values[3]
+
+
+def _impedance_text(value: complex) -> str:
+    if value == _UNDEFINED:
+        return " " + "     - " + " " + "    - "
+    return " " + general(single(abs(value)), 4).rjust(7) + " " + _degrees(_angle(value))
+
+
+def format_impedances_with_time(
+    result: SldDynamicFault,
+    *,
+    button: str = "auto",
+    when: datetime | None = None,
+    labels: Sequence[str] | None = None,
+) -> str:
+    """The text of Elplek's "Save Impedances with Time" after ``result``, lines ending in
+    CR LF. ``button`` is the position of Elplek's button "auto", "phase" or "grnd";
+    ``labels`` selects distance relays; by default all are written."""
+    if button not in _BUTTON:
+        raise ValueError("button must be auto, phase or grnd")
+    diagram = result.data.diagram
+    position, first, second = _BUTTON[button]
+    lines = _head(result, when)
+    lines.append(f'NOTE: The "auto-phase-grnd"-button is in the position {position}')
+    lines.append(first)
+    if second:
+        lines.append(second)
+    lines += ["NOTE: both impedances reported here. 21 = Zph and 21N = Zgr.", " "]
+    lines.append(fault_position_text(result))
+    nodes = connect_sld(diagram)
+    sources = _current_sources(diagram)
+    unsymmetrical = result.fault_type != "three_phase"
+    chosen = None if labels is None else set(labels)
+    for index, relay in enumerate(diagram.components):
+        if not relay.in_use or relay.kind not in (_MHO, _POLYGONAL):
+            continue
+        if chosen is not None and relay.label not in chosen:
+            continue
+        node = nodes[index][0]
+        if node not in result._rows:
+            raise SldError(f"{relay.label} is not at a bus of the network")
+        voltages = _phase_values(result._voltages[:, :, result._rows[node]])
+        place = sources.get(_current_point(relay))
+        if place is None:
+            rows = [(0.0,) * 8 for _ in result.times]
+        else:
+            transformer = diagram.components[place]
+            if not unsymmetrical and transformer.kind == "Sum Current Transformer":
+                raise SldError(
+                    f"{relay.label}: Elplek keeps no phase currents of {transformer.label} "
+                    "after a three-phase fault"
+                )
+            rows = _rows(result, transformer.label, unsymmetrical)
+        k0 = cmath.rect(_setting(relay, "p1"), math.radians(_setting(relay, "p2")))
+        lines += [relay.label, _TITLE]
+        for time, voltage, row in zip(result.times, voltages, rows, strict=True):
+            currents, residual = _kept_currents(row)
+            ground, phases = _impedances(k0, tuple(voltage), tuple(currents), residual)
+            text = f"{single(time):7.3f}"
+            text += "".join(_impedance_text(value) for value in (*phases, *ground))
+            lines.append(text.replace(",", "."))
+    return "".join(line + "\r\n" for line in lines)
+
+
+def write_impedances_with_time(
+    result: SldDynamicFault,
+    path: str | PathLike[str],
+    *,
+    button: str = "auto",
+    when: datetime | None = None,
+    labels: Sequence[str] | None = None,
+) -> None:
+    """Write Elplek's "Save Impedances with Time" file, in Latin-1 as Elplek does."""
+    text = format_impedances_with_time(result, button=button, when=when, labels=labels)
+    with open(path, "w", encoding="latin-1", newline="") as stream:
+        stream.write(text)
+
+
+__all__ = [
+    "fault_position_text",
+    "format_currents_with_time",
+    "format_impedances_with_time",
+    "write_currents_with_time",
+    "write_impedances_with_time",
+]

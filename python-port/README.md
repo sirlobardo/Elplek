@@ -85,7 +85,8 @@ validated for certified engineering use.
 - Elplek's export of a diagram as an ATP input file (`elplek.sld_atp.write_atp`).
 - Elplek's export of a diagram as an EMTP input file (`elplek.sld_emtp.write_emtp`).
 - Elplek's "Save Currents with Time" of a dynamic fault
-  (`elplek.sld_results_export.write_currents_with_time`).
+  (`elplek.sld_results_export.write_currents_with_time`), and its "Save Impedances with
+  Time" (`write_impedances_with_time`).
 
 ## Development and validation
 

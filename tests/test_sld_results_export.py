@@ -13,7 +13,9 @@ from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
 from elplek.sld_results_export import (
     fault_position_text,
     format_currents_with_time,
+    format_impedances_with_time,
     write_currents_with_time,
+    write_impedances_with_time,
 )
 
 ROOT = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
@@ -107,3 +109,66 @@ def test_fault_at_a_component_is_refused(diagram):
     result = solve_sld_dynamic_fault(diagram, fault_at="CT7")
     with pytest.raises(SldError, match="drawn short circuit"):
         format_currents_with_time(result)
+
+
+@pytest.fixture(scope="module")
+def relays():
+    """`relay_coordination.sld` with TL1's s1 as Elplek left it (see test_sld_atp)."""
+    from elplek.sld_relay_coordination import _at
+
+    diagram = read_sld(ROOT / "sld" / "relay_coordination.sld")
+    line = next(i for i, c in enumerate(diagram.components) if c.label == "TL1")
+    return _at(diagram, line, 0.679)
+
+
+def _numbers(line: str) -> list[float]:
+    return [float(x) for x in NUMBER.findall(line)]
+
+
+@pytest.mark.parametrize("fault", ["three_phase", "single_line_to_ground", "line_to_line_ab"])
+def test_impedances_at_the_first_instant(relays, fault):
+    """At t = 0 the impedances are those that `sld_distance_relays` gives."""
+    import cmath
+
+    from elplek.sld_distance_relays import sld_distance_relays
+
+    result = solve_sld_dynamic_fault(relays, fault)
+    lines = format_impedances_with_time(result).split("\r\n")
+    for relay in sld_distance_relays(result):
+        start = lines.index(relay.relay)
+        assert lines[start + 1].startswith("   time Zph(ab)  phase")
+        values = _numbers(lines[start + 2])
+        assert values[0] == 0
+        expected = [*relay.phase.impedances, *relay.ground.impedances]
+        for (size, angle), impedance in zip(
+            zip(values[1::2], values[2::2], strict=True), expected, strict=True
+        ):
+            assert size == pytest.approx(abs(impedance), rel=1e-3)
+            difference = (angle - cmath.phase(impedance) * 180 / cmath.pi + 180) % 360 - 180
+            assert abs(difference) < 0.1
+
+
+def test_impedances_head(relays):
+    result = solve_sld_dynamic_fault(relays)
+    lines = format_impedances_with_time(result, button="grnd", when=WHEN).split("\r\n")
+    assert lines[:9] == [
+        "Calpos Beispiel, short circuit on TL1",
+        "12.11.2026   4:39:18 PM",
+        "Three phase fault",
+        'NOTE: The "auto-phase-grnd"-button is in the position "grnd"',
+        "The type 21N equation (Zgr) is used in the short circuit calculations",
+        "NOTE: both impedances reported here. 21 = Zph and 21N = Zgr.",
+        " ",
+        "Fault at  TL1",
+        "zm11",
+    ]
+    assert len(lines) == 9 + 1 + len(result.times) + 1
+    with pytest.raises(ValueError, match="button"):
+        format_impedances_with_time(result, button="up")
+
+
+def test_write_impedances(relays, tmp_path):
+    result = solve_sld_dynamic_fault(relays)
+    path = tmp_path / "impedances.txt"
+    write_impedances_with_time(result, path, when=WHEN)
+    assert path.read_bytes() == format_impedances_with_time(result, when=WHEN).encode("latin-1")
