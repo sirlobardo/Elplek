@@ -58,3 +58,14 @@ def test_the_option_changes_a_fault_behind_the_transformer() -> None:
             currents[checked, fault_type] = abs(fault.fault_currents[0][0])
     assert currents[True, "three_phase"] == pytest.approx(currents[False, "three_phase"])
     assert currents[True, "single_line_to_ground"] > currents[False, "single_line_to_ground"] + 50
+
+
+def test_agrees_with_elplek() -> None:
+    import sys
+
+    sys.path.insert(0, str(SLD.parent))
+    import compare_sld_three_winding_checked as reference
+
+    for port, elplek in reference.compare().values():
+        assert abs(port.real - elplek.real) <= reference.LIMIT
+        assert abs(port.imag - elplek.imag) <= reference.LIMIT

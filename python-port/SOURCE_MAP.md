@@ -1312,6 +1312,11 @@ transformer, in ohms of side 1, to 0.99 times the sum of the other two when it i
 smaller than that sum, after the IEC correction and before the delta's factor 3; the
 mutual reactance 1-2 keeps the reactance of the file. Elplek's warning of such a
 transformer, which it gives with the option on or off, is not ported.
+`reference-cases/compare_sld_three_winding_checked.py` compares the current at the feeder
+of `gai_2021_fig6.sld` in three-phase and line-to-earth faults at the 38.5 kV terminal of
+T3, whose X23 the option reduces, with the option off and on. All four agree within the
+digits Elplek writes; the port was not changed by the comparison. The line-to-earth fault
+changes from 412.2 - j1491.5 A to 125.9 - j1117.9 A at the feeder.
 
 `reference-cases/compare_sld_iec60909_ex3.py` compares the four faults of `ex3.sld`, Elplek's
 own IEC 60909 example, unchanged: a power station with 26 induction motors behind a
