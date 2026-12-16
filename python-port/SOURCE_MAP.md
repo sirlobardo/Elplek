@@ -1937,8 +1937,26 @@ T2 with both choices of Z0; and the tab "Analyze" for R and |Z| at 0.5 and X0 at
 compared: three-winding transformers (only their formulas are tested), parallel lines, the
 quantities S and length in "Analyze", and loops of transformers.
 
-The other calculators of the menu are not ported: "k0 calculator" (`k0calc.pas`) and
-"Relay coordination calculator" (`relcalc.pas`).
+The "Relay coordination calculator" (`relcalc.pas`) of the menu is not ported.
+
+### k0 calculator
+
+The item "k0 calculator" starts a program of its own, `k0calcpr.exe` (`TK0Form`,
+`k0calc.pas`): a calculator of complex numbers A, B and a result, each shown as real and
+imaginary parts and as magnitude and angle. `elplek.k0_calculator` ports its numbers
+(`CalculatorNumber`, `RecToPolar`, `PolarToRec`), the operations of `calculate` (+, -, x,
+:, x*, k0 = (B - A)/3A, +R, x*+R and the square root of the result), the buttons for the
+sign, the conjugate and the multiplication by a real number, the number format
+`ManyChars` (`many_chars`) and `line_k0`, a line of a diagram sent with "Tr. line" down
+(`SendLineData`, imagopas.pas: R, X, R0 and X0 per km and the length in `%12.6g`) and its
+k0. As in the program, the buttons calculate in single precision from the texts, and
+`Cmult` and `Cdiv` in double precision with their limits of 1e35; `Cdiv` gives 0 for a
+divisor of 0. The memory, the previous result Y, undo and the log are not ported.
+
+`k0calcpr.exe` is not in the installation of Elplek 0.995 used for the comparisons, so the
+calculator was not compared with it. The k0 of TL1 of `beispiel.sld` agrees with the one
+that Elplek's window "Impedance sum" shows for TL1, 0.93593+0.2086j. The format of
+`ManyChars` below 1e-4 assumes Delphi's `%g`, fixed from 1e-5 on; it was not checked.
 
 ### Per unit calculator
 
