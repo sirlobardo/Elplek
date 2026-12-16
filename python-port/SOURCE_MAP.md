@@ -1939,6 +1939,22 @@ quantities S and length in "Analyze", and loops of transformers.
 
 The other calculators of the menu are not ported: "k0 calculator" (`k0calc.pas`) and
 "Relay coordination calculator" (`relcalc.pas`).
+
+### Per unit calculator
+
+`elplek.per_unit.per_unit_calculator` ports the window "Per Unit calculator" of the menu
+"View" (`TPuForm`, `perunit.pas`): two impedances in % of Base Volt (kV) and Base MVA in
+ohm, z/100 V^2/S (`PuToOhms`), and the buttons +, -, sqrt(+) and sqrt(-). The buttons read
+the ohm values back from the window (`Values`), so they combine the rounded values of
+`SixPlaces` (`emtp.pas`), which the port also gives as `six_places`; it calculates in single
+precision, as Elplek does. The window's texts are kept: `***` and `****` where Elplek
+cannot combine the values, and `- ` before a negative difference. Elplek's "Previous" keeps
+the bases of the last time the window was closed, and a parameter window can open it with
+a component's reference values; these are not part of the port.
+
+Compared with Elplek 0.995's window: 10 kV, 25 MVA, 12 and 5 %; 400 kV, 0.63 MVA, 6 and
+50 % (`1.27E5`, `- 1.12E5` and `****`); and 1 kV, 1 MVA, 12.346 and 12.346 %, where the sum
+is 0.2470 from the rounded 0.1235, not 0.2469. All texts agree.
 "Protection Calculator" starts a separate program, `matrixpr.exe`, whose source is not here.
 
 ## Next development stages
