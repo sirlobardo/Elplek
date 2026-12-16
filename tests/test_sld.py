@@ -94,7 +94,7 @@ def test_every_bundled_diagram_is_read(name: str, version: float, count: int) ->
 
 def test_fault_positions_match_elplek_exports() -> None:
     references = positions.reference_positions()
-    assert len(references) == 19
+    assert len(references) == 20
     for export, (name, expected) in references.items():
         result = read_sld(REFERENCE_CASES / "sld" / f"{name}.sld")
         assert sld_fault_position(result) == expected, export

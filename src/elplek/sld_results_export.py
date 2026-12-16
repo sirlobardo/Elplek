@@ -78,7 +78,10 @@ def fault_position_text(result: SldDynamicFault) -> str:
     text, first, count = "Fault at ", "", 0
     for index in order:
         component = components[index]
-        if node not in nodes[index][:4]:
+        # A fault at the middle of a line names no component in Elplek's file
+        # (relay_coordination_impedances_three_phase.txt): it has only the ends.
+        ends = 2 if component.kind == "Transmission line/km" else 4
+        if node not in nodes[index][:ends]:
             continue
         label = component.label
         if component.kind == "bus":

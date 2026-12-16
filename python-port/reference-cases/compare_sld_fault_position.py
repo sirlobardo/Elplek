@@ -20,6 +20,7 @@ DIAGRAMS = {
     "fault_line_to_line": "earth_fault_base",
     "fault_line_to_line_to_earth": "earth_fault_base",
     "fault": "earth_fault_base",
+    "relay_coordination_impedances": "relay_coordination",
 }
 
 

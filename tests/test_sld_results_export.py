@@ -159,7 +159,7 @@ def test_impedances_head(relays):
         "The type 21N equation (Zgr) is used in the short circuit calculations",
         "NOTE: both impedances reported here. 21 = Zph and 21N = Zgr.",
         " ",
-        "Fault at  TL1",
+        "Fault at ",
         "zm11",
     ]
     assert len(lines) == 9 + 1 + len(result.times) + 1
@@ -172,3 +172,23 @@ def test_write_impedances(relays, tmp_path):
     path = tmp_path / "impedances.txt"
     write_impedances_with_time(result, path, when=WHEN)
     assert path.read_bytes() == format_impedances_with_time(result, when=WHEN).encode("latin-1")
+
+
+def test_impedances_as_elplek(relays):
+    """The file Elplek wrote after the three-phase fault on TL1: the same text but for the
+    date, up to 0.332 s (one last digit at 0.026 s); later, up to 0.16 % and 0.1 degree."""
+    result = solve_sld_dynamic_fault(relays)
+    mine = format_impedances_with_time(result).split("\r\n")
+    reference = _reference("relay_coordination_impedances_three_phase.txt")
+    assert len(mine) == len(reference)
+    assert mine[:1] + mine[2:11] == reference[:1] + reference[2:11]
+    assert mine[8] == "Fault at "
+    for ours, theirs in zip(mine[11:], reference[11:], strict=True):
+        a, b = _numbers(ours), _numbers(theirs)
+        if b and b[0] < 0.3 and b[0] != 0.026:
+            assert ours == theirs
+        assert a[:1] == b[:1]
+        for x, y in zip(a[1::2], b[1::2], strict=True):
+            assert x == pytest.approx(y, rel=1.6e-3)
+        for x, y in zip(a[2::2], b[2::2], strict=True):
+            assert abs(x - y) <= 0.1 + 1e-9

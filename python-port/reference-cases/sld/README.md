@@ -986,3 +986,7 @@ The export came after the relay coordination cases, and the calculator leaves th
 of its last case in TL1's parameter s1 in memory. The two sections of TL1 in the ATP file
 have 0.679 and 0.321 of its impedance and capacitance, the position the last case ("LLE",
 zero sequence) showed, so the ATP test sets s1 to 0.679.
+
+Later, in the same state, Elplek's "Save Impedances with Time" after the three-phase fault,
+with the button of the distance relays at "auto", wrote
+`exports/relay_coordination_impedances_three_phase.txt`.

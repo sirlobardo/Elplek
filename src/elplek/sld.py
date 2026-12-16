@@ -630,7 +630,8 @@ def sld_fault_position(diagram: SldDiagram) -> str:
     """The position of the fault in Elplek's words (``DetermineNodes``).
 
     This is the text at the head of Elplek's result files, such as
-    ``Fault at the common point of Z1 CT1``, with single spaces.
+    ``Fault at the common point of Z1 CT1``, with single spaces. A fault at the
+    middle of a line names no component, as in Elplek's file.
     """
     nodes = connect_sld(diagram, through_current_transformers=False)
     components = diagram.components
@@ -643,7 +644,8 @@ def sld_fault_position(diagram: SldDiagram) -> str:
     labels: list[str] = []
     for index in order:
         component = components[index]
-        if fault not in nodes[index][:4] or not component.label:
+        ends = 2 if component.kind == "Transmission line/km" else 4  # not its middle
+        if fault not in nodes[index][:ends] or not component.label:
             continue
         if component.kind in ("bus", "Voltmeter"):  # one of these is enough
             position = f"Fault at {component.kind} {component.label}"

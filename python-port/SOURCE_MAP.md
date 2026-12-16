@@ -2064,10 +2064,16 @@ Time" (`SaveImpedMenuClick`; `SaveImpedancesToFile`): the head with the position
 button "auto", "phase" or "grnd", and for each distance relay the phase and ground
 impedances at each time (`GroundAndPhaseImped`) from the phase voltages of its node
 (`SaveDistVolt`, `SavePhaseVolt`) and the currents its current transformer keeps, rebuilt
-from their magnitudes and angles. Not yet compared with a file of Elplek: at the first
-instant the impedances are those of `sld_distance_relays`, which were. A relay on a "Sum
-Current Transformer" after a three-phase fault is refused (`TCurrT.SaveCurr` keeps no phase
-currents for it).
+from their magnitudes and angles. A relay on a "Sum Current Transformer" after a three-phase
+fault is refused (`TCurrT.SaveCurr` keeps no phase currents for it).
+
+Compared with the file Elplek 0.995 wrote after the three-phase fault of
+`relay_coordination.sld` (with TL1's s1 at 0.679, as for the ATP file): the same text but
+for the date up to 0.242 s, except one last digit at 0.026 s; from 0.332 s on, where the
+relay measures several hundred ohm, the magnitudes differ by up to 0.16 % and the angles by
+up to 0.1 degree. The cause of these is not established. Elplek writes the position of
+this fault, at the middle of TL1, as "Fault at " with no label; the port gives the same by
+leaving out the middle node of a line.
 
 ### k0 calculator
 
