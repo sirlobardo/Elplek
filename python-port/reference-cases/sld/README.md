@@ -994,4 +994,8 @@ with the button of the distance relays at "auto", wrote
 `relay_coordination_mutual.sld` is the network of `compare_sld_mutual_fault.py`, three
 lines with mutual impedances (M2), with the short circuit at the middle of line 2 and
 the title "relay coordination on coupled lines". `write_sld` wrote it from that script's
-drawing; the wire B15 loses its label, which a wire does not keep in the file.
+drawing; the wire B15 loses its label, which a wire does not keep in the file. Elplek
+0.995 read it, with no load scenario, and calculated the relay coordination cases of
+`tests/test_sld_relay_coordination.py` in the order three-phase 1000 A, line to line 600
+A, line to earth 600 A, line-line-earth 300 A and 700 A, three-phase 700 A ("multi Z"),
+720 A and 730 A. It was not saved.

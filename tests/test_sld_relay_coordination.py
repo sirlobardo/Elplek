@@ -222,3 +222,46 @@ def test_multi_z_takes_the_impedance_of_the_faulted_line(on_m2: SldDiagram) -> N
         search.multiplier * complex(0.9, 2.4), rel=1e-6
     )
     assert search.reference_current == pytest.approx(700.0, abs=1.0)
+
+
+# Elplek 0.995 with relay_coordination_mutual.sld open: CT37 the relay whose parameters are
+# calculated, CT36 the coordinated one with the setting, "calculate 2".
+ELPLEK_MUTUAL = [
+    ("line_to_line_ab", "positive", 600.0, 0.666, 582.459),
+    ("single_line_to_ground", "zero", 600.0, 0.217, 514.576),
+    ("double_line_to_ground_ab", "zero", 300.0, 0.109, 231.236),
+    ("double_line_to_ground_ab", "zero", 700.0, 0.445, 639.43),
+]
+
+
+@pytest.mark.parametrize(
+    ("fault_type", "current", "setting", "position", "measured"), ELPLEK_MUTUAL
+)
+def test_coupled_lines_agree_with_elplek(
+    on_m2: SldDiagram,
+    fault_type: str,
+    current: str,
+    setting: float,
+    position: float,
+    measured: float,
+) -> None:
+    result = solve_sld_relay_coordination(
+        on_m2, "CT36", "CT37", setting, fault_type, current=current
+    )
+    assert result.converged and result.reversed
+    assert result.position == pytest.approx(position, abs=1e-3)
+    assert result.measured_current == pytest.approx(measured, rel=6e-4)
+
+
+def test_three_phase_on_coupled_lines_differs_from_elplek(on_m2: SldDiagram) -> None:
+    """Elplek: 0.571 and 994.658 A at 1000 A, 0.448 and 712.184 A at 720 A, "End of zone
+    not found" and "multi Z" Z = 0.01 + j 0.03, 708.314 A at 700 A. The cause is not
+    known; see SOURCE_MAP.md."""
+    result = solve_sld_relay_coordination(on_m2, "CT36", "CT37", 1000.0)
+    assert result.position == pytest.approx(0.571, abs=4e-3)
+    assert result.measured_current == pytest.approx(994.658, rel=5e-4)
+    assert solve_sld_relay_coordination(on_m2, "CT36", "CT37", 720.0).message == (
+        "End of zone not found (Ikz > Isz)"
+    )
+    search = sld_relay_coordination_fault_impedance(on_m2, "CT36", "CT37", 700.0)
+    assert search.text == "Z = 0.02 + j 0.06"

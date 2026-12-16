@@ -1999,8 +1999,34 @@ the parameter of the middle points, `gMutuStrt - 1` (p90), which all the lines s
 k's length, R and X (`gMutuStrt + (k - 1) gMutuNpar`). `relay_coordination_mutual.sld` is
 the network of `compare_sld_mutual_fault.py` with the short circuit at the middle of line
 2; there the port's faults at the drawn s = 0.3 agree with its dynamic fault at t = 0
-within 0.1 %, the asynchronous motor Asm7 making the difference. Elplek has not calculated
-the relay coordination of this file.
+within 0.1 %, the asynchronous motor Asm7 making the difference.
+
+Compared with Elplek 0.995 on that file, CT36 with the setting and CT37 measuring:
+
+| fault, current, setting | Elplek: position, CT37 | port |
+|---|---|---|
+| line to line, positive sequence, 600 A | 0.666, 582.459 A | 0.6654, 582.158 A |
+| line to earth, 3 x zero sequence, 600 A | 0.217, 514.576 A | 0.2170, 514.574 A |
+| line-line-earth, 3 x zero sequence, 300 A | 0.109, 231.236 A | 0.1094, 231.238 A |
+| line-line-earth, 3 x zero sequence, 700 A | 0.445, 639.43 A | 0.4451, 639.430 A |
+| three-phase, 1000 A | 0.571, 994.658 A | 0.5680, 994.287 A |
+| three-phase, 730 A | 0.459, 722.396 A | End of zone not found |
+| three-phase, 720 A | 0.448, 712.184 A | End of zone not found |
+| three-phase, 700 A | End of zone not found | End of zone not found |
+| "multi Z" after it | Z = 0.01 + j 0.03, 708.314 A | Z = 0.02 + j 0.06, 708.842 A |
+
+The unsymmetrical faults agree. The three-phase fault does not. Here the current at CT36
+falls from about 730 A at 0.001 to near zero at 0.2 and rises again, so Elplek finds a
+position at 720 and 730 A, where its current at 0.001 is below the setting, and the port,
+whose current there is 730.8 A, does not. "multi Z" fits this: Elplek needs about half the
+port's fault impedance. Elplek's three-phase fault is `SolveNet` with `Superpos`, which
+adds the saved state before the fault (`Solx_List`) to the injected solution node by
+node; the unsymmetrical ones are `AsymmFaults`. What was ruled out: the position that
+Elplek keeps in memory, which moves the load Ld18 at the middle of line 3 (the port's
+currents change by less than 0.05 A); the subtransient, transient or no replacement of
+the asynchronous motor in Z1; and a single other current before the fault at CT36 (no
+value fits the three positions together). The cause is not known. On an ordinary line
+the three-phase fault also differs, by less (0.4492 against 0.450).
 
 `sld_relay_coordination_fault_impedance` ports the button "multi Z" that "calculate 2"
 shows after "End of zone not found" (`MultiButClick`, `IncreaseFaultImpedance`,
