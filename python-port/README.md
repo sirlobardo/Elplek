@@ -79,6 +79,7 @@ validated for certified engineering use.
 - Elplek's impedance sum of lines and transformers (`elplek.impedance_sum.impedance_sum`).
 - Elplek's per unit calculator (`elplek.per_unit.per_unit_calculator`).
 - Elplek's k0 calculator of complex numbers (`elplek.k0_calculator`).
+- Writing diagrams as Elplek 0.995 saves them (`elplek.sld_write.write_sld`).
 
 ## Development and validation
 

@@ -968,6 +968,34 @@ prefault generator current.
 `DetermineNodes` (`nodes.pas`). `SLD_FORMAT.md` documents the format, the
 connections and the checks.
 
+### Writing diagrams
+
+`write_sld` and `format_sld` (`src/elplek/sld_write.py`) port `SaveDiagram` (`Skemproc.pas`)
+and `TComp.WriteComp` (`Skemadef.pas`), with the number formats `RemoveSpaces` and
+`EngFormat` (`routines.pas`) in `src/elplek/delphi_format.py`. They write what the reader
+gives, as Elplek 0.995 would save it: `version 0.995`, all the parameters with the defaults
+and conversions of older files, the 12 descriptions of each label, the four descriptions of
+the load scenarios, the setting for 3 I2 or I2 (3 I2 when the file has none, as Elplek
+starts), and the lines between the "in use" line and the `2` that 0.995 writes and older
+files do not have: the scenarios of a new load (`1 1 1 1`), `0` for the damage curves of a
+Y-Y transformer, empty descriptions of the parameter groups and `end of info` of relays.
+Parameter lines and the parameter groups of relays are split at 70 characters with a `\`
+(`WriteSeveralLines`); the curves of a user defined relay are split when the last group is
+longer than 70 characters, as `WriteParamGroups` does. The reader now keeps the position of
+the additional image of a component (`image_offset`). The lines that the reader skips are
+left out, and the lines from `}` on are written in the order of `SaveDiagram`, as they were
+read. To read the reader's `reference_voltage` and `reference_power` back, they are written
+as they are; Elplek keeps them only when both are above 0.
+
+The diagrams `distDemo.sld` (0.9878), `ex3.sld` (0.9892), `faultest.sld` (0.9932) and
+`open.sld` (0.9934) of Elplek's archive, which Elplek saved, are written as the same text but
+for the version line and the 3 I2 setting, which these versions do not write. `autotrafo.sld`
+(0.994) has an autotransformer with 8 parameters, which 0.995 writes with 12. Every diagram
+of `python-port/reference-cases/sld` and of the archive reads back as the same diagram. A
+file saved by Elplek 0.995 itself was not compared: saving from Elplek would need its "Save
+as" dialog. The equations of PQ relays are written as read; Elplek writes those that its
+relays use, once each (`CollectPQEquations`), which was not ported.
+
 ### Load flow from a diagram
 
 `sld_load_flow_network` and `solve_sld_load_flow` (`src/elplek/sld_load_flow.py`)

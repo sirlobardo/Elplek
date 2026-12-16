@@ -277,6 +277,8 @@ for component, nodes in zip(diagram.components, connect_sld(diagram)):
     print(component.kind, component.label, nodes)
 ```
 
+`write_sld(diagram, path)` (`elplek.sld_write`) writes a diagram as Elplek 0.995 saves it.
+
 `solve_sld_load_flow(...)` runs Elplek's load flow on a diagram and gives the voltages,
 currents and powers of each component:
 

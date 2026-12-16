@@ -84,7 +84,8 @@ class SldComponent:
     values in the places that the file does not give; ``component["R1"]``
     reads one by its name. ``sections`` keeps the lines that belong to some
     types only: load scenarios, user defined damage curves and the parameter
-    groups of relays.
+    groups of relays. ``image_offset`` is the position of the additional image of
+    some symbols, such as the arrow of a tap changer, relative to the component's.
     """
 
     symbol: str
@@ -106,6 +107,7 @@ class SldComponent:
     extra_parameter: int
     in_use: bool
     sections: tuple[str, ...]
+    image_offset: tuple[int, int] | None = None
 
     def __getitem__(self, name: str) -> float | str:
         names = SLD_PARAMETERS[self.kind][0]
@@ -368,6 +370,7 @@ def _read_component(lines: _Lines, version: int) -> SldComponent:
         extra_parameter=round(last[2]) if len(last) > 2 else 0,
         in_use=len(last) < 4 or last[3] == 0,
         sections=sections,
+        image_offset=(place[5], place[6]) if len(place) > 6 else None,
     )
 
 

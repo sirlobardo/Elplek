@@ -18,30 +18,14 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-import numpy as np
-
+from .delphi_format import general as _general
+from .delphi_format import remove_spaces
+from .delphi_format import single as _single
 from .sld import SldDiagram
 
 _PI = 3.141592654  # pii of k0calc.pas
 _PI_ANGLE = 3.14159265  # pi of Cangle, compdef.pas
 _LARGE = 1.0e35  # XL of Cmult and Cdiv
-
-
-def _single(value: float) -> float:
-    return float(np.float32(value))
-
-
-def _general(value: float, precision: int) -> str:
-    """Delphi's ``%g`` of a positive number: fixed below ``precision`` digits before the
-    point and from 1e-5 on, else E and an exponent without zeros or a plus sign."""
-    if value != 0 and (value < 1e-5 or round(value, precision - 1 - math.floor(
-        math.log10(value))) >= 10**precision):  # fmt: skip
-        mantissa, exponent = f"{value:.{precision - 1}E}".split("E")
-        mantissa = mantissa.rstrip("0").rstrip(".")
-        return f"{mantissa}E{int(exponent)}"
-    digits = max(precision - 1 - math.floor(math.log10(value)), 0) if value else 0
-    text = f"{value:.{digits}f}"
-    return text.rstrip("0").rstrip(".") if "." in text else text
 
 
 def many_chars(value: float) -> str:
@@ -208,7 +192,7 @@ def calculate(
 
 def _sent(value: float) -> float:
     """``RemoveSpaces`` (routines.pas): Elplek sends ``%12.6g`` of a single."""
-    return float(_general(abs(_single(value)), 6)) * (1 if value >= 0 else -1) if value else 0.0
+    return float(remove_spaces(value))
 
 
 @dataclass(frozen=True)
