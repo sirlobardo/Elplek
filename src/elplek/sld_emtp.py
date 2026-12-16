@@ -1,0 +1,499 @@
+"""Elplek's export of a diagram as an EMTP input file (``*.dat``).
+
+The menu "File", "Export diagram ...", file type "EMTP" (``EmtpFile``, ``emtp.pas``) writes
+the components' lines much as the ATP export (`sld_atp`) does, with the same node names and
+numbers, but other cards: a line is one pi section from end to end, a transformer is three
+single-phase transformers of coupled coils (``Trafoimp``), and the machines are the
+synchronous and induction machines of EMTP (cards 50).
+
+From the network solved before, normally with "Yv=i", come the internal voltage of a
+feeder and the impedance of a load (voltage / current). A generator has its internal voltage
+(``GetGenPar``), which in "Yv=i" is its given voltage behind its impedance: the port writes
+the parameters Vn / sqrt(3) and fi.
+
+Elplek writes nothing for three-winding transformers and mutual impedances (``NoProc``);
+synchronous motors, whose parameters come from ``GetSMotPar``, are refused. Elplek's slips
+are kept: a line's capacitance is its susceptance squared, as in the ATP export, and the
+earthing impedance of a D-Y transformer's secondary is never written (``TrafoEMTP`` tests
+for "YY" twice).
+"""
+
+from __future__ import annotations
+
+import math
+from os import PathLike
+
+from .delphi_format import general, single
+from .sld import SldComponent, SldDiagram, SldError
+from .sld_atp import (
+    _BIG,
+    _BLANK,
+    _REFUSED,
+    _TRANSFORMERS,
+    _add_decimal_point,
+    _check_impedance,
+    _checked,
+    _Export,
+    _exponent,
+    _fixed,
+    _generator_parameters,
+    _impedance_lines,
+    _sign,
+    node_names,
+    six_char,
+    six_signed_char,
+    ten_char,
+)
+from .sld_initial_state import solve_sld_initial_state
+from .sld_load_flow import _fixed_tap, _motor_equivalent
+
+_SQRT3 = math.sqrt(3.0)
+_LMIN = 1.0e-6  # Lmin of elplex.pas
+_MAGNETIZING_FRACTION = 0.004  # CheckMagnetizingCurrent
+_NOT_WRITTEN = ("Three-winding transformer", "Mutual impedance")
+
+
+def fifteen_char(value: float) -> str:
+    """``FifteenChar``: a number in fifteen characters, some of them spaces."""
+    value = single(value)
+    size = abs(value)
+    small = 1e-7
+    if size < small:
+        text = " 0.0           "
+    elif size < 0.1:
+        text = _exponent(size, 10, 8)
+    elif size < 1.0:
+        text = "    " + _fixed(size, 10, 8)
+    elif size < 1e5:
+        if size == round(size):
+            text = "     " + general(size, 6).rjust(7) + ".0"
+        else:
+            text = "   " + general(size, 9).rjust(11)
+    elif size < 1e8:
+        text = "  " + general(size, 9).rjust(12)
+    else:
+        text = "  1.0e8       "
+    text = _add_decimal_point(text).replace(",", ".")
+    if size > small:
+        text = _sign(text, "-" if value < 0 else " ")
+    return text
+
+
+def _coupled_coils(
+    component: SldComponent, connection: str, omega: float
+) -> tuple[float, float, float, float, float]:
+    """``Trafoimp`` for the EMTP file: R1 and the reactances X11, X12 and X22 of the coupled
+    coils, and the leakage reactance XL, all in single precision as Elplek keeps them."""
+    value = _Export._value
+    primary_nominal = max(value(component, "V1"), 1.0)
+    secondary = value(component, "V2")
+    leakage_nominal = value(component, "X")
+    given = value(component, "Io1")
+    check = given > 0
+    no_load_nominal = abs(given)
+    resistance_nominal = value(component, "R")
+    units = value(component, "parall")
+    if units > 0:
+        leakage_nominal = single(leakage_nominal / units)
+        no_load_nominal = single(no_load_nominal * units)
+        resistance_nominal = single(resistance_nominal / units)
+    tap = single(_fixed_tap(component))
+    primary = single(primary_nominal / (1 + tap))
+    resistance = single(resistance_nominal / (1 + tap))
+    leakage = single(leakage_nominal / (1 + tap))
+    no_load = single(no_load_nominal / (1 + tap))
+    delta_primary = connection in ("DY", "DD")
+    emtp_resistance = single(3 * resistance_nominal) if delta_primary else resistance
+    primary = primary if primary > 0 else 1.0
+    secondary = secondary if secondary > 0 else 1.0
+    if check:
+        power = value(component, "VAn")
+        if primary > 99 and power > 99:
+            smallest = single(_MAGNETIZING_FRACTION * single(power / (primary * _SQRT3)))
+        else:
+            smallest = 1.0
+        no_load = no_load if no_load >= smallest else smallest
+    emtp_resistance = max(emtp_resistance, 0.0)
+    open_circuit = single(0.57735 * primary / no_load)
+    if open_circuit <= emtp_resistance:
+        open_circuit = 2 * emtp_resistance
+    primary_raw = single(math.sqrt(open_circuit**2 - emtp_resistance**2) / omega)
+    secondary_raw = single(secondary * secondary * primary_raw / (primary * primary))
+    l11 = single(3 * primary_raw) if delta_primary else primary_raw
+    l22 = single(3 * secondary_raw) if connection in ("YD", "DD") else secondary_raw
+    if connection in ("YY", "YD"):
+        half = single(leakage / (2.0 * _SQRT3 * omega))
+    else:
+        half = single(leakage * _SQRT3 / (2.0 * omega))
+    half = single(half * _SQRT3)
+    if half >= l11:
+        half = 0.5 * l11
+    l12 = single((l11 - half) * math.sqrt(l22 / l11))
+    l11, l22 = max(l11, _LMIN), max(l22, _LMIN)
+    l12 = min(l12, single(math.sqrt(l11 * l22)))
+    l12 = max(l12, 0.0)
+    x11, x22, x12 = (single(omega * inductance) for inductance in (l11, l22, l12))
+    if leakage <= 0:
+        x12 = single(x12 * 0.9999)
+    return resistance, x11, x12, x22, leakage
+
+
+class _EmtpExport(_Export):
+    def add(self, place: int) -> None:
+        component = self.diagram.components[place]
+        kind = component.kind
+        if kind == "Impedance":
+            self.impedance(place)
+        elif kind == "Capacitor":
+            self.capacitor(place)
+        elif kind == "Feeder":
+            self.feeder(place)
+        elif kind == "Generator":
+            self.generator(place)
+        elif kind == "Asynchronous Motor or Generator":
+            self.asynchronous_machine(place)
+        elif kind in _TRANSFORMERS:
+            self.transformer(place, _TRANSFORMERS[kind])
+        elif kind == "Load":
+            self.load(place)
+        elif kind == "Unsymmetrical load":
+            self.unsymmetrical_load(place)
+        elif kind == "Transmission line/km":
+            self.line(place)
+        elif kind == "Short Circuit":
+            self.fault(place)
+        elif kind == "Open line fault":
+            self.open_line(place)
+
+    def _first(self) -> bool:
+        return len(self.lists.impedances) <= 1
+
+    def impedance(self, place: int) -> None:
+        component = self.diagram.components[place]
+        first = self._first()
+        r, x = self._value(component, "R"), self._value(component, "X")
+        x, c = (x, 0.0) if x >= 0 else (0.0, -1e6 / x)
+        self.lists.impedances.append(f"*  impedance  {component.label}  - - - - - - - - - - - - - ")
+        starts, ends = self.phase_names(place, 0), self.phase_names(place, 1)
+        self.lists.impedances.extend(_impedance_lines(starts, ends, first, r, x, c))
+
+    def capacitor(self, place: int) -> None:
+        component = self.diagram.components[place]
+        first = self._first()
+        capacitance = max(self._value(component, "C"), 0.0)
+        parallel = self._value(component, "Np")
+        series = self._value(component, "Ns")
+        susceptance = 2 * math.pi * self.frequency * capacitance * (
+            (parallel if parallel > 0 else 1.0) / (series if series > 0 else 1.0)
+        )
+        self.lists.impedances.append(f"*  capacitor  {component.label}  - - - - - - - - - - - - - ")
+        starts, ends = self.phase_names(place, 0), self.phase_names(place, 1)
+        self.lists.impedances.extend(
+            _impedance_lines(starts, ends, first, 0.0, 0.0, susceptance * 1e6)
+        )
+
+    def load(self, place: int) -> None:
+        component = self.diagram.components[place]
+        first = self._first()
+        voltage = complex(self.state.voltages(component.label)[0])
+        current = complex(self.state.currents(component.label)[0])
+        if voltage == 0 or current == 0:
+            raise SldError(
+                f"load {component.label} has no voltage or current: the nominal impedance of "
+                "the EMTP export (NominalLoadPar) is not ported"
+            )
+        impedance = voltage / current
+        r = impedance.real if impedance.real >= 0 else 0.001
+        x, c = (impedance.imag, 0.0) if impedance.imag >= 0 else (0.0, -1e6 / impedance.imag)
+        self.lists.impedances.append(f"*  Load  {component.label}  - - - - - - - - - - - - - ")
+        names = node_names(self.node(place, 0))
+        neutral = node_names(self.node(place, 2))[0]
+        self.lists.impedances.extend(_impedance_lines(names, (neutral,) * 3, first, r, x, c))
+
+    def unsymmetrical_load(self, place: int) -> None:
+        component = self.diagram.components[place]
+        first = self._first()
+        phases = [
+            _checked(self._index(component, 2 * i + 1), self._index(component, 2 * i + 2))
+            for i in range(3)
+        ]
+        out = self.lists.impedances
+        out.append(f"*  Unsymmetrical Load  {component.label}  - - - - - - - - - - - - - ")
+        node = self.node(place, 0)
+        neutral = node_names(node, "RST")[0]
+        plot = "1" if first else "0"
+        for name, (r, x, c) in zip(node_names(node), phases, strict=True):
+            values = six_signed_char(r) + six_signed_char(x) + (six_char(c) if c > 0 else _BLANK)
+            out.append("  " + name + neutral + " " * 12 + values + " " * 35 + plot)
+
+    def line(self, place: int) -> None:
+        """``LineEMTP``: one section between the first two nodes."""
+        component = self.diagram.components[place]
+        length = self._value(component, "len")
+        parallel = self._value(component, "parall")
+        r, x = max(self._value(component, "R"), 0.0), max(self._value(component, "X"), 0.0)
+        r0, x0 = self._value(component, "R0"), self._value(component, "X0")
+        if parallel > 0:
+            r, x, r0, x0 = r / parallel, x / parallel, r0 / parallel, x0 / parallel
+        positive = _check_impedance(single(r * length), single(x * length))
+        zero = _check_impedance(single(max(r0, 0.0) * length), single(max(x0, 0.0) * length))
+        susceptance = self._value(component, "S")
+        # LineEMTP reads the susceptance as the number of parallel lines too
+        capacitance = susceptance * susceptance if susceptance > 0 else susceptance
+        c = max(capacitance, 0.0) * length * 1e6
+        rii = (zero.real + 2 * positive.real) / 3.0
+        xii = (zero.imag + 2 * positive.imag) / 3.0
+        rij = (zero.real - positive.real) / 3.0
+        xij = (zero.imag - positive.imag) / 3.0
+        out = self.lists.impedances
+        out.append(f"*  transmission line   {component.label} - - - - - - - - - - - - ")
+        a, b, c_ = self.phase_names(place, 0)
+        r_, s, t = self.phase_names(place, 1)
+        self.lists.branch += 1
+        if self.lists.branch >= 48:
+            # LineEMTP writes the previous text again from here on
+            raise SldError("Elplek's EMTP export writes at most 16 lines")
+        self.lists.branch += 2
+        own = six_char(rii) + six_char(xii) + six_char(c)
+        mutual = six_signed_char(rij) + six_signed_char(xij) + _BLANK
+        out.append(" 1" + a + r_ + _BLANK * 2 + own)
+        out.append(" 2" + b + s + _BLANK * 2 + mutual + own)
+        out.append(" 3" + c_ + t + _BLANK * 2 + mutual + mutual + own)
+
+    def feeder(self, place: int) -> None:
+        component = self.diagram.components[place]
+        label = component.label
+        names = node_names(self.node(place, 0))
+        voltage = self.state.voltages(label)[0]
+        current = self.state.currents(label)[0]
+        r, x = self._value(component, "R1"), self._value(component, "X1")
+        internal = voltage + current * complex(r, x)
+        size = single(abs(internal))
+        angle = single(math.degrees(math.atan2(internal.imag, internal.real)))
+        if x > 0 or r > 0:
+            inner = node_names(self.node(place, 1))
+            first = self._first()
+            self.lists.impedances.extend(_impedance_lines(inner, names, first, r, x, 0.0))
+        else:
+            inner = names
+        out = self.lists.sources
+        out.append(
+            "* node  V ampl.     freq.     phase     ph=degr.  not used  Tstart    Tstop"
+        )
+        out.append(f"*  feeder  {label}  - - - - - - - - - - - ")
+        for name, shift in zip(inner, (0.0, -120.0, 120.0), strict=True):
+            out.append(
+                "14" + name + "  " + ten_char(size) + ten_char(self.frequency)
+                + ten_char(angle + shift) + " " * 20 + " 0.0      " + " 32.0     "
+            )  # fmt: skip
+
+    def generator(self, place: int) -> None:
+        component = self.diagram.components[place]
+        label = component.label
+        units = self._value(component, "paral")
+        units = units if units > 0 else 1.0
+        m = _generator_parameters(component, units, self.frequency)
+        # GetGenPar: Vpp = sqrt(3) |Vint|, written as Vpp / sqrt(3)
+        phase_voltage = single(self._value(component, "Vn") / _SQRT3)
+        angle = self._value(component, "fi")
+        zero = self._value(component, "X0") / units
+        zero = zero if zero > 0 else 0.001
+        earthing = self._earthing_at(place, 2)
+        if earthing is not None:
+            rg, xg = self._value(earthing, "R"), self._value(earthing, "X")
+        else:
+            rg = xg = _BIG
+        out = self.lists.generators
+        out.append(f"*  synchronous machine {label} - - - - - - - - - - - ")
+        a, b, c = self.phase_names(place, 0)
+        star = node_names(self.node(place, 2))[0] if rg > 0 or xg > 0 else _BLANK
+        out.append("*  .   .   .   . Generator, constant speed assumed")
+        out.append(
+            "50" + a + star + ten_char(self.frequency) + ten_char(phase_voltage)
+            + ten_char(angle) + " 0.001    "
+        )  # fmt: skip
+        out.append("  " + b + star + " 1.0      " + " 1.0      ")
+        out.append("  " + c + star + ten_char(m.rs) + ten_char(m.xd))
+        out.append('* Ra      Xl        Xd        Xq        X\'d       X\'q       X"d       X"q')
+        out.append(
+            ten_char(m.rs) + " 0.001    " + ten_char(m.xd) + ten_char(m.xd) + ten_char(m.xdd)
+            + ten_char(m.xqd) + ten_char(m.xd2d) + ten_char(m.xq2d)
+        )  # fmt: skip
+        out.append("* -T'd    -T'q      -T\"d      -T\"q      Xo        Ifo       Re        Xc")
+        out.append(
+            ten_char(-m.tdd) + ten_char(-m.tqd) + ten_char(-m.td2d) + ten_char(-m.tq2d)
+            + ten_char(zero) + " 0        " * 3
+        )  # fmt: skip
+        out.append("11000000000000")
+        out.append("00002000000000000000")
+        out.append("$  blank line to terminate data for this generator")
+        if rg > 0 or xg > 0:
+            self.lists.impedances.append(
+                f"*   earthing impedance of generator {label} - - - - - - - "
+            )
+            self.lists.impedances.append("  " + star + _BLANK * 3 + six_char(rg) + six_char(xg))
+
+    def asynchronous_machine(self, place: int) -> None:
+        component = self.diagram.components[place]
+        equivalent = _motor_equivalent(component)
+        # AsMotPar and AsMotLoad give singles, and the sums are singles too
+        rs, rr, x1, x2, x3, slip = (
+            single(value)
+            for value in (
+                equivalent.stator_resistance,
+                equivalent.rotor_resistance,
+                equivalent.stator_reactance,
+                equivalent.rotor_reactance,
+                equivalent.magnetizing_reactance,
+                equivalent.slip,
+            )
+        )
+        a, b, c = node_names(self.node(place, 0))
+        star = node_names(self.node(place, 2))[0]
+        out = self.lists.generators
+        out.append(f"*  asynchronous machine  {component.label}  - - - - - - - - - - - ")
+        out.append("*  .   .   .   . Asynchronous motor")
+        out.append("50" + a + star + ten_char(self.frequency))
+        out.append("  " + b + star + " 1.0      " + " 1.0      " + " " * 39 + "+1")
+        out.append("  " + c + star)
+        own = single(x1 + x3)
+        axis = (
+            ten_char(own) + ten_char(x3) + " 0        " + " 0        " + ten_char(own)
+            + " 3.0      " + ten_char(rr) + " 0        "
+        )  # fmt: skip
+        out.extend([axis, axis])
+        out.append(ten_char(rs) + " 0.001    " + " 0.001    ")
+        out.append(" 1")
+        out.append("    2    0 1    1   " + ten_char(single(100 * slip)) + " 1")
+        out.append("            1.0" + " " * 15 + "1.0e+6         " + " " * 30 + "1  1 ")
+        rotor = single(x2 + x3)
+        transient = single(x1 + x2 * x3 / rotor if rotor > 0 else x1 + 10)
+        out.append(f"*   subtransient impedance  {ten_char(rs)} +j{ten_char(transient)}")
+        out.append("$  end of induction motor data")
+
+    def transformer(self, place: int, connection: str) -> None:
+        component = self.diagram.components[place]
+        omega = single(2 * math.pi * self.frequency)
+        first = self._first()
+        a, b, c = self.phase_names(place, 0)
+        r, s, t = self.phase_names(place, 1)
+        r1, x11, x12, x22, leakage = _coupled_coils(component, connection, omega)
+        value = self._index
+        out = self.lists.impedances
+        out.append(f"*  Transformer  {component.label} - - - - - - - - - - ")
+        primary_neutral = secondary_neutral = _BLANK
+        blanks = (_BLANK,) * 3
+        if connection in ("YY", "YD"):
+            r1g, x1g, x0, r0 = (value(component, i) for i in (8, 9, 6, 7))
+            if r1g > 0 or x1g > 0 or r0 > 0 or x0 > 0:
+                primary_neutral = node_names(self.node(place, 4))[0]
+                rn = r1g + (r0 - r1) / 3
+                xn = x1g + (x0 - leakage) / 3
+                out.append(_impedance_lines((primary_neutral,) * 3, blanks, first, rn, xn, 0)[0])
+        if connection == "YY":
+            r2g, x2g = value(component, 10), value(component, 11)
+            if x2g > 0 or r2g > 0:
+                secondary_neutral = node_names(self.node(place, 5))[0]
+                out.append(
+                    _impedance_lines((secondary_neutral,) * 3, blanks, first, r2g, x2g, 0)[0]
+                )
+        if connection in ("YY", "YD"):
+            primary = [(a, primary_neutral), (b, primary_neutral), (c, primary_neutral)]
+        elif connection == "DY":
+            primary = [(a, c), (b, a), (c, b)]
+        else:
+            primary = [(a, b), (b, c), (c, a)]
+        if connection in ("YY", "DY"):
+            secondary = [(r, secondary_neutral), (s, secondary_neutral), (t, secondary_neutral)]
+        else:
+            secondary = [(r, s), (s, t), (t, r)]
+        resistance = single(3 * r1) if connection in ("DD", "DY") else r1
+        for (p1, p2), (s1, s2) in zip(primary, secondary, strict=True):
+            out.append(
+                "51" + p1 + p2 + _BLANK * 2 + fifteen_char(resistance) + "  "
+                + fifteen_char(x11) + "  "
+            )  # fmt: skip
+            out.append("52" + s1 + s2 + _BLANK * 2 + " " * 17 + fifteen_char(x12) + "  ")
+            out.append("  " + _BLANK * 4 + fifteen_char(0.0) + "  " + fifteen_char(x22) + "  ")
+        if connection in ("DY", "DD"):
+            out.append(_impedance_lines((a,) * 3, blanks, first, 1e6, 0, 0)[0])
+        if connection in ("YD", "DD"):
+            out.append(_impedance_lines((r,) * 3, blanks, first, 1e6, 0, 0)[0])
+
+    def fault(self, place: int) -> None:
+        a, b, c = node_names(self.node(place, 0))
+        times = " 1.0      " + " 1000.0   " + " 1        " + " " * 10 + " 0        "
+        tail = " " * 15 + "1"
+        out = self.lists.faults
+        out.append("*  three phase fault as switches- - - - - - - - - - - - ")
+        out.extend("  " + name + _BLANK + times + tail for name in (a, b, c))
+        out.append("*  line to earth fault as a switch- - - - - - - - - - - - ")
+        out.append("*  " + a + _BLANK + times + tail)
+        out.append("*  line to line fault as a switch- - - - - - - - - - - - ")
+        out.append("*  " + a + b + times + tail)
+
+    def open_line(self, place: int) -> None:
+        starts = node_names(self.node(place, 0))
+        ends = node_names(self.node(place, 1))
+        closes = (" 1000.0   ", " 1000.0   ", " 1.0      ")
+        rest = " 1        " + " " * 10 + " 0        " + " " * 15 + "1"
+        out = self.lists.faults
+        out.append("*  three phase fault as switches- - - - - - - - - - - - ")
+        for start, end, opening in zip(starts, ends, closes, strict=True):
+            out.append("  " + start + end + "-1.0      " + opening + rest)
+
+
+def format_emtp(diagram: SldDiagram, *, scenario: str | None = None) -> str:
+    """The text of Elplek's EMTP file of ``diagram`` after "Yv=i", lines ending in CR LF."""
+    for component in diagram.components:
+        if component.in_use and component.kind in _REFUSED and component.kind not in _NOT_WRITTEN:
+            raise SldError(
+                f"the EMTP export of {component.kind} {component.label} is not ported"
+            )
+    state = solve_sld_initial_state(diagram, scenario=scenario)
+    export = _EmtpExport(diagram, state)
+    for place, component in enumerate(diagram.components):
+        if component.in_use:
+            export.add(place)
+    lists = export.lists
+    title = f"Title: {diagram.title}"[:66].ljust(66)
+    frequency = six_char(diagram.frequency)
+    lines = [
+        title + " 0" + frequency + frequency,
+        "* step    max.time  out'h plot'h",
+        "50.0e-6   2.00      10    5",
+        "* impedances",
+    ]
+    if len(lists.impedances) > 1:
+        lines += lists.impedances
+    lines.append("$  end of branch data ")
+    if len(lists.faults) > 1:
+        lines.append(
+            "* node  node  tclose    topen     curr.marg empty     R on                     o"
+        )
+        lines += lists.faults
+    lines += ["$ end of switch data", "*   Sources "]
+    if len(lists.sources) > 1:
+        lines += lists.sources
+    if len(lists.generators) > 1:
+        lines += lists.generators
+    lines += [
+        "$ end of machine data - - - - - - - - - - - - ",
+        "* voltage saved in following nodes",
+        "* node1 node2 node3 etc.  six charaters/node ",
+        "  ",
+        "$ end of voltage output",
+        "$ end of data",
+    ]
+    return "".join(line + "\r\n" for line in lines)
+
+
+def write_emtp(
+    diagram: SldDiagram, path: str | PathLike[str], *, scenario: str | None = None
+) -> None:
+    """Write Elplek's EMTP file of ``diagram``, in Latin-1 as Elplek does."""
+    with open(path, "w", encoding="latin-1", newline="") as stream:
+        stream.write(format_emtp(diagram, scenario=scenario))
+
+
+__all__ = ["fifteen_char", "format_emtp", "write_emtp"]

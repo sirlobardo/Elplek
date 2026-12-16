@@ -2017,6 +2017,29 @@ Refused: synchronous motors, three-winding transformers (`Trafo3WATP`), mutual i
 line sections. A transformer's tap is its tap parameter; the position of a tap changer
 after a load flow with tap changers is not used.
 
+### EMTP export
+
+`format_emtp` and `write_emtp` (`src/elplek/sld_emtp.py`) port the file type "EMTP" of
+"Export diagram" (`EmtpFile`, `emtp.pas`), with the numbers, node names and state of the ATP
+export and `FifteenChar`. The procedures are those Elplek gives each type (`EMTPro_tmp`,
+`imagopas.pas`): `ImpedanceEMTP`, `CapacitorEMTP`, `SourceEMTP`, `GeneratorEMTP`,
+`AsynchMotEMTP`, `TrafoEMTP` with `Trafoimp` (the coupled coils, computed in single
+precision as Elplek does, with `CheckMagnetizingCurrent`), `LoadEMTP`, `UnsymmLoadEMTP`,
+`LineEMTP` (one section between the first two nodes), `FaultEMTP` and `OpenLineEMTP`.
+Three-winding transformers and mutual impedances have none, and nothing is written for
+them. A generator's voltage is its internal voltage (`GetGenPar`), in "Yv=i" its given
+voltage: the port writes Vn / sqrt(3) and fi. Elplek's slips are kept: a line's
+capacitance is its susceptance squared, and the earthing of a D-Y transformer's secondary is
+never written (`TrafoEMTP` tests for "YY" twice).
+
+Compared with the file Elplek 0.995 wrote for `relay_coordination.sld`: the same 187 lines;
+five differ in the last digit of a number, within 1e-6, from the equivalent circuits of the
+induction machines that Elplek fits in single precision, and one in the generator's angle,
+-2.77e-6 degrees in Elplek against the given 0. D-Y and D-D transformers, impedances,
+capacitors, unsymmetrical loads and open line faults were read from the source but not
+compared. Refused: synchronous motors (`GetSMotPar`), a load without voltage or current
+(`NominalLoadPar`) and more than 16 lines.
+
 ### k0 calculator
 
 The item "k0 calculator" starts a program of its own, `k0calcpr.exe` (`TK0Form`,
