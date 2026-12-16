@@ -56,6 +56,7 @@ from .sld import SldComponent, SldDiagram, SldError, connect_sld
 from .sld_dynamic_fault import SldDynamicFault, _phase_lags
 from .sld_iec60909 import _LINE, _TERMINALS, SldIecFault, _level
 from .sld_load_flow import _terminal_nodes
+from .sld_relay_groups import sld_relay_parameter_groups
 from .sld_relays import (
     _SUM_TRANSFORMER,
     _TURN,
@@ -469,8 +470,10 @@ def sld_distance_relays(
         raise ValueError("an IEC 60909 fault has no voltage before the fault")
     nodes = connect_sld(diagram)
     sources = _current_sources(diagram)
+    # the settings of the parameter group that the breakers choose
+    grouped = sld_relay_parameter_groups(diagram).components
     results = []
-    for index, relay in enumerate(diagram.components):
+    for index, relay in enumerate(grouped):
         if relay.kind not in (_MHO, _POLYGONAL) or not relay.in_use:
             continue
         place = sources.get(_current_point(relay))

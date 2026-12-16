@@ -68,7 +68,8 @@ Refused are two inverse times at one current transformer, of which Elplek uses t
 after a warning; a delta behind a sum current transformer; a user
 defined curve with a point that is not positive before the last one; and, in a dynamic
 fault, a definite time that is not within the calculated instants, for which Elplek uses
-the current of the first one. Only the main group of a combined relay's settings is used.
+the current of the first one. A combined relay uses the settings of its group in use, or
+of the group that the breakers choose (`elplek.sld_relay_groups`).
 `sld_distance_relays` is for the distance relays.
 """
 
@@ -107,6 +108,7 @@ from .sld import (
 )
 from .sld_dynamic_fault import SldDynamicFault
 from .sld_iec60909 import SldIecFault
+from .sld_relay_groups import sld_relay_parameter_groups
 from .sld_summing import SUMMING_TRANSFORMER, _setting, current_transformer_settings
 from .sld_symbols import SLD_SYMBOLS
 from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
@@ -716,6 +718,10 @@ def sld_relay_activations(
         raise ValueError("the relays need more than one instant")
     triple = diagram.three_times_negative is not False
     equations = relay_equations(diagram.other_lines, folder_equations)
+    # the settings of the parameter group that the breakers choose
+    grouped = dict(
+        zip(map(id, diagram.components), sld_relay_parameter_groups(diagram).components)
+    )
     activations = []
     for place, relays in _relay_groups(diagram):
         transformer = diagram.components[place]
@@ -740,7 +746,7 @@ def sld_relay_activations(
                 activations += [
                     _combined_activation(
                         transformer,
-                        relays[0],
+                        grouped[id(relays[0])],
                         times,
                         currents,
                         module,
