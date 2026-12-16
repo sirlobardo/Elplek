@@ -278,6 +278,9 @@ for component, nodes in zip(diagram.components, connect_sld(diagram)):
 ```
 
 `write_sld(diagram, path)` (`elplek.sld_write`) writes a diagram as Elplek 0.995 saves it.
+`solve_sld_relay_coordination(diagram, reference, measurement, setting, fault_type)`
+(`elplek.sld_relay_coordination`) finds where on a line the fault gives the setting at the
+reference current transformer, as Elplek's relay coordination calculator does.
 
 `solve_sld_load_flow(...)` runs Elplek's load flow on a diagram and gives the voltages,
 currents and powers of each component:

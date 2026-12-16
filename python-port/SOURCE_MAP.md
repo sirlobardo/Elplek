@@ -1965,7 +1965,32 @@ T2 with both choices of Z0; and the tab "Analyze" for R and |Z| at 0.5 and X0 at
 compared: three-winding transformers (only their formulas are tested), parallel lines, the
 quantities S and length in "Analyze", and loops of transformers.
 
-The "Relay coordination calculator" (`relcalc.pas`) of the menu is not ported.
+### Relay coordination calculator
+
+`solve_sld_relay_coordination` (`src/elplek/sld_relay_coordination.py`) ports the button
+"calculate 2" ("Fault on given line") of the "Relay coordination calculator" (`relcalc.pas`,
+`CalcButClick`) for an ordinary line: the diagram's short circuit drawn at the middle of a
+line (`ToRelayCalc`) moves along it, by s1, until the current at the coordinated current
+transformer is the setting, and the current at the other one is given there. As Elplek does,
+it brackets the position between 0.001 and 0.999, then bisects 20 times, and reports a
+current that increases at the measuring transformer, "End of zone not found (Ikz > Isz)",
+"current setting too large" and "Solution NOT found". Each position is a fault by
+superposition with `appl_op = 18`: the network of the superposition at all buses with the
+line cut at s1 and the short left out (`Shortmat`), and as the voltage before the fault
+(1 - s1) V1 + s1 V2 from the line's ends in the state "Yv=i" (`PrefaultState`,
+`GetPrefVoltage`). The three-phase fault (`SolveNet` with `Superpos`) compares phase a; the
+others (`AsymmFaults`) the chosen positive, negative or 3 x zero sequence, phase a or the
+largest phase, with the currents before the fault taken as balanced from phase a. Each
+transformer's share of the fault currents comes from the dynamic fault at t = 0, the same
+linear network. `sld_fault_on_line` gives one such fault.
+
+Compared with Elplek 0.995 on `beispiel.sld` with the short moved to the middle of TL1, CT7
+with the setting and CT8 measuring: the four fault types, nine cases of setting and current.
+The positions agree to the three decimals shown except the three-phase one, 0.4492 against
+0.450, and the measured currents within 7e-4. The cause of these differences is not known.
+The fault impedance is ported but was not compared. Not ported: "calculate 1" (fault
+between two buses), the old initial state, the button "multi Z" and lines with mutual
+impedances.
 
 ### k0 calculator
 

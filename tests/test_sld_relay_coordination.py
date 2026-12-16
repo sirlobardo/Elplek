@@ -1,0 +1,111 @@
+from __future__ import annotations
+
+import dataclasses
+import sys
+from pathlib import Path
+
+import pytest
+
+from elplek.sld import SldDiagram, SldError
+from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
+from elplek.sld_relay_coordination import (
+    _at,
+    _fault_line,
+    sld_fault_on_line,
+    solve_sld_relay_coordination,
+)
+
+REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
+sys.path.insert(0, str(REFERENCE_CASES))
+
+import compare_sld_beispiel as beispiel  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def on_tl1() -> SldDiagram:
+    """``beispiel.sld`` with its short circuit moved to the middle of TL1, (384, 192)."""
+    diagram = beispiel.diagram()
+    components = list(diagram.components)
+    place = next(i for i, c in enumerate(components) if c.kind == "Short Circuit")
+    short = components[place]
+    x, y = short.points[0]
+    components[place] = dataclasses.replace(
+        short, left=short.left + 384 - x, top=short.top + 192 - y
+    )
+    return dataclasses.replace(diagram, components=tuple(components))
+
+
+def test_the_short_circuit_must_be_at_the_middle_of_a_line(on_tl1: SldDiagram) -> None:
+    with pytest.raises(SldError):
+        _fault_line(beispiel.diagram())
+    place = _fault_line(on_tl1)[1]
+    assert on_tl1.components[place].label == "TL1"
+
+
+@pytest.mark.parametrize(
+    "fault_type", ["three_phase", "line_to_line_ab", "single_line_to_ground",
+                   "double_line_to_ground_ab"],
+)  # fmt: skip
+def test_fault_at_the_drawn_place_is_the_dynamic_fault(
+    on_tl1: SldDiagram, fault_type: str
+) -> None:
+    """With s1 = 0.5 the superposition is the dynamic fault at t = 0."""
+    fault = sld_fault_on_line(on_tl1, "CT7", "CT8", 0.5, fault_type)
+    moved = _at(on_tl1, _fault_line(on_tl1)[1], 0.5)
+    dynamic = solve_sld_dynamic_fault(moved, fault_type, times=[0.0])
+    for label, currents in (("CT7", fault.reference), ("CT8", fault.measurement)):
+        expected = dynamic.currents(label)[0]
+        assert [abs(c) for c in currents] == pytest.approx(
+            [abs(c) for c in expected], abs=0.5
+        )
+
+
+# Elplek 0.995's window "Coordination of relays" with the diagram above: CT8 the relay
+# whose parameters are calculated, CT7 the coordinated one with the setting, "calculate 2".
+# Relative fault position (three decimals shown) and the current at CT8.
+ELPLEK = [
+    ("three_phase", "phase_a", 2500.0, 0.450, 695.211),
+    ("line_to_line_ab", "phase_a", 2500.0, 0.558, 780.146),
+    ("line_to_line_ab", "positive", 1200.0, 0.446, 354.594),
+    ("line_to_line_ab", "negative", 1200.0, 0.401, 293.052),
+    ("line_to_line_ab", "largest", 1200.0, 0.160, 127.108),
+    ("single_line_to_ground", "zero", 150.0, 0.655, 72.8992),
+    ("single_line_to_ground", "phase_a", 120.0, 0.770, 95.0063),
+    ("double_line_to_ground_ab", "phase_a", 1200.0, 0.174, 150.724),
+    ("double_line_to_ground_ab", "zero", 80.0, 0.679, 38.8064),
+]
+
+
+@pytest.mark.parametrize(("fault_type", "current", "setting", "position", "measured"), ELPLEK)
+def test_position_and_measured_current_agree_with_elplek(
+    on_tl1: SldDiagram,
+    fault_type: str,
+    current: str,
+    setting: float,
+    position: float,
+    measured: float,
+) -> None:
+    """The positions agree to the three decimals shown, but the three-phase one, 0.4492
+    against 0.450; the measured currents within 7e-4. The cause of these differences is
+    not known."""
+    result = solve_sld_relay_coordination(
+        on_tl1, "CT7", "CT8", setting, fault_type, current=current
+    )
+    assert result.converged and result.message == ""
+    assert result.reference_current == pytest.approx(setting, abs=1.0)
+    assert result.position == pytest.approx(position, abs=1e-3)
+    assert result.measured_current == pytest.approx(measured, rel=1e-3)
+    assert result.reversed
+
+
+def test_too_large_setting_is_reported_as_elplek_does(on_tl1: SldDiagram) -> None:
+    result = solve_sld_relay_coordination(
+        on_tl1, "CT7", "CT8", 2500.0, "line_to_line_ab", current="positive"
+    )
+    assert result.position is None and not result.converged
+    assert result.message == "current setting too large"
+
+
+def test_unknown_current_is_refused(on_tl1: SldDiagram) -> None:
+    with pytest.raises(ValueError):
+        solve_sld_relay_coordination(on_tl1, "CT7", "CT8", 100.0, current="phase_b")
