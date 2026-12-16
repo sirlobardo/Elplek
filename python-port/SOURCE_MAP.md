@@ -2121,6 +2121,30 @@ three-phase current at t = 0 less the share of the fault current. Without the ol
 state the same derivation gives the currents of `solve_sld_initial_state` within 1e-4 on
 `beispiel.sld`.
 
+Compared with Elplek 0.995 on `beispiel.sld` as Elplek opens it (the short circuit near
+CT12, which "calculate 1" moves). Elplek puts the setting on the transformer of zone C-D,
+the port's `reference`, and shows the current at that of zone A-B, its `measurement`.
+Without the old initial state, then after a load flow with it:
+
+| Buses, forbidden | C-D (setting) | A-B | Fault, current | Setting (A) | Old state | Elplek | Port |
+|---|---|---|---|---|---|---|---|
+| B2-B8, B4 B5 | CT6 | CT9 | 3ph | 4800 | no | TL1 0.575, 16244.6 | TL1 0.5748, 16244.6 |
+| B2-B8, B4 B5 | CT6 | CT9 | 3ph | 4600 | no | TL7 0.392, 15567.6 | TL7 0.3921, 15567.6 |
+| B2-B8, B4 B5 | CT9 | CT7 | 3ph | 15500 | no | TL7 0.550, 11235.7, CT between buses | TL7 0.5497, 11235.2, the same |
+| B3-B8 | CT7 | CT9 | 3ph | 11000 | no | TL7 0.636, 15466.5 | TL7 0.6359, 15466.6 |
+| B3-B8 | CT7 | CT9 | 3ph | 11000 | load flow | TL7 0.649, 15460.9 | TL7 0.6487, 15461.1 |
+| B3-B8 | CT7 | CT9 | LL, positive | 6000 | load flow | TL7 0.310, 7829.7 | TL7 0.3105, 7829.9 |
+| B3-B8 | CT7 | CT9 | LE, 3 I0 | 700 | load flow | TL7 0.314, 991.732 | TL7 0.3136, 991.780 |
+| B3-B8 | CT7 | CT9 | LE, 3 I0 | 700 | no | TL7 0.288, 986.037 | TL7 0.2867, 986.106 |
+
+The messages agree as well: B2-B8 with B4 and B5 forbidden, CT6 and CT9, gives "current
+setting too large" at 8000 and 16000 A and "End of zone not found" at 4000 A, where
+"multi Z" gives Z = 0.07 + j 0.29 and 13536.7 A (port 13536.6 A); with CT7 and CT9 at
+1000 A "Warning: Current increases in CT9 and decreases in CT7" with 15773.4 A; without
+forbidden buses B2-B8 gives "Error. Probably parallel paths between buses". The last line
+to earth case differs by 0.0013 in the position, as the line to earth faults of "calculate
+2" near the end of a line do (above).
+
 ### ATP export
 
 `format_atp` and `write_atp` (`src/elplek/sld_atp.py`) port the file type "ATP input file"

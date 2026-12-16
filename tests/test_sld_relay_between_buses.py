@@ -120,3 +120,67 @@ def _on_tl1(diagram):
         short, left=short.left + 384 - x, top=short.top + 192 - y
     )
     return dataclasses.replace(diagram, components=tuple(components))
+
+
+# Elplek 0.995 on beispiel.sld (2026-12-16). Elplek puts the setting on the transformer
+# of zone C-D (here the reference) and shows the current at that of zone A-B (here the
+# measurement): (reference, measurement, setting, upstream, downstream, forbidden, fault,
+# current, old initial state, line, position, measured current, warning)
+ELPLEK = [
+    ("CT6", "CT9", 4800, "B2", "B8", FORBIDDEN, "three_phase", "positive", None,
+     0, 0.575, 16244.6, ""),
+    ("CT6", "CT9", 4600, "B2", "B8", FORBIDDEN, "three_phase", "positive", None,
+     1, 0.392, 15567.6, ""),
+    ("CT9", "CT7", 15500, "B2", "B8", FORBIDDEN, "three_phase", "positive", None,
+     1, 0.550, 11235.7, "Warning: Current transformer between buses"),
+    ("CT7", "CT9", 11000, "B3", "B8", (), "three_phase", "positive", None,
+     0, 0.636, 15466.5, ""),
+    ("CT7", "CT9", 11000, "B3", "B8", (), "three_phase", "positive", "load_flow",
+     0, 0.649, 15460.9, ""),
+    ("CT7", "CT9", 6000, "B3", "B8", (), "line_to_line_ab", "positive", "load_flow",
+     0, 0.310, 7829.7, ""),
+    ("CT7", "CT9", 700, "B3", "B8", (), "single_line_to_ground", "zero", "load_flow",
+     0, 0.314, 991.732, ""),
+    ("CT7", "CT9", 700, "B3", "B8", (), "single_line_to_ground", "zero", None,
+     0, 0.288, 986.037, ""),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("case", ELPLEK, ids=range(len(ELPLEK)))
+def test_agrees_with_elplek(diagram, case) -> None:
+    reference, measurement, setting, up, down, forbidden, fault, current, old = case[:9]
+    line, position, measured, warning = case[9:]
+    result = solve_sld_relay_coordination_between_buses(
+        diagram, reference, measurement, setting, up, down, fault,
+        current=current, forbidden=forbidden, old_initial_state=old,
+    )  # fmt: skip
+    assert result.converged and result.line == line and result.warning == warning
+    # the line to earth fault near B3 without the old state: 0.2867 against 0.288
+    assert result.position == pytest.approx(position, abs=1.5e-3)
+    assert result.measured_current == pytest.approx(measured, rel=1e-4)
+
+
+def test_messages_agree_with_elplek(diagram) -> None:
+    end = solve_sld_relay_coordination_between_buses(
+        diagram, "CT6", "CT9", 4000, "B2", "B8", forbidden=FORBIDDEN
+    )
+    assert end.message == "End of zone not found (Ikz > Isz)"
+    search = sld_relay_coordination_between_buses_fault_impedance(
+        diagram, "CT6", "CT9", 4000, "B2", "B8", forbidden=FORBIDDEN
+    )
+    assert search.text == "Z = 0.07 + j 0.29"
+    assert search.measured_current == pytest.approx(13536.7, rel=1e-5)
+    for setting in (8000, 16000):
+        large = solve_sld_relay_coordination_between_buses(
+            diagram, "CT6", "CT9", setting, "B2", "B8", forbidden=FORBIDDEN
+        )
+        assert large.message == "current setting too large"
+    increases = solve_sld_relay_coordination_between_buses(
+        diagram, "CT7", "CT9", 1000, "B2", "B8", forbidden=FORBIDDEN
+    )
+    assert increases.message == "Warning: Current increases in CT9 and decreases in CT7"
+    assert increases.measured_current == pytest.approx(15773.4, rel=1e-5)
+    parallel = solve_sld_relay_coordination_between_buses(
+        diagram, "CT6", "CT9", 4800, "B2", "B8"
+    )
+    assert parallel.message == "Error. Probably parallel paths between buses"
