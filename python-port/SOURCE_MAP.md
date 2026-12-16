@@ -1992,6 +1992,31 @@ The fault impedance is ported but was not compared. Not ported: "calculate 1" (f
 between two buses), the old initial state, the button "multi Z" and lines with mutual
 impedances.
 
+### ATP export
+
+`format_atp` and `write_atp` (`src/elplek/sld_atp.py`) port the file type "ATP input file"
+of "Export diagram" (`AtpFile`, `atp.pas`), with the six and ten character numbers of
+`emtp.pas` (`SixChar`, `SixNegChar`, `SixSignedChar`, `TenChar`, `NoZeroesExp`,
+`NoDecPoint`, `AddDecimalPoint`) and its node names (`NodeNames`, `NodeNamez`,
+`PhaseNames`, `FindStar`). The state is the port's "Yv=i" (`solve_sld_initial_state`) and
+the node numbers those of `connect_sld`. The components are written in the order of the
+diagram into the lists of `AtpFile`: impedances (`ImpedanceATP`, `CapacitorATP`, `LoadATP`,
+`UnsymmLoadATP`, `LineATP` with `WriteATPline`, `TrafoATP`, the internal impedance of
+`SourceATP`, the separating lines of `AsynchMotATP`), switches (`FaultATP`, `OpenLineATP`,
+the initialisation of each induction machine), sources (`SourceATP`, `GeneratorATP` with
+`GetGenPar` and `SolveGenPar`, the voltage sources of the induction machines), the
+universal machines (`AsynchMotATP`, `InitialCurrent`) and TACS for the generators.
+
+Compared with the file Elplek 0.995 wrote for `relay_coordination.sld` (TL1 split at 0.679):
+the same 361 lines; 29 of them differ in the fifth or sixth digit of a number, within
+3e-5, the voltages and currents of the machines in "Yv=i" and impedances that Elplek
+computes in single precision. D-Y and D-D transformers, impedances, capacitors,
+unsymmetrical loads and open line faults were read from the source but not compared.
+Refused: synchronous motors, three-winding transformers (`Trafo3WATP`), mutual impedances
+(`MutualLineATP`), a load without voltage or current (`NominalLoadPar`) and more than 16
+line sections. A transformer's tap is its tap parameter; the position of a tap changer
+after a load flow with tap changers is not used.
+
 ### k0 calculator
 
 The item "k0 calculator" starts a program of its own, `k0calcpr.exe` (`TK0Form`,

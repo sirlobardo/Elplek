@@ -1,0 +1,164 @@
+"""Elplek's ATP export (``atp.pas``) against a file Elplek wrote."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from elplek.sld import SldError, read_sld
+from elplek.sld_atp import format_atp, node_names, six_char, six_neg_char, ten_char, write_atp
+from elplek.sld_relay_coordination import _at
+
+ROOT = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
+DIAGRAM = ROOT / "sld" / "relay_coordination.sld"
+REFERENCE = ROOT / "exports" / "relay_coordination.atp"
+NUMBER = re.compile(r"-?\d+\.?\d*(?:[Ee][-+]?\d+)?")
+# The relay coordination calculator leaves the position of its last case in s1: Elplek
+# exported the file after the case "LLE, zero sequence", which showed 0.679.
+POSITION = 0.679
+
+
+@pytest.fixture(scope="module")
+def diagram():
+    diagram = read_sld(DIAGRAM)
+    line = next(i for i, c in enumerate(diagram.components) if c.label == "TL1")
+    return _at(diagram, line, POSITION)
+
+
+def _reference() -> list[str]:
+    return REFERENCE.read_bytes().decode("latin-1").split("\r\n")
+
+
+def test_lines_end_in_cr_lf(diagram):
+    text = format_atp(diagram)
+    assert text.endswith("BLANK\r\n")
+    assert "\n" not in text.replace("\r\n", "")
+
+
+def test_file_matches_elplek(diagram):
+    """The same lines, the numbers within 3e-5: the steady state of the port and the
+    single precision results of Elplek differ in the fifth or sixth digit."""
+    mine, reference = format_atp(diagram).split("\r\n"), _reference()
+    assert len(mine) == len(reference)
+    different = 0
+    for number, (ours, theirs) in enumerate(zip(mine, reference, strict=True), 1):
+        if ours == theirs:
+            continue
+        different += 1
+        assert NUMBER.sub("#", ours).replace(" ", "") == NUMBER.sub("#", theirs).replace(
+            " ", ""
+        ), number
+        for a, b in zip(NUMBER.findall(ours), NUMBER.findall(theirs), strict=True):
+            assert float(a) == pytest.approx(float(b), rel=3e-5, abs=1e-6), number
+    assert different < 40
+
+
+def test_line_is_split_at_its_middle_node(diagram):
+    lines = format_atp(diagram).split("\r\n")
+    assert "1 A5    A46               0.04620.32123.2E-6" in lines
+    assert "1 A46   A1                0.02180.15181.5E-6" in lines
+
+
+def test_write_atp(diagram, tmp_path):
+    path = tmp_path / "case.atp"
+    write_atp(diagram, path)
+    assert path.read_bytes() == format_atp(diagram).encode("latin-1")
+
+
+def test_refuses_synchronous_motors(diagram):
+    import dataclasses
+
+    components = list(diagram.components)
+    machine = "Asynchronous Motor or Generator"
+    place = next(i for i, c in enumerate(components) if c.kind == machine)
+    components[place] = dataclasses.replace(components[place], kind="Synch.Motor")
+    with pytest.raises(SldError, match="not ported"):
+        format_atp(dataclasses.replace(diagram, components=tuple(components)))
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        (0.0, "   0.0"),
+        (1e-12, "1.0e-9"),
+        (3.2088e-6, "3.2E-6"),
+        (0.04620, "0.0462"),
+        (35.0, "   35."),
+        (127017.0, "1.27E5"),
+        (1e9, "1.0e8 "),
+    ],
+)
+def test_six_char(value, text):
+    assert six_char(value) == text
+
+
+def test_six_neg_char():
+    assert six_neg_char(-0.5) == "-0.500"
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        (0.0, " 0.0      "),
+        (50.0, "      50.0"),
+        (0.1391497, " 0.1391497"),
+        (-9.94943, "  -9.94943"),
+    ],
+)
+def test_ten_char(value, text):
+    assert ten_char(value) == text
+
+
+def test_node_names():
+    assert node_names(46) == ("A46   ", "B46   ", "C46   ")
+    assert node_names(None) == ("      ",) * 3
+    assert node_names(7, "RST")[0] == "R7    "
+
+
+REFUSED = {
+    "gai_2021_fig6.sld": "Three-winding transformer",
+    "iec_open_line.sld": "Mutual impedance",
+    "iec_terminating_star.sld": "Mutual impedance",
+    "open_line_load_flow.sld": "Mutual impedance",
+    "z012_synchronous_motor.sld": "Synch.Motor",
+}
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / "sld").glob("*.sld")), ids=lambda p: p.name)
+def test_reference_diagrams(path):
+    """Every line fits the 80 columns of ATP; the kinds not ported are refused."""
+    diagram = read_sld(path)
+    if path.name in REFUSED:
+        with pytest.raises(SldError, match=REFUSED[path.name]):
+            format_atp(diagram)
+        return
+    lines = format_atp(diagram).split("\r\n")
+    assert max(len(line) for line in lines) <= 80
+    assert lines[-3:] == ["BEGIN NEW DATA CASE", "BLANK", ""]
+
+
+@pytest.mark.parametrize(
+    ("kind", "closures"),
+    [
+        ("Transformator D D", [" 1A2    B2", " 1B2    C2", " 1C2    A2", " 2A5    B5"]),
+        ("Transformator D Y", [" 1A2    C2", " 1B2    A2", " 1C2    B2", " 2A5    XX9"]),
+    ],
+)
+def test_delta_windings(kind, closures):
+    """``TrafoATP`` closes a primary delta on B, C, A in a D-D transformer and on C, A, B in
+    a D-Y one, and earths the delta windings through 1 Mohm."""
+    import dataclasses
+
+    diagram = read_sld(DIAGRAM)
+    components = list(diagram.components)
+    place = next(i for i, c in enumerate(components) if c.label == "T1")
+    components[place] = dataclasses.replace(components[place], kind=kind, status=kind)
+    text = format_atp(dataclasses.replace(diagram, components=tuple(components)))
+    lines = text.split("\r\n")
+    start = lines.index("C Transformer T1- - - - - - - - - - - - - - ")
+    block = lines[start : start + 20]
+    for closure in closures:
+        assert any(line.startswith(closure) for line in block), closure
+    assert "  A2                      1.0e+6" in block

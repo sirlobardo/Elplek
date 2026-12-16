@@ -82,6 +82,7 @@ validated for certified engineering use.
 - Writing diagrams as Elplek 0.995 saves them (`elplek.sld_write.write_sld`).
 - Elplek's relay coordination calculator for faults on ordinary lines
   (`elplek.sld_relay_coordination.solve_sld_relay_coordination`).
+- Elplek's export of a diagram as an ATP input file (`elplek.sld_atp.write_atp`).
 
 ## Development and validation
 

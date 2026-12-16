@@ -981,3 +981,8 @@ With it open, after the button "Yv=i", Elplek 0.995's "Export diagram" wrote
 `exports/relay_coordination.atp` (ATP input file) and `exports/relay_coordination.dat`
 (EMTP). Their node names give Elplek's node numbers: the short circuit is numbered
 after all other components (`FaultLast`), so the middle of TL1 is node 46.
+
+The export came after the relay coordination cases, and the calculator leaves the position
+of its last case in TL1's parameter s1 in memory. The two sections of TL1 in the ATP file
+have 0.679 and 0.321 of its impedance and capacitance, the position the last case ("LLE",
+zero sequence) showed, so the ATP test sets s1 to 0.679.
