@@ -283,7 +283,9 @@ for component, nodes in zip(diagram.components, connect_sld(diagram)):
 reference current transformer, as Elplek's relay coordination calculator does.
 `write_atp(diagram, path)` (`elplek.sld_atp`) writes the ATP input file that Elplek's
 "Export diagram" writes after "Yv=i", and `write_emtp(diagram, path)` (`elplek.sld_emtp`)
-its EMTP input file.
+its EMTP input file. `write_currents_with_time(result, path)` (`elplek.sld_results_export`)
+writes the currents of the current transformers of a dynamic fault as Elplek's "Save
+Currents with Time" does.
 
 `solve_sld_load_flow(...)` runs Elplek's load flow on a diagram and gives the voltages,
 currents and powers of each component:

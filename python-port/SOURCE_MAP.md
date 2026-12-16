@@ -2040,6 +2040,25 @@ capacitors, unsymmetrical loads and open line faults were read from the source b
 compared. Refused: synchronous motors (`GetSMotPar`), a load without voltage or current
 (`NominalLoadPar`) and more than 16 lines.
 
+### Save Currents with Time
+
+`format_currents_with_time` and `write_currents_with_time` (`src/elplek/sld_results_export.py`)
+port "Save Currents with Time..." (`SaveCurrMenuClick`, `imagopas.pas`;
+`SaveCurrentsToFile`, `skemproc.pas`) for a dynamic fault (`solve_sld_dynamic_fault`): the
+title, date and time, type and position of the fault (`Fault_pos` of `DetermineNodes`,
+`nodes.pas`, with its spaces: `fault_position_text`) and a table for each "Current
+Transformer" and "Summing Current Transformer". The values are those Elplek keeps for the
+transformers: after a three-phase fault the magnitude of phase a in all phases and the
+angles φ, φ - 120 and φ + 120 (`TCurrT.SaveCurr`, `shortcmp.pas`), after the others each
+phase and the sum (`PhaseMaxOrSum`, angles of `Cangle`). The columns I1 and 3I2 keep
+Elplek's slip, phase c with the magnitude of phase a in its imaginary part.
+
+Compared with the four files Elplek 0.995 wrote for `earth_fault_base.sld`: the line to
+earth, three-phase and line to line to earth faults give the same text but for the date and
+time. After the line to line fault Elplek writes the sum of the phases as single precision
+rounding, up to 1e-3 A, where the port writes 3 I0, exactly 0, and one current differs in
+its last digit (664.8 against 664.7 A).
+
 ### k0 calculator
 
 The item "k0 calculator" starts a program of its own, `k0calcpr.exe` (`TK0Form`,
