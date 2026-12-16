@@ -1988,8 +1988,7 @@ Compared with Elplek 0.995 on `beispiel.sld` with the short moved to the middle 
 with the setting and CT8 measuring: the four fault types, nine cases of setting and current.
 The positions agree to the three decimals shown except the three-phase one, 0.4492 against
 0.450, and the measured currents within 7e-4. The cause of these differences is not known.
-The fault impedance is ported but was not compared. Not ported: "calculate 1" (fault
-between two buses) and the old initial state.
+The fault impedance is ported but was not compared.
 
 The line may be one of the lines of a "Mutual impedance": `ToRelayCalc` finds the short
 circuit at the middle point of line k (node 5(k - 1) + 3), and the calculator then moves
@@ -2082,6 +2081,45 @@ result is sensitive: 3 % in that current changes the impedance by 2.5 % and the 
 current by 2 %, 0.3 % in a transformer's share of the fault current changes both by
 0.5 %. Which difference causes the line to line deviation is not established. The port
 calculates in double precision and keeps its own values.
+
+"calculate 1" ("Fault somewhere between buses", `LinesCalcButClick`,
+`FindFaultPositionEtc`) is `solve_sld_relay_coordination_between_buses`
+(`elplek.sld_relay_between_buses`). The path between the two buses is found as Elplek
+finds it: the ordinary lines in use and each line of a mutual impedance
+(`FindLineSections`); in the first search without the lines on any other bus, or on the
+"forbidden" buses only when there are any (`FindBuses`, `FlagLinesConnectedToOtherBuses`),
+and without that restriction in a second search when the first finds no path and no bus is
+forbidden; the lines the upstream bus reaches (`FindConnectedLines`); a resistance of one
+ohm for each, 270720 V at the upstream bus and 0 V at the downstream one, and the lines
+carrying the current of the buses within 1/512 of it ordered by their voltages
+(`CalculateFictiveCurrents`, `FindLinkBetweenBuses`). Elplek appends the ends and the
+direction of a line in that ordering loop also when it does not add the line in that pass,
+and the port does the same. The short circuit is then moved onto the ends of the lines in
+turn (`PutFaultOnNode`), with the voltage before the fault at that end as the line has it
+(`FaultNodeU`), until the current at the reference transformer passes the setting; on that
+line the fault goes to the middle point and is moved by bisection as in "calculate 2"
+(`IterateFaultPosition`), and the messages where no position is found are Elplek's. Where
+the measuring or the reference transformer is at the upstream end of a line other than the
+first, the fault is first calculated there and Elplek's warning "Current transformer between
+buses" is given. "multi Z" after "calculate 1" leaves the fault at the last end calculated
+and multiplies the sum of the impedances of the path (`GetLineImpedance`), a line of a
+mutual impedance counted with the impedance of the line chosen in the calculator
+(`Iline_r`: that of the drawn short circuit, else the first). Elplek adds the current of the
+short circuit to a current transformer whose node is the node of the fault (`CheckShort`);
+the port's short circuit is a component at that node, and its current transformers count it
+on their first side. Not ported: the markers and the button "check parallel paths", which
+choose the lines where the buses have parallel paths.
+
+"use old initial state" (`PrefaultState` with `InitBut` down) is the argument
+`old_initial_state` of both calculations: Elplek then repeats the last of its load flow
+calculations (`List_Probl`: load flow, output voltages, each with or without tap
+changers), which the argument names. The voltages before the fault are those of that
+calculation, the loads of the faults are its load currents divided by the bus voltages,
+and the taps are its taps; the currents of the transformers before the fault come from
+the dynamic faults with that load flow (`solve_sld_dynamic_fault(load_flow=...)`), the
+three-phase current at t = 0 less the share of the fault current. Without the old initial
+state the same derivation gives the currents of `solve_sld_initial_state` within 1e-4 on
+`beispiel.sld`.
 
 ### ATP export
 

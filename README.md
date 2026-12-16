@@ -281,7 +281,9 @@ for component, nodes in zip(diagram.components, connect_sld(diagram)):
 `solve_sld_relay_coordination(diagram, reference, measurement, setting, fault_type)`
 (`elplek.sld_relay_coordination`) finds where on a line the fault gives the setting at the
 reference current transformer, as Elplek's relay coordination calculator does, also
-on a line of a mutual impedance.
+on a line of a mutual impedance, and `solve_sld_relay_coordination_between_buses`
+(`elplek.sld_relay_between_buses`) where between two buses, as its "calculate 1"; both
+take Elplek's "use old initial state" as `old_initial_state`.
 `write_atp(diagram, path)` (`elplek.sld_atp`) writes the ATP input file that Elplek's
 "Export diagram" writes after "Yv=i", and `write_emtp(diagram, path)` (`elplek.sld_emtp`)
 its EMTP input file. `write_currents_with_time(result, path)` (`elplek.sld_results_export`)

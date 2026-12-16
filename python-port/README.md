@@ -82,7 +82,9 @@ validated for certified engineering use.
 - Writing diagrams as Elplek 0.995 saves them (`elplek.sld_write.write_sld`).
 - Elplek's relay coordination calculator for faults on ordinary lines and on lines with
   mutual impedances
-  (`elplek.sld_relay_coordination.solve_sld_relay_coordination`).
+  (`elplek.sld_relay_coordination.solve_sld_relay_coordination`), for a fault between
+  two buses (`elplek.sld_relay_between_buses.solve_sld_relay_coordination_between_buses`),
+  and with the old initial state of a load flow.
 - Elplek's export of a diagram as an ATP input file (`elplek.sld_atp.write_atp`).
 - Elplek's export of a diagram as an EMTP input file (`elplek.sld_emtp.write_emtp`).
 - Elplek's "Save Currents with Time" of a dynamic fault

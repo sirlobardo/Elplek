@@ -47,6 +47,7 @@ fault agrees and the unsymmetrical ones do not; see ``SOURCE_MAP.md``.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -57,7 +58,7 @@ from .sld import SldComponent, SldDiagram, SldError, connect_sld
 from .sld_all_buses import FAULTS, fault_currents
 from .sld_dynamic_fault import solve_sld_dynamic_fault
 from .sld_initial_state import solve_sld_initial_state
-from .sld_load_flow import sld_load_flow_network
+from .sld_load_flow import SldLoadFlowResult, sld_load_flow_network, solve_sld_load_flow
 from .sld_sequence_impedances import _SubtransientNetworks
 from .sld_symbols import SLD_PARAMETERS
 from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
@@ -79,6 +80,13 @@ _DOUBLINGS = 20
 _SMALLEST_LINE = 0.001  # ohm, Zmin of GetLineImpedance
 _NO_END = "End of zone not found (Ikz > Isz)"
 CURRENTS = ("positive", "negative", "zero", "phase_a", "largest")
+# Elplek's List_Probl: SolvingLoadFlow, AdjustVolt, TapLoad and TapVolt
+OLD_INITIAL_STATES = (
+    "load_flow",
+    "output_voltages",
+    "load_flow_with_tap_changers",
+    "output_voltages_with_tap_changers",
+)
 
 
 @dataclass(frozen=True)
@@ -140,11 +148,19 @@ def _at(diagram: SldDiagram, line: int, position: float) -> SldDiagram:
     return replace(diagram, components=tuple(components))
 
 
-def _shares(diagram: SldDiagram, labels: tuple[str, str]) -> list[np.ndarray]:
+def _shares(
+    diagram: SldDiagram,
+    labels: tuple[str, str],
+    load_flow: SldLoadFlowResult | None = None,
+    before: list[np.ndarray] | None = None,
+) -> list[np.ndarray]:
     """Each current transformer's current per ampere of fault current, by sequence: the
-    differences of a three-phase and a line-line-earth fault at t = 0."""
-    three = solve_sld_dynamic_fault(diagram, "three_phase", times=[0.0])
-    both = solve_sld_dynamic_fault(diagram, "double_line_to_ground_ab", times=[0.0])
+    differences of a three-phase and a line-line-earth fault at t = 0. With ``before``,
+    its positive sequence current before the fault is put there."""
+    three = solve_sld_dynamic_fault(diagram, "three_phase", load_flow=load_flow, times=[0.0])
+    both = solve_sld_dynamic_fault(
+        diagram, "double_line_to_ground_ab", load_flow=load_flow, times=[0.0]
+    )
     fault_three, fault_both = three._fault[0], both._fault[0]
     shares = []
     for label in labels:
@@ -156,11 +172,14 @@ def _shares(diagram: SldDiagram, labels: tuple[str, str]) -> list[np.ndarray]:
             if abs(fault_both[sequence]) > 1e-9:
                 share[sequence] = current_both[sequence] / fault_both[sequence]
         shares.append(share)
+        if before is not None:
+            before.append(np.array([current_three[0] - share[0] * fault_three[0], 0, 0]))
     return shares
 
 
-class _Calculator:
-    """The state before the fault, calculated once, and the faults along the line."""
+class _Faults:
+    """The state before the fault, calculated once (``PrefaultState``), and faults by
+    superposition on it (``CalculateCurrents``)."""
 
     def __init__(
         self,
@@ -170,44 +189,113 @@ class _Calculator:
         fault_type: str,
         fault_impedance: complex,
         scenario: str | None,
+        old_initial_state: str | None = None,
     ) -> None:
         if fault_type not in FAULTS:
             raise ValueError(f"fault_type must be one of {', '.join(FAULTS)}")
+        if old_initial_state is not None and old_initial_state not in OLD_INITIAL_STATES:
+            raise ValueError(
+                f"old_initial_state must be one of {', '.join(OLD_INITIAL_STATES)}"
+            )
         for label in (reference, measurement):
             if "Current Transformer" not in diagram.find(label).kind:
                 raise ValueError(f"{label} is not a current transformer")
         self.diagram, self.scenario = diagram, scenario
         self.labels = (reference, measurement)
         self.fault_type, self.fault_impedance = fault_type, fault_impedance
-        self.short, self.line, self.index = _fault_line(diagram)
-        state = solve_sld_initial_state(diagram, scenario=scenario)
-        line = diagram.components[self.line].label
-        first = 3 * self.index  # the terminals of a mutual impedance: three for each line
-        self.ends = state.voltages(line, first)[0], state.voltages(line, first + 1)[0]
-        self.before = [np.array(state.sequence_currents(label)) for label in self.labels]
-        if fault_type != "three_phase":  # balanced, from phase a
+        self.old = old_initial_state
+        if old_initial_state is None:
+            self.state = solve_sld_initial_state(diagram, scenario=scenario)
             self.before = [
-                np.array([state.currents(label)[0], 0, 0]) for label in self.labels
+                np.array(self.state.sequence_currents(label)) for label in self.labels
             ]
+            if fault_type != "three_phase":  # balanced, from phase a
+                self.before = [
+                    np.array([self.state.currents(label)[0], 0, 0]) for label in self.labels
+                ]
+        else:  # PrefaultState with "use old initial state": the calculation again
+            self.flow = self._load_flow(diagram)
+            self.before = []
+            _shares(diagram, self.labels, self.flow, self.before)
 
-    def fault(self, position: float) -> SldFaultOnLine:
-        diagram = _at(self.diagram, self.line, position)
-        data = sld_load_flow_network(diagram, scenario=self.scenario, generator_powers=False)
-        admittances = [elplek_nominal_load_admittance(load) for load in data.loads]
-        networks = _SubtransientNetworks.build(data, data.taps, admittances)
-        bus = connect_sld(diagram)[self.short][0]
-        s = single(position)
-        voltage = (1 - s) * self.ends[0] + s * self.ends[1]
+    def _load_flow(self, diagram: SldDiagram) -> SldLoadFlowResult:
+        calculation, _, taps = (self.old or "").partition("_with_")
+        return solve_sld_load_flow(
+            diagram, tap_changers=bool(taps), calculation=calculation, scenario=self.scenario
+        )
+
+    def ends(self, line: int, index: int) -> tuple[complex, complex]:
+        """The voltages before the fault at the ends of a line, as the line has them."""
+        component = self.diagram.components[line]
+        if self.old is None:
+            first = 3 * index  # the terminals of a mutual impedance: three for each line
+            return (
+                self.state.voltages(component.label, first)[0],
+                self.state.voltages(component.label, first + 1)[0],
+            )
+        nodes = connect_sld(self.diagram)[line]
+        first = _MUTUAL_NODES * index if component.kind == _MUTUAL else 0
+        voltages = self.flow.load_flow.bus_voltages
+        return voltages[nodes[first]], voltages[nodes[first + 1]]
+
+    def solve(
+        self, diagram: SldDiagram, short: int, voltage: complex, position: float
+    ) -> SldFaultOnLine:
+        """The fault at the short circuit of ``diagram``, with ``voltage`` before it."""
+        flow = None
+        if self.old is None:
+            data = sld_load_flow_network(
+                diagram, scenario=self.scenario, generator_powers=False
+            )
+            admittances = [elplek_nominal_load_admittance(load) for load in data.loads]
+            taps = data.taps
+        else:  # the loads as the load flow has them
+            flow = self._load_flow(diagram)
+            data, taps = flow.data, flow.taps
+            voltages = flow.load_flow.bus_voltages
+            admittances = [
+                current / voltages[load.bus_id]
+                for load, current in zip(data.loads, flow.load_flow.load_currents, strict=True)
+            ]
+        networks = _SubtransientNetworks.build(data, taps, admittances)
+        bus = connect_sld(diagram)[short][0]
         phases = fault_currents(
             self.fault_type, voltage, *networks.impedances(bus), self.fault_impedance
         )
         a, b, c = phases
         sequences = np.array([a + _A * b + _A**2 * c, a + _A**2 * b + _A * c, a + b + c]) / 3
         currents = []
-        for before, share in zip(self.before, _shares(diagram, self.labels), strict=True):
+        for before, share in zip(self.before, _shares(diagram, self.labels, flow), strict=True):
             positive, negative, zero = before + share * sequences
             currents.append(sequence_to_phase_currents(zero, positive, negative))
-        return SldFaultOnLine(float(s), phases, currents[0], currents[1])
+        return SldFaultOnLine(position, phases, currents[0], currents[1])
+
+
+class _Calculator(_Faults):
+    """The faults along the line at whose middle the short circuit is."""
+
+    def __init__(
+        self,
+        diagram: SldDiagram,
+        reference: str,
+        measurement: str,
+        fault_type: str,
+        fault_impedance: complex,
+        scenario: str | None,
+        old_initial_state: str | None = None,
+    ) -> None:
+        super().__init__(
+            diagram, reference, measurement, fault_type, fault_impedance, scenario,
+            old_initial_state,
+        )  # fmt: skip
+        self.short, self.line, self.index = _fault_line(diagram)
+        self.ends_of_line = self.ends(self.line, self.index)
+
+    def fault(self, position: float) -> SldFaultOnLine:
+        diagram = _at(self.diagram, self.line, position)
+        s = single(position)
+        voltage = (1 - s) * self.ends_of_line[0] + s * self.ends_of_line[1]
+        return self.solve(diagram, self.short, voltage, float(s))
 
 
 def _seen(currents: PhaseCurrents, fault_type: str, current: str) -> float:
@@ -234,11 +322,13 @@ def sld_fault_on_line(
     *,
     fault_impedance: complex = 0j,
     scenario: str | None = None,
+    old_initial_state: str | None = None,
 ) -> SldFaultOnLine:
     """One fault of the calculator: the short circuit at ``position`` on its line."""
     calculator = _Calculator(
-        diagram, reference, measurement, fault_type, fault_impedance, scenario
-    )
+        diagram, reference, measurement, fault_type, fault_impedance, scenario,
+        old_initial_state,
+    )  # fmt: skip
     return calculator.fault(position)
 
 
@@ -252,18 +342,26 @@ def solve_sld_relay_coordination(
     current: str = "positive",
     fault_impedance: complex = 0j,
     scenario: str | None = None,
+    old_initial_state: str | None = None,
 ) -> SldRelayCoordination:
     """The button "calculate 2": where on the line the current at ``reference`` is ``setting``.
 
     ``current`` is what the calculator compares in the unsymmetrical faults: the positive
     or negative sequence, three times the zero sequence, phase a or the largest phase.
     The three-phase fault compares phase a.
+
+    ``old_initial_state`` is the calculator's "use old initial state" (``InitBut``): the
+    state before the fault is then the calculation of `OLD_INITIAL_STATES` that was last
+    made (Elplek's ``List_Probl``), a load flow or "Solve net with given generator OUTPUT
+    voltage", with or without tap changers, made again on the diagram; the loads of the
+    faults are those of that calculation.
     """
     if current not in CURRENTS:
         raise ValueError(f"current must be one of {', '.join(CURRENTS)}")
     calculator = _Calculator(
-        diagram, reference, measurement, fault_type, fault_impedance, scenario
-    )
+        diagram, reference, measurement, fault_type, fault_impedance, scenario,
+        old_initial_state,
+    )  # fmt: skip
 
     def evaluate(position: float) -> tuple[float, float]:
         fault = calculator.fault(position)
@@ -313,11 +411,13 @@ class SldFaultImpedanceSearch:
     """The result of the button "multi Z".
 
     ``fault_impedance`` is ``multiplier`` times the line's impedance, and ``text`` is how
-    Elplek shows it. All are ``None`` where no multiplier up to 2**20 brings the current at
-    the reference current transformer below the setting: Elplek then shows nothing.
+    Elplek shows it. ``position`` is that of the fault on the line, ``None`` after
+    "calculate 1", whose fault is at the downstream bus. All the others are ``None``
+    where no multiplier up to 2**20 brings the current at the reference current
+    transformer below the setting: Elplek then shows nothing.
     """
 
-    position: float
+    position: float | None
     multiplier: float | None
     fault_impedance: complex | None
     text: str | None
@@ -352,27 +452,52 @@ def sld_relay_coordination_fault_impedance(
     *,
     current: str = "positive",
     scenario: str | None = None,
+    old_initial_state: str | None = None,
 ) -> SldFaultImpedanceSearch:
     """The button "multi Z", after "calculate 2" ended with "End of zone not found"."""
     search = solve_sld_relay_coordination(
         diagram, reference, measurement, setting, fault_type, current=current,
-        scenario=scenario,
+        scenario=scenario, old_initial_state=old_initial_state,
     )  # fmt: skip
     if search.message != _NO_END:
         raise SldError('"multi Z" is offered only after "End of zone not found"')
-    calculator = _Calculator(diagram, reference, measurement, fault_type, 0j, scenario)
-    resistance, reactance = _line_impedance(diagram.components[calculator.line], calculator.index)
-    if resistance <= _SMALLEST_LINE and reactance <= _SMALLEST_LINE:
-        resistance, reactance = 0.0, _SMALLEST_LINE
+    calculator = _Calculator(
+        diagram, reference, measurement, fault_type, 0j, scenario, old_initial_state
+    )
+    impedance = _smallest_line(
+        *_line_impedance(diagram.components[calculator.line], calculator.index)
+    )
     position = _NEAR if search.reversed else _FAR
+    return _fault_impedance_search(
+        calculator, lambda: calculator.fault(position), impedance, setting, current, position
+    )
+
+
+def _smallest_line(resistance: float, reactance: float) -> complex:
+    """``GetLineImpedance``: j0.001 ohm when neither part is above 0.001 ohm."""
+    if resistance <= _SMALLEST_LINE and reactance <= _SMALLEST_LINE:
+        return complex(0.0, _SMALLEST_LINE)
+    return complex(resistance, reactance)
+
+
+def _fault_impedance_search(
+    faults: _Faults,
+    fault: Callable[[], SldFaultOnLine],
+    line: complex,
+    setting: float,
+    current: str,
+    position: float | None,
+) -> SldFaultImpedanceSearch:
+    """``FindFaultImpedance``: ``fault`` with the fault impedance x times ``line``."""
+    fault_type = faults.fault_type
 
     def evaluate(multiplier: float) -> tuple[float, float, float]:
-        calculator.fault_impedance = complex(
-            single(multiplier * resistance), single(multiplier * reactance)
+        faults.fault_impedance = complex(
+            single(multiplier * line.real), single(multiplier * line.imag)
         )
-        fault = calculator.fault(position)
-        at_reference = single(_seen(fault.reference, fault_type, current))
-        measured = single(_seen(fault.measurement, fault_type, current))
+        result = fault()
+        at_reference = single(_seen(result.reference, fault_type, current))
+        measured = single(_seen(result.measurement, fault_type, current))
         return single(at_reference - setting), at_reference, measured
 
     above, below = 0.0, None
@@ -395,7 +520,7 @@ def sld_relay_coordination_fault_impedance(
             above = multiplier
         else:
             below = multiplier
-    impedance = calculator.fault_impedance
+    impedance = faults.fault_impedance
     text = (
         f"Z = {_two_decimals_at_most(impedance.real)} + j "
         f"{_two_decimals_at_most(impedance.imag)}"
