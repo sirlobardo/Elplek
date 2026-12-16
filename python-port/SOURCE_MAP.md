@@ -1989,8 +1989,32 @@ with the setting and CT8 measuring: the four fault types, nine cases of setting 
 The positions agree to the three decimals shown except the three-phase one, 0.4492 against
 0.450, and the measured currents within 7e-4. The cause of these differences is not known.
 The fault impedance is ported but was not compared. Not ported: "calculate 1" (fault
-between two buses), the old initial state, the button "multi Z" and lines with mutual
-impedances.
+between two buses), the old initial state and lines with mutual impedances.
+
+`sld_relay_coordination_fault_impedance` ports the button "multi Z" that "calculate 2"
+shows after "End of zone not found" (`MultiButClick`, `IncreaseFaultImpedance`,
+`FindFaultImpedance`): the fault goes to 0.001 of the line (0.999 if the line is reversed),
+and its impedance becomes x (R + jX) times the line's length (`GetLineImpedance`; j0.001 ohm
+if both are not above 0.001). x is doubled from 1, at most 20 times, until the current at
+the reference transformer is below the setting, and then bisected 20 times between the last
+value above and the first below; the impedance is shown as Elplek's "Z = R + j X"
+(`TwoDecimalsAtMost`).
+
+Compared with Elplek 0.995 on the same diagram, CT7 with the setting and CT8 measuring:
+
+| Fault, current, setting | Elplek | Port |
+| --- | --- | --- |
+| three-phase, 100 A | Z = 1.55 + j 6.08, 26.3736 A | Z = 1.55 + j 6.09, 26.3649 A |
+| line to line, positive sequence, 100 A | Z = 1.10 + j 4.33, 25.2893 A | Z = 1.09 + j 4.28, 26.0933 A |
+| line to earth, 3 x zero sequence, 2 A | Z = 7.86 + j 30.78, 0.6976815 A | Z = 8.36 + j 32.71, 0.69999 A |
+
+The three-phase fault agrees. The unsymmetrical ones do not, by 1 % and 6 % in the
+impedance and 3 % in the current measured after the line to line fault. Without a fault
+impedance the same faults agree near that end of the line (line to line at 600 A: 0.142
+and 63.3344 A in Elplek, 0.1420 and 63.337 A in the port; line to earth at 10 A: 0.059 and
+7.69134 A, 0.0591 and 7.717 A), and `AsymmFaults` adds the fault impedance as the port
+does (`Isc := Uab/(Zf - kf)`, `Isc := IECVolt/(kf + Zf)`). The cause is not established;
+the fault impedance of the unsymmetrical faults was compared nowhere else.
 
 ### ATP export
 

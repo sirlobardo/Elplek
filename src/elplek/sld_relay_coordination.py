@@ -26,7 +26,15 @@ where asynchronous machines are near, by about 2e-5 of the current in ``beispiel
 
 Only the state without the old initial state is ported ("Yv=i", ``InitBut`` up), with the
 negative sequence of the asynchronous machines at the slip 2 - s (``ASMotNeg`` with the
-toolbar's "DYN"). The buttons "multi Z" and the lines with mutual impedances are not ported.
+toolbar's "DYN"). The lines with mutual impedances are not ported.
+
+After "End of zone not found" Elplek offers the button "multi Z" (``MultiButClick``,
+``IncreaseFaultImpedance``, ``FindFaultImpedance``): the fault goes to 0.001 of the line, or
+0.999 if the reference current is larger there, and its impedance becomes x times the
+line's R + jX (``GetLineImpedance``). x is doubled from 1 until the current at the
+reference current transformer is below the setting, then halved between the last two values
+20 times (`sld_relay_coordination_fault_impedance`). Compared with Elplek, the three-phase
+fault agrees and the unsymmetrical ones do not; see ``SOURCE_MAP.md``.
 """
 
 from __future__ import annotations
@@ -35,7 +43,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from .delphi_format import single
+from .delphi_format import general, single
 from .elplek_load_flow import elplek_nominal_load_admittance
 from .sld import SldDiagram, SldError, connect_sld
 from .sld_all_buses import FAULTS, fault_currents
@@ -54,6 +62,9 @@ _FAR = single(0.999)  # gssmax
 _ITERATIONS = 20
 _LARGEST_ERROR = 1.0  # A, MaxErr of IterateFaultPosition
 _A = np.exp(2j * np.pi / 3)
+_DOUBLINGS = 20
+_SMALLEST_LINE = 0.001  # ohm, Zmin of GetLineImpedance
+_NO_END = "End of zone not found (Ikz > Isz)"
 CURRENTS = ("positive", "negative", "zero", "phase_a", "largest")
 
 
@@ -263,9 +274,7 @@ def solve_sld_relay_coordination(
             "current increases in the measuring and decreases in the reference CT",
         )  # fmt: skip
     if below is None or above is None:
-        message = (
-            "End of zone not found (Ikz > Isz)" if below is None else "current setting too large"
-        )
+        message = _NO_END if below is None else "current setting too large"
         return SldRelayCoordination(None, None, None, reverse, False, message)
     position = at_reference = measured = 0.0
     for _ in range(_ITERATIONS):
@@ -278,3 +287,91 @@ def solve_sld_relay_coordination(
             below = position, value
     converged = abs(below[1]) <= _LARGEST_ERROR and abs(above[1]) <= _LARGEST_ERROR
     return SldRelayCoordination(position, at_reference, measured, reverse, converged, "")
+
+
+@dataclass(frozen=True)
+class SldFaultImpedanceSearch:
+    """The result of the button "multi Z".
+
+    ``fault_impedance`` is ``multiplier`` times the line's impedance, and ``text`` is how
+    Elplek shows it. All are ``None`` where no multiplier up to 2**20 brings the current at
+    the reference current transformer below the setting: Elplek then shows nothing.
+    """
+
+    position: float
+    multiplier: float | None
+    fault_impedance: complex | None
+    text: str | None
+    reference_current: float | None
+    measured_current: float | None
+
+
+def _two_decimals_at_most(value: float) -> str:
+    """``TwoDecimalsAtMost``: ``FloatToStr`` cut two characters after the decimal point."""
+    text = general(single(value), 15)
+    point = text.find(".")
+    return text if point < 0 else text[: point + 3]
+
+
+def sld_relay_coordination_fault_impedance(
+    diagram: SldDiagram,
+    reference: str,
+    measurement: str,
+    setting: float,
+    fault_type: str = "three_phase",
+    *,
+    current: str = "positive",
+    scenario: str | None = None,
+) -> SldFaultImpedanceSearch:
+    """The button "multi Z", after "calculate 2" ended with "End of zone not found"."""
+    search = solve_sld_relay_coordination(
+        diagram, reference, measurement, setting, fault_type, current=current,
+        scenario=scenario,
+    )  # fmt: skip
+    if search.message != _NO_END:
+        raise SldError('"multi Z" is offered only after "End of zone not found"')
+    calculator = _Calculator(diagram, reference, measurement, fault_type, 0j, scenario)
+    line = diagram.components[calculator.line]
+    resistance = single(line["R"] * line["len"])
+    reactance = single(line["X"] * line["len"])
+    if resistance <= _SMALLEST_LINE and reactance <= _SMALLEST_LINE:
+        resistance, reactance = 0.0, _SMALLEST_LINE
+    position = _NEAR if search.reversed else _FAR
+
+    def evaluate(multiplier: float) -> tuple[float, float, float]:
+        calculator.fault_impedance = complex(
+            single(multiplier * resistance), single(multiplier * reactance)
+        )
+        fault = calculator.fault(position)
+        at_reference = single(_seen(fault.reference, fault_type, current))
+        measured = single(_seen(fault.measurement, fault_type, current))
+        return single(at_reference - setting), at_reference, measured
+
+    above, below = 0.0, None
+    multiplier = 0.5
+    for _ in range(_DOUBLINGS):
+        multiplier = single(2 * multiplier)
+        value, *_ = evaluate(multiplier)
+        if value >= 0:
+            above = multiplier
+        else:
+            below = multiplier
+            break
+    if below is None:
+        return SldFaultImpedanceSearch(position, None, None, None, None, None)
+    at_reference = measured = 0.0
+    for _ in range(_ITERATIONS):
+        multiplier = single(0.5 * (above + below))
+        value, at_reference, measured = evaluate(multiplier)
+        if value >= 0:
+            above = multiplier
+        else:
+            below = multiplier
+    impedance = calculator.fault_impedance
+    text = (
+        f"Z = {_two_decimals_at_most(impedance.real)} + j "
+        f"{_two_decimals_at_most(impedance.imag)}"
+    )
+    return SldFaultImpedanceSearch(
+        position, multiplier, impedance, text, at_reference, measured
+    )

@@ -11,7 +11,10 @@ from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
 from elplek.sld_relay_coordination import (
     _at,
     _fault_line,
+    _seen,
+    _two_decimals_at_most,
     sld_fault_on_line,
+    sld_relay_coordination_fault_impedance,
     solve_sld_relay_coordination,
 )
 
@@ -109,3 +112,51 @@ def test_too_large_setting_is_reported_as_elplek_does(on_tl1: SldDiagram) -> Non
 def test_unknown_current_is_refused(on_tl1: SldDiagram) -> None:
     with pytest.raises(ValueError):
         solve_sld_relay_coordination(on_tl1, "CT7", "CT8", 100.0, current="phase_b")
+
+
+@pytest.mark.parametrize("fault_type", ["three_phase", "line_to_line_ab"])
+def test_multi_z_brings_the_reference_current_to_the_setting(
+    on_tl1: SldDiagram, fault_type: str
+) -> None:
+    """Below every current on the line, the zone has no end; "multi Z" finds the fault
+    impedance, a multiple of TL1's, that gives the setting at the line's end."""
+    assert (
+        solve_sld_relay_coordination(on_tl1, "CT7", "CT8", 100.0, fault_type).message
+        == "End of zone not found (Ikz > Isz)"
+    )
+    result = sld_relay_coordination_fault_impedance(on_tl1, "CT7", "CT8", 100.0, fault_type)
+    line = on_tl1.find("TL1")
+    assert result.position == pytest.approx(0.001)
+    assert result.multiplier is not None and result.fault_impedance is not None
+    assert result.fault_impedance == pytest.approx(
+        result.multiplier * complex(line["R"], line["X"]) * line["len"], rel=1e-6
+    )
+    assert result.reference_current == pytest.approx(100.0, abs=0.01)
+    fault = sld_fault_on_line(
+        on_tl1, "CT7", "CT8", result.position, fault_type,
+        fault_impedance=result.fault_impedance,
+    )  # fmt: skip
+    seen = _seen(fault.measurement, fault_type, "positive")
+    assert seen == pytest.approx(result.measured_current, rel=1e-5)
+    real, imaginary = result.text.removeprefix("Z = ").split(" + j ")
+    assert float(real) == pytest.approx(result.fault_impedance.real, abs=0.01)
+    assert float(imaginary) == pytest.approx(result.fault_impedance.imag, abs=0.01)
+
+
+def test_multi_z_needs_a_zone_without_end(on_tl1: SldDiagram) -> None:
+    with pytest.raises(SldError, match="multi Z"):
+        sld_relay_coordination_fault_impedance(on_tl1, "CT7", "CT8", 2500.0, "line_to_line_ab")
+
+
+def test_two_decimals_at_most() -> None:
+    assert _two_decimals_at_most(1.557) == "1.55"
+    assert _two_decimals_at_most(6.0) == "6"
+    assert _two_decimals_at_most(0.1) == "0.10"
+
+
+def test_multi_z_three_phase_agrees_with_elplek(on_tl1: SldDiagram) -> None:
+    """Elplek 0.995 shows "Z = 1.55 + j 6.08" and 26.3736 A at CT8. The unsymmetrical
+    faults differ from Elplek (SOURCE_MAP.md), for a reason not established."""
+    result = sld_relay_coordination_fault_impedance(on_tl1, "CT7", "CT8", 100.0)
+    assert result.fault_impedance == pytest.approx(1.555 + 6.085j, abs=0.01)
+    assert result.measured_current == pytest.approx(26.3736, rel=5e-4)
