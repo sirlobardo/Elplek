@@ -1906,8 +1906,39 @@ Compared with Elplek 0.995's window to the five digits it shows: the defaults (a
 50 Hz), a delta at 60 Hz with three steps, and three steps of two connected wyes with one
 and with two faulted capacitors and of two earthed wyes.
 
-The other calculators of the menu are not ported: "k0 calculator" (`k0calc.pas`),
-"Impedance sum" (`impedcalc.pas`) and "Relay coordination calculator" (`relcalc.pas`).
+### Impedance sum
+
+`elplek.impedance_sum.impedance_sum` ports the window of "Impedance sum"
+(`TImpedCalcForm`, `impedcalc.pas`): the sum of the lines, or of the lines and transformers,
+clicked with "Σ+" (`PutComp`, `UpdateSums`), with |Z|, its angle and k0 = (Z0 - Z1)/3Z1
+(`DisplayImped`, which shows 0 when R or X is 0). Lines add their length times the values
+per km, the impedances divided and S multiplied by the parallel lines. A transformer adds
+R + jX, and R0 + jX0 for Y-Y, for Y-D when its given Z0 is chosen in the box that Elplek
+shows, else 1e6 + j1e6 ohm; a three-winding transformer the pair of windings chosen.
+`ImpedanceSum.line_parameters` is the button "Σ=>" (`GetParam`).
+
+With transformers, every impedance is referred to the voltage of the first component by the
+squared ratio of voltages from `SolveNet` with `Imped_Sum` (`elplex.pas`): only lines and
+transformers stay in the network (`NotInImpedSum`, `skemadef.pas`), the transformers are
+ideal with their nominal ratios (`IdealTrafo`), a voltage source holds the first end of the
+first component, and `AdmTrl` leaves out the capacitance of the lines. With it, B6 of
+`beispiel.sld` would be 0.025 % higher and the sums visibly different; Elplek's are not.
+A component that the network does not connect to the first one is refused here.
+
+`impedance_fraction` is the tab "Analyze" (`UpdateFraction`, `DisplayFractions`): the line
+at which a fraction of the sum of R, X, |Z|, R0, X0, |Z0|, S or the length is reached, and
+the part of it. As in Elplek, the partial sums leave out the parallel lines, and |Z| is
+taken only when both sums are at least 0, else R. The button "Find", which also moves the
+diagram, is not needed for this.
+
+Compared with Elplek 0.995's window on `beispiel.sld`, to the five digits it shows: TL1, and
+TL1, TL7 and TL3, with B, the length and k0; T1, T1 and TL1, T1, TL1 and TL10, and T1 and
+T2 with both choices of Z0; and the tab "Analyze" for R and |Z| at 0.5 and X0 at 0.3. Not
+compared: three-winding transformers (only their formulas are tested), parallel lines, the
+quantities S and length in "Analyze", and loops of transformers.
+
+The other calculators of the menu are not ported: "k0 calculator" (`k0calc.pas`) and
+"Relay coordination calculator" (`relcalc.pas`).
 "Protection Calculator" starts a separate program, `matrixpr.exe`, whose source is not here.
 
 ## Next development stages
