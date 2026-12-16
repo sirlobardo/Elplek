@@ -88,3 +88,13 @@ def test_other_relays() -> None:
     assert new_mho.parameters[57] == 1.0
     assert new_mho.parameters[0] == pytest.approx(0.95)
     assert new_mho.parameters[27] == 1.015625
+
+
+def test_agrees_with_elplek() -> None:
+    import sys
+
+    sys.path.insert(0, str(SLD.parent))
+    import compare_sld_relay_groups as reference
+
+    results = reference.compare()
+    assert all(port == elplek for port, elplek in results.values()), results

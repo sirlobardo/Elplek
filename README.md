@@ -284,6 +284,9 @@ reference current transformer, as Elplek's relay coordination calculator does, a
 on a line of a mutual impedance, and `solve_sld_relay_coordination_between_buses`
 (`elplek.sld_relay_between_buses`) where between two buses, as its "calculate 1"; both
 take Elplek's "use old initial state" as `old_initial_state`.
+`sld_relay_parameter_groups(diagram)` (`elplek.sld_relay_groups`) puts relays in automatic
+mode in the group of settings that the breakers choose, as Elplek does after reading a file;
+the relay calculations use it.
 `write_atp(diagram, path)` (`elplek.sld_atp`) writes the ATP input file that Elplek's
 "Export diagram" writes after "Yv=i", and `write_emtp(diagram, path)` (`elplek.sld_emtp`)
 its EMTP input file. `write_currents_with_time(result, path)` (`elplek.sld_results_export`)

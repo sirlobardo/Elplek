@@ -1741,8 +1741,26 @@ the number.
 
 Not compared: the time below Is and with the pickup factor above 3, `CalculateCurrent` (the
 current for a time, which the coordination uses), the precision of 80 bits, with which a
-number may be as large as 1e4932, `.equ` files other than `InverseEPAC.equ`, the other
-groups of settings, and an IEC 60909 fault.
+number may be as large as 1e4932, `.equ` files other than `InverseEPAC.equ`, and an IEC
+60909 fault.
+
+### Parameter groups of relays
+
+`src/elplek/sld_relay_groups.py` ports the automatic change of the parameter groups
+(`condition.pas`: `RestoreRelConditions`, `GetGroupIf`, `TGroupChanger.GetGroup`,
+`AutoChangeOneRelay`; `ParamFromSetToComp` and `FromGroupToCurrTime` in `pqrelay.pas` and
+`TDist.FromParamGroupToComp` in `distance.pas`). Elplek runs it at the end of reading a
+file, and `sld_relay_parameter_groups` gives the diagram as Elplek then has it;
+`sld_relay_activations` and `sld_distance_relays` use it. The change when a breaker is
+opened or closed on the screen ("Parameters changed automatically") is the same function of
+the new diagram.
+
+`reference-cases/compare_sld_relay_groups.py` compares the times of six PGQ relays in a
+dynamic three-phase fault, on a file written for this, with the groups chosen by an open
+and a closed breaker, AND and OR, an inactive condition, a relay without conditions, one in
+manual mode and one already in its group. All six agree; the port was not changed by the
+comparison. Not compared: the other kinds of relays, whose copies follow the source and are
+tested only against the port, and breakers opened or closed on the screen.
 
 ### User defined relays
 

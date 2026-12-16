@@ -85,6 +85,8 @@ validated for certified engineering use.
   (`elplek.sld_relay_coordination.solve_sld_relay_coordination`), for a fault between
   two buses (`elplek.sld_relay_between_buses.solve_sld_relay_coordination_between_buses`),
   and with the old initial state of a load flow.
+- Elplek's automatic change of the parameter groups of relays by the breakers
+  (`elplek.sld_relay_groups.sld_relay_parameter_groups`).
 - Elplek's export of a diagram as an ATP input file (`elplek.sld_atp.write_atp`).
 - Elplek's export of a diagram as an EMTP input file (`elplek.sld_emtp.write_emtp`).
 - Elplek's "Save Currents with Time" of a dynamic fault
