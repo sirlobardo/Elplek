@@ -1306,7 +1306,12 @@ turns off its fault, load-flow and tap buttons while a diagram has an unsymmetri
 (`UnsymmEditChange`, `imagopas.pas`). Terminating stars carry no current here, see
 "Terminating stars". "IEC impedance correction", "ideal transformer" and "3w trafo impedances
 checked" are not saved in the file; the first two are arguments and the third is
-taken as off.
+`SldDiagram.checked_three_winding_impedances`, off as when Elplek starts. With it,
+`CheckW3Imped` (`elplex.pas`) reduces the largest leakage reactance of a three-winding
+transformer, in ohms of side 1, to 0.99 times the sum of the other two when it is not
+smaller than that sum, after the IEC correction and before the delta's factor 3; the
+mutual reactance 1-2 keeps the reactance of the file. Elplek's warning of such a
+transformer, which it gives with the option on or off, is not ported.
 
 `reference-cases/compare_sld_iec60909_ex3.py` compares the four faults of `ex3.sld`, Elplek's
 own IEC 60909 example, unchanged: a power station with 26 induction motors behind a

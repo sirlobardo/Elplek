@@ -171,7 +171,9 @@ class SldDiagram:
     for relays (3*I2 rather than I2), ``None`` when it is not there.
     ``other_lines`` has the lines that are kept without interpretation, and
     ``ignored_lines`` the number and text of those that Elplek skips, because
-    they have no flag where one is expected.
+    they have no flag where one is expected. ``checked_three_winding_impedances``
+    is Elplek's option "3w trafo impedances checked", which is not in the file and
+    is off when Elplek starts.
     """
 
     version: float
@@ -184,6 +186,7 @@ class SldDiagram:
     components: tuple[SldComponent, ...]
     other_lines: tuple[str, ...]
     ignored_lines: tuple[tuple[int, str], ...]
+    checked_three_winding_impedances: bool = False
 
     def find(self, label: str) -> SldComponent:
         """The only component with this label."""

@@ -726,7 +726,11 @@ def sld_iec_network(
             "Synch.Motor",
         ),
         three_winding_transformers=build(
-            "three_winding_transformers", _three_winding, _THREE_WINDING
+            "three_winding_transformers",
+            lambda component, terminals: _three_winding(
+                component, terminals, diagram.checked_three_winding_impedances
+            ),
+            _THREE_WINDING,
         ),
         autotransformers=build("autotransformers", _autotransformer, "Autotrafo"),
         ideal_units=build("ideal_units", _ideal_transformer, _IDEAL),

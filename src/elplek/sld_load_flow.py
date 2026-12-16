@@ -202,7 +202,9 @@ class SldLoadFlowNetwork:
         elif component.kind == _STAR:
             _add_star(network, component, terminals, _star_earthing(self.diagram, component))
         elif component.kind in _BLOCKS:
-            _add_block(network, component, terminals)
+            _add_block(
+                network, component, terminals, self.diagram.checked_three_winding_impedances
+            )
         elif component.kind == _MUTUAL:
             _add_coupled_lines(network, component, terminals)
         elif component.kind == "Sequence Impedance":
@@ -347,9 +349,10 @@ def _system_voltage(component: SldComponent, name: str) -> float | None:
 
 
 def _three_winding(
-    component: SldComponent, buses: tuple[int, int, int]
+    component: SldComponent, buses: tuple[int, int, int], checked: bool = False
 ) -> IecThreeWindingTransformer:
-    """X1, X3 and X2 of the file are the reactances 1-2, 1-3 and 2-3."""
+    """X1, X3 and X2 of the file are the reactances 1-2, 1-3 and 2-3; ``checked`` is
+    Elplek's option "3w trafo impedances checked"."""
     kind = _value(component, "type")
     if kind not in (1, 2):
         raise ValueError(f"unknown type {kind:g}")
@@ -368,6 +371,7 @@ def _three_winding(
         connection="Y-Y-Y" if kind == 1 else "Y-Y-D",
         clock=1 if _value(component, "phase") <= 0 else 11,
         primary_system_voltage=_system_voltage(component, "Vs1"),
+        checked=checked,
     )
 
 
@@ -405,7 +409,9 @@ def _nearly_ideal(equations: tuple[np.ndarray, np.ndarray]) -> np.ndarray:
     return -np.linalg.solve(currents - _STIFF_IMPEDANCE * voltages, voltages)
 
 
-def _add_block(network: Network, component: SldComponent, terminals: tuple[int, ...]) -> None:
+def _add_block(
+    network: Network, component: SldComponent, terminals: tuple[int, ...], checked: bool = False
+) -> None:
     """`Trafo3WMat`, `AutoTrafoMat`, `TrafoIdealYDMat` and `Isolmat`, in the three sequences."""
     if len(set(terminals)) != len(terminals):
         raise SldError(f"{component.kind} {component.label} has two terminals on one bus")
@@ -417,7 +423,7 @@ def _add_block(network: Network, component: SldComponent, terminals: tuple[int, 
             value = impedance_admittance(impedance.real, impedance.imag)
             matrices = [np.array([[0, 0], [-value, value]])] * 3
         elif component.kind == _THREE_WINDING:
-            unit = _three_winding(component, terminals)
+            unit = _three_winding(component, terminals, checked)
             matrices = [unit.admittance(s, (1.0, 1.0, 1.0), False, True) for s in sequences]
         else:
             make = _ideal_transformer if component.kind == _IDEAL else _autotransformer

@@ -536,6 +536,32 @@ class IecIdealTransformer:
         return _equations([[0, 0], [1, 1 / turn]], [[-turn, 1], [0, 0]])
 
 
+def _checked_leakages(
+    x12: float, x13: float, x23: float, x31: float, ratio: float
+) -> tuple[float, float, float]:
+    """``CheckW3Imped``: X12, X23 and X31 with the largest of the three, in ohms of
+    side 1, reduced to 0.99 times the sum of the other two, if it is not smaller.
+
+    X13 is X31 in ohms of side 1 and ``ratio`` is V1/V2. Elplek's comparisons pick
+    the last of equal values.
+    """
+    first, second, third = x12, x23 * ratio**2, x13
+    if first > second and first > third:
+        largest, place, rest = first, 1, second + third
+    elif first <= second and second > third:
+        largest, place, rest = second, 2, first + third
+    else:
+        largest, place, rest = third, 3, first + second
+    if largest < rest or largest <= 0:
+        return x12, x23, x31
+    factor = 0.99 * rest / largest
+    if place == 1:
+        return x12 * factor, x23, x31
+    if place == 2:
+        return x12, x23 * factor, x31
+    return x12, x23, x31 * factor
+
+
 @dataclass(frozen=True, slots=True)
 class IecThreeWindingTransformer:
     """A Y-Y-Y or Y-Y-D transformer; the tuples hold windings 1, 2 and 3.
@@ -545,8 +571,11 @@ class IecThreeWindingTransformer:
     ``neutrals`` belong to one winding, in ohms of its own side. Both or all
     three wyes are earthed. ``nominal_power`` is the primary power, the only one
     that Elplek uses. ``clock``, for Y-Y-D, is 1 for the phase shift -30 and 11
-    for +30 degrees. The reactances are used as given, as with Elplek's option
-    "3w trafo impedances checked" switched off.
+    for +30 degrees. ``checked`` is Elplek's option "3w trafo impedances
+    checked" (``CheckW3Imped``, `elplex.pas`): when the largest of X12, X13 and
+    X23, all in ohms of side 1, is not smaller than the sum of the other two, it
+    is reduced to 0.99 times that sum. Without it the reactances are used as
+    given.
     """
 
     buses: tuple[int, int, int]
@@ -559,6 +588,7 @@ class IecThreeWindingTransformer:
     connection: str = "Y-Y-Y"
     clock: int = 1
     primary_system_voltage: float | None = None
+    checked: bool = False
 
     def __post_init__(self) -> None:
         for name in ("buses", "voltages", "reactances", "resistances", "zero_ratios", "neutrals"):
@@ -617,6 +647,8 @@ class IecThreeWindingTransformer:
             r if kept else k * r for k, r in zip(factors, self.resistances, strict=True)
         )
         x1, x2, x3 = x12_given, x23_given, x13 * (v3 / v1) ** 2
+        if self.checked:
+            x1, x2, x3 = _checked_leakages(x1, x13, x2, x3, v1 / v2)
         if delta:
             v3 *= sqrt(3)
             x3 *= 3
