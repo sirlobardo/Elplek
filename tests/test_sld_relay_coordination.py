@@ -160,3 +160,17 @@ def test_multi_z_three_phase_agrees_with_elplek(on_tl1: SldDiagram) -> None:
     result = sld_relay_coordination_fault_impedance(on_tl1, "CT7", "CT8", 100.0)
     assert result.fault_impedance == pytest.approx(1.555 + 6.085j, abs=0.01)
     assert result.measured_current == pytest.approx(26.3736, rel=5e-4)
+
+
+def test_zero_sequence_near_the_end_of_the_line(on_tl1: SldDiagram) -> None:
+    """Elplek's "Z012" shows Z0 = 3.2972 + j109.42 ohm with the short at 0.033 of TL1 and
+    2.6726 + j106.89 ohm at 0.001: its single precision there (SOURCE_MAP.md). The port's
+    Z0 moves by less than 0.1 ohm and is within 0.2 % of Elplek's at 0.033."""
+    from elplek.sld_sequence_impedances import solve_sld_sequence_impedances
+
+    line = next(i for i, c in enumerate(on_tl1.components) if c.label == "TL1")
+    near = solve_sld_sequence_impedances(_at(on_tl1, line, 0.001)).zero
+    farther = solve_sld_sequence_impedances(_at(on_tl1, line, 0.033))
+    assert abs(farther.zero - near) < 0.1
+    assert farther.zero == pytest.approx(3.2972 + 109.42j, rel=2e-3)
+    assert farther.positive == pytest.approx(0.1269 + 1.9773j, abs=1e-4)

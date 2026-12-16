@@ -2006,15 +2006,45 @@ Compared with Elplek 0.995 on the same diagram, CT7 with the setting and CT8 mea
 | --- | --- | --- |
 | three-phase, 100 A | Z = 1.55 + j 6.08, 26.3736 A | Z = 1.55 + j 6.09, 26.3649 A |
 | line to line, positive sequence, 100 A | Z = 1.10 + j 4.33, 25.2893 A | Z = 1.09 + j 4.28, 26.0933 A |
+| line to earth, 3 x zero sequence, 3 A | Z = 2.24 + j 8.78, 1.04652 A | Z = 2.42 + j 9.49, 1.04998 A |
 | line to earth, 3 x zero sequence, 2 A | Z = 7.86 + j 30.78, 0.6976815 A | Z = 8.36 + j 32.71, 0.69999 A |
+| line to earth, 3 x zero sequence, 1 A | Z = 24.60 + j 96.27, 0.3488427 A | Z = 26.04 + j 101.90, 0.34999 A |
 
-The three-phase fault agrees. The unsymmetrical ones do not, by 1 % and 6 % in the
-impedance and 3 % in the current measured after the line to line fault. Without a fault
-impedance the same faults agree near that end of the line (line to line at 600 A: 0.142
-and 63.3344 A in Elplek, 0.1420 and 63.337 A in the port; line to earth at 10 A: 0.059 and
-7.69134 A, 0.0591 and 7.717 A), and `AsymmFaults` adds the fault impedance as the port
-does (`Isc := Uab/(Zf - kf)`, `Isc := IECVolt/(kf + Zf)`). The cause is not established;
-the fault impedance of the unsymmetrical faults was compared nowhere else.
+The three-phase fault agrees. The unsymmetrical ones do not: the line to earth impedances
+are 5.5 to 7.5 % smaller in Elplek, and after the line to line fault the impedance is 1 %
+larger and the measured current 3 % smaller. `AsymmFaults` adds the fault impedance as the
+port does (`Isc := Uab/(Zf - kf)`, `Isc := IECVolt/(kf + Zf)`), and without one the same
+faults agree near that end of the line (line to line at 320 A: 0.005 and 73.6623 A in
+Elplek, 0.0053 and 73.599 A in the port; line to earth at 3.8 A: 0.033 and 4.81515 A,
+0.0329 and 4.828 A; three-phase at 710 A: 0.001 and 174.78 A, 0.0014 and 174.83 A).
+
+What was found about the line to earth fault:
+
+* With the fault impedance, the reference current is the one without it times
+  |kf| / |kf + Zf|, kf = (Z1 + Z2 + Z0)/3, whatever the share of the current transformer.
+  The three cases of Elplek fit this with |kf| = 36.03 ohm (to 2e-4) and a current of
+  3.74 A without a fault impedance at 0.001, which Elplek confirms between 3.7 and 3.8 A
+  ("End of zone not found" at 3.7 A, a position at 3.8 A). The port has |kf| = 37.83 ohm.
+* Elplek's own button "Z012", with the short at the middle of TL1, gives Z0 = 3.2972 +
+  j109.42 ohm with s1 = 0.033 (the port 3.3335 + j109.53) but 2.6726 + j106.89 ohm with
+  s1 = 0.001 (the port 3.3308 + j109.50). Z1 and Z2 agree at both positions. Moving the
+  fault by 0.032 of a line whose Z0 is 0.94 ohm cannot change Z0 by 2.5 ohm.
+* Elplek's matrices and their LU decomposition are single precision (`Complex` of
+  `compdef.pas`, `CLUdecomp`). With s1 = 0.001 the first section of TL1 is an admittance
+  of about 1000 S in the zero sequence network, beside an earthing of about 0.009 S; the
+  port's zero sequence matrix there has a condition number of 2.1e9 (6.5e7 at 0.033).
+  Solved in single precision (numpy, complex64) it gives Z0 = 110.07 ohm instead of
+  109.50 at 0.001 and the same value at 0.033.
+
+So in single precision the zero sequence impedance at 0.001 is not determined to about a
+per cent, and Elplek's own Z012 shows such an error there; this is the likely cause of the
+line to earth differences, though the port does not reproduce Elplek's rounding (Elplek's
+Z012 at 0.001 moves the port's 32.71 ohm only to about 31.6 to 32.0). After the line to
+line fault the prefault current at CT7, 97.5 A, is nearly the setting of 100 A, and the
+result is sensitive: 3 % in that current changes the impedance by 2.5 % and the measured
+current by 2 %, 0.3 % in a transformer's share of the fault current changes both by
+0.5 %. Which difference causes the line to line deviation is not established. The port
+calculates in double precision and keeps its own values.
 
 ### ATP export
 
