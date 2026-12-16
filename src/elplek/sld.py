@@ -531,8 +531,13 @@ def connect_sld(
     def is_ground(index: int) -> bool:
         return components[index].status == "Ground"
 
+    # GroundFirst, then FaultLast (Skemadef.pas): backwards, each short circuit to the end.
+    order = sorted(range(len(components)), key=lambda i: not is_ground(i))
+    for place in range(len(order) - 2, -1, -1):
+        if components[order[place]].kind == "Short Circuit":
+            order.append(order.pop(place))
     last_node = 0
-    for index in sorted(range(len(components)), key=lambda i: not is_ground(i)):
+    for index in order:
         component = components[index]
         if not component.in_use or index in wire_indices:
             continue

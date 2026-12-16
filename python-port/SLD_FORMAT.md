@@ -142,6 +142,12 @@ drawing at every calculation (`DetermineNodes`, `nodes.pas`), and so does
 4. A transmission line gets a third node when a component point or the end of a
    wire is at its middle.
 
+The nodes are numbered in the order of the components, the grounded ones first
+(`GroundFirst`, `Skemadef.pas`) and the short circuits last (`FaultLast`, moved
+backwards one by one to the end). A short circuit at the middle of a line
+therefore gives that middle node a number after all others. The numbers are those
+of the node names in Elplek's ATP export.
+
 The points of a component begin with its terminals, primary before secondary.
 The next ones are internal nodes. A grounding impedance or a ground current
 transformer is connected by lying on the neutral point of the component.

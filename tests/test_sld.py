@@ -61,7 +61,7 @@ def diagram(*components: str, version: str = "0.95") -> SldDiagram:
 
 def test_every_reference_diagram_is_read() -> None:
     paths = sorted((REFERENCE_CASES / "sld").glob("*.sld"))
-    assert len(paths) == 34
+    assert len(paths) == 35
     for path in paths:
         result = read_sld(path)
         # the files of the relay equations were written for Elplek 0.995 and read by it
@@ -334,3 +334,13 @@ def test_old_symbol_of_mutual_impedances_is_refused() -> None:
     symbol = component("mutual_a", 0, 0, status="Mutual impedance")
     with pytest.raises(NotImplementedError, match="old symbol"):
         connect_sld(diagram(symbol))
+
+
+def test_short_circuits_are_numbered_last() -> None:
+    """``FaultLast``: the short circuit at the middle of TL1 comes after T4 and T5, as in
+    the node names of Elplek 0.995's ATP export of this diagram."""
+    diagram = read_sld(REFERENCE_CASES / "sld" / "relay_coordination.sld")
+    nodes = dict(zip((c.label for c in diagram.components), connect_sld(diagram)))
+    assert nodes["T4"] == (13, 29, 38, 39, 40, 41)
+    assert nodes["T5"] == (13, 32, 42, 43, 44, 45)
+    assert nodes["TL1"] == (5, 1, 46)

@@ -969,3 +969,15 @@ edited in the row at the bottom left. G1's bus is then at 20 kV for Elplek.
 
 The last row is a rounding error of Elplek and is not in the comparator; see
 `SOURCE_MAP.md`. The comparator has the other faults and phases. The diagram was not saved.
+
+## Short circuit on a line (relay coordination and ATP/EMTP export)
+
+`relay_coordination.sld` is `beispiel.sld` of `elplek_0995.zip` with its short circuit
+moved to the middle of TL1, (384, 192), and the title "Calpos Beispiel, short circuit on
+TL1". It was written by `write_sld`, not by Elplek, and Elplek 0.995 read it. The
+relay coordination tests rebuild the same diagram from `beispiel.sld`.
+
+With it open, after the button "Yv=i", Elplek 0.995's "Export diagram" wrote
+`exports/relay_coordination.atp` (ATP input file) and `exports/relay_coordination.dat`
+(EMTP). Their node names give Elplek's node numbers: the short circuit is numbered
+after all other components (`FaultLast`), so the middle of TL1 is node 46.

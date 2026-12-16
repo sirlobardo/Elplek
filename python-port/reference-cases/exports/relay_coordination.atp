@@ -1,0 +1,361 @@
+BEGIN NEW DATA CASE
+C --------------------------------------------------------
+C Title: Calpos Beispiel, short circuit on TL1                    
+C --------------------------------------------------------
+ALLOW EVEN PLOT FREQUENCY
+C NOTE: if dT is changed, change length of line of each induction motor !
+C  dT  >< Tmax >< Xopt >< Copt >
+ 50.0e-6    3.00     50.     50.
+C out:h>< plot:h
+      10       5       1       1       1       0       0       1       0
+C        1         2         3         4         5         6         7         8
+C 345678901234567890123456789012345678901234567890123456789012345678901234567890
+C  TACS for the voltage of synchronous generators
+TACS HYBRID
+/TACS
+11XX21            1.                                               -1.      100.
+BLANK TACS
+C impedances - - - - - - - - - - - - - - - - - - - - -
+/BRANCH
+C internal impedance of feeder F1
+  A3    A2                0.3210  3.21                                         0
+  B3    B2                0.3210  3.21                                         0
+  C3    C2                0.3210  3.21                                         0
+  A4                      0.3210  3.21
+C Transformer T1- - - - - - - - - - - - - - 
+  TRANSFORMER             0.0100404.31A6                                       0
+          0.0100          404.31
+            9999
+ 1A2                        1.2119.0311.27E5
+ 2A5    XX9                  0.00.237337528.
+  TRANSFORMER A6                      B6    
+ 1B2          
+ 2B5    XX9   
+  TRANSFORMER A6                      C6    
+ 1C2          
+ 2C5    XX9   
+C  sec. earthing impedance of trafo T1
+  XX9                         1.   35.
+C  transmission line   TL1 - - - - - - - - - - - - 
+1 A5    A46               0.04620.32123.2E-6
+2 B5    B46               0.00490.1597      0.04620.32123.2E-6
+3 C5    C46               0.00490.1597      0.00490.1597      0.04620.32123.2E-6
+C  transmission line   TL1 - - - - - - - - - - - - 
+1 A46   A1                0.02180.15181.5E-6
+2 B46   B1                0.00230.0755      0.02180.15181.5E-6
+3 C46   C1                0.00230.0755      0.00230.0755      0.02180.15181.5E-6
+C  transmission line   TL2 - - - - - - - - - - - - 
+1 A5    A10               0.13380.89139.3E-6
+2 B5    B10               0.01430.4238      0.13380.89139.3E-6
+3 C5    C10               0.01430.4238      0.01430.4238      0.13380.89139.3E-6
+C  transmission line   TL3 - - - - - - - - - - - - 
+1 A5    A10               0.13770.85309.3E-6
+2 B5    B10               0.01820.3855      0.13770.85309.3E-6
+3 C5    C10               0.01820.3855      0.01820.3855      0.13770.85309.3E-6
+C  transmission line   TL4 - - - - - - - - - - - - 
+1 A5    A11               0.81096.46896.2E-5
+2 B5    B11               0.10143.2332      0.81096.46896.2E-5
+3 C5    C11               0.10143.2332      0.10143.2332      0.81096.46896.2E-5
+C  transmission line   TL5 - - - - - - - - - - - - 
+1 A1    A12               0.01980.12821.2E-6
+2 B1    B12               0.00210.0638      0.01980.12821.2E-6
+3 C1    C12               0.00210.0638      0.00210.0638      0.01980.12821.2E-6
+C  transmission line   TL6 - - - - - - - - - - - - 
+1 A10   A13               0.13770.85309.3E-6
+2 B10   B13               0.01820.3855      0.13770.85309.3E-6
+3 C10   C13               0.01820.3855      0.01820.3855      0.13770.85309.3E-6
+C  transmission line   TL7 - - - - - - - - - - - - 
+1 A1    A13               0.04670.30163.0E-6
+2 B1    B13               0.00490.1487      0.04670.30163.0E-6
+3 C1    C13               0.00490.1487      0.00490.1487      0.04670.30163.0E-6
+C  transmission line   TL8 - - - - - - - - - - - - 
+1 A11   A14               1.75339.81759.5E-5
+2 B11   B14               0.07544.9028      1.75339.81759.5E-5
+3 C11   C14               0.07544.9028      0.07544.9028      1.75339.81759.5E-5
+C Transformer T2- - - - - - - - - - - - - - 
+  TRANSFORMER             0.0100119.45A16                                      0
+          0.0100          119.45
+            9999
+ 1A14   XX18                 0.07.393737528.
+ 2A15   B15                  0.00.0542 8500.
+  TRANSFORMER A16                     B16   
+ 1B14   XX18  
+ 2B15   C15   
+  TRANSFORMER A16                     C16   
+ 1C14   XX18  
+ 2C15   A15   
+C  prim. earthing impedance of trafo T2
+  XX18                      1.E5  1.E5
+C  large impedances to ground from D-winding 
+  A15                     1.0e+6
+  B15                     1.0e+6
+  C15                     1.0e+6
+C Transformer T3- - - - - - - - - - - - - - 
+  TRANSFORMER             0.1000119.45A23                                      0
+          0.1000          119.45
+            9999
+ 1A12   XX25                5.6351.88837528.
+ 2A22   B22                  0.00.1592 5500.
+  TRANSFORMER A23                     B23   
+ 1B12   XX25  
+ 2B22   C22   
+  TRANSFORMER A23                     C23   
+ 1C12   XX25  
+ 2C22   A22   
+C  prim. earthing impedance of trafo T3
+  XX25                      1.E6  1.E6
+C  large impedances to ground from D-winding 
+  A22                     1.0e+6
+  B22                     1.0e+6
+  C22                     1.0e+6
+C resistance to ground from as.mot Asm1
+  A28                       1.E5                                               0
+C speed of as.motor Asm1
+  W28                                  3.0e5
+C transmission line separates motor from other motors
+C if time step (dT) is changed, change      <leng> (length of line), 2 times !
+C                               < X  ><Y/e6><leng>
+-1R28   A22                     3.40942.93E50.0159 0 1                         0
+-2S28   B22                     3.40942.93E50.0159 0 1                         0
+-3T28   C22                                                                    0
+C  apparent impedance for the initialization of as.motor Asm1
+  R28   D28               3.25352.4401                                         0
+  S28   E28               3.25352.4401                                         0
+  T28   F28               3.25352.4401                                         0
+C  avoid loose ends, apparent impedance to ground
+  D28                       1.E5   0.0                                         0
+  E28                       1.E5   0.0                                         0
+  F28                       1.E5   0.0                                         0
+C resistance to ground from as.mot Asm2
+  A31                       1.E5                                               0
+C speed of as.motor Asm2
+  W31                                  3.0e5
+C transmission line separates motor from other motors
+C if time step (dT) is changed, change      <leng> (length of line), 2 times !
+C                               < X  ><Y/e6><leng>
+-1R31   A29                     4.94412.02E50.0159 0 1                         0
+-2S31   B29                     4.94412.02E50.0159 0 1                         0
+-3T31   C29                                                                    0
+C  apparent impedance for the initialization of as.motor Asm2
+  R31   D31               3.67675.8343                                         0
+  S31   E31               3.67675.8343                                         0
+  T31   F31               3.67675.8343                                         0
+C  avoid loose ends, apparent impedance to ground
+  D31                       1.E5   0.0                                         0
+  E31                       1.E5   0.0                                         0
+  F31                       1.E5   0.0                                         0
+C resistance to ground from as.mot Asm3
+  A34                       1.E5                                               0
+C speed of as.motor Asm3
+  W34                                  3.0e5
+C transmission line separates motor from other motors
+C if time step (dT) is changed, change      <leng> (length of line), 2 times !
+C                               < X  ><Y/e6><leng>
+-1R34   A32                     3.98222.51E50.0159 0 1                         0
+-2S34   B32                     3.98222.51E50.0159 0 1                         0
+-3T34   C32                                                                    0
+C  apparent impedance for the initialization of as.motor Asm3
+  R34   D34               3.87232.4692                                         0
+  S34   E34               3.87232.4692                                         0
+  T34   F34               3.87232.4692                                         0
+C  avoid loose ends, apparent impedance to ground
+  D34                       1.E5   0.0                                         0
+  E34                       1.E5   0.0                                         0
+  F34                       1.E5   0.0                                         0
+C  transmission line   TL9 - - - - - - - - - - - - 
+1 A13   A35               2.342915.1971.5E-4
+2 B13   B35               0.20377.5572      2.342915.1971.5E-4
+3 C13   C35               0.20377.5572      0.20377.5572      2.342915.1971.5E-4
+C  transmission line   TL10 - - - - - - - - - - - - 
+1 A14   A35               0.11661.19451.6E-5
+2 B14   B35               0.01020.5787      0.11661.19451.6E-5
+3 C14   C35               0.01020.5787      0.01020.5787      0.11661.19451.6E-5
+C  Load  Ld1  - - - - - - - - - - - - - 
+  A35   A37               1055.91056.2                                         0
+  B35   A37               1055.91056.2                                         0
+  C35   A37               1055.91056.2                                         0
+C Transformer T4- - - - - - - - - - - - - - 
+  TRANSFORMER             0.1000119.45A38                                      0
+          0.1000          119.45
+            9999
+ 1A13   XX40                 2.830.71237528.
+ 2A29   B29                  0.00.0842 5200.
+  TRANSFORMER A38                     B38   
+ 1B13   XX40  
+ 2B29   C29   
+  TRANSFORMER A38                     C38   
+ 1C13   XX40  
+ 2C29   A29   
+C  prim. earthing impedance of trafo T4
+  XX40                      1.E6  1.E6
+C  large impedances to ground from D-winding 
+  A29                     1.0e+6
+  B29                     1.0e+6
+  C29                     1.0e+6
+C Transformer T5- - - - - - - - - - - - - - 
+  TRANSFORMER             0.1000119.45A42                                      0
+          0.1000          119.45
+            9999
+ 1A13   XX44               4.20436.78537528.
+ 2A32   B32                  0.00.1255 5800.
+  TRANSFORMER A42                     B42   
+ 1B13   XX44  
+ 2B32   C32   
+  TRANSFORMER A42                     C42   
+ 1C13   XX44  
+ 2C32   A32   
+C  prim. earthing impedance of trafo T5
+  XX44                    0.1000  1.E6
+C  large impedances to ground from D-winding 
+  A32                     1.0e+6
+  B32                     1.0e+6
+  C32                     1.0e+6
+BLANK BRANCH
+/SWITCH
+C <node><node>< tclose >< topen  >
+C  switches for the initialization of as.motor Asm1
+  D28          -1.0      0.5       1.e6     
+  E28          -1.0      0.5       1.e6     
+  F28          -1.0      0.5       1.e6     
+  R28   G28    0.5       1000.0    1.e6     
+  S28   H28    0.5       1000.0    1.e6     
+  T28   I28    0.5       1000.0    1.e6     
+  J28   G28    -1.0      0.5       1.e6     
+  K28   H28    -1.0      0.5       1.e6     
+  L28   I28    -1.0      0.5       1.e6     
+C  switches for the initialization of as.motor Asm2
+  D31          -1.0      0.5       1.e6     
+  E31          -1.0      0.5       1.e6     
+  F31          -1.0      0.5       1.e6     
+  R31   G31    0.5       1000.0    1.e6     
+  S31   H31    0.5       1000.0    1.e6     
+  T31   I31    0.5       1000.0    1.e6     
+  J31   G31    -1.0      0.5       1.e6     
+  K31   H31    -1.0      0.5       1.e6     
+  L31   I31    -1.0      0.5       1.e6     
+C  switches for the initialization of as.motor Asm3
+  D34          -1.0      0.5       1.e6     
+  E34          -1.0      0.5       1.e6     
+  F34          -1.0      0.5       1.e6     
+  R34   G34    0.5       1000.0    1.e6     
+  S34   H34    0.5       1000.0    1.e6     
+  T34   I34    0.5       1000.0    1.e6     
+  J34   G34    -1.0      0.5       1.e6     
+  K34   H34    -1.0      0.5       1.e6     
+  L34   I34    -1.0      0.5       1.e6     
+C  three phase fault as switches- - - - - - - - - - - - 
+  A46          1.5       1000.0    1.e6     
+  B46          1.5       1000.0    1.e6     
+  C46          1.5       1000.0    1.e6     
+C  line to earth fault as a switch- - - - - - - - - - - - 
+C  A46          1.5       1000.0    1.e6     
+C  line to line fault as a switch- - - - - - - - - - - - 
+C  A46   B46    1.5       1000.0    1.e6     
+BLANK SWITCH
+C   Sources 
+/SOURCE
+C < n 1><>< Ampl.  >< Freq.  ><Phase/T0><   A1   ><   T1   >< TSTART >< TSTOP  >
+C  feeder  F1  - - - - - - - - - - - 
+14A3          1.27E5      50.0 0.0                            0.0      32.0     
+18A4             1.0                  
+14B3          1.27E5      50.0    -120.0                      0.0      32.0     
+18A4             1.0                  
+14C3          1.27E5      50.0     120.0                      0.0      32.0     
+18A4             1.0                  
+C speed of as.motor Asm1
+11W28    0   308.504                                               -1.     1000.
+C  voltage source for the initialization of as.motor  Asm1
+14J28        2928.76      50.0  -34.1581                     -1.0      32.0     
+14K28        2928.76      50.0  -154.158                     -1.0      32.0     
+14L28        2928.76      50.0   85.8419                     -1.0      32.0     
+C speed of as.motor Asm2
+11W31    0    311.82                                               -1.     1000.
+C  voltage source for the initialization of as.motor  Asm2
+14J31        2888.84      50.0  -30.8577                     -1.0      32.0     
+14K31        2888.84      50.0  -150.858                     -1.0      32.0     
+14L31        2888.84      50.0   89.1423                     -1.0      32.0     
+C speed of as.motor Asm3
+11W34    0    302.16                                               -1.     1000.
+C  voltage source for the initialization of as.motor  Asm3
+14J34        3166.95      50.0  -33.1607                     -1.0      32.0     
+14K34        3166.95      50.0  -153.161                     -1.0      32.0     
+14L34        3166.95      50.0   86.8393                     -1.0      32.0     
+C  synchronous machine G1 - - - - - - - - - - - 
+C  .   .   .   . Generator, constant speed assumed
+59A15         4835.9      50.0  -27.7392
+  B15   
+  C15   
+PARAMETER FITTING             3.
+ 1 1  1  2        1.        1.        1.        1.    162.67
+BLANK
+C   Ra   ><   XL   ><   Xd   ><   Xq   ><   Xd´  ><   Xq´  ><   Xd"  ><   Xq"  >
+ 0.0       0.0041852      2.57      2.57       1.0       1.0 0.3210000 0.3210000
+C   Td´  ><   Tq´  ><   Td"  ><   Tq"  ><   X0   ><   Rg   ><   Xg   ><   Xcan >
+ 0.2500000 0.2000000 0.1000000 0.1000000 0.3210000      1.E6      1.E6 0.0041852
+ 1               1.0      1.E3                                     50.
+BLANK
+  11
+  21
+  31
+  41
+  51
+BLANK
+71XX21  
+  FINISH
+C universal machines (induction motors) - - - - - -
+19 UM
+00            0
+BLANK general UM specification
+C  asynchronous machine  Asm1  - - - - - - - - - - - 
+ 3 1 1001W28          1                                        .1          50.0
+C Magnetization inductances
+       308.504    0.0251380 0
+                  0.0251380 0
+C Stator windings
+                            G28   A28         1      -234.128
+     0.1391497     0.0012801H28   A28         1       706.861
+     0.1391497     0.0012801I28   A28         1      -472.733
+C Rotor windings
+     0.0794020     0.0012801                  1      -592.163
+     0.0794020     0.0012801                  1      -445.609
+C apparent  impedance    3.25345  i   2.44009
+C neg.seq.  impedance  0.1754221  i 0.7849962
+C transient impedance  0.1391497  i 0.7848206
+C  asynchronous machine  Asm2  - - - - - - - - - - - 
+ 3 1 1001W31          1                                        .1          50.0
+C Magnetization inductances
+        311.82    0.0252082 0
+                  0.0252082 0
+C Stator windings
+                            G31   A31         1      -9.94943
+     0.1327940     0.0012790H31   A31         1       367.657
+     0.1327940     0.0012790I31   A31         1      -357.707
+C Rotor windings
+     0.0883086     0.0012790                  1      -262.217
+     0.0883086     0.0012790                  1      -99.5576
+C apparent  impedance    3.67669  i   5.83426
+C neg.seq.  impedance  0.1729355  i 0.7844055
+C transient impedance  0.1327940  i 0.7841916
+C  asynchronous machine  Asm3  - - - - - - - - - - - 
+ 3 1 1001W34          1                                        .1          50.0
+C Magnetization inductances
+        302.16    0.0470013 0
+                  0.0470013 0
+C Stator windings
+                            G34   A34         1      -283.935
+     0.2475973     0.0023846H34   A34         1       686.187
+     0.2475973     0.0023846I34   A34         1      -402.252
+C Rotor windings
+     0.1646533     0.0023846                  1      -541.781
+     0.1646533     0.0023846                  1      -553.384
+C apparent  impedance    3.87229  i   2.46924
+C neg.seq.  impedance  0.3236151  i   1.46255
+C transient impedance  0.2475973  i   1.46214
+BLANK UM
+BLANK SOURCE
+/OUTPUT
+C voltage saved in following nodes
+C node1 node2 node3 etc.  six charaters/node 
+BLANK OUTPUT
+BEGIN NEW DATA CASE
+BLANK
