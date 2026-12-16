@@ -122,6 +122,7 @@ REFUSED = {
     "iec_open_line.sld": "Mutual impedance",
     "iec_terminating_star.sld": "Mutual impedance",
     "open_line_load_flow.sld": "Mutual impedance",
+    "relay_coordination_mutual.sld": "Mutual impedance",
     "z012_synchronous_motor.sld": "Synch.Motor",
 }
 

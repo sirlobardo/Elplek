@@ -80,7 +80,8 @@ validated for certified engineering use.
 - Elplek's per unit calculator (`elplek.per_unit.per_unit_calculator`).
 - Elplek's k0 calculator of complex numbers (`elplek.k0_calculator`).
 - Writing diagrams as Elplek 0.995 saves them (`elplek.sld_write.write_sld`).
-- Elplek's relay coordination calculator for faults on ordinary lines
+- Elplek's relay coordination calculator for faults on ordinary lines and on lines with
+  mutual impedances
   (`elplek.sld_relay_coordination.solve_sld_relay_coordination`).
 - Elplek's export of a diagram as an ATP input file (`elplek.sld_atp.write_atp`).
 - Elplek's export of a diagram as an EMTP input file (`elplek.sld_emtp.write_emtp`).

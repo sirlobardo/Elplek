@@ -990,3 +990,8 @@ zero sequence) showed, so the ATP test sets s1 to 0.679.
 Later, in the same state, Elplek's "Save Impedances with Time" after the three-phase fault,
 with the button of the distance relays at "auto", wrote
 `exports/relay_coordination_impedances_three_phase.txt`.
+
+`relay_coordination_mutual.sld` is the network of `compare_sld_mutual_fault.py`, three
+lines with mutual impedances (M2), with the short circuit at the middle of line 2 and
+the title "relay coordination on coupled lines". `write_sld` wrote it from that script's
+drawing; the wire B15 loses its label, which a wire does not keep in the file.

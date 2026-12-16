@@ -174,3 +174,51 @@ def test_zero_sequence_near_the_end_of_the_line(on_tl1: SldDiagram) -> None:
     assert abs(farther.zero - near) < 0.1
     assert farther.zero == pytest.approx(3.2972 + 109.42j, rel=2e-3)
     assert farther.positive == pytest.approx(0.1269 + 1.9773j, abs=1e-4)
+
+
+MUTUAL = REFERENCE_CASES / "sld" / "relay_coordination_mutual.sld"
+
+
+@pytest.fixture(scope="module")
+def on_m2() -> SldDiagram:
+    """The coupled lines M2 of ``compare_sld_mutual_fault.py``, the short at the middle of
+    line 2, CT36 and CT37 at the ends of line 1."""
+    from elplek.sld import read_sld
+
+    return read_sld(MUTUAL)
+
+
+def test_the_fault_may_be_on_a_line_of_a_mutual_impedance(on_m2: SldDiagram) -> None:
+    import compare_sld_mutual_fault as mutual
+
+    def kept(components):  # a wire keeps no label in the file
+        return [(c.kind, c.label, c.parameters, c.points) for c in components if c.kind != "wire"]
+
+    assert kept(on_m2.components) == kept(mutual.drawing(mutual.MIDDLE[1]).components)
+    short, place, index = _fault_line(on_m2)
+    assert (on_m2.components[place].label, index) == ("M2", 1)
+    moved = _at(on_m2, place, 0.25).components[place]
+    assert float(moved["p90"]) == 0.25  # the middle points of all lines
+
+
+@pytest.mark.parametrize("fault_type", ["three_phase", "single_line_to_ground"])
+def test_fault_on_a_coupled_line_is_the_dynamic_fault(
+    on_m2: SldDiagram, fault_type: str
+) -> None:
+    """At the drawn s = 0.3; the asynchronous motor Asm7 makes the two differ by 0.1 %."""
+    fault = sld_fault_on_line(on_m2, "CT36", "CT37", 0.3, fault_type)
+    dynamic = solve_sld_dynamic_fault(on_m2, fault_type, times=[0.0])
+    for label, currents in (("CT36", fault.reference), ("CT37", fault.measurement)):
+        expected = dynamic.currents(label)[0]
+        assert [abs(c) for c in currents] == pytest.approx(
+            [abs(c) for c in expected], rel=2e-3
+        )
+
+
+def test_multi_z_takes_the_impedance_of_the_faulted_line(on_m2: SldDiagram) -> None:
+    """Line 2 of M2 is 6 km of 0.15 + j0.4 ohm/km."""
+    search = sld_relay_coordination_fault_impedance(on_m2, "CT36", "CT37", 700.0)
+    assert search.fault_impedance == pytest.approx(
+        search.multiplier * complex(0.9, 2.4), rel=1e-6
+    )
+    assert search.reference_current == pytest.approx(700.0, abs=1.0)

@@ -1,4 +1,4 @@
-"""Elplek's relay coordination calculator, for faults on ordinary lines.
+"""Elplek's relay coordination calculator, for faults on transmission lines.
 
 This is the window "Relay coordination calculator" of the menu "Advanced" (``TRelayCalcForm``,
 ``relcalc.pas``). The fault is the diagram's short circuit, drawn at the middle of a
@@ -26,7 +26,13 @@ where asynchronous machines are near, by about 2e-5 of the current in ``beispiel
 
 Only the state without the old initial state is ported ("Yv=i", ``InitBut`` up), with the
 negative sequence of the asynchronous machines at the slip 2 - s (``ASMotNeg`` with the
-toolbar's "DYN"). The lines with mutual impedances are not ported.
+toolbar's "DYN").
+
+The line may also be one of the lines of a "Mutual impedance" (``Fault2Box``,
+``PutFaultOnMutualImpedanceLine``). Its lines share one parameter for the position of their
+middle points (``gMutuStrt - 1``, ``GetLinePar`` and ``PutMiddlePar``), so the calculator
+moves the middle points of all of them; the voltages before the fault and the line's R + jX
+are those of the line where the fault is (``MutualRes``, ``GetLinePar``).
 
 After "End of zone not found" Elplek offers the button "multi Z" (``MultiButClick``,
 ``IncreaseFaultImpedance``, ``FindFaultImpedance``): the fault goes to 0.001 of the line, or
@@ -45,7 +51,7 @@ import numpy as np
 
 from .delphi_format import general, single
 from .elplek_load_flow import elplek_nominal_load_admittance
-from .sld import SldDiagram, SldError, connect_sld
+from .sld import SldComponent, SldDiagram, SldError, connect_sld
 from .sld_all_buses import FAULTS, fault_currents
 from .sld_dynamic_fault import solve_sld_dynamic_fault
 from .sld_initial_state import solve_sld_initial_state
@@ -55,6 +61,11 @@ from .sld_symbols import SLD_PARAMETERS
 from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
 
 _LINE = "Transmission line/km"
+_MUTUAL = "Mutual impedance"
+_MUTUAL_NODES = 5  # up, down, middle and two for the currents, for each line
+_MUTUAL_MIDDLE = SLD_PARAMETERS[_MUTUAL][0].index("p90")  # gMutuStrt - 1
+_MUTUAL_FIRST_LINE = 91  # gMutuStrt: the first line's length, R and X
+_MUTUAL_LINE_VALUES = 7  # gMutuNpar
 _SHORT = "Short Circuit"
 _S1 = SLD_PARAMETERS[_LINE][0].index("s1")
 _NEAR = 1.0e-3  # gssmin of imagodef.pas
@@ -100,8 +111,9 @@ class SldRelayCoordination:
     message: str
 
 
-def _fault_line(diagram: SldDiagram) -> tuple[int, int]:
-    """The places of the short circuit in use and of the line at whose middle it is."""
+def _fault_line(diagram: SldDiagram) -> tuple[int, int, int]:
+    """The places of the short circuit in use and of the line at whose middle it is, and
+    which of the lines of a mutual impedance that is (0 for an ordinary line)."""
     shorts = [i for i, c in enumerate(diagram.components) if c.kind == _SHORT and c.in_use]
     if len(shorts) != 1:
         raise SldError(f"the diagram has {len(shorts)} short circuits in use, not one")
@@ -109,14 +121,18 @@ def _fault_line(diagram: SldDiagram) -> tuple[int, int]:
     node = nodes[shorts[0]][0]
     for place, component in enumerate(diagram.components):
         if component.kind == _LINE and len(nodes[place]) > 2 and nodes[place][2] == node:
-            return shorts[0], place
+            return shorts[0], place, 0
+        if component.kind == _MUTUAL:
+            middles = nodes[place][2::_MUTUAL_NODES]
+            if node in middles:
+                return shorts[0], place, middles.index(node)
     raise SldError("the short circuit is not at the middle of a transmission line")
 
 
 def _at(diagram: SldDiagram, line: int, position: float) -> SldDiagram:
     component = diagram.components[line]
     values = list(component.parameters)
-    values[_S1] = single(position)
+    values[_MUTUAL_MIDDLE if component.kind == _MUTUAL else _S1] = single(position)
     components = list(diagram.components)
     components[line] = replace(component, parameters=tuple(values))
     return replace(diagram, components=tuple(components))
@@ -161,10 +177,11 @@ class _Calculator:
         self.diagram, self.scenario = diagram, scenario
         self.labels = (reference, measurement)
         self.fault_type, self.fault_impedance = fault_type, fault_impedance
-        self.short, self.line = _fault_line(diagram)
+        self.short, self.line, self.index = _fault_line(diagram)
         state = solve_sld_initial_state(diagram, scenario=scenario)
         line = diagram.components[self.line].label
-        self.ends = state.voltages(line, 0)[0], state.voltages(line, 1)[0]
+        first = 3 * self.index  # the terminals of a mutual impedance: three for each line
+        self.ends = state.voltages(line, first)[0], state.voltages(line, first + 1)[0]
         self.before = [np.array(state.sequence_currents(label)) for label in self.labels]
         if fault_type != "three_phase":  # balanced, from phase a
             self.before = [
@@ -306,6 +323,17 @@ class SldFaultImpedanceSearch:
     measured_current: float | None
 
 
+def _line_impedance(line: SldComponent, index: int) -> tuple[float, float]:
+    """R and X times the length (``GetLineImpedance``), of line ``index`` of a mutual
+    impedance."""
+    if line.kind == _MUTUAL:
+        first = _MUTUAL_FIRST_LINE + _MUTUAL_LINE_VALUES * index
+        length, r, x = (float(line[f"p{first + i}"]) for i in range(3))
+    else:
+        length, r, x = line["len"], line["R"], line["X"]
+    return single(r * length), single(x * length)
+
+
 def _two_decimals_at_most(value: float) -> str:
     """``TwoDecimalsAtMost``: ``FloatToStr`` cut two characters after the decimal point."""
     text = general(single(value), 15)
@@ -331,9 +359,7 @@ def sld_relay_coordination_fault_impedance(
     if search.message != _NO_END:
         raise SldError('"multi Z" is offered only after "End of zone not found"')
     calculator = _Calculator(diagram, reference, measurement, fault_type, 0j, scenario)
-    line = diagram.components[calculator.line]
-    resistance = single(line["R"] * line["len"])
-    reactance = single(line["X"] * line["len"])
+    resistance, reactance = _line_impedance(diagram.components[calculator.line], calculator.index)
     if resistance <= _SMALLEST_LINE and reactance <= _SMALLEST_LINE:
         resistance, reactance = 0.0, _SMALLEST_LINE
     position = _NEAR if search.reversed else _FAR

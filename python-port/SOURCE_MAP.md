@@ -1989,7 +1989,18 @@ with the setting and CT8 measuring: the four fault types, nine cases of setting 
 The positions agree to the three decimals shown except the three-phase one, 0.4492 against
 0.450, and the measured currents within 7e-4. The cause of these differences is not known.
 The fault impedance is ported but was not compared. Not ported: "calculate 1" (fault
-between two buses), the old initial state and lines with mutual impedances.
+between two buses) and the old initial state.
+
+The line may be one of the lines of a "Mutual impedance": `ToRelayCalc` finds the short
+circuit at the middle point of line k (node 5(k - 1) + 3), and the calculator then moves
+the parameter of the middle points, `gMutuStrt - 1` (p90), which all the lines share
+(`GetLinePar`, `PutMiddlePar`). The voltages before the fault are those of line k's ends
+(`MutualRes` saves them in `var3_s` to `var6_s` for that line), and "multi Z" takes line
+k's length, R and X (`gMutuStrt + (k - 1) gMutuNpar`). `relay_coordination_mutual.sld` is
+the network of `compare_sld_mutual_fault.py` with the short circuit at the middle of line
+2; there the port's faults at the drawn s = 0.3 agree with its dynamic fault at t = 0
+within 0.1 %, the asynchronous motor Asm7 making the difference. Elplek has not calculated
+the relay coordination of this file.
 
 `sld_relay_coordination_fault_impedance` ports the button "multi Z" that "calculate 2"
 shows after "End of zone not found" (`MultiButClick`, `IncreaseFaultImpedance`,

@@ -280,7 +280,8 @@ for component, nodes in zip(diagram.components, connect_sld(diagram)):
 `write_sld(diagram, path)` (`elplek.sld_write`) writes a diagram as Elplek 0.995 saves it.
 `solve_sld_relay_coordination(diagram, reference, measurement, setting, fault_type)`
 (`elplek.sld_relay_coordination`) finds where on a line the fault gives the setting at the
-reference current transformer, as Elplek's relay coordination calculator does.
+reference current transformer, as Elplek's relay coordination calculator does, also
+on a line of a mutual impedance.
 `write_atp(diagram, path)` (`elplek.sld_atp`) writes the ATP input file that Elplek's
 "Export diagram" writes after "Yv=i", and `write_emtp(diagram, path)` (`elplek.sld_emtp`)
 its EMTP input file. `write_currents_with_time(result, path)` (`elplek.sld_results_export`)
