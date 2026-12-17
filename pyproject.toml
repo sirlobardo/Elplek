@@ -9,6 +9,9 @@ description = "Incremental Python port of Elplek electrical network calculations
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
 
+[project.scripts]
+elplek = "elplek.cli:main"
+
 [project.optional-dependencies]
 test = ["pytest>=8"]
 

@@ -93,6 +93,10 @@ validated for certified engineering use.
   (`elplek.sld_results_export.write_currents_with_time`), and its "Save Impedances with
   Time" (`write_impedances_with_time`).
 
+- A command line, `elplek` or `python -m elplek` (`elplek.cli`), for the dynamic and
+  IEC 60909 faults, the load flow, the overcurrent relays and the ATP and EMTP files of a
+  diagram.
+
 ## Development and validation
 
 Install the package and test dependencies, then run the suite:
