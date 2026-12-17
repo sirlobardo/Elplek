@@ -5,6 +5,7 @@
     pyplek iec network.sld --type 3ph --at B2
     pyplek load-flow network.sld --tap-changers
     pyplek relays network.sld --type ll
+    pyplek distance network.sld --type le
     pyplek export network.sld --atp network.atp
 
 Currents are in amperes and voltages in volts, written as magnitude and angle in degrees,
@@ -26,6 +27,7 @@ from pathlib import Path
 
 from .sld import SldDiagram, SldError, read_sld
 from .sld_atp import write_atp
+from .sld_distance_relays import sld_distance_relays
 from .sld_dynamic_fault import SldDynamicFault, solve_sld_dynamic_fault
 from .sld_emtp import write_emtp
 from .sld_iec60909 import solve_sld_iec_fault
@@ -59,7 +61,9 @@ class _Output:
         self.as_csv = as_csv
         self.rows: list[list[str]] = []
 
-    def value(self, number: complex, unit: str = "") -> list[str]:
+    def value(self, number: complex | None, unit: str = "") -> list[str]:
+        if number is None:  # no value, as an impedance without voltage and current
+            return ["", ""]
         if abs(number) < _NOISE:
             number = 0j
         if self.as_csv:
@@ -72,7 +76,9 @@ class _Output:
             columns += [f"{name} re", f"{name} im"] if self.as_csv else [f"|{name}|", "angle"]
         self.rows.append(columns)
 
-    def add(self, *cells: object, values: Iterable[complex] = (), unit: str = "") -> None:
+    def add(
+        self, *cells: object, values: Iterable[complex | None] = (), unit: str = ""
+    ) -> None:
         row = [str(cell) for cell in cells]
         for number in values:
             row += self.value(number, unit)
@@ -210,6 +216,32 @@ def _relays(arguments: argparse.Namespace, out: _Output) -> None:
     out.write(sys.stdout)
 
 
+def _distance(arguments: argparse.Namespace, out: _Output) -> None:
+    diagram = _diagram(arguments)
+    if arguments.iec:
+        fault = solve_sld_iec_fault(diagram, FAULT_TYPES[arguments.type], fault_at=arguments.at)
+    else:
+        fault = _dynamic(arguments, diagram)
+    relays = sld_distance_relays(
+        fault, time_s=arguments.at_time, zero_voltage=arguments.zero_voltage
+    )
+    out.header("relay", "CT", "function", "zone", "t (s)",
+               complex_names=["Z1", "Z2", "Z3"])  # fmt: skip
+    for relay in relays:
+        for function in ("ground", "phase") if arguments.both else (relay.function,):
+            shown = relay.ground if function == "ground" else relay.phase
+            out.add(
+                relay.relay,
+                relay.current_transformer,
+                function,
+                "" if shown.zone is None else shown.zone,
+                "" if shown.time_s is None else f"{shown.time_s:.4g}",
+                values=shown.impedances,
+                unit=" ohm",
+            )
+    out.write(sys.stdout)
+
+
 def _export(arguments: argparse.Namespace, out: _Output) -> None:
     diagram = _diagram(arguments)
     if not (arguments.atp or arguments.emtp):
@@ -266,6 +298,15 @@ def _parser() -> argparse.ArgumentParser:
     sub = command("relays", _relays, "when the overcurrent relays act")
     fault_options(sub)
     sub.add_argument("--iec", action="store_true", help="with the IEC 60909 fault")
+    sub = command("distance", _distance, "what the distance relays measure, and their zone")
+    fault_options(sub)
+    sub.add_argument("--iec", action="store_true", help="with the IEC 60909 fault")
+    sub.add_argument("--at-time", type=float, default=0.0, metavar="T",
+                     help="Elplek's \"show at time\", in seconds of the dynamic fault")  # fmt: skip
+    sub.add_argument("--zero-voltage", choices=("sequence", "phase"), default="sequence",
+                     help="direction at zero voltage: Elplek's \"+-\" or phase button")  # fmt: skip
+    sub.add_argument("--both", action="store_true",
+                     help="ground and phase impedances, not only those Elplek shows")  # fmt: skip
     sub = command("export", _export, "write the ATP or EMTP input file")
     sub.add_argument("--atp", type=Path, metavar="FILE")
     sub.add_argument("--emtp", type=Path, metavar="FILE")

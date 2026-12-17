@@ -23,6 +23,7 @@ pyplek fault network.sld --old-state load-flow       # "use old initial state"
 pyplek iec network.sld --type 3ph --at B2            # IEC 60909 fault on a bus
 pyplek load-flow network.sld --tap-changers
 pyplek relays network.sld --type ll                  # when the overcurrent relays act
+pyplek distance network.sld --type le                # impedances and zones of distance relays
 pyplek export network.sld --atp network.atp
 ```
 

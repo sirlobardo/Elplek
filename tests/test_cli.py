@@ -106,3 +106,30 @@ def test_the_type_must_be_known(capsys) -> None:
     with pytest.raises(SystemExit) as stop:
         main(["fault", GAI, "--type", "abc"])
     assert stop.value.code == 2
+
+
+def test_distance_relays(capsys, monkeypatch) -> None:
+    import sys
+
+    from elplek import sld_distance_relays
+
+    sys.path.insert(0, str(SLD.parent))
+    from compare_sld_distance_relays import MHO, POLYGONAL, drawing
+
+    diagram = drawing(MHO, POLYGONAL)
+    monkeypatch.setattr("elplek.cli.read_sld", lambda path: diagram)
+    status, out, _ = run(capsys, "distance", "network.sld", "--type", "le", "--csv")
+    assert status == 0
+    rows = list(csv.reader(io.StringIO(out)))
+    assert rows[0] == ["relay", "CT", "function", "zone", "t (s)", "Z1 re", "Z1 im", "Z2 re",
+                       "Z2 im", "Z3 re", "Z3 im"]  # fmt: skip
+    expected = sld_distance_relays(solve_sld_dynamic_fault(diagram, "single_line_to_ground"))
+    assert [row[:3] for row in rows[1:]] == [
+        [relay.relay, relay.current_transformer, relay.function] for relay in expected
+    ]
+    mho = expected[0].shown
+    assert rows[1][3:5] == [str(mho.zone), f"{mho.time_s:.4g}"]
+    assert float(rows[1][5]) == pytest.approx(mho.impedances[0].real, rel=1e-5)
+    status, out, _ = run(capsys, "distance", "network.sld", "--iec", "--both")
+    assert status == 0
+    assert [line.split()[2] for line in out.splitlines()[1:]] == ["ground", "phase"] * 2

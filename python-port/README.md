@@ -98,8 +98,8 @@ validated for certified engineering use.
   Time" (`write_impedances_with_time`).
 
 - A command line, `pyplek` or `python -m elplek` (`elplek.cli`), for the dynamic and
-  IEC 60909 faults, the load flow, the overcurrent relays and the ATP and EMTP files of a
-  diagram.
+  IEC 60909 faults, the load flow, the overcurrent and distance relays and the ATP and EMTP
+  files of a diagram.
 
 ## Development and validation
 
