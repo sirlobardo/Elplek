@@ -1,11 +1,11 @@
 """A command line for Elplek's diagrams (``.sld`` files).
 
-    elplek info network.sld
-    elplek fault network.sld --type le --ct
-    elplek iec network.sld --type 3ph --at B2
-    elplek load-flow network.sld --tap-changers
-    elplek relays network.sld --type ll
-    elplek export network.sld --atp network.atp
+    pyplek info network.sld
+    pyplek fault network.sld --type le --ct
+    pyplek iec network.sld --type 3ph --at B2
+    pyplek load-flow network.sld --tap-changers
+    pyplek relays network.sld --type ll
+    pyplek export network.sld --atp network.atp
 
 Currents are in amperes and voltages in volts, written as magnitude and angle in degrees,
 or as real and imaginary parts with ``--csv``. Warnings of the calculation go to the error
@@ -33,6 +33,7 @@ from .sld_load_flow import solve_sld_load_flow
 from .sld_relays import sld_relay_activations
 from .sld_results_export import write_currents_with_time
 from .sld_summing import SUMMING_TRANSFORMER
+from .sld_warnings import sld_warnings
 
 FAULT_TYPES = {
     "3ph": "three_phase",
@@ -89,7 +90,11 @@ class _Output:
 
 
 def _diagram(arguments: argparse.Namespace) -> SldDiagram:
-    return read_sld(arguments.file)
+    """The diagram, with Elplek's warnings about its parameters."""
+    diagram = read_sld(arguments.file)
+    for line in sld_warnings(diagram):
+        warnings.warn(line, stacklevel=1)
+    return diagram
 
 
 def _times(text: str | None) -> list[float] | None:
@@ -216,7 +221,9 @@ def _export(arguments: argparse.Namespace, out: _Output) -> None:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="elplek", description="Calculate Elplek diagrams.")
+    parser = argparse.ArgumentParser(
+        prog="pyplek", description="Calculate Elplek diagrams (.sld files)."
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     def command(name: str, function, text: str) -> argparse.ArgumentParser:
@@ -275,11 +282,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             arguments.function(arguments, out)
         except (SldError, ValueError, KeyError, OSError) as error:
             text = error.args[0] if isinstance(error, KeyError) and error.args else error
-            print(f"elplek: {text}", file=sys.stderr)
+            print(f"pyplek: {text}", file=sys.stderr)
             return 1
         finally:
-            for warning in caught:
-                print(f"warning: {warning.message}", file=sys.stderr)
+            for message in dict.fromkeys(str(warning.message) for warning in caught):
+                print(f"warning: {message}", file=sys.stderr)
     return 0
 
 

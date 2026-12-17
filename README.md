@@ -14,22 +14,23 @@ Read the preserved original description of the program in the Wiki: https://gith
 The Python implementation is an incremental port and is not yet a drop-in
 replacement for the original Delphi program.
 
-The `elplek` command (`python -m elplek`) calculates an Elplek diagram (`.sld` file):
+The `pyplek` command (`python -m elplek`) calculates an Elplek diagram (`.sld` file):
 
 ```powershell
-elplek info network.sld
-elplek fault network.sld --type le --ct              # dynamic fault, also the CTs
-elplek fault network.sld --old-state load-flow       # "use old initial state"
-elplek iec network.sld --type 3ph --at B2            # IEC 60909 fault on a bus
-elplek load-flow network.sld --tap-changers
-elplek relays network.sld --type ll                  # when the overcurrent relays act
-elplek export network.sld --atp network.atp
+pyplek info network.sld
+pyplek fault network.sld --type le --ct              # dynamic fault, also the CTs
+pyplek fault network.sld --old-state load-flow       # "use old initial state"
+pyplek iec network.sld --type 3ph --at B2            # IEC 60909 fault on a bus
+pyplek load-flow network.sld --tap-changers
+pyplek relays network.sld --type ll                  # when the overcurrent relays act
+pyplek export network.sld --atp network.atp
 ```
 
 Fault types are `3ph`, `ll` (a-b), `le` (a to earth) and `lle` (a-b to earth).
 `--csv` writes real and imaginary parts as CSV; otherwise magnitudes and angles in
-degrees. Warnings go to the error stream, and a diagram that the port refuses ends the
-command with status 1. `elplek <command> --help` lists the options.
+degrees. Warnings, Elplek's warnings about replaced parameters among them, go to the
+error stream, and a diagram that the port refuses ends the
+command with status 1. `pyplek <command> --help` lists the options.
 
 Current transformer models support
 positive-, negative- and simplified zero-sequence equivalents, winding

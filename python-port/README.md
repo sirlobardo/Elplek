@@ -87,13 +87,16 @@ validated for certified engineering use.
   and with the old initial state of a load flow.
 - Elplek's automatic change of the parameter groups of relays by the breakers
   (`elplek.sld_relay_groups.sld_relay_parameter_groups`).
+- Elplek's warnings about machine reactances and time constants, zero-sequence impedances,
+  three-winding leakages and no-load currents that it replaces
+  (`elplek.sld_warnings.sld_warnings`).
 - Elplek's export of a diagram as an ATP input file (`elplek.sld_atp.write_atp`).
 - Elplek's export of a diagram as an EMTP input file (`elplek.sld_emtp.write_emtp`).
 - Elplek's "Save Currents with Time" of a dynamic fault
   (`elplek.sld_results_export.write_currents_with_time`), and its "Save Impedances with
   Time" (`write_impedances_with_time`).
 
-- A command line, `elplek` or `python -m elplek` (`elplek.cli`), for the dynamic and
+- A command line, `pyplek` or `python -m elplek` (`elplek.cli`), for the dynamic and
   IEC 60909 faults, the load flow, the overcurrent relays and the ATP and EMTP files of a
   diagram.
 

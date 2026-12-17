@@ -536,6 +536,18 @@ class IecIdealTransformer:
         return _equations([[0, 0], [1, 1 / turn]], [[-turn, 1], [0, 0]])
 
 
+def largest_leakage(x12: float, x13: float, x23: float, ratio: float) -> tuple[int, float, float]:
+    """The part of ``CheckW3Imped`` that finds the largest leakage reactance of a
+    three-winding transformer: 1 (X12), 2 (X23) or 3 (X13), its value in ohms of side 1
+    and the sum of the other two. ``ratio`` is V1/V2."""
+    first, second, third = x12, x23 * ratio**2, x13
+    if first > second and first > third:
+        return 1, first, second + third
+    if first <= second and second > third:
+        return 2, second, first + third
+    return 3, third, first + second
+
+
 def _checked_leakages(
     x12: float, x13: float, x23: float, x31: float, ratio: float
 ) -> tuple[float, float, float]:
@@ -545,13 +557,7 @@ def _checked_leakages(
     X13 is X31 in ohms of side 1 and ``ratio`` is V1/V2. Elplek's comparisons pick
     the last of equal values.
     """
-    first, second, third = x12, x23 * ratio**2, x13
-    if first > second and first > third:
-        largest, place, rest = first, 1, second + third
-    elif first <= second and second > third:
-        largest, place, rest = second, 2, first + third
-    else:
-        largest, place, rest = third, 3, first + second
+    place, largest, rest = largest_leakage(x12, x13, x23, ratio)
     if largest < rest or largest <= 0:
         return x12, x23, x31
     factor = 0.99 * rest / largest

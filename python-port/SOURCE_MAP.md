@@ -1941,6 +1941,29 @@ impedances set to 0 on the screen; the port gives 3589.81 A at -78.84 degrees, s
 "Dynamic faults from a diagram". The published values lie 0.27 and 0.29 A from Elplek
 0.995's and are compared within 0.05 %.
 
+### Warnings about parameters
+
+`sld_warnings` (`elplek.sld_warnings`) ports the lines of Elplek's "Warnings" box
+(`ShowWarnings` in `imagopas.pas`) for the parameters Elplek replaces: the reactances and
+time constants of generators (`ReadGenReact`, `GetGenPar`) and synchronous motors
+(`ReadSMotReact`, `ReadSMotqPar`), R0 or X0 without R or X in a two-winding transformer
+(`R0X0Warning`), the leakages of a three-winding transformer (`CheckW3Imped`) and a small
+no-load current (`CheckMagnetizingCurrent`). The texts are Elplek's, with the labels joined
+by commas in the order of the diagram. The `pyplek` command writes them to the error
+stream.
+
+The port checks every component with the values of the file; Elplek sets each warning in
+the calculation that reads the value (the zero-sequence one only in an earth fault, the
+three-winding limit after the IEC correction in an IEC calculation) and keeps only the
+last three-winding transformer. The phase-shift and autotransformer warnings are not
+ported, because the port refuses those diagrams; nor are the directionality warning of an
+IEC relay calculation and the asynchronous-motor warning.
+
+Not compared with Elplek's box on the screen: the texts come from the source. On the
+reference diagrams the port warns about T3 and T8 of `gai_2021_fig6.sld`
+(X23 >= 6.705), T1 to T4 of `belyaeva_example6.sld` (R0 without R) and the no-load
+current of the transformers of five other diagrams.
+
 ## Calculators of the menu "Advanced"
 
 ### Shunt capacitor calculator

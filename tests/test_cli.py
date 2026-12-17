@@ -99,7 +99,7 @@ def test_export(capsys, tmp_path) -> None:
 def test_errors_end_with_status_1(capsys, arguments, message) -> None:
     status, out, err = run(capsys, *arguments)
     assert status == 1
-    assert err.startswith("elplek: ") and message in err
+    assert err.startswith("pyplek: ") and message in err
 
 
 def test_the_type_must_be_known(capsys) -> None:
