@@ -10,6 +10,8 @@ line for each kind of warning, in the "Warnings" box after a calculation:
 - ``Tdg_warn``: T' <= 0, or T'' not between 0 and T' in a generator;
 - ``Tqg_warn``: Tq' <= 0, or Tq'' not between 0 and Tq' in a generator;
 - ``Tqm_warn``: the same for Tq' and Tq'' of a synchronous motor;
+- ``Asm_warn``: the equivalent circuit of an asynchronous machine that cannot reach its
+  locked-rotor current, solved with the smallest reactance instead (``SolveAll``);
 - ``RX0_warn``: R0 > 0 with R <= 0, or X0 > 0 with X <= 0, in a two-winding transformer
   (``R0X0Warning``, earth faults);
 - ``T3w_warn``: the largest leakage reactance of a three-winding transformer is not
@@ -25,7 +27,10 @@ after an earth fault, and its T3w limit is given after the IEC correction in an 
 calculation. Elplek keeps only the last three-winding transformer; the port lists each.
 
 The phase shift (``Trf_warn``) and the autotransformer (``AtV_warn``) warnings are not
-here: the port refuses those diagrams with an error.
+here: the port refuses those diagrams with an error. Neither are the slip, efficiency,
+power factor and locked-rotor current that Elplek replaces silently in ``AsMotPar``: the
+port refuses them too. The directionality warning of an IEC 60909 relay calculation is a
+`DirectionalityNotInUseWarning` of `elplek.sld_relays.sld_relay_activations`.
 """
 
 from __future__ import annotations
@@ -34,6 +39,7 @@ from math import pi, sqrt
 
 from .delphi_format import single
 from .elplek_iec60909 import largest_leakage
+from .asynchronous_motor import AsynchronousMotorError
 from .sld import SldComponent, SldDiagram
 
 __all__ = ["sld_warnings"]
@@ -44,6 +50,7 @@ _SMALLEST_TIME_CONSTANT = 0.01  # ``Tmin``
 _WITH_ZERO_SEQUENCE = ("Transformator", "Transformator Y D", "Transformator D Y")
 _TWO_WINDING = (*_WITH_ZERO_SEQUENCE, "Transformator D D")
 _THREE_WINDING = "Three-winding transformer"
+_INDUCTION_MACHINE = "Asynchronous Motor or Generator"
 
 
 def _value(component: SldComponent, name: str) -> float:
@@ -149,6 +156,16 @@ def _magnetizing_too_small(component: SldComponent) -> bool:
     return given * units / scale < smallest
 
 
+def _equivalent_not_solved(component: SldComponent) -> bool:
+    """The warning of ``SolveAll``; a machine that the port refuses gets none."""
+    from .sld_load_flow import _motor_equivalent
+
+    try:
+        return _motor_equivalent(component).used_locked_rotor_fallback
+    except (AsynchronousMotorError, ValueError):
+        return False
+
+
 def _zero_sequence_without_positive(component: SldComponent) -> bool:
     """``R0X0Warning``."""
     resistance, reactance = _value(component, "R"), _value(component, "X")
@@ -188,6 +205,9 @@ def sld_warnings(diagram: SldDiagram) -> tuple[str, ...]:
         elif component.kind == "Synch.Motor":
             for kind in _synchronous_motor(component, diagram.frequency):
                 add(kind, component)
+        elif component.kind == _INDUCTION_MACHINE:
+            if _equivalent_not_solved(component):
+                add("Asm", component)
         elif component.kind in _TWO_WINDING:
             if component.kind in _WITH_ZERO_SEQUENCE and _zero_sequence_without_positive(
                 component
@@ -210,6 +230,8 @@ def sld_warnings(diagram: SldDiagram) -> tuple[str, ...]:
         "Tdg": ":  d-axis time constants not correct",
         "Tqg": ":  q-axis time constants not correct",
         "Tqm": ":  Tq' or Tq\" not correct",
+        "Asm": " : cannot solve parameters of equiv.circuit. Default values used. Change eff, "
+        "IsIn, or ...",
         "RX0": " : R0 or X0 > 0, while R1 or X1 = 0. Set R1 or X1 to > 0",
     }
     for kind, text in texts.items():

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import sys
+import warnings
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from elplek.sld import SldDiagram, SldError
+from elplek.sld import DirectionalityNotInUseWarning, SldDiagram, SldError
+from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
 from elplek.sld_iec60909 import solve_sld_iec_fault
 from elplek.sld_relays import (
     _constant_definite_time,
@@ -36,6 +38,7 @@ def times(diagram: SldDiagram, fault_type: str = "three_phase") -> list[float | 
     return reference.module_times(solve_sld_iec_fault(diagram, fault_type), "CT38")
 
 
+@pytest.mark.filterwarnings("ignore::elplek.sld.DirectionalityNotInUseWarning")
 def test_times_and_currents_reproduce_elplek() -> None:
     for name, (error, limit) in reference.compare().items():
         assert error <= limit, name
@@ -109,6 +112,15 @@ def test_modules() -> None:
     assert times(motor_relay(equation))[0] == pytest.approx(fast)
 
 
-def test_a_directional_module_acts() -> None:
+def test_a_directional_module_acts_with_elpleks_warning() -> None:
     plain = Module(1, 90, 0.5)
-    assert times(motor_relay(replace(plain, directional=1))) == times(motor_relay(plain))
+    with pytest.warns(DirectionalityNotInUseWarning) as caught:
+        directional = times(motor_relay(Module(), replace(plain, directional=1)))
+    assert directional == times(motor_relay(Module(), plain))
+    assert [str(w.message) for w in caught] == ["CT38-relay : directionality not in use"]
+    # the dynamic fault examines the direction and does not warn
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DirectionalityNotInUseWarning)
+        sld_relay_activations(
+            solve_sld_dynamic_fault(motor_relay(replace(plain, directional=1)))
+        )

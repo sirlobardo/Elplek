@@ -62,6 +62,7 @@ from .asynchronous_motor import (
 )
 from .sld import (
     AutotransformerCurrentWarning,
+    DirectionalityNotInUseWarning,
     RelayWithoutVoltageWarning,
     SldComponent,
     SldDiagram,
@@ -198,6 +199,7 @@ __all__ = [
     "MachineCouplingWarning",
     "TerminatingStarWarning",
     "AutotransformerCurrentWarning",
+    "DirectionalityNotInUseWarning",
     "RelayWithoutVoltageWarning",
     "AsynchronousPrefaultRotorCurrent",
     "asynchronous_machine_prefault_rotor_current",

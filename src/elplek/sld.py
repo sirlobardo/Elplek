@@ -70,6 +70,11 @@ class RelayWithoutVoltageWarning(UserWarning):
     """A directional relay has no bus at its connection point and measures zero, as in Elplek."""
 
 
+class DirectionalityNotInUseWarning(UserWarning):
+    """A combined relay has a directional module in an IEC 60909 calculation, where Elplek
+    does not examine the direction."""
+
+
 class AutotransformerCurrentWarning(UserWarning):
     """A current transformer gets the secondary current of an autotransformer reversed."""
 

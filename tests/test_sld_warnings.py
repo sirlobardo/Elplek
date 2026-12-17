@@ -87,6 +87,16 @@ def test_the_magnetizing_current_is_compared_with_the_nominal_current() -> None:
     assert sld_warnings(changed(diagram, "T1", Io1=-0.1)) == ()  # taken as it is
 
 
+def test_an_asynchronous_machine_without_its_locked_rotor_current() -> None:
+    diagram = read_sld(SLD / "asm_motor_fault.sld")
+    assert sld_warnings(diagram) == ()
+    motor = next(c for c in diagram.components if c.kind == "Asynchronous Motor or Generator")
+    assert sld_warnings(changed(diagram, motor.label, IsIn=30.0)) == (
+        f"{motor.label} : cannot solve parameters of equiv.circuit. Default values used. "
+        "Change eff, IsIn, or ...",
+    )
+
+
 def test_three_winding_transformers() -> None:
     assert sld_warnings(read_sld(SLD / "gai_2021_fig6.sld")) == (
         "3w Transformer T8: X23 >=    6.705",

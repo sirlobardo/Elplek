@@ -54,7 +54,9 @@ After an IEC 60909 fault the only current is the initial one, taken as constant:
   Transformer" gives the sum of the phases as all three phase currents
   (``SumCurrents``, ``elplex.pas``), so that "P" is the sum, "G" three times the sum and
   "Q" zero.
-* The direction is not examined. Elplek warns of this, and a directional relay acts.
+* The direction is not examined, and a directional relay acts. Elplek warns of this
+  ("directionality not in use") for each relay with a directional module, whether it
+  acts or not; the port gives a `DirectionalityNotInUseWarning` with the same text.
 
 This is Elplek's rule, also where it differs from a real relay. The fault is never cleared
 by the relays.
@@ -100,6 +102,7 @@ from .relay_equations import (
     relay_equations,
 )
 from .sld import (
+    DirectionalityNotInUseWarning,
     RelayWithoutVoltageWarning,
     SldComponent,
     SldDiagram,
@@ -723,6 +726,7 @@ def sld_relay_activations(
         zip(map(id, diagram.components), sld_relay_parameter_groups(diagram).components)
     )
     activations = []
+    directional: list[str] = []
     for place, relays in _relay_groups(diagram):
         transformer = diagram.components[place]
         if isinstance(fault, SldDynamicFault):
@@ -759,4 +763,21 @@ def sld_relay_activations(
             except RelayEquationStop as error:
                 # Elplek shows "Division by zero" and draws no time of this and later relays
                 raise SldError(f"{relays[0].label}: Elplek stops at {error}") from error
+            if times is None and _is_directional(grouped[id(relays[0])]):
+                if relays[0].label not in directional:
+                    directional.append(relays[0].label)
+    if directional:
+        # ``dir_warn`` of ``RelayTime`` (``shortcmp.pas``), shown by ``ShowWarnings``
+        warnings.warn(
+            ",".join(directional) + " : directionality not in use",
+            DirectionalityNotInUseWarning,
+            stacklevel=2,
+        )
     return tuple(activations)
+
+
+def _is_directional(relay: SldComponent) -> bool:
+    """Whether a module of a combined relay is set directional (``gPQ_dir``, ``gRC_dir``)."""
+    modules = 6 if relay.kind in _TWO_UNITS else 3
+    first = 109 if relay.kind in _TWO_UNITS else 58
+    return any(_setting(relay, f"p{first + module}") > 0 for module in range(modules))

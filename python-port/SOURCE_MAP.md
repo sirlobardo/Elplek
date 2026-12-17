@@ -1947,7 +1947,8 @@ impedances set to 0 on the screen; the port gives 3589.81 A at -78.84 degrees, s
 (`ShowWarnings` in `imagopas.pas`) for the parameters Elplek replaces: the reactances and
 time constants of generators (`ReadGenReact`, `GetGenPar`) and synchronous motors
 (`ReadSMotReact`, `ReadSMotqPar`), R0 or X0 without R or X in a two-winding transformer
-(`R0X0Warning`), the leakages of a three-winding transformer (`CheckW3Imped`) and a small
+(`R0X0Warning`), an asynchronous machine whose locked-rotor current cannot be reached
+(`SolveAll`), the leakages of a three-winding transformer (`CheckW3Imped`) and a small
 no-load current (`CheckMagnetizingCurrent`). The texts are Elplek's, with the labels joined
 by commas in the order of the diagram. The `pyplek` command writes them to the error
 stream.
@@ -1956,8 +1957,12 @@ The port checks every component with the values of the file; Elplek sets each wa
 the calculation that reads the value (the zero-sequence one only in an earth fault, the
 three-winding limit after the IEC correction in an IEC calculation) and keeps only the
 last three-winding transformer. The phase-shift and autotransformer warnings are not
-ported, because the port refuses those diagrams; nor are the directionality warning of an
-IEC relay calculation and the asynchronous-motor warning.
+ported, because the port refuses those diagrams, nor the slip, efficiency, power factor
+and locked-rotor current that Elplek replaces silently in `AsMotPar` and the port
+refuses. Elplek's "directionality not in use" of an IEC 60909 relay calculation
+(`RelayTime`, `shortcmp.pas`) is a `DirectionalityNotInUseWarning` of
+`sld_relay_activations`, for each relay with a module set directional, whether it acts or
+not. Elplek showed it for the directional case of `compare_sld_iec60909_relays.py`.
 
 Not compared with Elplek's box on the screen: the texts come from the source. On the
 reference diagrams the port warns about T3 and T8 of `gai_2021_fig6.sld`
