@@ -71,3 +71,38 @@ def test_the_zero_sequence_impedance_is_the_rest_of_the_network() -> None:
         base = solve_sld_sequence_impedances(read_sld(CASES / "sld" / "earth_fault_base.sld"))
     # the generator in parallel with the rest, now 0: less than before, and not 0
     assert 0 < abs(zero) < abs(base.zero)
+
+
+def _elpleks_sums() -> dict[str, complex]:
+    """The sum current transformers of Elplek's report: the sum of their three phases."""
+    lines = REPORT.read_text(encoding="utf-8").splitlines()
+    start = lines.index("Sum current transformers")
+    found = {}
+    for line in lines[start + 1:]:
+        if not line.strip():
+            break
+        label, real, imaginary = line.split()
+        found[label] = complex(float(real), float(imaginary))
+    return found
+
+
+def test_the_ground_current_trafo_carries_the_generators_current() -> None:
+    """ST5 stands behind the "Ground current trafo" gct3 at G1's earthing (``grCTres``)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fault = solve_sld_dynamic_fault(read_sld(SLD), "single_line_to_ground", times=[0.0])
+    elplek = _elpleks_sums()
+    assert sorted(elplek) == ["ST1", "ST5"]
+    for label, shown in elplek.items():
+        assert _within_the_display(sum(fault.currents(label, 0)[0]), shown), label
+    assert fault.currents("ST5", 0)[0] == pytest.approx(fault.currents("G1", 0)[0])
+
+
+def test_the_ground_current_trafo_has_no_current_without_earth() -> None:
+    # the link to the generator is made with its zero sequence
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fault = solve_sld_dynamic_fault(read_sld(SLD), "three_phase", times=[0.0])
+    assert fault.currents("ST5", 0)[0] == (0, 0, 0)
+    with pytest.raises(KeyError, match="no current"):
+        fault.currents("gct3", 0)

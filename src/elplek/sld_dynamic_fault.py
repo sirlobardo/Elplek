@@ -26,6 +26,9 @@ The positive-sequence network is the one of `sld_load_flow`. The others differ:
   without one (``GeneratNeg2``, ``Generzero``). Elplek writes this zero sequence as an
   impedance, which may be 0; then the port holds the generator's bus at 0 V in the zero
   sequence, and its current is what the rest of the bus takes.
+* A "Ground current trafo" whose second point is on the node of a generator's earthing
+  impedance carries the generator's current, in all three sequences, in an earth fault
+  (``grCTres``, ``FindGrCurrT``); in the others it has none.
 * Transformers turn the negative sequence the other way. Their zero sequence is
   the one of `elplek_iec60909`, without the correction factors. This goes for
   three-winding, auto- and ideal Y-D transformers as well.
@@ -113,6 +116,7 @@ _FAULT_TYPES = (
     "double_line_to_ground_ab",
 )
 _LINE = "Transmission line/km"
+_GROUND_CURRENT = "Ground current trafo"
 _INDUCTION_MACHINE = "Asynchronous Motor or Generator"
 _SYNCHRONOUS_MOTOR = "Synch.Motor"
 _SHORTEST_MOTOR_TIME_CONSTANT = 0.01  # s, of T' (``GetSMotPar``)
@@ -136,9 +140,46 @@ class _Part:
 
 def _ends(data: SldLoadFlowNetwork, place: int) -> tuple[int, ...]:
     """The nodes of a component's terminals, and of a line's middle."""
-    if data.diagram.components[place].kind == _LINE:
+    kind = data.diagram.components[place].kind
+    if kind == _LINE:
         return tuple(int(node or 0) for node in data.nodes[place])
+    if kind == _GROUND_CURRENT:
+        return tuple(int(node or 0) for node in data.nodes[place][:2])
     return data._terminals(place)
+
+
+def _ground_current_transformers(data: SldLoadFlowNetwork) -> dict[int, int]:
+    """The generator whose earthing each "Ground current trafo" is connected to, by place.
+
+    ``FindGrCurrT`` gives an earthing impedance the first one in the drawing whose second
+    point is on its node. Only an earthing at a generator's neutral counts here.
+    """
+    components = data.diagram.components
+    found: dict[int, int] = {}
+    for host in data.generator_indices:
+        neutral = components[host].points[2]
+        earthing = next(
+            (
+                place
+                for place, c in enumerate(components)
+                if c.in_use and c.kind == "Grounding Impedance" and c.points[0] == neutral
+            ),
+            None,
+        )
+        if earthing is None:
+            continue
+        node = data.nodes[earthing][0]
+        place = next(
+            (
+                place
+                for place, c in enumerate(components)
+                if c.in_use and c.kind == _GROUND_CURRENT and data.nodes[place][1] == node
+            ),
+            None,
+        )
+        if place is not None:
+            found.setdefault(place, host)
+    return found
 
 
 def _phases(values: np.ndarray) -> tuple[PhaseCurrents, ...]:
@@ -170,7 +211,10 @@ class _ComponentResults:
         return next(i for i, c in enumerate(components) if c is component)
 
     def _terminals(self, place: int, terminal: int) -> tuple[int, ...]:
-        nodes = self.data._terminals(place)
+        if self.data.diagram.components[place].kind == _GROUND_CURRENT:
+            nodes = _ends(self.data, place)
+        else:
+            nodes = self.data._terminals(place)
         if not 0 <= terminal < len(nodes):
             label = self.data.diagram.components[place].label
             raise KeyError(f"{label} has no terminal {terminal}")
@@ -864,6 +908,11 @@ def _results(
                 rest = voltages[:, sequence] @ passive[sequence - 1].T
                 current[:, sequence] = -rest[:, source.node]
         into[place] = {0: current}
+    if fault_type in ("single_line_to_ground", "double_line_to_ground_ab"):
+        # ``grCTres``: the generator's current in each sequence, given out at the first
+        # point; the link is made when its zero sequence is built (``Generzero``)
+        for place, host in _ground_current_transformers(data).items():
+            into[place] = {0: into[host][0], 1: -into[host][0]}
     internal = {}
     for number, (place, source) in enumerate(zip(places, state.sources, strict=True)):
         machine = number - state.feeder_count

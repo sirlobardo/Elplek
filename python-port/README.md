@@ -125,8 +125,8 @@ comparators and saved Elplek `.sld`/text exports are under
 This port has no graphical interface. Elplek 0.995 has no generator
 capability curves or reactive limits, so neither has the port. Current drains,
 which Elplek 0.995 has disabled, and an open line with an end at earth in IEC
-60909 faults are refused. A "Ground current trafo" at an earthing impedance has no
-current in the port, so a sum current transformer behind it measures none. Diagrams
+60909 faults are refused. A "Ground current trafo" has a current only in the dynamic
+earth faults, and only at a generator's earthing. Diagrams
 with odd values (no voltage, a tap that leaves no
 voltage, no reactance at an IEC 60909 fault, numbers that are not finite) are refused
 with a message; values so large that a calculation overflows end in `OverflowError`,

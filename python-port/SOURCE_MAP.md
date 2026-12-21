@@ -1576,10 +1576,24 @@ negative sequence (and in the sequence impedances of a diagram). On
 `generator_zero_sequence_zero.sld`, `earth_fault_base.sld` with Rs = 0, Elplek 0.9945's
 report of a line-to-earth fault (`exports/generator_zero_sequence_zero_report.txt`) gives
 the initial current of the fault and the sequence currents of CT1 and CT7: the port's are
-within the display. Its sum current transformer ST5, behind the "Ground current trafo"
-gct3 at the generator's earthing, shows 3I0 of the generator there; the port has no
-current for a "Ground current trafo" and gives ST5 no current, in this file and in
-`earth_fault_base.sld`.
+within the display, and so are the sums of the three phases of its sum current
+transformers ST1 and ST5, both 3I0 of the generator.
+
+ST5 stands behind the "Ground current trafo" gct3, a wire from the generator's earthing
+to nothing else. `grCTres` (`elplex.pas`) gives such a wire the current of the generator
+in each sequence, given out at its first point, and `GrImpedPhase` turns them into
+phases; the line that would put three times the current into its variables is commented
+out. `FindGrCurrT` (`earthflt.pas`) links it, the first in the drawing whose second point
+is on the node of the earthing impedance, when `Generzero` builds the zero sequence of
+the generator. The port does the same in the dynamic line-to-earth and
+line-to-line-to-earth faults. Before ST5 was compared the port gave gct3 no current.
+
+From the source only: Elplek clears the link only when a component is deleted, so after
+an earth fault the wire keeps the generator's current in faults without earth as well,
+and a three-phase fault after opening a file has none; the port gives none in faults
+without earth. `Starzero` links a wire at the earthing of a terminating star in the same
+way; the current it then takes from the star is not ported, nor is the wire in the IEC
+60909 faults.
 
 ### Sequence impedances of a diagram
 
