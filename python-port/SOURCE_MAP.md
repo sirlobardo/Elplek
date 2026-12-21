@@ -1980,10 +1980,13 @@ refuses. Elplek's "directionality not in use" of an IEC 60909 relay calculation
 `sld_relay_activations`, for each relay with a module set directional, whether it acts or
 not. Elplek showed it for the directional case of `compare_sld_iec60909_relays.py`.
 
-Not compared with Elplek's box on the screen: the texts come from the source. On the
-reference diagrams the port warns about T3 and T8 of `gai_2021_fig6.sld`
-(X23 >= 6.705), T1 to T4 of `belyaeva_example6.sld` (R0 without R) and the no-load
-current of the transformers of five other diagrams.
+After a three-phase dynamic fault in `gai_2021_fig6.sld`, Elplek 0.9945 showed
+"3w Transformer T3: X23 >=    6.705" and "NOTE: only one warning of each type", the line
+of the port for T3; the port also gives the same line for T8, which Elplek does not keep.
+The other texts come from the source and were not seen on the screen. On the reference
+diagrams the port also warns about T1 to T4 of `belyaeva_example6.sld` (R0 without R) and
+the no-load current of the transformers of five other diagrams; Elplek showed no warning
+for `distDemo.sld`, for which the port gives none.
 
 ## Calculators of the menu "Advanced"
 

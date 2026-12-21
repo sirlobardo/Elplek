@@ -99,7 +99,7 @@ def test_an_asynchronous_machine_without_its_locked_rotor_current() -> None:
 
 def test_three_winding_transformers() -> None:
     assert sld_warnings(read_sld(SLD / "gai_2021_fig6.sld")) == (
-        "3w Transformer T8: X23 >=    6.705",
+        "3w Transformer T3: X23 >=    6.705",  # Elplek 0.9945 showed this line
         "3w Transformer T3: X23 >=    6.705",
     )
 
