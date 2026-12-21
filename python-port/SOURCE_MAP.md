@@ -2149,14 +2149,45 @@ The unsymmetrical faults agree. The three-phase fault does not. Here the current
 falls from about 730 A at 0.001 to near zero at 0.2 and rises again, so Elplek finds a
 position at 720 and 730 A, where its current at 0.001 is below the setting, and the port,
 whose current there is 730.8 A, does not. "multi Z" fits this: Elplek needs about half the
-port's fault impedance. Elplek's three-phase fault is `SolveNet` with `Superpos`, which
-adds the saved state before the fault (`Solx_List`) to the injected solution node by
-node; the unsymmetrical ones are `AsymmFaults`. What was ruled out: the position that
-Elplek keeps in memory, which moves the load Ld18 at the middle of line 3 (the port's
-currents change by less than 0.05 A); the subtransient, transient or no replacement of
-the asynchronous motor in Z1; and a single other current before the fault at CT36 (no
-value fits the three positions together). The cause is not known. On an ordinary line
-the three-phase fault also differs, by less (0.4492 against 0.450).
+port's fault impedance.
+
+The cause found: Elplek's three-phase fault is `SolveNet` with `Superpos`, which adds the
+saved solution before the fault (`Solx_List`) to the injected one, unknown by unknown, and
+then `MutualRes` takes the currents at the ends of each line from that sum: the current
+of the section, an unknown, plus the current through the capacitance at the end,
+0.5 len B s V upstream and 0.5 len B (1 - s) V downstream, with s where the fault now
+is. The saved solution was solved with the middle point where it was when "calculate 2"
+was pressed (`PrefaultState`), and `CalcButClick` does not put the middle point back
+at the end (`PutMiddlePar(pTrLine_r, rPos)` is commented out), so that is where the
+previous calculation left it. The capacitive current of the state before the fault is
+then taken at the wrong position: line 1 has B = 1 mS/km over 5 km, and its two
+currents change by 0.5 x 5 x 0.001 x (s - s0) x 11.4 kV, about 29 A times (s - s0).
+`AsymmFaults` takes the currents before the fault as `PrefaultState` saved them
+(`GetPrefaultRefCTCurrent`), which is why the unsymmetrical faults agree.
+
+With this term added to the port's currents, CT36's minus j 0.5 len B (s - s0) Vu and
+CT37's plus j 0.5 len B (s - s0) Vd, Elplek's results follow
+(`tests/test_sld_relay_coordination.py`):
+
+| setting | s0 | Elplek: position, CT37 | port with the term |
+|---|---|---|---|
+| 1000 A | 0.3, as drawn | 0.571, 994.658 A | 0.5710, 994.371 A |
+| 720 A | 0.999, where a search without a solution ends | 0.448, 712.184 A | 0.4480, 711.864 A |
+| 730 A | 0.34 to 0.43 | 0.459, 722.396 A | 0.4589, 722.057 A (s0 = 0.4) |
+| 700 A | any of these | End of zone not found | End of zone not found |
+| "multi Z" at 700 A | 0.45 to 0.57 | Z = 0.01 + j 0.03, 708.314 A | Z = 0.01 + j 0.03, 708.258 to 708.385 A |
+
+"multi Z" does not solve the state before the fault again, so it keeps the one of the
+search before it. The order in which the cases were calculated in Elplek was not
+recorded, so the positions s0 other than the drawn 0.3 are inferred from the results,
+not known.
+The measured currents remain 0.03 to 0.05 % below Elplek's. The port solves the state
+before the fault and the fault with the same network and does not reproduce this.
+
+On an ordinary line the three-phase fault also differs, by less (0.4492 against 0.450).
+`LineRes` takes the currents of a line with a middle point from the voltages and the
+capacitances in the same way, but TL1 of `beispiel.sld` has 1.7 uS in all, too little
+for this to matter; that difference is not explained.
 
 `sld_relay_coordination_fault_impedance` ports the button "multi Z" that "calculate 2"
 shows after "End of zone not found" (`MultiButClick`, `IncreaseFaultImpedance`,

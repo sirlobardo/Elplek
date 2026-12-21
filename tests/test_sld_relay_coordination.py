@@ -8,6 +8,7 @@ import pytest
 
 from elplek.sld import SldDiagram, SldError
 from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
+from elplek.sld_symbols import SLD_PARAMETERS
 from elplek.sld_relay_coordination import (
     _at,
     _fault_line,
@@ -255,8 +256,8 @@ def test_coupled_lines_agree_with_elplek(
 
 def test_three_phase_on_coupled_lines_differs_from_elplek(on_m2: SldDiagram) -> None:
     """Elplek: 0.571 and 994.658 A at 1000 A, 0.448 and 712.184 A at 720 A, "End of zone
-    not found" and "multi Z" Z = 0.01 + j 0.03, 708.314 A at 700 A. The cause is not
-    known; see SOURCE_MAP.md."""
+    not found" and "multi Z" Z = 0.01 + j 0.03, 708.314 A at 700 A. Elplek mixes two
+    positions of the line's middle point, see the next test and SOURCE_MAP.md."""
     result = solve_sld_relay_coordination(on_m2, "CT36", "CT37", 1000.0)
     assert result.position == pytest.approx(0.571, abs=4e-3)
     assert result.measured_current == pytest.approx(994.658, rel=5e-4)
@@ -265,3 +266,70 @@ def test_three_phase_on_coupled_lines_differs_from_elplek(on_m2: SldDiagram) -> 
     )
     search = sld_relay_coordination_fault_impedance(on_m2, "CT36", "CT37", 700.0)
     assert search.text == "Z = 0.02 + j 0.06"
+
+
+def _elpleks_prefault_state(monkeypatch, diagram: SldDiagram, kept: float) -> None:
+    """Elplek's three-phase fault adds to the fault the state before it, solved with the
+    middle point at ``kept``, and then takes the current into line 1 through its
+    capacitance with the middle point where the fault is (``SolveNet``, ``MutualRes``):
+    0.5 len B s V at the upstream end, 0.5 len B (1 - s) V at the downstream one."""
+    import elplek.sld_relay_coordination as coordination
+    from elplek.sld_initial_state import solve_sld_initial_state
+
+    mutual = diagram.find("M2")
+    names = SLD_PARAMETERS[mutual.kind][0]
+    length, susceptance = (mutual.parameters[names.index(p)] for p in ("p91", "p96"))
+    state = solve_sld_initial_state(diagram)
+    upstream, downstream = (state.voltages("M2", end)[0] for end in (0, 1))
+    solve = coordination._Faults.solve
+
+    def solved(self, diagram, short, voltage, position):
+        fault = solve(self, diagram, short, voltage, position)
+        charging = 0.5j * length * susceptance * (position - kept)
+        return dataclasses.replace(
+            fault,
+            reference=_balanced_added(fault.reference, -charging * upstream),
+            measurement=_balanced_added(fault.measurement, charging * downstream),
+        )
+
+    monkeypatch.setattr(coordination._Faults, "solve", solved)
+
+
+def _balanced_added(currents, current: complex):
+    a = complex(-0.5, 3**0.5 / 2)
+    return tuple(c + current * a**k for c, k in zip(currents, (0, 2, 1), strict=True))
+
+
+@pytest.mark.parametrize(
+    ("kept", "setting", "position", "measured"),
+    [
+        (0.3, 1000.0, 0.571, 994.658),  # as drawn
+        (0.999, 720.0, 0.448, 712.184),  # where a search without a solution ends
+        (0.4, 730.0, 0.459, 722.396),  # fits from 0.34 to 0.43
+    ],
+)  # fmt: skip
+def test_three_phase_on_coupled_lines_as_elplek_with_its_state_before_the_fault(
+    monkeypatch, on_m2: SldDiagram, kept: float, setting: float, position: float,
+    measured: float,
+) -> None:
+    """With the middle point where the previous calculation left it (``CalcButClick`` does
+    not put it back), Elplek's results follow. The order in which Elplek's cases were
+    calculated was not recorded, so ``kept`` is inferred."""
+    _elpleks_prefault_state(monkeypatch, on_m2, kept)
+    result = solve_sld_relay_coordination(on_m2, "CT36", "CT37", setting)
+    assert result.position == pytest.approx(position, abs=1e-3)
+    assert result.measured_current == pytest.approx(measured, rel=5e-4)
+
+
+def test_multi_z_on_coupled_lines_as_elplek_with_its_state_before_the_fault(
+    monkeypatch, on_m2: SldDiagram
+) -> None:
+    """"multi Z" keeps the state before the fault of the search before it; with the middle
+    point at 0.45 to 0.57 there Elplek's result follows."""
+    _elpleks_prefault_state(monkeypatch, on_m2, 0.5)
+    assert solve_sld_relay_coordination(on_m2, "CT36", "CT37", 700.0).message == (
+        "End of zone not found (Ikz > Isz)"
+    )
+    search = sld_relay_coordination_fault_impedance(on_m2, "CT36", "CT37", 700.0)
+    assert search.text == "Z = 0.01 + j 0.03"
+    assert search.measured_current == pytest.approx(708.314, rel=2e-4)

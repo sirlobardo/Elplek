@@ -33,8 +33,10 @@ The line may also be one of the lines of a "Mutual impedance" (``Fault2Box``,
 middle points (``gMutuStrt - 1``, ``GetLinePar`` and ``PutMiddlePar``), so the calculator
 moves the middle points of all of them; the voltages before the fault and the line's R + jX
 are those of the line where the fault is (``MutualRes``, ``GetLinePar``). Compared with
-Elplek, the unsymmetrical faults on coupled lines agree and the three-phase one does not;
-see ``SOURCE_MAP.md``.
+Elplek, the unsymmetrical faults on coupled lines agree and the three-phase one does not:
+Elplek takes the capacitive currents of the state before the fault with the middle point
+moved, while it solved that state with the middle point where the previous calculation
+left it; see ``SOURCE_MAP.md``.
 
 After "End of zone not found" Elplek offers the button "multi Z" (``MultiButClick``,
 ``IncreaseFaultImpedance``, ``FindFaultImpedance``): the fault goes to 0.001 of the line, or
