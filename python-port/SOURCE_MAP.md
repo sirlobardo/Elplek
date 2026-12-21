@@ -2246,11 +2246,19 @@ What was found about the line to earth fault:
   port's zero sequence matrix there has a condition number of 2.1e9 (6.5e7 at 0.033).
   Solved in single precision (numpy, complex64) it gives Z0 = 110.07 ohm instead of
   109.50 at 0.001 and the same value at 0.033.
+* `Trlinzero` does not build the zero sequence matrix anew: it adds (Y0 - Y1)/s to the
+  positive sequence entries of each section. With s = 0.001 the first section's entry is
+  about 4000 S, and its rounding to single precision remains when the addition takes it
+  to about 1000 S. Made so in the port, with the positive sequence entries given relative
+  errors up to 6e-8 (the rounding of what Elplek adds to them before is not known), |Z0|
+  at 0.001 spreads from 101.9 to 111.6 ohm over twelve draws, and Elplek's 106.92 ohm is
+  within; at 0.033 it spreads from 109.4 to 109.7 ohm (`tests/test_sld_relay_coordination.py`).
 
-So in single precision the zero sequence impedance at 0.001 is not determined to about a
-per cent, and Elplek's own Z012 shows such an error there; this is the likely cause of the
-line to earth differences, though the port does not reproduce Elplek's rounding (Elplek's
-Z012 at 0.001 moves the port's 32.71 ohm only to about 31.6 to 32.0). After the line to
+So in Elplek the zero sequence impedance at 0.001 is not determined to some ohms, and its
+own Z012 shows such an error there; this is the likely cause of the line to earth
+differences. The line to earth "multi Z" needs |kf| = 36.03 ohm against the port's 37.83,
+that is |Z0| of about 104 ohm, also within the spread. The port does not reproduce Elplek's
+rounding, which depends on the order of its additions. After the line to
 line fault the prefault current at CT7, 97.5 A, is nearly the setting of 100 A, and the
 result is sensitive: 3 % in that current changes the impedance by 2.5 % and the measured
 current by 2 %, 0.3 % in a transformer's share of the fault current changes both by

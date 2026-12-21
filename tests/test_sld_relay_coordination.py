@@ -198,6 +198,61 @@ def test_zero_sequence_near_the_end_of_the_line(on_tl1: SldDiagram) -> None:
     assert farther.positive == pytest.approx(0.1269 + 1.9773j, abs=1e-4)
 
 
+def _elpleks_zero_sequence(diagram: SldDiagram, position: float, rng) -> complex:
+    """Z0 at the short circuit on TL1 at ``position``, the zero sequence matrix made as
+    `Trlinzero` makes it: the positive sequence entry of each section of TL1, rounded to
+    single precision, plus (Y0 - Y1)/s, also rounded; then solved in single precision. The
+    positive sequence entries are given a relative error up to 6e-8 drawn from ``rng``, for
+    the rounding of the other admittances that Elplek adds to them before."""
+    import numpy as np
+
+    from elplek.elplek_load_flow import elplek_nominal_load_admittance
+    from elplek.sld import connect_sld
+    from elplek.sld_load_flow import sld_load_flow_network
+    from elplek.sld_sequence_impedances import _SubtransientNetworks
+
+    short, line, _ = _fault_line(diagram)
+    moved = _at(diagram, line, position)
+    data = sld_load_flow_network(moved, generator_powers=False)
+    loads = [elplek_nominal_load_admittance(load) for load in data.loads]
+    networks = _SubtransientNetworks.build(data, data.taps, loads)
+    nodes = connect_sld(moved)
+    up, down = (networks.row(bus) for bus in nodes[line][:2])
+    middle = networks.row(nodes[short][0])
+    tl1 = moved.components[line]
+    names = SLD_PARAMETERS[tl1.kind][0]
+    length, r, x, r0, x0 = (tl1.parameters[names.index(n)] for n in ("len", "R", "X", "R0", "X0"))
+    change = 1 / (length * complex(r0, x0)) - 1 / (length * complex(r, x))
+    s = float(np.float32(position))
+    matrix = networks.zero.astype(complex)
+    for (i, j), section in (((up, middle), change / s), ((middle, down), change / (1 - s))):
+        for k, m, sign in ((i, i, 1), (j, j, 1), (i, j, -1), (j, i, -1)):
+            positive = (matrix[k, m] - sign * section) * (1 + rng.uniform(-6e-8, 6e-8))
+            added = np.complex64(positive) + np.complex64(sign * section)
+            matrix[k, m] = complex(added)
+    injected = np.zeros(len(matrix), np.complex64)
+    injected[middle] = 1
+    return complex(np.linalg.solve(matrix.astype(np.complex64), injected)[middle])
+
+
+def test_zero_sequence_near_the_end_of_the_line_in_elpleks_single_precision(
+    on_tl1: SldDiagram,
+) -> None:
+    """Made as Elplek makes it, Z0 at 0.001 of TL1 is not determined to some ohms: the
+    first section's positive sequence entry, about 4000 S, keeps its rounding error after
+    (Y0 - Y1)/s takes it to about 1000 S, beside an earthing of about 0.009 S. Elplek's
+    "Z012" there, |Z0| = 106.92 ohm, is within the spread; at 0.033 the spread is small.
+    The rounding of each entry is not known, so this does not give Elplek's value."""
+    import numpy as np
+
+    rng = np.random.default_rng(1)
+    near = [abs(_elpleks_zero_sequence(on_tl1, 0.001, rng)) for _ in range(12)]
+    farther = [abs(_elpleks_zero_sequence(on_tl1, 0.033, rng)) for _ in range(12)]
+    assert max(near) - min(near) > 5
+    assert min(near) < abs(2.6726 + 106.89j) < max(near)
+    assert max(farther) - min(farther) < 0.5
+
+
 MUTUAL = REFERENCE_CASES / "sld" / "relay_coordination_mutual.sld"
 
 
