@@ -2184,10 +2184,22 @@ not known.
 The measured currents remain 0.03 to 0.05 % below Elplek's. The port solves the state
 before the fault and the fault with the same network and does not reproduce this.
 
-On an ordinary line the three-phase fault also differs, by less (0.4492 against 0.450).
-`LineRes` takes the currents of a line with a middle point from the voltages and the
-capacitances in the same way, but TL1 of `beispiel.sld` has 1.7 uS in all, too little
-for this to matter; that difference is not explained.
+On an ordinary line the three-phase fault also differs, by less: on TL1 of `beispiel.sld`
+the port finds 0.4492 and 694.756 A at CT8, Elplek 0.450 and 695.211 A, while the eight
+unsymmetrical cases agree within 5e-4. At the same position Elplek's currents are 0.05 to
+0.2 % (CT7) and 0.03 to 0.3 % (CT8) below the port's. Both results follow if the part of
+the currents that the fault adds is multiplied by about 0.9992; what would make it
+smaller in Elplek is not known. What was ruled out:
+
+* the capacitance taken at the moved middle point, as on the coupled lines: `LineRes` takes
+  the currents of a line with a middle point in the same way, but TL1 has 1.7 uS in all;
+* a fault impedance left by "multi Z": each "calculate 2" reads the window's impedance
+  again (`InitializeCalculations`, `ReadFaultImpedance`);
+* the sum at the current transformers (`TComp.SumCurr`): on CT7's side are TL1, TL5, TL7
+  and T2. The currents of a transformer are unknowns of the solution (`TrafoRes`) and those
+  of a line follow linearly from the voltages, so adding the solution before the fault to
+  the injected one is exact for them, and the middle point's voltage before the fault,
+  replaced by (1 - s) V1 + s V2, gives each section the current (V1 - V2)/Z.
 
 `sld_relay_coordination_fault_impedance` ports the button "multi Z" that "calculate 2"
 shows after "End of zone not found" (`MultiButClick`, `IncreaseFaultImpedance`,
