@@ -1527,8 +1527,9 @@ takes as 0 and the machine model cannot.
 `z012_synchronous_motor.sld` with Elplek 0.9945's report, as it is, with G1 X' < X",
 G2 T' = 0, Ms1 X" > X' and Ms1 Tq" = 0, and with G2 Tq" = Tq' and Ms1 Xq' = Xd, at up
 to four instants to 0.5 s, and `asm_motor_fault.sld` with IsIn = 30 for Asm1: 216 values
-within half a unit of the fourth digit, but one value at a current's zero crossing that
-is within a unit and Asm1's current within 1.2e-4 of its magnitude, causes unknown.
+within half a unit of the fourth digit plus 3e-5 of the phase's current. Beyond the half
+digit Asm1's currents differ by up to 2.2e-5 of their size (0.13 A), cause unknown, and
+the others by less than 1e-6.
 Elplek's warnings for the changed files were the port's. Elplek's report interpolates
 between its calculated instants linearly in magnitude and angle; in a three-phase fault
 the angles of phases b and c are stored as that of a minus and plus 120 degrees, outside

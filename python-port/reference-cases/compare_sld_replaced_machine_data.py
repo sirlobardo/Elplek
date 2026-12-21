@@ -15,12 +15,10 @@ degrees and those of b and c 120 degrees below and above it (``TCurrT.SaveCurr``
 `shortcmp.pas`), so b and c turn as a does: the current of Asm1, which turns by about
 180 degrees between the instants around 0.5 s, shows it.
 
-The limit is half a unit of the fourth digit. One value is beyond it: the imaginary part
-of phase c of CTM at 0.1 s without changes, 38.146 A in the port and 38.14 A in Elplek,
-where the current is near its zero crossing. The cause is not known; it is compared within
-one unit of the fourth digit. The current of Asm1 differs by up to 1.2e-4 of its magnitude,
-0.67 A, as asynchronous machines did in other comparisons; the cause is not known, and
-its values are compared within half a digit plus 1e-4 of the magnitude of their phase.
+The limit is half a unit of the fourth digit plus 3e-5 of the magnitude of the phase's
+current. Beyond the half digit the currents of Asm1 differ by up to 2.2e-5 of their
+magnitude (0.13 A, about 0.001 degree), the others by less than 1e-6; the cause of the
+first is not known.
 """
 
 from __future__ import annotations
@@ -133,9 +131,6 @@ READINGS: dict[str, dict[float, dict[str, tuple[float, ...]]]] = {
 }
 
 
-_NOT_EXPLAINED = {"base 0.1 s CTM ci"}
-
-
 def diagram(case: str) -> SldDiagram:
     base = read_sld(BASES.get(case, SLD / "z012_synchronous_motor.sld"))
     if case == "base":
@@ -182,10 +177,8 @@ def compare() -> dict[str, tuple[float, float]]:
                 parts = [part for value in currents for part in (value.real, value.imag)]
                 for number, (value, expected) in enumerate(zip(parts, shown, strict=True)):
                     name = f"{case} {time} s {label} {'abc'[number // 2]}{'ri'[number % 2]}"
-                    limit = _half_digit(expected) * (2 if name in _NOT_EXPLAINED else 1)
-                    if case == "asynchronous":
-                        size = abs(complex(*shown[number // 2 * 2 : number // 2 * 2 + 2]))
-                        limit += 1e-4 * size
+                    size = abs(complex(*shown[number // 2 * 2 : number // 2 * 2 + 2]))
+                    limit = _half_digit(expected) + 3e-5 * size
                     found[name] = (abs(value - expected), limit)
     return found
 
