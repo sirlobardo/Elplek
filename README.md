@@ -25,6 +25,18 @@ pyplek load-flow network.sld --tap-changers
 pyplek relays network.sld --type ll                  # when the overcurrent relays act
 pyplek distance network.sld --type le                # impedances and zones of distance relays
 pyplek export network.sld --atp network.atp
+pyplek initial-state network.sld                     # the network without a fault
+pyplek z012 network.sld                              # sequence impedances at the fault
+pyplek all-buses network.sld --method superposition  # "Short Circuit all buses"
+pyplek open-line network.sld --phases 2              # two open phases of a line
+pyplek coordination network.sld --reference CT7 --measurement CT8 --setting 100 --multi-z
+# "calculate 1" of the relay coordination calculator, a fault between two buses
+pyplek coordination network.sld --reference CT9 --measurement CT6 --setting 16000 --between B2 B8
+pyplek impedance-sum network.sld TL1 TL2
+pyplek k0 network.sld TL1
+pyplek write network.sld copy.sld                    # as Elplek 0.995 saves it
+pyplek capacitor --reactive-power 300000             # shunt capacitor calculator
+pyplek per-unit --base-kv 20 --base-mva 100 --first 8
 ```
 
 Fault types are `3ph`, `ll` (a-b), `le` (a to earth) and `lle` (a-b to earth).

@@ -7,6 +7,16 @@
     pyplek relays network.sld --type ll
     pyplek distance network.sld --type le
     pyplek export network.sld --atp network.atp
+    pyplek z012 network.sld
+    pyplek all-buses network.sld --method superposition --type le
+    pyplek initial-state network.sld
+    pyplek open-line network.sld --phases 2
+    pyplek coordination network.sld --reference CT7 --measurement CT8 --setting 100
+    pyplek impedance-sum network.sld TL1 TL2
+    pyplek k0 network.sld TL1
+    pyplek write network.sld copy.sld
+    pyplek capacitor --reactive-power 300000
+    pyplek per-unit --base-kv 20 --base-mva 100 --first 8
 
 Currents are in amperes and voltages in volts, written as magnitude and angle in degrees,
 or as real and imaginary parts with ``--csv``. Warnings of the calculation go to the error
@@ -25,16 +35,38 @@ from collections.abc import Iterable, Sequence
 from math import degrees
 from pathlib import Path
 
+from .capacitor_bank import CONNECTIONS, capacitor_bank
+from .impedance_sum import impedance_sum
+from .k0_calculator import line_k0
+from .per_unit import per_unit_calculator
 from .sld import SldDiagram, SldError, read_sld
+from .sld_all_buses import (
+    solve_sld_sequence_impedances_all_buses,
+    solve_sld_superposition_all_buses,
+)
 from .sld_atp import write_atp
 from .sld_distance_relays import sld_distance_relays
 from .sld_dynamic_fault import SldDynamicFault, solve_sld_dynamic_fault
 from .sld_emtp import write_emtp
 from .sld_iec60909 import solve_sld_iec_fault
+from .sld_iec_all_buses import solve_sld_iec_all_buses
+from .sld_initial_state import solve_sld_initial_state
 from .sld_load_flow import solve_sld_load_flow
+from .sld_open_line import solve_sld_open_line_fault
+from .sld_relay_between_buses import (
+    sld_relay_coordination_between_buses_fault_impedance,
+    solve_sld_relay_coordination_between_buses,
+)
+from .sld_relay_coordination import (
+    CURRENTS,
+    sld_relay_coordination_fault_impedance,
+    solve_sld_relay_coordination,
+)
 from .sld_relays import DirectionalityNotInUseWarning, sld_relay_activations
-from .sld_results_export import write_currents_with_time
+from .sld_results_export import write_currents_with_time, write_impedances_with_time
+from .sld_sequence_impedances import solve_sld_sequence_impedances
 from .sld_summing import SUMMING_TRANSFORMER
+from .sld_write import write_sld
 from .sld_warnings import LATER_THAN_DIRECTIONALITY, sld_warning_kinds
 
 FAULT_TYPES = {
@@ -48,6 +80,13 @@ OLD_STATES = {
     "output-voltages": ("output_voltages", False),
     "load-flow-taps": ("load_flow", True),
     "output-voltages-taps": ("output_voltages", True),
+}
+# the names of OLD_STATES for the relay coordination calculator
+_COORDINATION_STATES = {
+    "load-flow": "load_flow",
+    "output-voltages": "output_voltages",
+    "load-flow-taps": "load_flow_with_tap_changers",
+    "output-voltages-taps": "output_voltages_with_tap_changers",
 }
 _MEASURING = ("Current Transformer", "Sum Current Transformer", SUMMING_TRANSFORMER)
 _PHASES = ("a", "b", "c")
@@ -134,13 +173,18 @@ def _times(text: str | None) -> list[float] | None:
     return [float(value) for value in text.split(",") if value.strip()]
 
 
+def _old_state(arguments: argparse.Namespace, diagram: SldDiagram):
+    """The load flow of "use old initial state", or None."""
+    if not arguments.old_state:
+        return None
+    calculation, taps = OLD_STATES[arguments.old_state]
+    return solve_sld_load_flow(
+        diagram, calculation=calculation, tap_changers=taps, scenario=arguments.scenario
+    )
+
+
 def _dynamic(arguments: argparse.Namespace, diagram: SldDiagram) -> SldDynamicFault:
-    load_flow = None
-    if arguments.old_state:
-        calculation, taps = OLD_STATES[arguments.old_state]
-        load_flow = solve_sld_load_flow(
-            diagram, calculation=calculation, tap_changers=taps, scenario=arguments.scenario
-        )
+    load_flow = _old_state(arguments, diagram)
     return solve_sld_dynamic_fault(
         diagram,
         FAULT_TYPES[arguments.type],
@@ -179,6 +223,8 @@ def _fault(arguments: argparse.Namespace, out: _Output) -> None:
     out.write(sys.stdout)
     if arguments.save_currents:
         write_currents_with_time(fault, arguments.save_currents)
+    if arguments.save_impedances:
+        write_impedances_with_time(fault, arguments.save_impedances, button=arguments.button)
 
 
 def _iec(arguments: argparse.Namespace, out: _Output) -> None:
@@ -267,6 +313,227 @@ def _distance(arguments: argparse.Namespace, out: _Output) -> None:
     out.write(sys.stdout)
 
 
+def _or_none(value):
+    """The value of a call, or None where the component has no such value."""
+    try:
+        return value()
+    except KeyError:
+        return None
+
+
+def _steady(diagram: SldDiagram, state, out: _Output) -> None:
+    """The phase voltages and currents of every component that has them, by terminal."""
+    out.header("component", "terminal", "phase", complex_names=["V", "I"])
+    for component in diagram.components:
+        if not component.label:
+            continue
+        for terminal in range(len(component.points)):
+            voltages = _or_none(lambda: state.voltages(component.label, terminal))
+            currents = _or_none(lambda: state.currents(component.label, terminal))
+            if voltages is None and currents is None:
+                continue
+            for index, name in enumerate(_PHASES):
+                out.add(
+                    component.label, terminal, name,
+                    values=(None if voltages is None else voltages[index],
+                            None if currents is None else currents[index]),
+                )  # fmt: skip
+    out.write(sys.stdout)
+
+
+def _initial_state(arguments: argparse.Namespace, out: _Output) -> None:
+    diagram = _diagram(arguments)
+    _steady(diagram, solve_sld_initial_state(diagram, scenario=arguments.scenario), out)
+
+
+def _open_line(arguments: argparse.Namespace, out: _Output) -> None:
+    diagram = _diagram(arguments)
+    state = solve_sld_open_line_fault(
+        diagram,
+        arguments.phases,
+        scenario=arguments.scenario,
+        load_flow=_old_state(arguments, diagram),
+    )
+    _steady(diagram, state, out)
+
+
+def _number(value: float | None, digits: int = 6) -> str:
+    return "" if value is None else f"{value:.{digits}g}"
+
+
+def _coordination(arguments: argparse.Namespace, out: _Output) -> None:
+    diagram = _diagram(arguments)
+    common = {
+        "fault_type": FAULT_TYPES[arguments.type],
+        "current": arguments.current,
+        "scenario": arguments.scenario,
+        "old_initial_state": _COORDINATION_STATES.get(arguments.old_state or ""),
+    }
+    relays = (diagram, arguments.reference, arguments.measurement, arguments.setting)
+    between = {}
+    if arguments.between:
+        between = {"forbidden": tuple(arguments.forbidden or ())}
+        relays += tuple(arguments.between)
+    out.header("quantity", "value")
+    if arguments.multi_z:
+        if between:
+            search = sld_relay_coordination_between_buses_fault_impedance(
+                *relays, **common, **between
+            )
+        else:
+            search = sld_relay_coordination_fault_impedance(*relays, **common)
+        out.add("position", _number(search.position))
+        out.add("multiplier", _number(search.multiplier))
+        impedance = search.fault_impedance
+        out.add("fault impedance (ohm)", "" if impedance is None else
+                f"{impedance.real:.6g}{impedance.imag:+.6g}j")  # fmt: skip
+        out.add("Elplek's text", search.text or "")
+        out.add("reference current (A)", _number(search.reference_current))
+        out.add("measured current (A)", _number(search.measured_current))
+        out.write(sys.stdout)
+        return
+    common["fault_impedance"] = arguments.fault_impedance
+    if between:
+        result = solve_sld_relay_coordination_between_buses(*relays, **common, **between)
+        out.add("lines", " ".join(
+            line.label + (" (reversed)" if line.reversed else "") for line in result.lines
+        ))  # fmt: skip
+        line = result.line
+        out.add("faulted line", "" if line is None else result.lines[line].label)
+    else:
+        result = solve_sld_relay_coordination(*relays, **common)
+        out.add("reversed", "yes" if result.reversed else "")
+    out.add("position", _number(result.position))
+    out.add("reference current (A)", _number(result.reference_current))
+    out.add("measured current (A)", _number(result.measured_current))
+    out.add("converged", "yes" if result.converged else "no")
+    out.add("message", result.message)
+    if between and result.warning:
+        out.add("warning", result.warning)
+    out.write(sys.stdout)
+
+
+def _impedance_sum(arguments: argparse.Namespace, out: _Output) -> None:
+    diagram = _diagram(arguments)
+    pairs = {}
+    for text in arguments.pair or ():
+        label, _, pair = text.partition("=")
+        pairs[label] = int(pair)
+    result = impedance_sum(
+        diagram,
+        arguments.labels,
+        transformers=arguments.transformers,
+        pairs=pairs,
+        finite_zero=arguments.finite_zero or (),
+    )
+    out.header("quantity", complex_names=["value"])
+    out.add("Z1", values=[result.positive], unit=" ohm")
+    out.add("Z0", values=[result.zero], unit=" ohm")
+    out.write(sys.stdout)
+    if result.length is not None:
+        print(f"length: {result.length:.6g} km, susceptance: {result.susceptance:.6g} S")
+
+
+def _k0(arguments: argparse.Namespace, out: _Output) -> None:
+    result = line_k0(_diagram(arguments), arguments.line)
+    out.header("number", "real", "imaginary", "magnitude", "angle (deg)")
+    for name, number in (("A = Z1", result.a), ("B = Z0", result.b), ("k0", result.k0)):
+        out.add(name, number.real, number.imaginary, number.magnitude, number.angle)
+    out.write(sys.stdout)
+    print(f"length: {result.length:g} km")
+
+
+def _write(arguments: argparse.Namespace, out: _Output) -> None:
+    write_sld(_diagram(arguments), arguments.target)
+
+
+def _fields(result: object, out: _Output) -> None:
+    """The fields of a calculator's result, one a row."""
+    out.header("quantity", "value")
+    for name, value in vars(result).items():
+        shown = "" if value is None else f"{value:.6g}" if isinstance(value, float) else value
+        out.add(name.replace("_", " "), shown)
+    out.write(sys.stdout)
+
+
+def _capacitor(arguments: argparse.Namespace, out: _Output) -> None:
+    _fields(capacitor_bank(
+        voltage=arguments.voltage,
+        reactive_power=arguments.reactive_power,
+        parallel=arguments.parallel,
+        series=arguments.series,
+        steps=arguments.steps,
+        line_voltage=arguments.line_voltage,
+        connection=arguments.connection,
+        frequency=arguments.frequency,
+        faulted=arguments.faulted,
+    ), out)  # fmt: skip
+
+
+def _per_unit(arguments: argparse.Namespace, out: _Output) -> None:
+    _fields(per_unit_calculator(
+        arguments.base_kv, arguments.base_mva, arguments.first, arguments.second
+    ), out)  # fmt: skip
+
+
+def _z012(arguments: argparse.Namespace, out: _Output) -> None:
+    diagram = _diagram(arguments)
+    result = solve_sld_sequence_impedances(
+        diagram, fault_at=arguments.at, scenario=arguments.scenario
+    )
+    out.header("impedance", complex_names=["Z"])
+    for name in ("positive", "negative", "zero", "thevenin", "transient",
+                 "transient_negative"):  # fmt: skip
+        out.add(name, values=[getattr(result, name)], unit=" ohm")
+    out.write(sys.stdout)
+
+
+def _place(diagram: SldDiagram, place: int) -> str:
+    component = diagram.components[place]
+    return component.label or f"{component.kind or 'component'} #{place}"
+
+
+def _all_buses(arguments: argparse.Namespace, out: _Output) -> None:
+    diagram = _diagram(arguments)
+    method, places = arguments.method, arguments.places
+    if method != "superposition" and arguments.old_state and method != "z012":
+        raise ValueError("--old-state needs the method superposition or z012")
+    if method == "iec":
+        fault = solve_sld_iec_all_buses(
+            diagram,
+            FAULT_TYPES[arguments.type],
+            fault_impedance=arguments.fault_impedance,
+            places=places,
+            impedance_correction=not arguments.no_correction,
+            ideal_transformers=arguments.ideal_transformers,
+        )
+        out.header("place", *(f"|I{p}| (A)" for p in _PHASES))
+        for place, currents in fault.currents.items():
+            out.add(_place(diagram, place), *(f"{value:.6g}" for value in currents))
+        out.write(sys.stdout)
+        return
+    load_flow = _old_state(arguments, diagram)
+    if method == "z012":
+        result = solve_sld_sequence_impedances_all_buses(
+            diagram, places=places, load_flow=load_flow, scenario=arguments.scenario
+        )
+        names, unit = ["Z1", "Z2", "Z0"], " ohm"
+    else:
+        result = solve_sld_superposition_all_buses(
+            diagram,
+            FAULT_TYPES[arguments.type],
+            fault_impedance=arguments.fault_impedance,
+            places=places,
+            load_flow=load_flow,
+            scenario=arguments.scenario,
+        )
+        names, unit = [f"I{p}" for p in _PHASES], " A"
+    out.header("place", complex_names=names)
+    for place, values in result.values.items():
+        out.add(_place(diagram, place), values=values, unit=unit)
+    out.write(sys.stdout)
+
+
 def _export(arguments: argparse.Namespace, out: _Output) -> None:
     diagram = _diagram(arguments)
     if not (arguments.atp or arguments.emtp):
@@ -283,9 +550,10 @@ def _parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
-    def command(name: str, function, text: str) -> argparse.ArgumentParser:
+    def command(name: str, function, text: str, file: bool = True) -> argparse.ArgumentParser:
         sub = commands.add_parser(name, help=text, description=text)
-        sub.add_argument("file", type=Path, help="the diagram, an Elplek .sld file")
+        if file:
+            sub.add_argument("file", type=Path, help="the diagram, an Elplek .sld file")
         sub.add_argument("--csv", action="store_true", help="write CSV with real/imaginary")
         sub.set_defaults(function=function)
         return sub
@@ -308,6 +576,10 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--ct", action="store_true", help="also the current transformers")
     sub.add_argument("--save-currents", type=Path, metavar="FILE",
                      help="write Elplek's \"Save Currents with Time\" file")  # fmt: skip
+    sub.add_argument("--save-impedances", type=Path, metavar="FILE",
+                     help="write Elplek's \"Save Impedances with Time\" file")  # fmt: skip
+    sub.add_argument("--button", choices=("auto", "phase", "grnd"), default="auto",
+                     help="for --save-impedances: Elplek's button auto-phase-grnd")  # fmt: skip
     sub = command("iec", _iec, "IEC 60909 fault, as Elplek's IEC calculation")
     fault_options(sub, dynamic=False)
     sub.add_argument("--ct", action="store_true", help="also the current transformers")
@@ -332,6 +604,88 @@ def _parser() -> argparse.ArgumentParser:
                      help="direction at zero voltage: Elplek's \"+-\" or phase button")  # fmt: skip
     sub.add_argument("--both", action="store_true",
                      help="ground and phase impedances, not only those Elplek shows")  # fmt: skip
+    sub = command("initial-state", _initial_state,
+                  "the network without a fault, Elplek's button Yv=i")  # fmt: skip
+    sub.add_argument("--scenario", choices=("A", "B", "C"), help="load scenario")
+    sub = command("open-line", _open_line, "one or two open phases at the \"Open line fault\"")
+    sub.add_argument("--phases", type=int, choices=(1, 2), default=1,
+                     help="1: phase c open, 2: phases b and c open")  # fmt: skip
+    sub.add_argument("--scenario", choices=("A", "B", "C"), help="load scenario")
+    sub.add_argument("--old-state", choices=OLD_STATES,
+                     help="start from this calculation (\"use old initial state\")")
+    sub = command("coordination", _coordination,
+                  "Elplek's relay coordination calculator, \"calculate 2\" or \"calculate 1\"")
+    sub.add_argument("--reference", required=True, metavar="CT",
+                     help="the current transformer whose relay has the setting (zone C-D)")
+    sub.add_argument("--measurement", required=True, metavar="CT",
+                     help="the current transformer whose current is calculated (zone A-B)")
+    sub.add_argument("--setting", required=True, type=float, metavar="A",
+                     help="the setting of the reference relay, in amperes")
+    sub.add_argument("--type", choices=FAULT_TYPES, default="3ph",
+                     help="3ph, ll (a-b), le (a to earth) or lle (a-b to earth)")
+    sub.add_argument("--current", choices=CURRENTS, default="positive",
+                     help="the sequence or phase current that is compared")
+    sub.add_argument("--fault-impedance", type=complex, default=0j, metavar="R+Xj",
+                     help="impedance of the fault in ohm, for example 0.5+1j")
+    sub.add_argument("--multi-z", action="store_true",
+                     help="the button \"multi Z\": the fault impedance for the end of the zone")
+    sub.add_argument("--between", nargs=2, metavar=("UP", "DOWN"),
+                     help="\"calculate 1\": the fault somewhere between these two buses")
+    sub.add_argument("--forbidden", nargs="+", metavar="BUS",
+                     help="with --between: buses the path must not pass")
+    sub.add_argument("--scenario", choices=("A", "B", "C"), help="load scenario")
+    sub.add_argument("--old-state", choices=OLD_STATES,
+                     help="start from this calculation (\"use old initial state\")")
+    sub = command("impedance-sum", _impedance_sum,
+                  "Elplek's impedance sum of lines, or of lines and transformers")
+    sub.add_argument("labels", nargs="+", metavar="LABEL", help="in the order they are added")
+    sub.add_argument("--transformers", action="store_true", help="lines and transformers")
+    sub.add_argument("--pair", nargs="+", metavar="LABEL=12",
+                     help="the windings 12, 13 or 23 of a three-winding transformer")
+    sub.add_argument("--finite-zero", nargs="+", metavar="LABEL",
+                     help="Y-D transformers whose given Z0 is chosen")
+    sub = command("k0", _k0, "Elplek's k0 calculator for one line of the diagram")
+    sub.add_argument("line", metavar="LABEL", help="the line")
+    sub = command("write", _write, "write the diagram as Elplek 0.995 saves it")
+    sub.add_argument("target", type=Path, metavar="TARGET", help="the new .sld file")
+    sub = command("capacitor", _capacitor, "Elplek's shunt capacitor calculator", file=False)
+    sub.add_argument("--voltage", type=float, default=7620.0,
+                     help="nominal voltage of one capacitor (V)")
+    sub.add_argument("--reactive-power", type=float, default=200000.0,
+                     help="nominal reactive power of one capacitor (var)")
+    sub.add_argument("--parallel", type=float, default=2.0, help="capacitors in parallel")
+    sub.add_argument("--series", type=float, default=4.0, help="capacitors in series")
+    sub.add_argument("--steps", type=float, default=1.0, help="steps of the bank")
+    sub.add_argument("--line-voltage", type=float, default=44000.0, help="line voltage (V)")
+    sub.add_argument("--connection", choices=CONNECTIONS, default="wye")
+    sub.add_argument("--frequency", type=float, default=50.0)
+    sub.add_argument("--faulted", type=float, default=0.0,
+                     help="faulted capacitors, for two_wyes")
+    sub = command("per-unit", _per_unit, "Elplek's per unit calculator", file=False)
+    sub.add_argument("--base-kv", type=float, required=True)
+    sub.add_argument("--base-mva", type=float, required=True)
+    sub.add_argument("--first", type=float, required=True, help="first impedance in %%")
+    sub.add_argument("--second", type=float, default=1.0, help="second impedance in %%")
+    sub = command("z012", _z012, "sequence impedances at the fault, Elplek's button Z012")
+    sub.add_argument("--at", metavar="LABEL",
+                     help="the fault on the bus of this component, not at the short circuit")
+    sub.add_argument("--scenario", choices=("A", "B", "C"), help="load scenario")
+    sub = command("all-buses", _all_buses, "a fault at every bus, \"Short Circuit all buses\"")
+    sub.add_argument("--method", choices=("iec", "superposition", "z012"), default="iec",
+                     help="IEC 60909, superposition, or the sequence impedances")
+    sub.add_argument("--type", choices=FAULT_TYPES, default="3ph",
+                     help="3ph, ll (a-b), le (a to earth) or lle (a-b to earth)")
+    sub.add_argument("--fault-impedance", type=complex, default=0j, metavar="R+Xj",
+                     help="impedance of the fault in ohm, for example 0.5+1j")
+    sub.add_argument("--places", choices=("buses", "voltmeters", "both"), default="buses",
+                     help="where the faults are")
+    sub.add_argument("--no-correction", action="store_true",
+                     help="IEC: without \"IEC impedance correction\"")
+    sub.add_argument("--ideal-transformers", action="store_true",
+                     help="IEC: Elplek's \"ideal transformer\" button")
+    sub.add_argument("--scenario", choices=("A", "B", "C"), help="load scenario")
+    sub.add_argument("--old-state", choices=OLD_STATES,
+                     help="superposition or z012: start from this calculation")
     sub = command("export", _export, "write the ATP or EMTP input file")
     sub.add_argument("--atp", type=Path, metavar="FILE")
     sub.add_argument("--emtp", type=Path, metavar="FILE")

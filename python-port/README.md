@@ -97,9 +97,12 @@ validated for certified engineering use.
   (`elplek.sld_results_export.write_currents_with_time`), and its "Save Impedances with
   Time" (`write_impedances_with_time`).
 
-- A command line, `pyplek` or `python -m elplek` (`elplek.cli`), for the dynamic and
-  IEC 60909 faults, the load flow, the overcurrent and distance relays and the ATP and EMTP
-  files of a diagram.
+- A command line, `pyplek` or `python -m elplek` (`elplek.cli`), for everything above:
+  `info`, `load-flow`, `initial-state`, `fault` (also with "Save Currents" and "Save
+  Impedances with Time"), `iec`, `z012`, `all-buses`, `open-line`, `relays`, `distance`,
+  `coordination` (also "multi Z" and a fault between two buses), `impedance-sum`, `k0`,
+  `export` (ATP and EMTP), `write`, and the calculators `capacitor` and `per-unit`.
+  `pyplek COMMAND --help` lists the options; `--csv` writes the numbers as CSV.
 
 ## Development and validation
 

@@ -161,3 +161,114 @@ def test_warnings_in_elpleks_order(capsys, tmp_path) -> None:
         "warning: T1,T2,T3,T4,T5: Small magnetization current. Default used. "
         "See parameter Hint",
     ]
+
+
+RELAYS = str(SLD / "relay_coordination.sld")
+
+
+def _rows(out: str) -> list[list[str]]:
+    return list(csv.reader(io.StringIO(out)))
+
+
+def _complex(row: list[str], first: int) -> complex:
+    return complex(float(row[first]), float(row[first + 1]))
+
+
+def test_z012(capsys) -> None:
+    from elplek.sld_sequence_impedances import solve_sld_sequence_impedances
+
+    status, out, _ = run(capsys, "z012", RELAYS, "--csv")
+    assert status == 0
+    rows = {row[0]: _complex(row, 1) for row in _rows(out)[1:]}
+    expected = solve_sld_sequence_impedances(read_sld(RELAYS))
+    assert rows["zero"] == pytest.approx(expected.zero, rel=1e-5)
+    assert rows["positive"] == pytest.approx(expected.positive, rel=1e-5)
+
+
+@pytest.mark.parametrize("method", ["iec", "superposition", "z012"])
+def test_all_buses(capsys, method: str) -> None:
+    from elplek.sld_all_buses import (
+        solve_sld_sequence_impedances_all_buses,
+        solve_sld_superposition_all_buses,
+    )
+    from elplek.sld_iec_all_buses import solve_sld_iec_all_buses
+
+    status, out, _ = run(capsys, "all-buses", RELAYS, "--method", method, "--type", "le",
+                         "--csv")  # fmt: skip
+    assert status == 0
+    rows = _rows(out)[1:]
+    diagram = read_sld(RELAYS)
+    assert rows[0][0] == "B1"
+    if method == "iec":
+        currents = solve_sld_iec_all_buses(diagram, "single_line_to_ground").currents
+        assert float(rows[0][1]) == pytest.approx(next(iter(currents.values()))[0], rel=1e-5)
+        return
+    if method == "z012":
+        values = solve_sld_sequence_impedances_all_buses(diagram).values
+    else:
+        values = solve_sld_superposition_all_buses(diagram, "single_line_to_ground").values
+    assert _complex(rows[0], 1) == pytest.approx(next(iter(values.values()))[0], rel=1e-5)
+
+
+def test_initial_state_and_open_line(capsys) -> None:
+    from elplek.sld_open_line import solve_sld_open_line_fault
+
+    status, out, _ = run(capsys, "initial-state", RELAYS, "--csv")
+    assert status == 0
+    assert _rows(out)[1][:3] == ["F1", "0", "a"]
+    path = SLD / "iec_open_line.sld"
+    status, out, _ = run(capsys, "open-line", path, "--phases", "2", "--csv")
+    assert status == 0
+    row = next(r for r in _rows(out) if r[:3] == ["M2", "1", "b"])
+    expected = solve_sld_open_line_fault(read_sld(path), 2).currents("M2", 1)[1]
+    assert _complex(row, 5) == pytest.approx(expected, rel=1e-5)
+
+
+def test_save_impedances(capsys, tmp_path) -> None:
+    target = tmp_path / "impedances.txt"
+    status, _, _ = run(capsys, "fault", RELAYS, "--type", "le", "--times", "0,0.1",
+                       "--save-impedances", target, "--button", "grnd")  # fmt: skip
+    assert status == 0
+    assert 'button is in the position "grnd"' in target.read_text(encoding="latin-1")
+
+
+def test_coordination(capsys) -> None:
+    common = ("coordination", RELAYS, "--reference", "CT7", "--measurement", "CT8",
+              "--setting", "100")  # fmt: skip
+    status, out, _ = run(capsys, *common)
+    assert status == 0 and "End of zone not found (Ikz > Isz)" in out
+    status, out, _ = run(capsys, *common, "--multi-z", "--csv")
+    rows = dict(_rows(out)[1:])
+    assert rows["Elplek's text"] == "Z = 1.55 + j 6.09"
+    assert float(rows["measured current (A)"]) == pytest.approx(26.3649, rel=1e-5)
+    status, out, _ = run(capsys, "coordination", RELAYS, "--reference", "CT9",
+                         "--measurement", "CT6", "--setting", "16000", "--between", "B2",
+                         "B8", "--forbidden", "B4", "B5", "--csv")  # fmt: skip
+    rows = dict(_rows(out)[1:])
+    assert rows["lines"] == "TL1 TL7" and rows["faulted line"] == "TL1"
+    assert rows["converged"] == "yes"
+
+
+def test_calculators(capsys, tmp_path) -> None:
+    from elplek.capacitor_bank import capacitor_bank
+    from elplek.impedance_sum import impedance_sum
+
+    status, out, _ = run(capsys, "impedance-sum", RELAYS, "TL1", "TL2", "--csv")
+    assert status == 0
+    expected = impedance_sum(read_sld(RELAYS), ["TL1", "TL2"])
+    assert _complex(_rows(out)[1], 1) == pytest.approx(expected.positive, rel=1e-5)
+    status, out, _ = run(capsys, "k0", RELAYS, "TL1", "--csv")
+    assert _rows(out)[3][:2] == ["k0", "0.9359315"]
+    status, out, _ = run(capsys, "capacitor", "--reactive-power", "300000", "--csv")
+    rows = dict(_rows(out)[1:])
+    bank = capacitor_bank(reactive_power=300000)
+    assert float(rows["bank current"]) == pytest.approx(bank.bank_current, rel=1e-5)
+    status, out, _ = run(capsys, "per-unit", "--base-kv", "20", "--base-mva", "100",
+                         "--first", "8", "--csv")  # fmt: skip
+    assert dict(_rows(out)[1:])["first"] == "0.3200"
+    target = tmp_path / "copy.sld"
+    status, _, _ = run(capsys, "write", RELAYS, target)
+    assert status == 0
+    # Git may check the file out with LF or CRLF; Elplek writes CRLF, as the port does
+    saved = Path(RELAYS).read_bytes().replace(b"\r\n", b"\n")
+    assert target.read_bytes().replace(b"\r\n", b"\n") == saved
