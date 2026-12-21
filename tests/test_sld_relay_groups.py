@@ -98,3 +98,39 @@ def test_agrees_with_elplek() -> None:
 
     results = reference.compare()
     assert all(port == elplek for port, elplek in results.values()), results
+
+
+@pytest.mark.parametrize("which", ["compare_distance", "compare_recloser"])
+def test_other_relays_agree_with_elplek(which: str) -> None:
+    """The distance, recloser and user defined relays change their groups as in Elplek."""
+    import sys
+
+    sys.path.insert(0, str(SLD.parent))
+    import compare_sld_relay_groups as reference
+
+    results = getattr(reference, which)()
+    assert len(results) == 4
+    assert all(port == elplek for port, elplek in results.values()), results
+
+
+def test_the_other_files_need_the_change() -> None:
+    """Without the change of the groups the relays of the two files would act otherwise."""
+    from elplek import sld_distance_relays, sld_relay_activations, solve_sld_dynamic_fault
+
+    distance = read_sld(SLD / "relay_parameter_groups_distance.sld")
+    manual = replace(distance, components=tuple(
+        replace(c, extra_parameter=0) if "distance" in c.kind else c
+        for c in distance.components
+    ))  # fmt: skip
+    zones = {
+        r.relay: r.phase.zone
+        for r in sld_distance_relays(solve_sld_dynamic_fault(manual, "three_phase"))
+    }
+    assert zones == {"Mho": None, "polygonal": 2}
+    recloser = read_sld(SLD / "relay_parameter_groups_recloser.sld")
+    fault = solve_sld_dynamic_fault(replace(recloser, other_lines=()), "three_phase")
+    times = {
+        a.relays[0]: round(a.time_s, 3)
+        for a in sld_relay_activations(fault) if a.quantity == "P" and a.time_s
+    }  # fmt: skip
+    assert times == {"RC": 0.5, "UD": 0.011}

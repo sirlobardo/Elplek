@@ -1819,8 +1819,16 @@ the new diagram.
 dynamic three-phase fault, on a file written for this, with the groups chosen by an open
 and a closed breaker, AND and OR, an inactive condition, a relay without conditions, one in
 manual mode and one already in its group. All six agree; the port was not changed by the
-comparison. Not compared: the other kinds of relays, whose copies follow the source and are
-tested only against the port, and breakers opened or closed on the screen.
+comparison. Two more files of it, written by the port from the networks of the distance and
+of the combined relays, compare the other kinds in a dynamic three-phase and line-to-earth
+fault: a "Mho" relay that BR1 open takes to the group 2, a polygonal relay in the group 3
+without conditions that goes to the group 1, a recloser relay whose group 2 needs BR1
+closed OR BR2 open and whose group 3 BR1 open and BR2 closed, and a user defined relay
+whose group 2 has another curve. The impedances, angles, zones and times of the distance
+relays and the times of the others agree (eight readings); without the change the zones
+and times would differ. Not compared: the electromechanical relay, the names of the load
+and additional zones (Elplek's flag ``Improbg``), and breakers opened or closed on the
+screen.
 
 ### User defined relays
 
