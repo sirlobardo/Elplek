@@ -494,6 +494,14 @@ def _machine(
     )
 
 
+# Elplek's Generzero has the generator's zero sequence as an impedance, which may be 0;
+# the port inverts it, and refuses it instead
+ZERO_SEQUENCE_WITHOUT_IMPEDANCE = (
+    "a generator's zero sequence impedance, Rs + jX0 and three times its earthing, is 0, "
+    "which the port does not calculate"
+)
+
+
 def _generator_impedances(
     component: SldComponent, units: float, earthing: SldComponent | None
 ) -> tuple[complex, complex]:
@@ -949,6 +957,8 @@ def solve_sld_dynamic_fault(
             if second:
                 negative[source.node, source.node] += 1 / second
             if earth:
+                if not earthed:
+                    raise SldError(ZERO_SEQUENCE_WITHOUT_IMPEDANCE)
                 zero[source.node, source.node] += 1 / earthed
         passive_negative = negative.copy()
         _hold_at_zero(negative, [s.node for s, (z, _) in zip(state.sources, sequences) if not z])

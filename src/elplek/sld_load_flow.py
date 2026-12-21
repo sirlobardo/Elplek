@@ -287,6 +287,8 @@ def _add_transformer(
     name = f"transformer {component.label}"
     units = _parallel(component, "parall")
     scale = 1 + tap
+    if scale <= 0:
+        raise SldError(f"{name}: the tap {_value(component, 'tap')} leaves no voltage")
     primary_voltage = max(_value(component, "V1"), 1.0) / scale
     secondary_voltage = _value(component, "V2") if _value(component, "V2") > 0 else 1.0
     ratio = secondary_voltage / primary_voltage
@@ -698,6 +700,8 @@ def sld_load_flow_network(
     feeders = []
     for index in of_kind("Feeder"):
         feeder = components[index]
+        if _value(feeder, "Vpp") <= 0:
+            raise SldError(f"feeder {feeder.label}: the voltage Vpp must be above 0")
         feeders.append(
             (
                 int(nodes[index][0] or 0),
@@ -744,6 +748,8 @@ def sld_load_flow_network(
         transformer = components[index]
         secondary = _value(transformer, "V2")
         target = _value(transformer, "Vs2")
+        if _value(transformer, "V1") <= 0:
+            raise SldError(f"transformer {transformer.label}: the voltage V1 must be above 0")
         tap_changers.append(
             ElplekTapChanger(
                 int(nodes[index][1] or 0),

@@ -1572,6 +1572,8 @@ def solve_elplek_iec_fault(
 
     peak_transfer, _, _, _ = equipment.transfer(fault_bus_id, "positive", peak=True)
     peak_impedance = complex(peak_transfer[node])
+    if peak_impedance.imag == 0:
+        raise ValueError("the impedance at the fault has no reactance: kappa needs R/X")
     ratio = _FREQUENCY_RATIO * abs(peak_impedance.real / peak_impedance.imag)
     peak_factor = 1.02 + 0.98 * exp(-3 * ratio)
     initial = abs(fault.phase_currents[0])

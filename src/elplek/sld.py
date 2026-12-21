@@ -16,6 +16,7 @@ build the networks of the solvers.
 
 from __future__ import annotations
 
+import math
 import warnings
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
@@ -207,11 +208,15 @@ def _nearest_grid(value: int) -> int:
 
 
 def _number(word: str, line: int) -> float:
-    """A number with a decimal point or, as in old files, a decimal comma."""
+    """A number with a decimal point or, as in old files, a decimal comma; Delphi's
+    StrToFloat reads neither NaN nor infinity, nor a number too large for a float."""
     try:
-        return float(word.replace(",", "."))
+        value = float(word.replace(",", "."))
     except ValueError:
-        raise SldError(f"line {line}: {word!r} is not a number") from None
+        value = math.nan
+    if not math.isfinite(value):
+        raise SldError(f"line {line}: {word!r} is not a number")
+    return value
 
 
 class _Lines:

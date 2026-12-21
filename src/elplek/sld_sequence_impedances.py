@@ -40,6 +40,7 @@ from .elplek_unbalanced_fault import asynchronous_negative_sequence_impedance
 from .sld import SldComponent, SldDiagram, SldError
 from .sld_dynamic_fault import (
     _INDUCTION_MACHINE,
+    ZERO_SEQUENCE_WITHOUT_IMPEDANCE,
     _hold_at_zero,
     _passive_parts,
     _source_impedances,
@@ -217,6 +218,8 @@ class _SubtransientNetworks:
                 negative[rows[bus], rows[bus]] += 1 / second
             else:
                 held_negative.append(rows[bus])
+            if not earthed:
+                raise SldError(ZERO_SEQUENCE_WITHOUT_IMPEDANCE)
             zero[rows[bus], rows[bus]] += 1 / earthed
 
         machines = [

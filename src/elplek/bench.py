@@ -48,7 +48,7 @@ CALCULATIONS: dict[str, Calculation] = {
     "relays": _relays,
     "distance": _distance,
 }
-_REFUSED = (SldError, ValueError, KeyError, NotImplementedError, StopIteration)
+_REFUSED = (SldError, ValueError, KeyError, NotImplementedError, StopIteration, OverflowError)
 
 
 @dataclass(frozen=True)

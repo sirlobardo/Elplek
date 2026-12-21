@@ -125,7 +125,12 @@ comparators and saved Elplek `.sld`/text exports are under
 This port has no graphical interface. Elplek 0.995 has no generator
 capability curves or reactive limits, so neither has the port. Current drains,
 which Elplek 0.995 has disabled, and an open line with an end at earth in IEC
-60909 faults are refused.
+60909 faults are refused. So is, for earth faults and the sequence impedances, a
+generator whose zero sequence impedance, Rs + jX0 and three times its earthing, is 0,
+which Elplek calculates. Diagrams with odd values (no voltage, a tap that leaves no
+voltage, no reactance at an IEC 60909 fault, numbers that are not finite) are refused
+with a message; values so large that a calculation overflows end in `OverflowError`,
+as Elplek's in a floating point overflow.
 The transformer zero-sequence and magnetizing-branch models remain
 simplified.
 Check the root README and `SOURCE_MAP.md` for feature-specific assumptions and

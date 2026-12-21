@@ -858,8 +858,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         warnings.simplefilter("always")
         try:
             status = arguments.function(arguments, out)
-        except (SldError, ValueError, KeyError, OSError) as error:
+        except (SldError, ValueError, KeyError, OSError, OverflowError) as error:
             text = error.args[0] if isinstance(error, KeyError) and error.args else error
+            if isinstance(error, OverflowError):
+                # as Elplek's "Floating point overflow"
+                text = f"a value of the diagram is too large to calculate with ({error})"
             print(f"pyplek: {text}", file=sys.stderr)
             return 1
         finally:
