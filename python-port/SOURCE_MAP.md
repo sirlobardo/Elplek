@@ -1596,8 +1596,19 @@ same session, so the link may have been made by the dynamic fault.
 From the source only: Elplek clears the link only when a component is deleted, so after
 an earth fault the wire keeps the generator's current in faults without earth as well,
 and a three-phase fault after opening a file has none; the port gives none in faults
-without earth. `Starzero` links a wire at the earthing of a terminating star in the same
-way; the current it then takes from the star is not ported.
+without earth. When two hosts share an earthing node the later one in the drawing takes
+the wire.
+
+`Starzero` links a wire at the earthing of a terminating star in the same way, and the
+wire gets the star's current variable, which `Starmat` counts into the star (a generator's
+counts out of it). `star_ground_current.sld` is `iec_terminating_star.sld` with CT36 made
+a wire and gct3 and ST5 moved to the earthing of the star at Z1. Elplek 0.9945's report of
+a dynamic line-to-earth fault (`exports/star_ground_current_report.txt`) gives ST5 =
+-45.81 + j30.92 A, 3I0 into the star, a small part of the fault's current; the port's
+ST5, the fault current and CT37 are within the display. In the IEC 60909 fault on the
+same file (`exports/star_ground_current_iec_report.txt`), where the star has no current,
+ST5 is 0 in both. The IEC fault was calculated first, so no earlier dynamic fault had
+made the link.
 
 ### Sequence impedances of a diagram
 

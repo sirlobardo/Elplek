@@ -342,18 +342,19 @@ class SldIecFault:
 def _ground_current_transformers(
     diagram: SldDiagram,
     nodes: Sequence[Sequence[int | None]],
-    generators: Sequence[int],
+    hosts: Sequence[int],
 ) -> dict[int, int]:
-    """The generator whose earthing each "Ground current trafo" is connected to, by place.
+    """The generator or star whose earthing each "Ground current trafo" is at, by place.
 
     ``FindGrCurrT`` gives an earthing impedance the first one in the drawing whose second
-    point is on its node; ``grCTres`` gives it the generator's current in each sequence,
-    given out at its first point. The link is made when the zero sequence of the generator
-    is built (``Generzero``). Only an earthing at a generator's neutral counts here.
+    point is on its node; ``grCTres`` gives it the current of the generator or terminating
+    star in each sequence, given out at its first point. The link is made when the zero
+    sequence of the host is built (``Generzero``, ``Starzero``), in the order of the
+    drawing, so that a later host takes the wire from an earlier one.
     """
     components = diagram.components
     found: dict[int, int] = {}
-    for host in generators:
+    for host in sorted(hosts):
         neutral = components[host].points[2]
         earthing = next(
             (
@@ -375,7 +376,7 @@ def _ground_current_transformers(
             None,
         )
         if place is not None:
-            found.setdefault(place, host)
+            found[place] = host
     return found
 
 

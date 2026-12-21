@@ -26,9 +26,9 @@ The positive-sequence network is the one of `sld_load_flow`. The others differ:
   without one (``GeneratNeg2``, ``Generzero``). Elplek writes this zero sequence as an
   impedance, which may be 0; then the port holds the generator's bus at 0 V in the zero
   sequence, and its current is what the rest of the bus takes.
-* A "Ground current trafo" whose second point is on the node of a generator's earthing
-  impedance carries the generator's current, in all three sequences, in an earth fault
-  (``grCTres``, ``FindGrCurrT``); in the others it has none.
+* A "Ground current trafo" whose second point is on the node of the earthing impedance of
+  a generator or a terminating star carries its current, in all three sequences, in an
+  earth fault (``grCTres``, ``FindGrCurrT``); in the others it has none.
 * Transformers turn the negative sequence the other way. Their zero sequence is
   the one of `elplek_iec60909`, without the correction factors. This goes for
   three-winding, auto- and ideal Y-D transformers as well.
@@ -881,11 +881,15 @@ def _results(
                 current[:, sequence] = -rest[:, source.node]
         into[place] = {0: current}
     if fault_type in ("single_line_to_ground", "double_line_to_ground_ab"):
-        # ``grCTres``: the generator's current in each sequence, given out at the first
-        # point; the link is made when its zero sequence is built (``Generzero``)
-        found = _ground_current_transformers(data.diagram, data.nodes, data.generator_indices)
+        # ``grCTres``: the host's current in each sequence, given out at the first point;
+        # Elplek's variable is what a generator gives out and what a star takes
+        components = data.diagram.components
+        stars = [i for i, c in enumerate(components) if c.kind == _STAR and c.in_use]
+        hosts = [*data.generator_indices, *stars]
+        found = _ground_current_transformers(data.diagram, data.nodes, hosts)
         for place, host in found.items():
-            into[place] = {0: into[host][0], 1: -into[host][0]}
+            given = -into[host][0] if components[host].kind == _STAR else into[host][0]
+            into[place] = {0: given, 1: -given}
     internal = {}
     for number, (place, source) in enumerate(zip(places, state.sources, strict=True)):
         machine = number - state.feeder_count
