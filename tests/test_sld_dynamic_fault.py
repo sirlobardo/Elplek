@@ -11,6 +11,7 @@ import pytest
 from elplek.sld import SldComponent, SldDiagram, SldError, read_sld
 from elplek.sld_dynamic_fault import _relative_phases, solve_sld_dynamic_fault
 from elplek.sld_load_flow import solve_sld_load_flow
+from elplek.sld_warnings import sld_warnings
 
 REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
 sys.path.insert(0, str(REFERENCE_CASES))
@@ -21,6 +22,7 @@ import compare_sld_dynamic_fault as reference  # noqa: E402
 import compare_sld_dynamic_line_fault as line_reference  # noqa: E402
 import compare_sld_gai_2021_fig6 as gai  # noqa: E402
 import compare_sld_mutual_fault as mutual_reference  # noqa: E402
+import compare_sld_replaced_machine_data as replaced_reference  # noqa: E402
 import compare_sld_synchronous_motor_fault as motor_reference  # noqa: E402
 import compare_sld_three_winding_fault as winding_reference  # noqa: E402
 from compare_sld_iec60909_fault import YD, _changed, _drawn, _wire  # noqa: E402
@@ -470,6 +472,13 @@ def test_fault_at_a_component() -> None:
 def test_machine_data_that_elplek_replaces(changes: dict, replaced: dict) -> None:
     expected = first(station(generator={**changes, **replaced})).fault_currents
     np.testing.assert_allclose(first(station(generator=changes)).fault_currents, expected)
+
+
+def test_replaced_machine_data_reproduce_elplek() -> None:
+    diagram = replaced_reference.diagram("replaced")
+    assert sld_warnings(diagram) == replaced_reference.WARNINGS
+    for name, (error, limit) in replaced_reference.compare().items():
+        assert error <= limit, name
 
 
 @pytest.mark.parametrize(
