@@ -1800,8 +1800,14 @@ state from before the relay was drawn. Both modules were reverse then, and one a
 "calculate initial st.". Elplek saves the voltage before the fault at the relay only when it
 calculates that state, which would explain it. The port always has this voltage.
 
-From the source only: a "PGQ", electromechanical or user defined directional relay, which
-differ in the places of the settings.
+A "PGQ", an electromechanical and a user defined relay, which keep the impedance and the
+angle of the line in other places of their settings, were read in
+`reference-cases/sld/relays_directional_pgq_em_ud.sld`, which the port wrote; the test is
+`tests/test_sld_relays_directional_pgq_em_ud.py`. Their directional modules lie 0.5 degrees
+or 1 % on both sides of where the port's direction changes, in the three-phase angle and in
+the negative sequence impedance, and Elplek agreed in all four dynamic faults. Its window
+shows the line settings of the first module in every column, but the parameters it copies
+to the clipboard keep those of each module.
 
 A directional recloser relay at a sum and one at a summing current transformer were read
 in `reference-cases/sld/relays_at_sum_transformers.sld`, which the port wrote; the test is

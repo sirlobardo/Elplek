@@ -127,6 +127,7 @@ REFUSED = {
     "relay_parameter_groups_distance.sld": "Mutual impedance",
     "relay_parameter_groups_recloser.sld": "Mutual impedance",
     "relays_at_sum_transformers.sld": "Mutual impedance",
+    "relays_directional_pgq_em_ud.sld": "Mutual impedance",
     "star_ground_current.sld": "Mutual impedance",
     "z012_synchronous_motor.sld": "Synch.Motor",
 }
