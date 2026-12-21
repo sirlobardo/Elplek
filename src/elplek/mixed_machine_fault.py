@@ -251,9 +251,9 @@ def mixed_fault_initial_state(fault: MixedMachineFault) -> MixedFaultState:
     ``GetdIdI`` (``_asynchronous_current_ratio``). The asynchronous rows extend
     ``asynchronous_network_initial_currents`` with the synchronous machines as
     sources, ``(Z - j*Xk)*x - Zav*Iv = -j*(Xk*Io + 1.5*omega*Msr*J)``. All are
-    solved together. Like the asynchronous initial currents, this combination
-    was checked against Elplek's exports rather than derived term by term from
-    ``ConstrCurrEq``.
+    solved together. The asynchronous rows were checked against Elplek's exports,
+    and the solution also satisfies ``ConstrCurrEq`` written term by term
+    (``tests/test_sld_beispiel.py``).
     """
     network = fault.network
     n = len(network.machines)

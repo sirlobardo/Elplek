@@ -1200,8 +1200,16 @@ with them. This shows what the port accepts; only some of the results were compa
   line-to-line fault has 0.06 ohm. Not the cause: `IsFaultFeltHere` (every source changes by
   more than 0.25 %), the `dVdICrit` thresholds (no entry is below them) and the column
   factor `Xk` of `CompleteMotMotMatrix`, which is the port's `(Z - j*diag(Xk))`
-  multiplied by `Z^-1`. Not yet compared term by term: the change that `PartialElimination`
-  brings to the motor rows (`pdcb`, `ConstrCurrEq`).
+  multiplied by `Z^-1`. Nor `ConstrCurrEq` itself: written term by term from the Pascal
+  (`PartialElimination`, `CompleteMotMotMatrix`, `dImotors_dIsources`, `RotorToRhs` and the
+  steady-state terms `Igrhs`, `Ifrhs` and `pdcb*Isf`), its motor rows hold at the port's
+  first instant to 1e-9 once the generator's voltage change is fitted
+  (`tests/test_sld_beispiel.py`); algebraically they are the port's rows multiplied by the
+  Schur complement `-S`, and the steady-state terms cancel when they come from the same
+  network. Scaling, conjugating or reversing the coupling between the motors in the port
+  does not reproduce the difference either: it moves the three currents in other directions. Still open, then: the entries of
+  Elplek's `dI/dV` in the line-to-earth fault (`Calc_dIdV` with `SolveEarthFaultCurrent`)
+  or a steady state (`GetSScurr`) that does not come from the same network.
 - `GPP.sld`: `reference-cases/compare_sld_gpp.py` compares the state with defined output
   voltages, the four IEC 60909 faults and five pages of dynamic faults at the 14 current
   transformers. Nothing in the port had to be changed. Elplek shows some angles at 0.1 s up to
