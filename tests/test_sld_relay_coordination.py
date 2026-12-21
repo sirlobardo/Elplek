@@ -90,8 +90,8 @@ def test_position_and_measured_current_agree_with_elplek(
     measured: float,
 ) -> None:
     """The positions agree to the three decimals shown, but the three-phase one, 0.4492
-    against 0.450; the measured currents within 7e-4. The cause of these differences is
-    not known."""
+    against 0.450; the measured currents within 7e-4. Elplek calculated the three-phase case
+    with TL1's s1 at 0, as in the file; see the next test."""
     result = solve_sld_relay_coordination(
         on_tl1, "CT7", "CT8", setting, fault_type, current=current
     )
@@ -100,6 +100,15 @@ def test_position_and_measured_current_agree_with_elplek(
     assert result.position == pytest.approx(position, abs=1e-3)
     assert result.measured_current == pytest.approx(measured, rel=1e-3)
     assert result.reversed
+
+
+def test_three_phase_from_s1_near_the_result_agrees_with_elplek(on_tl1: SldDiagram) -> None:
+    """Elplek 0.995, the same case with TL1's s1 at 0.45 before "calculate 2": 0.449 and
+    694.739 A at CT8, and s1 left at 0.449146. From s1 = 0 it gives 0.450 and 695.211 A
+    (`ELPLEK`): its result depends on where the middle point was, the port's does not."""
+    result = solve_sld_relay_coordination(on_tl1, "CT7", "CT8", 2500.0)
+    assert result.position == pytest.approx(0.449146, abs=1e-5)
+    assert result.measured_current == pytest.approx(694.739, rel=5e-5)
 
 
 def test_too_large_setting_is_reported_as_elplek_does(on_tl1: SldDiagram) -> None:
