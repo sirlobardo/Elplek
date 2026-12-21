@@ -117,6 +117,7 @@ _INDUCTION_MOTOR = "Asynchronous Motor or Generator"
 _IDEAL = "Ideal 1:1 YD transformer"
 _EARTHED = ("Impedance", "Capacitor", "Sequence Impedance")  # may have an end at earth
 _MEASURING = ("Current Transformer", "Sum Current Transformer", SUMMING_TRANSFORMER)
+_GROUND_CURRENT = "Ground current trafo"
 _TERMINALS = {
     **dict.fromkeys(_CONNECTIONS, 2),
     _THREE_WINDING: 3,
@@ -299,6 +300,10 @@ class SldIecFault:
                     # `AutoTrafoRes` reverses the secondary current
                     _warn_reversed_secondary(components[place].label)
                     flows.append((nodes[other][1], -2, unit[1]))
+        if self.fault_type in ("single_line_to_ground", "double_line_to_ground_ab"):
+            given = dict(zip(places["generators"], solution.generator_currents, strict=True))
+            found = _ground_current_transformers(self.data.diagram, nodes, places["generators"])
+            flows += [(nodes[other][0], 1, given[host]) for other, host in found.items()]
         for other, bus in zip(places["load_buses"], self.data.load_buses, strict=True):
             # the small conductance in place of a load, which has no zero sequence
             changes = solution.voltage_changes[bus]
@@ -332,6 +337,46 @@ class SldIecFault:
             for phase in range(3)
         )
         return a, b, c
+
+
+def _ground_current_transformers(
+    diagram: SldDiagram,
+    nodes: Sequence[Sequence[int | None]],
+    generators: Sequence[int],
+) -> dict[int, int]:
+    """The generator whose earthing each "Ground current trafo" is connected to, by place.
+
+    ``FindGrCurrT`` gives an earthing impedance the first one in the drawing whose second
+    point is on its node; ``grCTres`` gives it the generator's current in each sequence,
+    given out at its first point. The link is made when the zero sequence of the generator
+    is built (``Generzero``). Only an earthing at a generator's neutral counts here.
+    """
+    components = diagram.components
+    found: dict[int, int] = {}
+    for host in generators:
+        neutral = components[host].points[2]
+        earthing = next(
+            (
+                place
+                for place, c in enumerate(components)
+                if c.in_use and c.kind == "Grounding Impedance" and c.points[0] == neutral
+            ),
+            None,
+        )
+        if earthing is None:
+            continue
+        node = nodes[earthing][0]
+        place = next(
+            (
+                place
+                for place, c in enumerate(components)
+                if c.in_use and c.kind == _GROUND_CURRENT and nodes[place][1] == node
+            ),
+            None,
+        )
+        if place is not None:
+            found.setdefault(place, host)
+    return found
 
 
 def _close_open_lines(

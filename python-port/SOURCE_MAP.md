@@ -1585,15 +1585,19 @@ in each sequence, given out at its first point, and `GrImpedPhase` turns them in
 phases; the line that would put three times the current into its variables is commented
 out. `FindGrCurrT` (`earthflt.pas`) links it, the first in the drawing whose second point
 is on the node of the earthing impedance, when `Generzero` builds the zero sequence of
-the generator. The port does the same in the dynamic line-to-earth and
-line-to-line-to-earth faults. Before ST5 was compared the port gave gct3 no current.
+the generator. The port does the same in the line-to-earth and line-to-line-to-earth
+faults, dynamic and IEC 60909. Before ST5 was compared the port gave gct3 no current.
+Elplek's report of the IEC 60909 line-to-earth fault on the same file
+(`exports/generator_zero_sequence_zero_iec_report.txt`) gives the fault current, Ip, the
+currents of CT1 and CT7 and the sums of ST1 and ST5, again 3I0 of the generator; the
+port's are within the display. That fault was calculated after the dynamic one in the
+same session, so the link may have been made by the dynamic fault.
 
 From the source only: Elplek clears the link only when a component is deleted, so after
 an earth fault the wire keeps the generator's current in faults without earth as well,
 and a three-phase fault after opening a file has none; the port gives none in faults
 without earth. `Starzero` links a wire at the earthing of a terminating star in the same
-way; the current it then takes from the star is not ported, nor is the wire in the IEC
-60909 faults.
+way; the current it then takes from the star is not ported.
 
 ### Sequence impedances of a diagram
 

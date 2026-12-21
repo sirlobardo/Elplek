@@ -83,7 +83,14 @@ from .sld import (
     _current_transformer_side,
     _warn_reversed_secondary,
 )
-from .sld_iec60909 import TerminatingStarWarning, _fault_bus, _feeder, _transformer
+from .sld_iec60909 import (
+    _GROUND_CURRENT,
+    TerminatingStarWarning,
+    _fault_bus,
+    _feeder,
+    _ground_current_transformers,
+    _transformer,
+)
 from .sld_load_flow import (
     _MUTUAL,
     _STAR,
@@ -116,7 +123,6 @@ _FAULT_TYPES = (
     "double_line_to_ground_ab",
 )
 _LINE = "Transmission line/km"
-_GROUND_CURRENT = "Ground current trafo"
 _INDUCTION_MACHINE = "Asynchronous Motor or Generator"
 _SYNCHRONOUS_MOTOR = "Synch.Motor"
 _SHORTEST_MOTOR_TIME_CONSTANT = 0.01  # s, of T' (``GetSMotPar``)
@@ -146,40 +152,6 @@ def _ends(data: SldLoadFlowNetwork, place: int) -> tuple[int, ...]:
     if kind == _GROUND_CURRENT:
         return tuple(int(node or 0) for node in data.nodes[place][:2])
     return data._terminals(place)
-
-
-def _ground_current_transformers(data: SldLoadFlowNetwork) -> dict[int, int]:
-    """The generator whose earthing each "Ground current trafo" is connected to, by place.
-
-    ``FindGrCurrT`` gives an earthing impedance the first one in the drawing whose second
-    point is on its node. Only an earthing at a generator's neutral counts here.
-    """
-    components = data.diagram.components
-    found: dict[int, int] = {}
-    for host in data.generator_indices:
-        neutral = components[host].points[2]
-        earthing = next(
-            (
-                place
-                for place, c in enumerate(components)
-                if c.in_use and c.kind == "Grounding Impedance" and c.points[0] == neutral
-            ),
-            None,
-        )
-        if earthing is None:
-            continue
-        node = data.nodes[earthing][0]
-        place = next(
-            (
-                place
-                for place, c in enumerate(components)
-                if c.in_use and c.kind == _GROUND_CURRENT and data.nodes[place][1] == node
-            ),
-            None,
-        )
-        if place is not None:
-            found.setdefault(place, host)
-    return found
 
 
 def _phases(values: np.ndarray) -> tuple[PhaseCurrents, ...]:
@@ -911,7 +883,8 @@ def _results(
     if fault_type in ("single_line_to_ground", "double_line_to_ground_ab"):
         # ``grCTres``: the generator's current in each sequence, given out at the first
         # point; the link is made when its zero sequence is built (``Generzero``)
-        for place, host in _ground_current_transformers(data).items():
+        found = _ground_current_transformers(data.diagram, data.nodes, data.generator_indices)
+        for place, host in found.items():
             into[place] = {0: into[host][0], 1: -into[host][0]}
     internal = {}
     for number, (place, source) in enumerate(zip(places, state.sources, strict=True)):

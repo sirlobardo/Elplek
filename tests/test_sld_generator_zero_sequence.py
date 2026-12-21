@@ -106,3 +106,28 @@ def test_the_ground_current_trafo_has_no_current_without_earth() -> None:
     assert fault.currents("ST5", 0)[0] == (0, 0, 0)
     with pytest.raises(KeyError, match="no current"):
         fault.currents("gct3", 0)
+
+
+IEC_REPORT = CASES / "exports" / "generator_zero_sequence_zero_iec_report.txt"
+
+
+def test_the_ground_current_trafo_in_an_iec_60909_fault() -> None:
+    """Elplek's report of the IEC 60909 line-to-earth fault on the same file."""
+    from elplek.sld_iec60909 import solve_sld_iec_fault
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        diagram = read_sld(SLD)
+        fault = solve_sld_iec_fault(diagram, "single_line_to_ground")
+        three_phase = solve_sld_iec_fault(diagram, "three_phase")
+    lines = IEC_REPORT.read_text(encoding="utf-8").splitlines()
+    start = lines.index("Sum current transformers")
+    shown = {}
+    for line in lines[start + 1:start + 3]:
+        label, real, imaginary = line.split()
+        shown[label] = complex(float(real), float(imaginary))
+    assert sorted(shown) == ["ST1", "ST5"]
+    for label, value in shown.items():
+        assert _within_the_display(sum(fault[label][0]), value), label
+    assert fault["ST5"][0] == pytest.approx(fault["CT7"][0])
+    assert three_phase["ST5"][0] == (0, 0, 0)
