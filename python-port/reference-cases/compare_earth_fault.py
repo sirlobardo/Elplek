@@ -121,6 +121,9 @@ def main() -> None:
             f"Change for {case_name}: "
             f"Python {python_delta:+.2f}%; Elplek {elplek_delta:+.2f}%"
         )
+    # the limit of compare_earth_fault_dynamic for the same CT1 residual current
+    far = {name: pair for name, pair in results.items() if abs(pair[0] - pair[1]) > 1.3}
+    assert not far, far
 
 
 if __name__ == "__main__":

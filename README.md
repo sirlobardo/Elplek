@@ -38,12 +38,19 @@ pyplek write network.sld copy.sld                    # as Elplek 0.995 saves it
 pyplek capacitor --reactive-power 300000             # shunt capacitor calculator
 pyplek per-unit --base-kv 20 --base-mva 100 --first 8
 pyplek bench diagrams/ --calc fault,iec --repeat 10   # time the calculations
+pyplek check                                         # compare the port with Elplek
 ```
 
 `pyplek bench` reads each diagram, and each `.sld` file of a folder, and runs each
 calculation (`load-flow`, `initial-state`, `fault`, `iec`, `z012`, `all-buses`, `relays`,
 `distance`) once untimed and then `--repeat` times in the same process; it shows the
 median, fastest and slowest time of each, or why the port refused the diagram for it.
+
+`pyplek check` runs the comparators of `python-port/reference-cases`, which compare the
+port with what Elplek 0.995 wrote or showed, each in its own process and several at a
+time; `-k relay earth` takes only those whose names have one of the texts, and
+`--verbose` shows the whole output of those that fail. It ends with status 1 when one
+fails. It needs a checkout of the repository, since the comparators are not installed.
 
 Fault types are `3ph`, `ll` (a-b), `le` (a to earth) and `lle` (a-b to earth).
 `--csv` writes real and imaginary parts as CSV; otherwise magnitudes and angles in

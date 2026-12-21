@@ -18,6 +18,7 @@
     pyplek capacitor --reactive-power 300000
     pyplek per-unit --base-kv 20 --base-mva 100 --first 8
     pyplek bench diagrams/ --calc fault,iec --repeat 10
+    pyplek check -k relay
 
 Currents are in amperes and voltages in volts, written as magnitude and angle in degrees,
 or as real and imaginary parts with ``--csv``. Warnings of the calculation go to the error
@@ -38,6 +39,7 @@ from pathlib import Path
 
 from .bench import CALCULATIONS, benchmark
 from .capacitor_bank import CONNECTIONS, capacitor_bank
+from .check import FAILED, check
 from .impedance_sum import impedance_sum
 from .k0_calculator import line_k0
 from .per_unit import per_unit_calculator
@@ -507,6 +509,25 @@ def _bench(arguments: argparse.Namespace, out: _Output) -> None:
               f"sum of the medians {1000 * total:.1f} ms")  # fmt: skip
 
 
+def _check(arguments: argparse.Namespace, out: _Output) -> int:
+    results = check(arguments.folder, arguments.k or (), jobs=arguments.jobs,
+                    timeout=arguments.timeout)  # fmt: skip
+    if not results:
+        raise ValueError("no comparator has these names")
+    out.header("comparator", "status", "seconds", "last line")
+    for result in results:
+        line = result.line if arguments.csv else result.line[:70]
+        out.add(result.name, result.status, f"{result.seconds:.2f}", line)
+    out.write(sys.stdout)
+    failed = [r for r in results if r.status == FAILED]
+    if arguments.verbose:
+        for result in failed:
+            print(f"\n== {result.name}\n{result.output.rstrip()}")
+    if not arguments.csv:
+        print(f"{len(results) - len(failed)} passed, {len(failed)} failed")
+    return 1 if failed else 0
+
+
 def _z012(arguments: argparse.Namespace, out: _Output) -> None:
     diagram = _diagram(arguments)
     result = solve_sld_sequence_impedances(
@@ -707,6 +728,17 @@ def _parser() -> argparse.ArgumentParser:
                      help="the fault of the calculations that have one")
     sub.add_argument("--repeat", type=int, default=5, help="timed runs of each")
     sub.add_argument("--warmup", type=int, default=1, help="untimed runs before them")
+    sub = command("check", _check, "compare the port with Elplek's results (reference-cases)",
+                  file=False)  # fmt: skip
+    sub.add_argument("folder", nargs="?", type=Path,
+                     help="the reference-cases folder; that of this checkout by default")
+    sub.add_argument("-k", nargs="+", metavar="TEXT",
+                     help="only the comparators whose names have one of these texts")
+    sub.add_argument("--jobs", type=int, help="comparators at a time; processors by default")
+    sub.add_argument("--timeout", type=float, default=600.0,
+                     help="seconds a comparator may take")
+    sub.add_argument("--verbose", action="store_true",
+                     help="also the whole output of the comparators that fail")
     sub = command("z012", _z012, "sequence impedances at the fault, Elplek's button Z012")
     sub.add_argument("--at", metavar="LABEL",
                      help="the fault on the bus of this component, not at the short circuit")
@@ -740,7 +772,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         try:
-            arguments.function(arguments, out)
+            status = arguments.function(arguments, out)
         except (SldError, ValueError, KeyError, OSError) as error:
             text = error.args[0] if isinstance(error, KeyError) and error.args else error
             print(f"pyplek: {text}", file=sys.stderr)
@@ -748,7 +780,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         finally:
             for message in _in_elpleks_order(caught):
                 print(f"warning: {message}", file=sys.stderr)
-    return 0
+    return status or 0
 
 
 if __name__ == "__main__":

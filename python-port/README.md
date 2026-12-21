@@ -102,7 +102,8 @@ validated for certified engineering use.
   Impedances with Time"), `iec`, `z012`, `all-buses`, `open-line`, `relays`, `distance`,
   `coordination` (also "multi Z" and a fault between two buses), `impedance-sum`, `k0`,
   `export` (ATP and EMTP), `write`, the calculators `capacitor` and `per-unit`, and
-  `bench`, which times the calculations on many diagrams in one process.
+  `bench`, which times the calculations on many diagrams in one process, and `check`,
+  which runs the comparators of `reference-cases/`.
   `pyplek COMMAND --help` lists the options; `--csv` writes the numbers as CSV.
 
 ## Development and validation
