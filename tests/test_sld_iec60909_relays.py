@@ -7,7 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from elplek.sld import DirectionalityNotInUseWarning, SldDiagram, SldError
+from elplek.sld import (
+    DirectionalityNotInUseWarning,
+    SldComponent,
+    SldDiagram,
+    SldError,
+    read_sld,
+)
 from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
 from elplek.sld_iec60909 import solve_sld_iec_fault
 from elplek.sld_relays import (
@@ -110,6 +116,29 @@ def test_modules() -> None:
     # InverseEPAC.equ of Elplek's folder is the same curve
     equation = replace(inverse, group=12)
     assert times(motor_relay(equation))[0] == pytest.approx(fast)
+
+
+def test_directionality_of_relay_coordination_reproduces_elplek() -> None:
+    """q3 of ``relay_coordination.sld`` with its module P directional (parameter 58 = 1).
+
+    Elplek 0.9945 showed "q3 : directionality not in use" and tP = 0.10 beside q3 after a
+    three-phase IEC 60909 fault of that file, changed and not saved.
+    """
+    diagram = read_sld(REFERENCE_CASES / "sld" / "relay_coordination.sld")
+
+    def directional(component: SldComponent) -> SldComponent:
+        if component.label != "q3":
+            return component
+        values = list(component.parameters)
+        values[57] = 1.0
+        return replace(component, parameters=tuple(values))
+
+    changed = replace(diagram, components=tuple(map(directional, diagram.components)))
+    with pytest.warns(DirectionalityNotInUseWarning) as caught:
+        activations = sld_relay_activations(solve_sld_iec_fault(changed))
+    assert [str(w.message) for w in caught] == ["q3 : directionality not in use"]
+    (acting,) = (a for a in activations if a.relay == "q3")
+    assert (acting.quantity, round(acting.time_s, 2)) == ("P", 0.1)
 
 
 def test_a_directional_module_acts_with_elpleks_warning() -> None:

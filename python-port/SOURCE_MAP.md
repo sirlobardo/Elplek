@@ -2007,8 +2007,12 @@ with G2 Tq" = Tq' and Ms1 Xq' = Xd its XXq and Tqg lines. After a three-phase
 dynamic fault of `asm_motor_fault.sld` with IsIn = 30 it showed the port's Asm line. After a
 load flow of `relay_coordination.sld` it showed "T1,T2,T3,T4,T5: Small
 magnetization current. Default used. See parameter Hint", the port's line. It showed no
-warning for `distDemo.sld`, for which the port gives none. The text dir
-come from the source and were not seen on the screen.
+warning for `distDemo.sld`, for which the port gives none. After a three-phase IEC 60909 fault of
+`relay_coordination.sld` with module P of q3 directional (parameter 58 = 1) it showed
+"q3 : directionality not in use", the port's warning, and tP = 0.10 beside q3, the
+port's time. Every warning text of the port has now been seen on the screen. In
+Elplek's box the directionality line comes before that of the magnetizing current; the
+port gives the latter when it reads the diagram and the former with the relays.
 
 ## Calculators of the menu "Advanced"
 
