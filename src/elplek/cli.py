@@ -463,6 +463,7 @@ _BUTTONS = {
 
 def _calculator_number(text: str) -> CalculatorNumber:
     """R+Xj as the real and imaginary parts, or MAG@DEG as magnitude and angle."""
+    text = text.removeprefix("(").removesuffix(")")
     try:
         if "@" in text:
             magnitude, _, degrees = text.partition("@")
@@ -482,6 +483,7 @@ def _complex(arguments: argparse.Namespace, out: _Output) -> None:
     rows = [("A", a)]
     if operation == "scale":
         b = None
+        numbers = [numbers[0], numbers[1].removeprefix("(").removesuffix(")")]
         result = a.scaled(float(numbers[1]))
         rows.append(("factor", None))
     elif operation == "conj":
@@ -838,8 +840,19 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _negative_numbers(argv: Sequence[str]) -> list[str]:
+    """For ``complex``: -4+1j in parentheses, which argparse of Python 3.10 to 3.12 would
+    take for an option."""
+    argv = list(argv)
+    if argv[:1] != ["complex"]:
+        return argv
+    return [f"({word})" if word[:1] == "-" and word[1:2] in "0123456789." and word[1:]
+            else word for word in argv]  # fmt: skip
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    arguments = _parser().parse_args(argv)
+    argv = sys.argv[1:] if argv is None else argv
+    arguments = _parser().parse_args(_negative_numbers(argv))
     out = _Output(arguments.csv)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")

@@ -313,6 +313,17 @@ def test_complex_calculator_one_number(capsys) -> None:
     assert _rows(out)[-1][:3] == ["result", "0.58999997", "1.1799999"]
     status, out, _ = run(capsys, "complex", "neg", "1-2j", "--csv")
     assert _rows(out)[-1][:3] == ["result", "-1.0", "+2.0"]
+    status, out, _ = run(capsys, "complex", "scale", "-1-2j", "-.5", "--csv")
+    assert _rows(out)[-1][:3] == ["result", "0.5", "1.0"]
+
+
+def test_negative_numbers_are_not_options() -> None:
+    from elplek.cli import _negative_numbers
+
+    assert _negative_numbers(["complex", "add", "-4+1j", "-.5@30", "--csv", "-"]) == [
+        "complex", "add", "(-4+1j)", "(-.5@30)", "--csv", "-"
+    ]
+    assert _negative_numbers(["fault", "-4"]) == ["fault", "-4"]
 
 
 @pytest.mark.parametrize(
