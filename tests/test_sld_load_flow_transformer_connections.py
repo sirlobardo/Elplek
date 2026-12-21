@@ -16,12 +16,18 @@ copied with the digits shown. The port is within half a unit of the last digit, 
 1e-5 of the size of the value: the imaginary part of T2's secondary voltage is -34.26 V for
 -34.29 V shown, and the real part of C1's current 0.3729 A for 0.3731 A. The powers are
 within the tolerance of `compare_sld_load_flow.py`, 5e-5 of their size.
+
+Then T1's "+30?" was set to 5 and TL1 given three parallel units on Elplek's screen, without
+saving, and the load flow was read again (`CHANGED`). With two units Elplek said "load flow
+did not converge", and the port does not converge in its 25 iterations either: the
+correction of G1's internal voltage changes its sign every iteration and grows.
 """
 
 from __future__ import annotations
 
 import cmath
 import warnings
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -29,6 +35,7 @@ import pytest
 
 from elplek.sld import read_sld
 from elplek.sld_load_flow import solve_sld_load_flow
+from elplek.sld_symbols import SLD_PARAMETERS
 
 SLD = (
     Path(__file__).resolve().parents[1]
@@ -55,18 +62,47 @@ SHOWN = {
     ("F1", "internal", 0): ("20075.3", "53.54"),
     ("F1", "current", 0): ("87.28", "-99.92"),
 }
+# with "+30?" = 5 at T1 and three parallel units of TL1
+CHANGED = {
+    ("T1", "voltage", 1): ("-5269.4", "3097.5"),
+    ("T1", "current", 0): ("49.13", "-31.98"),
+    ("T1", "current", 1): ("-88.00", "167.2"),
+    ("TL1", "voltage", 1): ("19999.5", "143.9"),
+    ("TL1", "current", 0): ("-31.56", "-33.37"),
+    ("G1", "internal", 0): ("19267.1", "2148.0"),
+    ("G1", "current", 0): ("57.58", "21.86"),
+    ("F1", "internal", 0): ("20074.8", "53.33"),
+    ("F1", "current", 0): ("86.90", "-99.34"),
+}
 _PHASE_VOLTAGE = cmath.rect(1, -cmath.pi / 6)
+
+
+def _changed(lead: float, units: float):
+    diagram = read_sld(SLD)
+    changes = {"T1": ("+30?", lead), "TL1": ("parall", units)}
+    components = []
+    for component in diagram.components:
+        if component.label in changes:
+            name, value = changes[component.label]
+            values = list(component.parameters)
+            values[SLD_PARAMETERS[component.kind][0].index(name)] = float(value)
+            component = replace(component, parameters=tuple(values))
+        components.append(component)
+    return replace(diagram, components=tuple(components))
+
+
+def _solve(diagram):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return solve_sld_load_flow(diagram)
 
 
 @pytest.fixture(scope="module")
 def result():
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        return solve_sld_load_flow(read_sld(SLD))
+    return _solve(read_sld(SLD))
 
 
-@pytest.mark.parametrize("key", list(SHOWN), ids=lambda key: " ".join(map(str, key)))
-def test_the_load_flow_reproduces_elplek(result, key) -> None:
+def _check(result, key, shown) -> None:
     label, quantity, side = key
     state = result[label]
     if quantity == "current":
@@ -75,9 +111,32 @@ def test_the_load_flow_reproduces_elplek(result, key) -> None:
         value = state.voltages[side] * _PHASE_VOLTAGE
     else:
         value = state.internal_voltage * _PHASE_VOLTAGE
-    for part, shown in zip((value.real, value.imag), SHOWN[key], strict=True):
-        step = float(Decimal(1).scaleb(Decimal(shown).as_tuple().exponent))
-        assert abs(part - float(shown)) <= step / 2 + 1e-5 * abs(value), (part, shown)
+    for part, digits in zip((value.real, value.imag), shown, strict=True):
+        step = float(Decimal(1).scaleb(Decimal(digits).as_tuple().exponent))
+        assert abs(part - float(digits)) <= step / 2 + 1e-5 * abs(value), (part, digits)
+
+
+@pytest.mark.parametrize("key", list(SHOWN), ids=lambda key: " ".join(map(str, key)))
+def test_the_load_flow_reproduces_elplek(result, key) -> None:
+    _check(result, key, SHOWN[key])
+
+
+@pytest.mark.parametrize("key", list(CHANGED), ids=lambda key: " ".join(map(str, key)))
+def test_a_lead_of_150_degrees_and_parallel_lines_reproduce_elplek(key) -> None:
+    _check(_solve(_changed(5, 3)), key, CHANGED[key])
+
+
+def test_the_changed_powers_agree_with_elplek() -> None:
+    result = _solve(_changed(5, 3))
+    for label, shown in (("F1", 3.0104e6 + 3.4412e6j), ("G1", 2e6 - 7.4296e5j)):
+        power = result[label].powers[0]
+        for part, value in ((power.real, shown.real), (power.imag, shown.imag)):
+            assert abs(part - value) <= 5e-5 * abs(shown), (label, part, value)
+
+
+def test_two_parallel_lines_do_not_converge_in_elplek_either() -> None:
+    with pytest.raises(ValueError, match="did not converge"):
+        _solve(_changed(5, 2))
 
 
 @pytest.mark.parametrize(

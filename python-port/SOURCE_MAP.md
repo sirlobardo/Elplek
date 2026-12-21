@@ -1050,8 +1050,13 @@ port's. The voltage at the middle of the line was not read, since a double click
 gives an access violation; the currents at both ends of the line agree. Not compared: the
 delta winding currents in the boxes of the transformers.
 
+The same test sets "+30?" = 5 (a lead of 150 degrees) and three parallel units of the line,
+as was done on Elplek's screen, and they agree as well. With two parallel units Elplek says
+"load flow did not converge", and the port does not converge in 25 iterations either: the
+correction of the generator's internal voltage changes its sign every iteration and grows.
+
 The following come from the source only, without a reference from Elplek: D-Y transformers
-with "+30?" other than 0 and 1, and parallel units of lines. `distDemo.sld` does not converge in 25 iterations, because it has no
+with "+30?" other than 0, 1 and 5. `distDemo.sld` does not converge in 25 iterations, because it has no
 solution; see "The diagrams that come with Elplek".
 
 Refused: unsymmetrical loads, current drains and two feeders on one bus.
