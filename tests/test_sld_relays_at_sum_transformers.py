@@ -1,0 +1,87 @@
+"""Directional recloser relays at a summing and at a sum current transformer.
+
+relays_at_sum_transformers.sld is the network of the distance relay comparisons with CT37
+replaced by the summing current transformer SCT1, which adds CT36 and CT38 to its own
+current. The recloser relay R1 is chained behind a simple relay at SCT1, and R2 is at the
+sum current transformer ST1 between the feeder and the bus; each of their six modules is
+directional. The file was written by the port and read by Elplek 0.9945.
+
+Its identifiers are shorter than Elplek's own, so that Elplek adds only CT36 to SCT1: it
+reads one identifier per 15 characters of the list. The current of SCT1 is that of its
+report (View > Report, "Ap", "abc", "Ik''") after a dynamic three-phase fault. The times are
+those that Elplek writes beside the relays after the dynamic faults, and "R" where it writes
+that the fault is behind; R2 only acts behind, as a sum current transformer gives no negative
+sequence current.
+"""
+
+from __future__ import annotations
+
+import warnings
+from pathlib import Path
+
+import pytest
+
+from elplek.sld import read_sld
+from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
+from elplek.sld_relays import sld_relay_activations
+
+CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
+SLD = CASES / "sld" / "relays_at_sum_transformers.sld"
+
+# the modules in the order of the file: two P, two G and two Q
+SHOWN = {
+    "three_phase": {
+        "R1": [0.1, 0.2, None, None, None, None],
+        "R2": [None] * 6,
+    },
+    "line_to_line_ab": {
+        "R1": [0.1, 0.2, None, None, 0.5, 0.6],
+        "R2": [None, None, None, None, "R", 0.6],
+    },
+    "single_line_to_ground": {
+        "R1": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+        "R2": ["R", 0.2, "R", 0.4, "R", 0.6],
+    },
+    "double_line_to_ground_ab": {
+        "R1": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+        "R2": ["R", 0.2, "R", 0.4, "R", 0.6],
+    },
+}
+
+
+def _fault(fault_type: str):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return solve_sld_dynamic_fault(read_sld(SLD), fault_type)
+
+
+def test_the_summing_transformer_adds_only_the_first_identifier() -> None:
+    lines = (CASES / "exports" / "relays_at_sum_transformers_report.txt").read_text(
+        encoding="utf-8"
+    ).splitlines()
+    shown = {}
+    for line in lines:
+        words = line.split()
+        if len(words) == 4 and words[0][:2] in ("CT", "SC"):
+            shown[words[0]] = complex(float(words[1]), float(words[2]))
+    assert sorted(shown) == ["CT36", "CT38", "SCT1"]
+    fault = _fault("three_phase")
+    for label, value in shown.items():
+        port = fault.currents(label, 0)[0][0]
+        assert port.real == pytest.approx(value.real, abs=max(abs(value.real) * 5e-4, 0.051))
+        assert port.imag == pytest.approx(value.imag, abs=max(abs(value.imag) * 5e-4, 0.051))
+
+
+@pytest.mark.parametrize("fault_type", sorted(SHOWN))
+def test_the_directional_modules_reproduce_elplek(fault_type: str) -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        activations = sld_relay_activations(_fault(fault_type))
+    found: dict[str, list[object]] = {}
+    for activation in activations:
+        if activation.quantity:
+            time = activation.time_s
+            found.setdefault(activation.relays[0], []).append(
+                "R" if activation.reverse else None if time is None else round(time, 2)
+            )
+    assert found == SHOWN[fault_type]

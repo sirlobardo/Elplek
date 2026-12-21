@@ -47,7 +47,8 @@ def drawing(
     diagram = simple_drawing({}, transformers)
     components = []
     for number, component in enumerate(diagram.components):
-        component = replace(component, identifier=f"2026 12 14 {number}")
+        # as long as those of Elplek, which reads at most one per 15 characters
+        component = replace(component, identifier=f"2026 12 14 10 0 0 0 {number}")
         if component.label == "CT37":
             right = component.points[1]
             component = _drawn("CTspec_l", SUMMING, right, parameters)

@@ -106,9 +106,11 @@ def test_nothing_is_added_without_identifiers() -> None:
 def test_the_list_has_ten_rows() -> None:
     diagram = drawing(PRIMARY, {})
     plain = diagram.find("CT36")
-    more = tuple(replace(plain, label=f"C{i}", identifier=f"id {i}") for i in range(11))
+    more = tuple(
+        replace(plain, label=f"C{i}", identifier=f"identifier no. {i}") for i in range(11)
+    )
     diagram = replace(diagram, components=(*diagram.components, *more))
-    names = "".join(f"id {i}$" for i in range(11))
+    names = "".join(f"identifier no. {i}$" for i in range(11))
     descriptions = ("", "", "", "", "", names)
     factors = added(with_component(diagram, SUMMING, descriptions=descriptions))
     assert list(factors) == [SUMMING, *(f"C{i}" for i in range(10))]
@@ -134,6 +136,24 @@ def test_identifiers_from_a_file() -> None:
         + "!\ntest\n#\n 50.0\n"
     )
     assert added(diagram) == {SUMMING: 1, "A": pytest.approx(3j)}
+
+
+def test_elplek_reads_one_identifier_per_15_characters() -> None:
+    diagram = drawing(PRIMARY, {})
+    for label, identifier in (("CT36", "short 1"), ("CT38", "short 2")):
+        diagram = with_component(diagram, label, identifier=identifier)
+    # 16 characters: only the first one is looked at
+    listed = ("", "", "", "", "", "short 1$short 2$")
+    assert list(added(with_component(diagram, SUMMING, descriptions=listed))) == [
+        SUMMING,
+        "CT36",
+    ]
+    # 30 characters, and the search stops at an empty one
+    for names, found in (("short 1$short 2$" + " " * 14, ["CT36", "CT38"]),
+                         ("short 1$$short 2$" + " " * 13, ["CT36"])):  # fmt: skip
+        listed = ("", "", "", "", "", names)
+        diagram = with_component(diagram, SUMMING, descriptions=listed)
+        assert list(added(diagram)) == [SUMMING, *found]
 
 
 def test_settings_without_sense_are_replaced() -> None:

@@ -503,7 +503,9 @@ measures zero voltage, and the port gives a `RelayWithoutVoltageWarning`.
 
 A "Summing Current Transformer" gives its relays the sum of its own and other current
 transformers' currents, each with a complex coefficient. `result.currents(label)` and
-`result[label]` give this sum, too.
+`result[label]` give this sum, too. Elplek reads one identifier of the added current
+transformers per 15 characters of the list, as its own identifiers are longer, and the port
+does the same: a file with shorter identifiers loses the last ones.
 
 `compare_sld_relays.py`, `compare_sld_combined_relays.py`,
 `compare_sld_iec60909_relays.py` and `compare_sld_summing_transformer.py` in

@@ -1,0 +1,17 @@
+ 
+      21.12.2026   5:34:05 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Relays at a sum and at a summing current transformer
+      Comments: 
+      No of components: 21
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia) 
+                         667.1     -4716
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  act.time
+CT38                     36.26     503.5      -
+CT36                    -96.99     828.5      -
+SCT1                    -223.9      1611      -

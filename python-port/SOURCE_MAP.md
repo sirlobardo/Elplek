@@ -1800,8 +1800,22 @@ state from before the relay was drawn. Both modules were reverse then, and one a
 "calculate initial st.". Elplek saves the voltage before the fault at the relay only when it
 calculates that state, which would explain it. The port always has this voltage.
 
-From the source only: a directional relay at a sum or a summing current transformer, and a
-"PGQ", electromechanical or user defined one, which differ in the places of the settings.
+From the source only: a "PGQ", electromechanical or user defined directional relay, which
+differ in the places of the settings.
+
+A directional recloser relay at a sum and one at a summing current transformer were read
+in `reference-cases/sld/relays_at_sum_transformers.sld`, which the port wrote; the test is
+`tests/test_sld_relays_at_sum_transformers.py`. R2 is at the sum current transformer ST1,
+and its pairs of modules were set at 0.99 and 1.01 times the impedance of 2e6 ohm where the
+port's rule changes direction there: without a negative sequence current it measures 1e6
+ohm. Elplek agreed in all four dynamic faults: nothing acted in the three-phase fault, and
+of each pair the first module was "R" and the second acted. R1 is chained behind a simple
+relay at the summing current transformer SCT1. Its pairs were set on both sides of the
+boundaries that the port then gave, but Elplek added only CT36 to SCT1 (see the summing
+current transformer below), and with that current all of R1's modules that had a current
+acted forward, as the port gives now. So the boundaries of R1 were not tested. The labels
+of the polygonal relay at SCT1 and of the Mho relay at CT38 overlapped those of R1 and were
+not read.
 
 ### User defined equations of PGQ relays
 
@@ -1960,6 +1974,13 @@ Two results of Elplek depend on what the user did before:
   another order therefore has other results after it is saved and read. The port does what
   Elplek does on reading. On the screen the routine was seen after "undelete": it added
   CT36 before CT38, while the list and the identifiers had CT38 first.
+- On reading, Elplek looks at one identifier per 15 characters of the list
+  (`nid := length(desQ) div 15`), since its own identifiers are longer. The file
+  `relays_at_sum_transformers.sld`, written by the port with identifiers of 12 and 13
+  characters, has a list of 26 characters, and Elplek added only CT36: the current of SCT1
+  in its report was that of SCT1 and CT36 alone. The port now does the same; before, it
+  added CT38 too. The identifiers of `compare_sld_summing_transformer.py`, whose values came
+  from a drawing on the screen, were made as long as Elplek's.
 
 `reference-cases/compare_sld_summing_transformer.py` compares 41 currents, 21 angles, 36
 times of a PGQ relay and 12 modules that do not act, in 17 faults of all types with both

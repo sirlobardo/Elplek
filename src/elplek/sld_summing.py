@@ -13,6 +13,9 @@ parameters, its own one first. Two rules of Elplek are easily overlooked:
 * On reading a file (``LinkSpecialCurrentTrafos``) the current transformers get the
   coefficients in the order in which the file has them as components, not in that of their
   identifiers. One that is missing or not in use leaves its coefficients to the next.
+* Elplek assumes that an identifier has more than 15 characters, as those it makes have,
+  and looks only at as many identifiers as the length of the list divided by 15. Shorter
+  identifiers written by another program leave out the last ones.
 * The secondary current of a delta is calculated with the phases b and c of a positive
   sequence, also in the negative and the zero sequence network. So a delta multiplies all
   three sequences by the same number; its zero sequence is not removed. After a change in
@@ -33,6 +36,7 @@ _PLAIN = "Current Transformer"
 _IDENTIFIERS = 5  # ``descrQ2``, of the descriptions
 _SEPARATOR = "$"  # ``CTIdent_g``
 _MOST_ADDED = 10  # rows of the list in Elplek
+_SHORTEST = 15  # characters of an identifier, as ``LinkSpecialCurrentTrafos`` assumes
 _MODE = "p24"  # ``gSCT_summode``
 _TURN = exp(2j * pi / 3)
 
@@ -63,7 +67,14 @@ def summed_currents(diagram: SldDiagram, place: int) -> tuple[tuple[int, complex
     summing = components[place]
     identifiers = [""] * (_IDENTIFIERS + 1)
     identifiers[: len(summing.descriptions)] = summing.descriptions
-    wanted = [name for name in identifiers[_IDENTIFIERS].split(_SEPARATOR) if name]
+    listed = identifiers[_IDENTIFIERS]
+    # Elplek takes an identifier to be longer than 15 characters, so it looks only at
+    # as many as that length allows, and stops at the first empty one
+    wanted = []
+    for name in listed.split(_SEPARATOR)[: len(listed) // _SHORTEST]:
+        if not name:
+            break
+        wanted.append(name)
     wanted = wanted[:_MOST_ADDED]
     places = [place] + [
         index
