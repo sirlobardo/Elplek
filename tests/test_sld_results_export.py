@@ -29,7 +29,9 @@ def diagram():
 
 
 def _reference(name: str) -> list[str]:
-    return (ROOT / "exports" / name).read_bytes().decode("latin-1").split("\r\n")
+    # Git may check the file out with LF or CRLF; Elplek writes CRLF, as the port does
+    text = (ROOT / "exports" / name).read_bytes().decode("latin-1")
+    return text.replace("\r\n", "\n").split("\n")
 
 
 @pytest.mark.parametrize(

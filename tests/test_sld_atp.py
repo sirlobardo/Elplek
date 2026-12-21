@@ -28,7 +28,8 @@ def diagram():
 
 
 def _reference() -> list[str]:
-    return REFERENCE.read_bytes().decode("latin-1").split("\r\n")
+    # Git may check the file out with LF or CRLF; Elplek writes CRLF, as the port does
+    return REFERENCE.read_bytes().decode("latin-1").replace("\r\n", "\n").split("\n")
 
 
 def test_lines_end_in_cr_lf(diagram):

@@ -38,7 +38,8 @@ def test_file_matches_elplek(diagram):
     circuits of the induction machines, which Elplek fits in single precision, and one in
     the angle of the generator, -2.77e-6 degrees in Elplek against the given 0."""
     mine = format_emtp(diagram).split("\r\n")
-    reference = REFERENCE.read_bytes().decode("latin-1").split("\r\n")
+    # Git may check the file out with LF or CRLF; Elplek writes CRLF, as the port does
+    reference = REFERENCE.read_bytes().decode("latin-1").replace("\r\n", "\n").split("\n")
     assert len(mine) == len(reference)
     different = 0
     for number, (ours, theirs) in enumerate(zip(mine, reference, strict=True), 1):
