@@ -14,6 +14,7 @@
     pyplek coordination network.sld --reference CT7 --measurement CT8 --setting 100
     pyplek impedance-sum network.sld TL1 TL2
     pyplek k0 network.sld TL1
+    pyplek complex div 0.1+0.4j 2@30
     pyplek write network.sld copy.sld
     pyplek capacitor --reactive-power 300000
     pyplek per-unit --base-kv 20 --base-mva 100 --first 8
@@ -41,7 +42,7 @@ from .bench import CALCULATIONS, benchmark
 from .capacitor_bank import CONNECTIONS, capacitor_bank
 from .check import FAILED, check
 from .impedance_sum import impedance_sum
-from .k0_calculator import line_k0
+from .k0_calculator import CalculatorNumber, calculate, line_k0
 from .per_unit import per_unit_calculator
 from .sld import SldDiagram, SldError, read_sld
 from .sld_all_buses import (
@@ -447,6 +448,67 @@ def _k0(arguments: argparse.Namespace, out: _Output) -> None:
     print(f"length: {result.length:g} km")
 
 
+# the names of the buttons of the calculator of complex numbers on the command line
+_BUTTONS = {
+    "add": "+",
+    "sub": "-",
+    "mul": "x",
+    "div": ":",
+    "mulconj": "x*",
+    "k0": "k0",
+    "add-result": "+R",
+    "mulconj-result": "x*+R",
+}
+
+
+def _calculator_number(text: str) -> CalculatorNumber:
+    """R+Xj as the real and imaginary parts, or MAG@DEG as magnitude and angle."""
+    try:
+        if "@" in text:
+            magnitude, _, degrees = text.partition("@")
+            return CalculatorNumber.polar(float(magnitude), float(degrees))
+        value = complex(text.replace(" ", ""))
+    except ValueError:
+        raise ValueError(f"{text!r} is not R+Xj nor MAG@DEG") from None
+    return CalculatorNumber.rectangular(value.real, value.imag)
+
+
+def _complex(arguments: argparse.Namespace, out: _Output) -> None:
+    operation, numbers = arguments.operation, arguments.numbers
+    needed = 1 if operation in ("sqrt", "conj", "neg") else 2
+    if len(numbers) != needed:
+        raise ValueError(f"{operation} needs {needed} number{'s' * (needed > 1)}")
+    a = _calculator_number(numbers[0])
+    rows = [("A", a)]
+    if operation == "scale":
+        b = None
+        result = a.scaled(float(numbers[1]))
+        rows.append(("factor", None))
+    elif operation == "conj":
+        result = a.conjugate()
+    elif operation == "neg":
+        result = a.negated()
+    elif operation == "sqrt":
+        result = calculate("sqrt", a, a, a)
+    else:
+        b = _calculator_number(numbers[1])
+        rows.append(("B", b))
+        before = None
+        if operation.endswith("-result"):
+            if arguments.result is None:
+                raise ValueError(f"{operation} needs --result")
+            before = _calculator_number(arguments.result)
+            rows.append(("R", before))
+        result = calculate(_BUTTONS[operation], a, b, before)
+    out.header("number", "real", "imaginary", "magnitude", "angle (deg)")
+    for name, number in (*rows, ("result", result)):
+        if number is None:
+            out.add(name, numbers[1], "", "", "")
+        else:
+            out.add(name, number.real, number.imaginary, number.magnitude, number.angle)
+    out.write(sys.stdout)
+
+
 def _write(arguments: argparse.Namespace, out: _Output) -> None:
     write_sld(_diagram(arguments), arguments.target)
 
@@ -698,6 +760,16 @@ def _parser() -> argparse.ArgumentParser:
                      help="Y-D transformers whose given Z0 is chosen")
     sub = command("k0", _k0, "Elplek's k0 calculator for one line of the diagram")
     sub.add_argument("line", metavar="LABEL", help="the line")
+    sub = command("complex", _complex,
+                  "the calculator of complex numbers of Elplek's k0 calculator", file=False)
+    sub.add_argument("operation", choices=(*_BUTTONS, "sqrt", "conj", "neg", "scale"),
+                     help="A+B, A-B, A B, A/B, A B*, k0 = (B-A)/3A, R+A+B, R+A B*, "
+                          "the square root, the conjugate or the negative of A, "
+                          "or A times a real factor")  # fmt: skip
+    sub.add_argument("numbers", nargs="+", metavar="NUMBER",
+                     help="A, and B or the factor: R+Xj, or MAG@DEG in degrees")
+    sub.add_argument("--result", metavar="NUMBER",
+                     help="the window's result R, for add-result and mulconj-result")
     sub = command("write", _write, "write the diagram as Elplek 0.995 saves it")
     sub.add_argument("target", type=Path, metavar="TARGET", help="the new .sld file")
     sub = command("capacitor", _capacitor, "Elplek's shunt capacitor calculator", file=False)

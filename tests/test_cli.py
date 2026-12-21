@@ -272,3 +272,57 @@ def test_calculators(capsys, tmp_path) -> None:
     # Git may check the file out with LF or CRLF; Elplek writes CRLF, as the port does
     saved = Path(RELAYS).read_bytes().replace(b"\r\n", b"\n")
     assert target.read_bytes().replace(b"\r\n", b"\n") == saved
+
+
+@pytest.mark.parametrize(
+    ("arguments", "button", "result"),
+    [
+        (("add", "1+1j", "2-3j"), "+", None),
+        (("div", "0.1+0.4j", "2@30"), ":", None),
+        (("k0", "0.103+0.403j", "0.14+1.599j"), "k0", None),
+        (("mulconj-result", "1+1j", "2-1j", "--result", "3"), "x*+R", "3"),
+        (("sqrt", "-4+1j"), "sqrt", "-4+1j"),
+    ],
+)
+def test_complex_calculator(capsys, arguments, button, result) -> None:
+    from elplek.k0_calculator import calculate
+
+    status, out, _ = run(capsys, "complex", *arguments, "--csv")
+    assert status == 0
+    numbers = [n for n in arguments[1:] if n not in ("--result", result)] or [result]
+    a, b = [_number_of(text) for text in (numbers * 2)[:2]]
+    r = None if result is None else _number_of(result)
+    expected = calculate(button, a, b, r)
+    assert _rows(out)[-1] == ["result", expected.real, expected.imaginary,
+                              expected.magnitude, expected.angle]  # fmt: skip
+
+
+def _number_of(text: str):
+    from elplek.k0_calculator import CalculatorNumber
+
+    if "@" in text:
+        return CalculatorNumber.polar(*map(float, text.split("@")))
+    value = complex(text)
+    return CalculatorNumber.rectangular(value.real, value.imag)
+
+
+def test_complex_calculator_one_number(capsys) -> None:
+    status, out, _ = run(capsys, "complex", "conj", "1+2j", "--csv")
+    assert status == 0 and _rows(out)[-1][:3] == ["result", "1.0", "-2.0"]
+    status, out, _ = run(capsys, "complex", "scale", "1+2j", "0.59", "--csv")
+    assert _rows(out)[-1][:3] == ["result", "0.58999997", "1.1799999"]
+    status, out, _ = run(capsys, "complex", "neg", "1-2j", "--csv")
+    assert _rows(out)[-1][:3] == ["result", "-1.0", "+2.0"]
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        (("add", "1"), "add needs 2 numbers"),
+        (("add", "1+x", "2"), "is not R+Xj nor MAG@DEG"),
+        (("add-result", "1", "2"), "add-result needs --result"),
+    ],
+)
+def test_complex_calculator_errors(capsys, arguments, message) -> None:
+    status, _, err = run(capsys, "complex", *arguments)
+    assert status == 1 and message in err

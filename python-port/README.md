@@ -101,6 +101,7 @@ validated for certified engineering use.
   `info`, `load-flow`, `initial-state`, `fault` (also with "Save Currents" and "Save
   Impedances with Time"), `iec`, `z012`, `all-buses`, `open-line`, `relays`, `distance`,
   `coordination` (also "multi Z" and a fault between two buses), `impedance-sum`, `k0`,
+  `complex` (the buttons of the k0 window's calculator of complex numbers),
   `export` (ATP and EMTP), `write`, the calculators `capacitor` and `per-unit`, and
   `bench`, which times the calculations on many diagrams in one process, and `check`,
   which runs the comparators of `reference-cases/`.

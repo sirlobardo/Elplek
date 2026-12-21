@@ -34,6 +34,7 @@ pyplek coordination network.sld --reference CT7 --measurement CT8 --setting 100 
 pyplek coordination network.sld --reference CT9 --measurement CT6 --setting 16000 --between B2 B8
 pyplek impedance-sum network.sld TL1 TL2
 pyplek k0 network.sld TL1
+pyplek complex div 0.1+0.4j 2@30                     # the k0 window's complex calculator
 pyplek write network.sld copy.sld                    # as Elplek 0.995 saves it
 pyplek capacitor --reactive-power 300000             # shunt capacitor calculator
 pyplek per-unit --base-kv 20 --base-mva 100 --first 8
