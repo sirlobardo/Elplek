@@ -1818,9 +1818,15 @@ screen, pasted from the clipboard and not saved, with each pair 0.5 degrees or 1
 sides of the port's boundaries for that current: -22.63 degrees in the three-phase fault,
 and 10.82 ohm at 45 degrees and 7.24 ohm at 135 degrees for the negative sequence
 impedance, which is the same in the three unsymmetrical faults. Elplek split every pair as
-the port does in all four faults. The labels
-of the polygonal relay at SCT1 and of the Mho relay at CT38 overlapped those of R1 and were
-not read.
+the port does in all four faults. With R1 then out of use, the polygonal relay at SCT1
+and the Mho relay at CT38 showed in all four faults the impedance, its angle, the zone and
+the time that the port gives. The simple relay covered the impedance of the polygonal
+relay, which was read in its box only after the three-phase fault.
+
+On the screen the Mho relay once lost all its settings after the window of the polygonal
+relay was closed with "Cancel": its parameters were zero, with 1.015625 in the rows of the
+zone names, as when an empty parameter group is loaded. The file's settings were pasted
+back before the readings above. What caused it was not found.
 
 ### User defined equations of PGQ relays
 
@@ -1993,8 +1999,10 @@ kinds of calculation. Primary currents are added, or secondary ones with both de
 port was complete before Elplek was read and was not changed afterwards, and all values
 are within the display. 25 changes of one rule each are detected by the tests.
 
-From the source only: a distance relay at a summing current transformer, a delta of its
-own, which Elplek's dialog does not offer, and the rule for an added one that is missing
+A distance relay at a summing current transformer was read with
+`relays_at_sum_transformers.sld` (see the directional relays above). From the source only:
+a delta of the summing current transformer itself, which Elplek's dialog does not offer,
+and the rule for an added one that is missing
 or not in use. Refused is a file in which more than ten current transformers would be
 added because identifiers are repeated. Elplek's "multiplier" of a current transformer has
 no effect in the routines that are ported here.
