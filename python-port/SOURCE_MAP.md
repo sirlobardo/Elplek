@@ -1188,6 +1188,20 @@ with them. This shows what the port accepts; only some of the results were compa
   0.10 to 0.25 A more in Elplek in every phase, for instance 356.11 A instead of 355.86 A at
   CT4. This is about 1 % of what the fault changes there. At 0.1 s and at 3 s, and in the other
   faults, the motors agree within 0.05 A.
+
+  Elplek 0.9945's report of the sequence currents ("Aq") after that fault puts the difference
+  in the positive sequence of the motors: 0.18 to 0.28 A, against the change of their
+  current from the fault in the opposite direction, 0.7 to 0.9 % of it; the negative and
+  zero sequences agree to the digits shown (four), and so do the other current
+  transformers. With Asm2 and Asm3 taken out of use on the screen Asm1 agrees within
+  0.07 A, the rounding of the report; with Asm1 and Asm2 the motors are within 0.09 A. The
+  difference therefore comes from the coupling between the motors, which in this fault is
+  large: about 0.9 ohm against a self term of 9 to 17 ohm in the motors' `-dV/dI`, where the
+  line-to-line fault has 0.06 ohm. Not the cause: `IsFaultFeltHere` (every source changes by
+  more than 0.25 %), the `dVdICrit` thresholds (no entry is below them) and the column
+  factor `Xk` of `CompleteMotMotMatrix`, which is the port's `(Z - j*diag(Xk))`
+  multiplied by `Z^-1`. Not yet compared term by term: the change that `PartialElimination`
+  brings to the motor rows (`pdcb`, `ConstrCurrEq`).
 - `GPP.sld`: `reference-cases/compare_sld_gpp.py` compares the state with defined output
   voltages, the four IEC 60909 faults and five pages of dynamic faults at the 14 current
   transformers. Nothing in the port had to be changed. Elplek shows some angles at 0.1 s up to

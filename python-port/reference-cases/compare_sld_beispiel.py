@@ -26,7 +26,8 @@ The limits are half a unit of the last digit and remainders chosen after the com
   Neither was traced in Elplek;
 - 0.26 A for the motors at the first instant of the line-to-earth fault, where Elplek has 0.10
   to 0.25 A more in every phase. At 0.1 s and 3 s they agree like the others. The cause was not
-  found.
+  found; it is in the positive sequence and in the coupling between the motors (see
+  `SOURCE_MAP.md`, `beispiel.sld`).
 """
 
 from __future__ import annotations
