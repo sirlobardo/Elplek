@@ -132,15 +132,30 @@ def test_synchronous_motor_before_the_fault(from_load_flow: bool) -> None:
 
 
 @pytest.mark.parametrize(
-    ("changes", "message"),
+    ("changes", "replaced"),
     [
-        ({"X'": 10}, "motor Ms3 needs Xd > X' > X\""),
-        ({"Xq'": 95}, "motor Ms3 needs Xd > Xq'"),
-        ({'T"': 0.7}, "motor Ms3 needs T' >"),
-        ({"T'": 0.01, 'T"': 0.005}, "motor Ms3 needs T' > 0.01 s"),
+        ({"X'": 10}, {"X'": 16.5}),
+        ({"Xq'": 95}, {"Xq'": 45}),
+        ({'Xq"': 30}, {'Xq"': 12}),
+        ({'T"': 0.7}, {'T"': 0.3}),
+        ({"T'": 0.005, 'T"': 0.002}, {"T'": 0.01}),
+        ({"Tq'": 0}, {"Tq'": 0.6}),
+        ({'Tq"': 0.5}, {'Tq"': 0.25}),
     ],
 )
-def test_synchronous_motor_data_that_elplek_replaces(changes: dict, message: str) -> None:
+def test_synchronous_motor_data_that_elplek_replaces(changes: dict, replaced: dict) -> None:
+    def fault(values: dict):
+        diagram = motor_reference.drawing(motor_reference.END)
+        parts = [_changed(c, **values) if c.label == "Ms3" else c for c in diagram.components]
+        return first(replace(diagram, components=tuple(parts))).fault_currents
+    np.testing.assert_allclose(fault(changes), fault({**changes, **replaced}), rtol=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [({"Xd": 15}, "replaces Xd <= X'"), ({"Rs": 0}, "replaces Rs <= 0")],
+)
+def test_synchronous_motor_data_that_the_port_refuses(changes: dict, message: str) -> None:
     diagram = motor_reference.drawing(motor_reference.END)
     parts = [_changed(c, **changes) if c.label == "Ms3" else c for c in diagram.components]
     with pytest.raises(SldError, match=message):
@@ -440,10 +455,29 @@ def test_fault_at_a_component() -> None:
 
 
 @pytest.mark.parametrize(
-    "changes", [{"X'": 2}, {'X"': 0.3}, {'X"': 0}, {"Xq'": 1}, {'Xq"': 0.3}, {'T"': 1}, {"Tq'": 0}]
+    ("changes", "replaced"),
+    [
+        ({'X"': 0.3}, {"X'": 0.45}),
+        ({"Xq'": 1}, {"Xq'": 0.5}),
+        ({'Xq"': 0.3}, {'Xq"': 0.15}),
+        ({"T'": 0}, {"T'": 0.02, 'T"': 0.01}),
+        ({'T"': 1}, {'T"': 0.4}),
+        ({'T"': 0}, {'T"': 0.01}),
+        ({"Tq'": 0}, {"Tq'": 0.8}),
+        ({'Tq"': 0.3}, {'Tq"': 0.1}),
+    ],
 )
-def test_machine_data_that_elplek_replaces(changes: dict[str, float]) -> None:
-    with pytest.raises(SldError, match="generator G1 needs"):
+def test_machine_data_that_elplek_replaces(changes: dict, replaced: dict) -> None:
+    expected = first(station(generator={**changes, **replaced})).fault_currents
+    np.testing.assert_allclose(first(station(generator=changes)).fault_currents, expected)
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [({"X'": 2}, "replaces X <= X'"), ({'X"': 0}, "takes X\" <= 0 as 0")],
+)
+def test_machine_data_that_the_port_refuses(changes: dict, message: str) -> None:
+    with pytest.raises(SldError, match=f"generator G1: Elplek {message}"):
         first(station(generator=changes))
 
 

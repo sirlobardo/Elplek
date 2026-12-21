@@ -36,8 +36,9 @@ The positive-sequence network is the one of `sld_load_flow`. The others differ:
 * Synchronous motors have Rs + j(X" + Xq")/2 in the negative sequence and carry no
   zero sequence (``SMotNeg2``, ``Smotzero``).
 
-Refused are the components that `sld_load_flow` refuses, and generators and
-synchronous motors whose reactances or time constants Elplek replaces after a warning.
+Refused are the components that `sld_load_flow` refuses. The reactances and time
+constants of generators and synchronous motors that are out of order are replaced as in
+Elplek (see `_machine`), which warns of them (`elplek.sld_warnings`).
 """
 
 from __future__ import annotations
@@ -113,6 +114,8 @@ _LINE = "Transmission line/km"
 _INDUCTION_MACHINE = "Asynchronous Motor or Generator"
 _SYNCHRONOUS_MOTOR = "Synch.Motor"
 _SHORTEST_MOTOR_TIME_CONSTANT = 0.01  # s, of T' (``GetSMotPar``)
+_SHORTEST_GENERATOR_TIME_CONSTANT = 0.01  # s, ``Tmin`` of ``GetGenPar``
+_MOTOR_SMALLEST_REACTANCE = 314.159 * 1e-6  # ohm, ``omega_nom*Lmin`` of ``ReadSMotReact``
 _CURRENT_TRANSFORMERS = ("Current Transformer", "Sum Current Transformer", SUMMING_TRANSFORMER)
 _BOLTED_ADMITTANCE = 1e9  # of the largest one, as in `load_flow_fault_network`
 _FELT_CHANGE = 0.0025  # of the current before the fault, or A below 1 A
@@ -419,39 +422,73 @@ def _part_currents(
 def _machine(
     component: SldComponent, units: float, frequency: float
 ) -> SynchronousMachineParameters:
-    """`GetGenPar` and `GetSMotPar`, without their replacements for data out of order."""
+    """`GetGenPar` and `GetSMotPar`, with their replacements for data out of order, of
+    which `elplek.sld_warnings` gives Elplek's warnings.
+
+    The reactances must be X > X' > X" (a generator: X" >= 0, a motor: X" >= 314.159e-6
+    ohm), else X' is 1.5 X" and X is 1.5 X'. Xq' and Xq" must be 0 < Xq" < Xq' < X, else
+    the one out of order is half the one before. T' of a generator must be positive, else
+    0.02 s, and T" between 0 and T', else 0.01 s if not positive and T'/2 if not below T';
+    T' of a motor is at least 0.01 s, and T" T'/2 if not between 0 and T'. Tq' is T' if it
+    is not positive, and Tq" Tq'/2 if not between 0 and Tq'.
+
+    Elplek also replaces X when X <= X', and the Rs of a motor when it is not positive
+    (1e-4 ohm). Those are refused: the network before the fault has the machine's Rs + jX
+    of the file, and the port's machine model needs the same impedance. A generator's
+    X" <= 0, which Elplek takes as 0, is refused too: the model needs X" > 0.
+    """
     is_motor = component.kind == _SYNCHRONOUS_MOTOR
-    steady = "Xd" if is_motor else "X"
-    for names in (
-        (steady, "X'", 'X"'),
-        (steady, "Xq'", 'Xq"'),
-        ("T'", 'T"'),
-        ("Tq'", 'Tq"'),
-    ):
-        values = [_value(component, name) for name in names]
-        if not all(a > b for a, b in zip(values, (*values[1:], 0.0), strict=True)):
+
+    def value(name: str) -> float:
+        return _value(component, name)
+
+    subtransient = value('X"') / units
+    smallest = _MOTOR_SMALLEST_REACTANCE if is_motor else 0.0
+    subtransient = subtransient if subtransient >= smallest else smallest
+    if subtransient <= 0:
+        raise SldError(
+            f"generator {component.label}: Elplek takes X\" <= 0 as 0, which the port's "
+            "machine model does not"
+        )
+    transient = value("X'") / units
+    transient = transient if transient > subtransient else 1.5 * subtransient
+    reactance = value("Xd" if is_motor else "X") / units
+    if reactance <= transient:
+        raise SldError(
+            f"{'motor' if is_motor else 'generator'} {component.label}: Elplek replaces "
+            f"{'Xd' if is_motor else 'X'} <= X' by 1.5 X', which the port does not"
+        )
+    if is_motor:
+        time = max(value("T'"), _SHORTEST_MOTOR_TIME_CONSTANT)
+        sub_time = value('T"')
+        sub_time = sub_time if 0 < sub_time < time else 0.5 * time
+        resistance = value("Rs")
+        if resistance <= 0:
             raise SldError(
-                f"{'motor' if is_motor else 'generator'} {component.label} needs "
-                f"{' > '.join(names)} > 0 in a dynamic fault"
+                f"motor {component.label}: Elplek replaces Rs <= 0 by 1e-4 ohm, which the "
+                "port does not"
             )
-    if is_motor and _value(component, "T'") <= _SHORTEST_MOTOR_TIME_CONSTANT:
-        raise SldError(f"motor {component.label} needs T' > {_SHORTEST_MOTOR_TIME_CONSTANT} s")
-    reactance = _value(component, steady) / units
+    else:
+        time = value("T'") if value("T'") > 0 else 2 * _SHORTEST_GENERATOR_TIME_CONSTANT
+        sub_time = value('T"')
+        if sub_time >= time:
+            sub_time = 0.5 * time
+        elif sub_time <= 0:
+            sub_time = _SHORTEST_GENERATOR_TIME_CONSTANT
+        resistance = max(value("Rs") / units, 0.0)
+    quadrature = value("Xq'") / units
+    quadrature = quadrature if 0 < quadrature < reactance else 0.5 * reactance
+    quadrature_sub = value('Xq"') / units
+    quadrature_sub = quadrature_sub if 0 < quadrature_sub < quadrature else 0.5 * quadrature
+    quadrature_time = value("Tq'") if value("Tq'") > 0 else time
+    quadrature_sub_time = value('Tq"')
+    if not 0 < quadrature_sub_time < quadrature_time:
+        quadrature_sub_time = 0.5 * quadrature_time
     return SynchronousMachineParameters(
-        stator_resistance=max(_value(component, "Rs"), 0.0) / units,
-        d_axis=AxisReactanceData(
-            reactance,
-            _value(component, "X'") / units,
-            _value(component, 'X"') / units,
-            _value(component, "T'"),
-            _value(component, 'T"'),
-        ),
+        stator_resistance=resistance,
+        d_axis=AxisReactanceData(reactance, transient, subtransient, time, sub_time),
         q_axis=AxisReactanceData(
-            reactance,
-            _value(component, "Xq'") / units,
-            _value(component, 'Xq"') / units,
-            _value(component, "Tq'"),
-            _value(component, 'Tq"'),
+            reactance, quadrature, quadrature_sub, quadrature_time, quadrature_sub_time
         ),
         frequency_hz=frequency,
     )

@@ -3,7 +3,7 @@
 Elplek keeps the label of each component with a doubtful parameter and lists them, one
 line for each kind of warning, in the "Warnings" box after a calculation:
 
-- ``XXd_warn``: X'' < 0 (a synchronous motor: X'' < 2 pi f 1e-6), X' <= X'' or X <= X' of
+- ``XXd_warn``: X'' < 0 (a synchronous motor: X'' < 314.159e-6), X' <= X'' or X <= X' of
   a generator or synchronous motor (``ReadGenReact``, ``ReadSMotReact``), and Xq' or Xq''
   out of order in a generator (``GetGenPar``);
 - ``XXq_warn``: Xq' or Xq'' out of order in a synchronous motor (``ReadSMotqPar``);
@@ -35,7 +35,7 @@ port refuses them too. The directionality warning of an IEC 60909 relay calculat
 
 from __future__ import annotations
 
-from math import pi, sqrt
+from math import sqrt
 
 from .delphi_format import single
 from .elplek_iec60909 import largest_leakage
@@ -46,6 +46,7 @@ __all__ = ["sld_warnings"]
 
 _MAGNETIZING_FRACTION = 0.004  # ``frac`` of ``CheckMagnetizingCurrent``
 _SMALLEST_INDUCTANCE = 1e-6  # ``Lmin``
+_OMEGA_NOMINAL = 314.159  # ``omega_nom``
 _SMALLEST_TIME_CONSTANT = 0.01  # ``Tmin``
 _WITH_ZERO_SEQUENCE = ("Transformator", "Transformator Y D", "Transformator D Y")
 _TWO_WINDING = (*_WITH_ZERO_SEQUENCE, "Transformator D D")
@@ -122,9 +123,9 @@ def _generator(component: SldComponent) -> str | None:
     return None
 
 
-def _synchronous_motor(component: SldComponent, frequency: float) -> list[str]:
+def _synchronous_motor(component: SldComponent) -> list[str]:
     """``ReadSMotReact``, ``GetSMotPar`` and ``ReadSMotqPar``."""
-    smallest = 2 * pi * frequency * _SMALLEST_INDUCTANCE
+    smallest = _OMEGA_NOMINAL * _SMALLEST_INDUCTANCE  # 50 Hz also at 60 Hz
     steady, reactances = _ordered_reactances(
         _value(component, 'X"'), _value(component, "X'"), _value(component, "Xd"), smallest
     )
@@ -203,7 +204,7 @@ def sld_warnings(diagram: SldDiagram) -> tuple[str, ...]:
             if kind:
                 add(kind, component)
         elif component.kind == "Synch.Motor":
-            for kind in _synchronous_motor(component, diagram.frequency):
+            for kind in _synchronous_motor(component):
                 add(kind, component)
         elif component.kind == _INDUCTION_MACHINE:
             if _equivalent_not_solved(component):

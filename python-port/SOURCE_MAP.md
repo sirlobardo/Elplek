@@ -1512,11 +1512,17 @@ added, read in the same way: beside a generator and an induction motor, and as t
 machine. The faults are of all types, from the nominal state or from a load flow, on two
 buses. All 198 values, up to 0.5 s, are within the display, and the port was not changed
 after Elplek was read. Undoing one rule at a time makes the comparison fail for seven of
-eight changes; the eighth is the refusal of a T' of 0.01 s or less, which a test
-detects. Not compared: a motor behind a transformer and more than one synchronous motor.
+eight changes; the eighth is the shortest T' of 0.01 s, which a test detects. Not compared: a motor behind a transformer and more than one synchronous motor.
 
-Refused: the components that the load flow refuses, and reactances or time constants of
-generators and synchronous motors out of order, which Elplek replaces after a warning.
+Refused: the components that the load flow refuses. Reactances and time constants of
+generators and synchronous motors out of order are replaced as in `GetGenPar`,
+`ReadGenReact`, `GetSMotPar`, `ReadSMotReact` and `ReadSMotqPar`, which also give the
+warnings of `elplek.sld_warnings`: X' is 1.5 X" when X' <= X", Xq' is X/2 and Xq" Xq'/2
+when out of order, a generator's T' is 0.02 s when not positive and T" 0.01 s or T'/2, a
+motor's T' at least 0.01 s and T" T'/2, Tq' is T' and Tq" Tq'/2. Refused, since the
+network before the fault keeps the file's Rs + jX: X <= X', which Elplek makes 1.5 X',
+and a motor's Rs <= 0, which it makes 1e-4 ohm; and a generator's X" <= 0, which Elplek
+takes as 0 and the machine model cannot.
 "Ideal transformer" is not saved in the file and is taken as off.
 
 ### Sequence impedances of a diagram

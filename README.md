@@ -384,8 +384,10 @@ for time, (a, b, c) in zip(result.times, result.currents("CT1")):
     print(time, abs(a), abs(b), abs(c))
 ```
 
-The components that the load flow refuses, and generators and synchronous motors with
-reactances or time constants out of order, are refused.
+The components that the load flow refuses are refused. Reactances and time constants of
+generators and synchronous motors out of order are replaced as in Elplek, with its
+warning, except X <= X' (and a generator's X" <= 0 or a motor's Rs <= 0), which are
+refused.
 `python-port/reference-cases/compare_sld_dynamic_fault.py` compares the faults of
 18 saved diagrams with Elplek's exports and result boxes, and
 `compare_sld_dynamic_line_fault.py`, `compare_sld_dynamic_connection_fault.py`,
