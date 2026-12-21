@@ -1904,6 +1904,16 @@ polygons with the region between their lines. Undoing one rule at a time makes t
 cases of `corners`: reversed zones with a delta above 90 degrees or a side that meets the
 bottom line on the other side, sides that do not meet the bottom line, and a delta above 180.
 
+`reference-cases/compare_sld_distdemo.py` compares Elplek's own example `distDemo.sld`,
+seven relays on a 1000 V line, with what Elplek 0.9945 showed beside them after
+three-phase, line-to-line and line-to-earth dynamic faults and three-phase and line-to-earth
+IEC 60909 faults: 105 magnitudes, angles and zones. All agree within half a unit of the last
+digit but zm3, which measures only the 8 mA of a load: Elplek shows 7.46E4 ohm at 36.8
+degrees after the three-phase fault and 7.47E4 ohm after the line-to-line one, the port
+74627 ohm at 36.87 degrees after both. The cause is not known; Elplek's single precision is
+a guess that was not checked. Elplek also showed "load flow did not converge" for this
+diagram, as described under "The diagrams that come with Elplek".
+
 ### Published calculations
 
 `reference-cases/compare_sld_belyaeva_example6.py` compares a calculation with Elplek that

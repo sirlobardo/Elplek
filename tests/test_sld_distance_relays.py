@@ -30,6 +30,7 @@ REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "referen
 sys.path.insert(0, str(REFERENCE_CASES))
 
 import compare_sld_distance_relays as reference  # noqa: E402
+import compare_sld_distdemo as distdemo  # noqa: E402
 from compare_sld_distance_relays import MHO, POLYGONAL, drawing, mho, polygonal  # noqa: E402
 from compare_sld_iec60909_fault import _changed, _drawn, _wire  # noqa: E402
 
@@ -38,6 +39,11 @@ NO_FAULT = _Measured((1, 1, 1), (1, 1, 1), 0j, True)
 
 def relays(diagram: SldDiagram, **options: object) -> tuple[SldDistanceRelay, ...]:
     return sld_distance_relays(solve_sld_iec_fault(diagram), **options)
+
+
+def test_elpleks_example_reproduces_elplek() -> None:
+    for name, (error, limit) in distdemo.compare().items():
+        assert error <= limit, name
 
 
 def mho_zone(impedance: complex, **settings: object) -> SldDistanceMeasurement:
