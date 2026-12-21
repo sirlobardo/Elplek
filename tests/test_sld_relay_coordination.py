@@ -165,11 +165,23 @@ def test_two_decimals_at_most() -> None:
 
 
 def test_multi_z_three_phase_agrees_with_elplek(on_tl1: SldDiagram) -> None:
-    """Elplek 0.995 shows "Z = 1.55 + j 6.08" and 26.3736 A at CT8. The unsymmetrical
-    faults differ from Elplek (SOURCE_MAP.md), for a reason not established."""
+    """Elplek 0.995 shows "Z = 1.55 + j 6.08" and 26.3736 A at CT8. The line to earth
+    faults differ from Elplek (SOURCE_MAP.md)."""
     result = sld_relay_coordination_fault_impedance(on_tl1, "CT7", "CT8", 100.0)
     assert result.fault_impedance == pytest.approx(1.555 + 6.085j, abs=0.01)
     assert result.measured_current == pytest.approx(26.3736, rel=5e-4)
+
+
+def test_multi_z_line_to_line_agrees_with_elplek_from_s1_0(on_tl1: SldDiagram) -> None:
+    """Elplek 0.995 with TL1's s1 at 0 before "calculate 2" (and "End of zone not found"):
+    "Z = 1.09 + j 4.28" and 26.076 A at CT8. With s1 left at 0.999 by an earlier search it
+    shows "Z = 1.10 + j 4.33" and 25.2893 A: its result depends on where the middle point
+    was, the port's does not."""
+    result = sld_relay_coordination_fault_impedance(
+        on_tl1, "CT7", "CT8", 100.0, "line_to_line_ab", current="positive"
+    )
+    assert result.text == "Z = 1.09 + j 4.28"
+    assert result.measured_current == pytest.approx(26.076, rel=1e-3)
 
 
 def test_zero_sequence_near_the_end_of_the_line(on_tl1: SldDiagram) -> None:
