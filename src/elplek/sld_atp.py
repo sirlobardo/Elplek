@@ -2,9 +2,10 @@
 
 The menu "File", "Export diagram ...", file type "ATP input file" (``AtpFile``, ``atp.pas``)
 writes each component's lines from the network solved before, normally with "Yv=i". The port
-takes that state from `solve_sld_initial_state` and the node numbers from `connect_sld`. The
-node of number n is named A n, B n and C n in the three phases, ground has six spaces, and the
-numbers are written with the six and ten character formats of ``emtp.pas``.
+takes that state from `solve_sld_initial_state`, or from a load flow when one is given, as
+Elplek does after the button "Load Flow calculation", and the node numbers from `connect_sld`.
+The node of number n is named A n, B n and C n in the three phases, ground has six spaces, and
+the numbers are written with the six and ten character formats of ``emtp.pas``.
 
 Ported: feeders, generators, asynchronous machines, transformers of two windings, lines,
 loads, unsymmetrical loads, impedances, capacitors, short circuits, open line faults and
@@ -32,7 +33,7 @@ from .delphi_format import general, single
 from .elplek_unbalanced_fault import asynchronous_negative_sequence_impedance
 from .sld import SldComponent, SldDiagram, SldError, connect_sld
 from .sld_initial_state import SldInitialState, solve_sld_initial_state
-from .sld_load_flow import _fixed_tap, _motor_equivalent
+from .sld_load_flow import SldLoadFlowResult, _fixed_tap, _motor_equivalent
 from .synchronous_machine import (
     AxisReactanceData,
     SynchronousMachineParameters,
@@ -51,6 +52,29 @@ _TRANSFORMERS = {
     "Transformator D D": "DD",
 }
 _REFUSED = ("Synch.Motor", "Three-winding transformer", "Mutual impedance")
+
+
+_TO_PHASE = complex(math.cos(math.pi / 6), -math.sin(math.pi / 6)) / _SQRT3
+_ROTATIONS = (1, complex(-0.5, -_SQRT3 / 2), complex(-0.5, _SQRT3 / 2))
+
+
+@dataclass(frozen=True)
+class _LoadFlowState:
+    """A load flow's phase values, in the place of the state of "Yv=i".
+
+    The load flow gives phase to phase voltages with the 30 degrees that Elplek displays;
+    the components keep the phase voltages, which are 30 degrees behind.
+    """
+
+    result: SldLoadFlowResult
+
+    def voltages(self, label: str, terminal: int = 0) -> tuple[complex, ...]:
+        voltage = self.result[label].voltages[terminal] * _TO_PHASE
+        return tuple(voltage * turn for turn in _ROTATIONS)
+
+    def currents(self, label: str, terminal: int = 0) -> tuple[complex, ...]:
+        current = self.result[label].currents[terminal]
+        return tuple(current * turn for turn in _ROTATIONS)
 
 
 # --- the formats of emtp.pas -------------------------------------------------------------
@@ -246,7 +270,7 @@ class _Lists:
 
 
 class _Export:
-    def __init__(self, diagram: SldDiagram, state: SldInitialState) -> None:
+    def __init__(self, diagram: SldDiagram, state: SldInitialState | _LoadFlowState) -> None:
         self.diagram, self.state = diagram, state
         self.nodes = connect_sld(diagram)
         self.frequency = float(diagram.frequency)
@@ -896,14 +920,27 @@ def _initial_currents(
     return (-a.real, -b.real, -c.real), (transformed[0].real, transformed[1].real)
 
 
-def format_atp(diagram: SldDiagram, *, scenario: str | None = None) -> str:
-    """The text of Elplek's ATP file of ``diagram`` after "Yv=i", lines ending in CR LF."""
+def format_atp(
+    diagram: SldDiagram,
+    *,
+    scenario: str | None = None,
+    load_flow: SldLoadFlowResult | None = None,
+) -> str:
+    """The text of Elplek's ATP file of ``diagram``, lines ending in CR LF.
+
+    The voltages and currents are those of "Yv=i", or of ``load_flow``, a load flow of the
+    same diagram, as Elplek writes them after one.
+    """
     for component in diagram.components:
         if component.in_use and component.kind in _REFUSED:
             raise SldError(
                 f"the ATP export of {component.kind} {component.label} is not ported"
             )
-    state = solve_sld_initial_state(diagram, scenario=scenario)
+    state: SldInitialState | _LoadFlowState
+    if load_flow is None:
+        state = solve_sld_initial_state(diagram, scenario=scenario)
+    else:
+        state = _LoadFlowState(load_flow)
     export = _Export(diagram, state)
     for place, component in enumerate(diagram.components):
         if component.in_use:
@@ -969,11 +1006,16 @@ def format_atp(diagram: SldDiagram, *, scenario: str | None = None) -> str:
 
 
 def write_atp(
-    diagram: SldDiagram, path: str | PathLike[str], *, scenario: str | None = None
+    diagram: SldDiagram,
+    path: str | PathLike[str],
+    *,
+    scenario: str | None = None,
+    load_flow: SldLoadFlowResult | None = None,
 ) -> None:
     """Write Elplek's ATP file of ``diagram``, in Latin-1 as Elplek does."""
+    text = format_atp(diagram, scenario=scenario, load_flow=load_flow)
     with open(path, "w", encoding="latin-1", newline="") as stream:
-        stream.write(format_atp(diagram, scenario=scenario))
+        stream.write(text)
 
 
 __all__ = [

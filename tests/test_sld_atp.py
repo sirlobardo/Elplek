@@ -1,4 +1,11 @@
-"""Elplek's ATP export (``atp.pas``) against a file Elplek wrote."""
+"""Elplek's ATP export (``atp.pas``) against files Elplek wrote.
+
+relay_coordination.atp was written after "Yv=i". lf_transformer_connections.atp was written
+by Elplek 0.9945 right after a load flow of lf_transformer_connections.sld, and it has the
+load flow's voltages and currents: the feeder's internal voltage, the generator's terminal
+voltage and loads of V / I. It has D-Y and D-D transformers, a capacitor bank and a line
+with a load at its middle.
+"""
 
 from __future__ import annotations
 
@@ -9,11 +16,14 @@ import pytest
 
 from elplek.sld import SldError, read_sld
 from elplek.sld_atp import format_atp, node_names, six_char, six_neg_char, ten_char, write_atp
+from elplek.sld_load_flow import solve_sld_load_flow
 from elplek.sld_relay_coordination import _at
 
 ROOT = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
 DIAGRAM = ROOT / "sld" / "relay_coordination.sld"
 REFERENCE = ROOT / "exports" / "relay_coordination.atp"
+LOAD_FLOW_DIAGRAM = ROOT / "sld" / "lf_transformer_connections.sld"
+LOAD_FLOW_REFERENCE = ROOT / "exports" / "lf_transformer_connections.atp"
 NUMBER = re.compile(r"-?\d+\.?\d*(?:[Ee][-+]?\d+)?")
 # The relay coordination calculator leaves the position of its last case in s1: Elplek
 # exported the file after the case "LLE, zero sequence", which showed 0.679.
@@ -27,21 +37,13 @@ def diagram():
     return _at(diagram, line, POSITION)
 
 
-def _reference() -> list[str]:
+def _reference(path: Path = REFERENCE) -> list[str]:
     # Git may check the file out with LF or CRLF; Elplek writes CRLF, as the port does
-    return REFERENCE.read_bytes().decode("latin-1").replace("\r\n", "\n").split("\n")
+    return path.read_bytes().decode("latin-1").replace("\r\n", "\n").split("\n")
 
 
-def test_lines_end_in_cr_lf(diagram):
-    text = format_atp(diagram)
-    assert text.endswith("BLANK\r\n")
-    assert "\n" not in text.replace("\r\n", "")
-
-
-def test_file_matches_elplek(diagram):
-    """The same lines, the numbers within 3e-5: the steady state of the port and the
-    single precision results of Elplek differ in the fifth or sixth digit."""
-    mine, reference = format_atp(diagram).split("\r\n"), _reference()
+def _differences(mine: list[str], reference: list[str]) -> int:
+    """The lines that differ, after checking that only numbers differ, within 3e-5."""
     assert len(mine) == len(reference)
     different = 0
     for number, (ours, theirs) in enumerate(zip(mine, reference, strict=True), 1):
@@ -53,7 +55,33 @@ def test_file_matches_elplek(diagram):
         ), number
         for a, b in zip(NUMBER.findall(ours), NUMBER.findall(theirs), strict=True):
             assert float(a) == pytest.approx(float(b), rel=3e-5, abs=1e-6), number
-    assert different < 40
+    return different
+
+
+def test_lines_end_in_cr_lf(diagram):
+    text = format_atp(diagram)
+    assert text.endswith("BLANK\r\n")
+    assert "\n" not in text.replace("\r\n", "")
+
+
+def test_file_matches_elplek(diagram):
+    """The same lines, the numbers within 3e-5: the steady state of the port and the
+    single precision results of Elplek differ in the fifth or sixth digit."""
+    assert _differences(format_atp(diagram).split("\r\n"), _reference()) < 40
+
+
+def test_file_after_a_load_flow_matches_elplek():
+    """The two lines that differ are the angles of the sources, 0.1528148 for 0.1528178 and
+    1.23366 for 1.23365 degrees."""
+    diagram = read_sld(LOAD_FLOW_DIAGRAM)
+    text = format_atp(diagram, load_flow=solve_sld_load_flow(diagram))
+    assert _differences(text.split("\r\n"), _reference(LOAD_FLOW_REFERENCE)) == 2
+
+
+def test_file_after_yv_i_has_nominal_loads():
+    lines = format_atp(read_sld(LOAD_FLOW_DIAGRAM)).split("\r\n")
+    # Ld1 at 6000 V and 2 MVA, cos phi 0.85
+    assert "  A4    A10                 15.39.4821" + " " * 41 + "0" in lines
 
 
 def test_line_is_split_at_its_middle_node(diagram):

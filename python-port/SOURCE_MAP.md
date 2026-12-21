@@ -2457,8 +2457,18 @@ universal machines (`AsynchMotATP`, `InitialCurrent`) and TACS for the generator
 Compared with the file Elplek 0.995 wrote for `relay_coordination.sld` (TL1 split at 0.679):
 the same 361 lines; 29 of them differ in the fifth or sixth digit of a number, within
 3e-5, the voltages and currents of the machines in "Yv=i" and impedances that Elplek
-computes in single precision. D-Y and D-D transformers, impedances, capacitors,
-unsymmetrical loads and open line faults were read from the source but not compared.
+computes in single precision.
+
+Elplek writes the voltages and currents that its components keep from the last calculation
+(`LoadATP`, `SourceATP` and `GeneratorATP` read them with `GetVar`), so that after the
+button "Load Flow calculation" the file has the load flow's state: the feeder's internal
+voltage, the generator's terminal voltage and loads of V / I instead of their nominal
+impedance. `format_atp` takes such a load flow with `load_flow`. Compared with the file
+Elplek 0.9945 wrote right after the load flow of `lf_transformer_connections.sld`, with a D-Y
+and a D-D transformer, a capacitor bank, a line with a load at its middle and a generator:
+the same 128 lines, two of them differing in the sixth digit of a source's angle
+(0.1528148 for 0.1528178 degrees). Impedances, unsymmetrical loads and open line faults were
+read from the source but not compared.
 Refused: synchronous motors, three-winding transformers (`Trafo3WATP`), mutual impedances
 (`MutualLineATP`), a load without voltage or current (`NominalLoadPar`) and more than 16
 line sections. A transformer's tap is its tap parameter; the position of a tap changer
