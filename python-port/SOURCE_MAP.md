@@ -1985,9 +1985,11 @@ After a three-phase dynamic fault in `gai_2021_fig6.sld`, Elplek 0.9945 showed
 of the port for T3; the port also gives the same line for T8, which Elplek does not keep.
 After a line-to-earth dynamic fault in `belyaeva_example6.sld` it showed
 "T1,T2,T3,T4 : R0 or X0 > 0, while R1 or X1 = 0. Set R1 or X1 to > 0", the port's line.
-It showed no warning for `distDemo.sld`, for which the port gives none. The other texts
-come from the source and were not seen on the screen; the port also warns about the
-no-load current of the transformers of five reference diagrams.
+After a load flow of `relay_coordination.sld` it showed "T1,T2,T3,T4,T5: Small
+magnetization current. Default used. See parameter Hint", the port's line. It showed no
+warning for `distDemo.sld`, for which the port gives none. The texts of the machines, the
+asynchronous machine and the directional relays come from the source and were not seen on
+the screen.
 
 ## Calculators of the menu "Advanced"
 

@@ -97,6 +97,13 @@ def test_an_asynchronous_machine_without_its_locked_rotor_current() -> None:
     )
 
 
+def test_the_magnetizing_current_of_elpleks_load_flow() -> None:
+    # the line that Elplek 0.9945 showed after a load flow
+    assert sld_warnings(read_sld(SLD / "relay_coordination.sld")) == (
+        "T1,T2,T3,T4,T5: Small magnetization current. Default used. See parameter Hint",
+    )
+
+
 def test_three_winding_transformers() -> None:
     assert sld_warnings(read_sld(SLD / "gai_2021_fig6.sld")) == (
         "3w Transformer T8: X23 >=    6.705",
