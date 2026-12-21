@@ -1813,7 +1813,12 @@ of each pair the first module was "R" and the second acted. R1 is chained behind
 relay at the summing current transformer SCT1. Its pairs were set on both sides of the
 boundaries that the port then gave, but Elplek added only CT36 to SCT1 (see the summing
 current transformer below), and with that current all of R1's modules that had a current
-acted forward, as the port gives now. So the boundaries of R1 were not tested. The labels
+acted forward, as the port gives now. R1 then got new line impedances and angles on the
+screen, pasted from the clipboard and not saved, with each pair 0.5 degrees or 1 % on both
+sides of the port's boundaries for that current: -22.63 degrees in the three-phase fault,
+and 10.82 ohm at 45 degrees and 7.24 ohm at 135 degrees for the negative sequence
+impedance, which is the same in the three unsymmetrical faults. Elplek split every pair as
+the port does in all four faults. The labels
 of the polygonal relay at SCT1 and of the Mho relay at CT38 overlapped those of R1 and were
 not read.
 
