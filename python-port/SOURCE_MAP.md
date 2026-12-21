@@ -1040,10 +1040,18 @@ shifts), a sequence impedance and an isolating impedance. All values agree withi
 the display. Elplek shows the secondary current of an autotransformer with the
 opposite sign (`AutoTrafoRes`; see `autotrafo.sld` below).
 
-The following come from the source only, without a reference from Elplek: D-Y
-and D-D transformers, "+30?" other than 0, fixed taps, parallel units, lines
-with a node at the middle, capacitors and generators in
-parallel units. `distDemo.sld` does not converge in 25 iterations, because it has no
+`reference-cases/sld/lf_transformer_connections.sld`, which the port wrote, has a D-Y
+transformer with "+30?" = 1 and a fixed tap of +2.5 %, two D-D units in parallel with a fixed
+tap given in volts, a bank of three capacitors in parallel, a line with a load at its middle
+and a generator of two units. Elplek's boxes agree within the last digit shown or 1e-5 of the
+value (`tests/test_sld_load_flow_transformer_connections.py`). The boxes show phase a with
+the size of the line voltage and the angle of the phase voltage, 30 degrees behind the
+port's. The voltage at the middle of the line was not read, since a double click on a load
+gives an access violation; the currents at both ends of the line agree. Not compared: the
+delta winding currents in the boxes of the transformers.
+
+The following come from the source only, without a reference from Elplek: D-Y transformers
+with "+30?" other than 0 and 1, and parallel units of lines. `distDemo.sld` does not converge in 25 iterations, because it has no
 solution; see "The diagrams that come with Elplek".
 
 Refused: unsymmetrical loads, current drains and two feeders on one bus.
