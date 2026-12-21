@@ -1,4 +1,8 @@
-"""Elplek's EMTP export (``emtp.pas``) against a file Elplek wrote."""
+"""Elplek's EMTP export (``emtp.pas``) against files Elplek wrote.
+
+relay_coordination.dat was written after "Yv=i", lf_transformer_connections.dat by Elplek
+0.9945 right after a load flow of lf_transformer_connections.sld (see test_sld_atp).
+"""
 
 from __future__ import annotations
 
@@ -10,6 +14,7 @@ import pytest
 
 from elplek.sld import SldError, read_sld
 from elplek.sld_emtp import fifteen_char, format_emtp, write_emtp
+from elplek.sld_load_flow import solve_sld_load_flow
 from elplek.sld_relay_coordination import _at
 
 ROOT = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
@@ -17,6 +22,8 @@ DIAGRAM = ROOT / "sld" / "relay_coordination.sld"
 REFERENCE = ROOT / "exports" / "relay_coordination.dat"
 NUMBER = re.compile(r"-?\d+\.?\d*(?:[Ee][-+]?\d+)?")
 POSITION = 0.679  # TL1's s1 when Elplek exported (see test_sld_atp)
+LOAD_FLOW_DIAGRAM = ROOT / "sld" / "lf_transformer_connections.sld"
+LOAD_FLOW_REFERENCE = ROOT / "exports" / "lf_transformer_connections.dat"
 
 
 @pytest.fixture(scope="module")
@@ -52,6 +59,32 @@ def test_file_matches_elplek(diagram):
         for a, b in zip(NUMBER.findall(ours), NUMBER.findall(theirs), strict=True):
             assert float(a) == pytest.approx(float(b), rel=1e-6, abs=1e-5), number
     assert different == 6
+
+
+def test_file_after_a_load_flow_matches_elplek():
+    """The same lines. Two differ in the sixth digit: the angle of the feeder, 0.1528148 for
+    0.1528178 degrees, and the generator's internal voltage from the load flow, 11209.8 V at
+    7.1725 degrees for 11209.9 V at 7.17249 degrees. In "Yv=i" it is Vn / sqrt(3) at fi."""
+    diagram = read_sld(LOAD_FLOW_DIAGRAM)
+    mine = format_emtp(diagram, load_flow=solve_sld_load_flow(diagram)).split("\r\n")
+    reference = (
+        LOAD_FLOW_REFERENCE.read_bytes().decode("latin-1").replace("\r\n", "\n").split("\n")
+    )
+    assert len(mine) == len(reference)
+    different = 0
+    for number, (ours, theirs) in enumerate(zip(mine, reference, strict=True), 1):
+        if ours == theirs:
+            continue
+        different += 1
+        assert NUMBER.sub("#", ours).replace(" ", "") == NUMBER.sub("#", theirs).replace(
+            " ", ""
+        ), number
+        for a, b in zip(NUMBER.findall(ours), NUMBER.findall(theirs), strict=True):
+            assert float(a) == pytest.approx(float(b), rel=3e-5, abs=1e-6), number
+    assert different == 2
+    assert "50A18   A23         50.0    11547. 0.0       0.001    " in format_emtp(
+        diagram
+    ).split("\r\n")
 
 
 def test_line_is_not_split(diagram):

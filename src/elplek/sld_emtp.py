@@ -9,7 +9,8 @@ synchronous and induction machines of EMTP (cards 50).
 From the network solved before, normally with "Yv=i", come the internal voltage of a
 feeder and the impedance of a load (voltage / current). A generator has its internal voltage
 (``GetGenPar``), which in "Yv=i" is its given voltage behind its impedance: the port writes
-the parameters Vn / sqrt(3) and fi.
+the parameters Vn / sqrt(3) and fi. After a load flow, given as ``load_flow``, the values are
+the load flow's, and a generator has its internal voltage from it.
 
 Elplek writes nothing for three-winding transformers and mutual impedances (``NoProc``);
 synchronous motors, whose parameters come from ``GetSMotPar``, are refused. Elplek's slips
@@ -34,6 +35,7 @@ from .sld_atp import (
     _check_impedance,
     _checked,
     _Export,
+    _LoadFlowState,
     _exponent,
     _fixed,
     _generator_parameters,
@@ -44,8 +46,8 @@ from .sld_atp import (
     six_signed_char,
     ten_char,
 )
-from .sld_initial_state import solve_sld_initial_state
-from .sld_load_flow import _fixed_tap, _motor_equivalent
+from .sld_initial_state import SldInitialState, solve_sld_initial_state
+from .sld_load_flow import SldLoadFlowResult, _fixed_tap, _motor_equivalent
 
 _SQRT3 = math.sqrt(3.0)
 _LMIN = 1.0e-6  # Lmin of elplex.pas
@@ -294,8 +296,13 @@ class _EmtpExport(_Export):
         units = units if units > 0 else 1.0
         m = _generator_parameters(component, units, self.frequency)
         # GetGenPar: Vpp = sqrt(3) |Vint|, written as Vpp / sqrt(3)
-        phase_voltage = single(self._value(component, "Vn") / _SQRT3)
-        angle = self._value(component, "fi")
+        if isinstance(self.state, _LoadFlowState):
+            internal = self.state.internal_voltage(label)
+            phase_voltage = single(abs(internal))
+            angle = single(math.degrees(math.atan2(internal.imag, internal.real)))
+        else:
+            phase_voltage = single(self._value(component, "Vn") / _SQRT3)
+            angle = self._value(component, "fi")
         zero = self._value(component, "X0") / units
         zero = zero if zero > 0 else 0.001
         earthing = self._earthing_at(place, 2)
@@ -443,14 +450,26 @@ class _EmtpExport(_Export):
             out.append("  " + start + end + "-1.0      " + opening + rest)
 
 
-def format_emtp(diagram: SldDiagram, *, scenario: str | None = None) -> str:
-    """The text of Elplek's EMTP file of ``diagram`` after "Yv=i", lines ending in CR LF."""
+def format_emtp(
+    diagram: SldDiagram,
+    *,
+    scenario: str | None = None,
+    load_flow: SldLoadFlowResult | None = None,
+) -> str:
+    """The text of Elplek's EMTP file of ``diagram``, lines ending in CR LF.
+
+    The state is that of "Yv=i", or of ``load_flow``, a load flow of the same diagram.
+    """
     for component in diagram.components:
         if component.in_use and component.kind in _REFUSED and component.kind not in _NOT_WRITTEN:
             raise SldError(
                 f"the EMTP export of {component.kind} {component.label} is not ported"
             )
-    state = solve_sld_initial_state(diagram, scenario=scenario)
+    state: SldInitialState | _LoadFlowState
+    if load_flow is None:
+        state = solve_sld_initial_state(diagram, scenario=scenario)
+    else:
+        state = _LoadFlowState(load_flow)
     export = _EmtpExport(diagram, state)
     for place, component in enumerate(diagram.components):
         if component.in_use:
@@ -489,11 +508,16 @@ def format_emtp(diagram: SldDiagram, *, scenario: str | None = None) -> str:
 
 
 def write_emtp(
-    diagram: SldDiagram, path: str | PathLike[str], *, scenario: str | None = None
+    diagram: SldDiagram,
+    path: str | PathLike[str],
+    *,
+    scenario: str | None = None,
+    load_flow: SldLoadFlowResult | None = None,
 ) -> None:
     """Write Elplek's EMTP file of ``diagram``, in Latin-1 as Elplek does."""
+    text = format_emtp(diagram, scenario=scenario, load_flow=load_flow)
     with open(path, "w", encoding="latin-1", newline="") as stream:
-        stream.write(format_emtp(diagram, scenario=scenario))
+        stream.write(text)
 
 
 __all__ = ["fifteen_char", "format_emtp", "write_emtp"]

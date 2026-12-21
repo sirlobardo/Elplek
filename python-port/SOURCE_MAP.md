@@ -2492,9 +2492,15 @@ never written (`TrafoEMTP` tests for "YY" twice).
 Compared with the file Elplek 0.995 wrote for `relay_coordination.sld`: the same 187 lines;
 five differ in the last digit of a number, within 1e-6, from the equivalent circuits of the
 induction machines that Elplek fits in single precision, and one in the generator's angle,
--2.77e-6 degrees in Elplek against the given 0. D-Y and D-D transformers, impedances,
-capacitors, unsymmetrical loads and open line faults were read from the source but not
-compared. Refused: synchronous motors (`GetSMotPar`), a load without voltage or current
+-2.77e-6 degrees in Elplek against the given 0.
+
+As the ATP export, Elplek writes the state of the last calculation; after a load flow a
+generator has the load flow's internal voltage (`GetGenPar` reads it with `GetVar`), and
+`format_emtp` takes the load flow with `load_flow`. This was predicted before Elplek's file
+was read: for `lf_transformer_connections.sld` right after its load flow, the same 78 lines,
+two of them differing in the sixth digit (the generator's 11209.8 V at 7.1725 degrees for
+11209.9 V at 7.17249 degrees, and the feeder's angle). Impedances, unsymmetrical loads and
+open line faults were read from the source but not compared. Refused: synchronous motors (`GetSMotPar`), a load without voltage or current
 (`NominalLoadPar`) and more than 16 lines.
 
 ### Save Currents with Time

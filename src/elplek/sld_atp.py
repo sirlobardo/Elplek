@@ -76,6 +76,12 @@ class _LoadFlowState:
         current = self.result[label].currents[terminal]
         return tuple(current * turn for turn in _ROTATIONS)
 
+    def internal_voltage(self, label: str) -> complex:
+        """The phase voltage behind a generator's or feeder's impedance, of phase a."""
+        voltage = self.result[label].internal_voltage
+        assert voltage is not None
+        return voltage * _TO_PHASE
+
 
 # --- the formats of emtp.pas -------------------------------------------------------------
 
