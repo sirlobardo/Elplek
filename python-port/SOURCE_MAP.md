@@ -1207,9 +1207,14 @@ with them. This shows what the port accepts; only some of the results were compa
   (`tests/test_sld_beispiel.py`); algebraically they are the port's rows multiplied by the
   Schur complement `-S`, and the steady-state terms cancel when they come from the same
   network. Scaling, conjugating or reversing the coupling between the motors in the port
-  does not reproduce the difference either: it moves the three currents in other directions. Still open, then: the entries of
-  Elplek's `dI/dV` in the line-to-earth fault (`Calc_dIdV` with `SolveEarthFaultCurrent`)
-  or a steady state (`GetSScurr`) that does not come from the same network.
+  does not reproduce the difference either: it moves the three currents in other directions. Nor the steady state that Elplek
+  puts into those terms (`GetSScurr`), which no report shows: `earthflt.pas` solves it in
+  the `Steady` network, where an asynchronous motor is its impedance `Zapp`, and
+  `ConstrMatr` builds generators and feeders the same way in `Steady` and in `Derivates`.
+  Whatever `Zapp` is, these currents with the internal voltages `U - Zint*I` therefore solve
+  the `Derivates` network too, and the terms cancel. Still open: the entries of Elplek's
+  `dI/dV` in the line-to-earth fault (`Calc_dIdV` with `SolveEarthFaultCurrent`), which no
+  report shows either.
 - `GPP.sld`: `reference-cases/compare_sld_gpp.py` compares the state with defined output
   voltages, the four IEC 60909 faults and five pages of dynamic faults at the 14 current
   transformers. Nothing in the port had to be changed. Elplek shows some angles at 0.1 s up to
