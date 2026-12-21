@@ -133,3 +133,31 @@ def test_distance_relays(capsys, monkeypatch) -> None:
     status, out, _ = run(capsys, "distance", "network.sld", "--iec", "--both")
     assert status == 0
     assert [line.split()[2] for line in out.splitlines()[1:]] == ["ground", "phase"] * 2
+
+
+def test_warnings_in_elpleks_order(capsys, tmp_path) -> None:
+    """Elplek's "Warnings" box lists "dir" before "TIo"; the port finds TIo when it reads
+    the diagram and the directionality only with the relays. The transformers of
+    ``relay_coordination.sld`` have a small no-load current."""
+    from dataclasses import replace
+
+    from elplek.sld_write import write_sld
+
+    def changed(component):
+        if component.label != "q3":
+            return component
+        values = list(component.parameters)
+        values[57] = 1.0  # module P directional
+        return replace(component, parameters=tuple(values))
+
+    diagram = read_sld(SLD / "relay_coordination.sld")
+    path = tmp_path / "warnings.sld"
+    write_sld(replace(diagram, components=tuple(map(changed, diagram.components))), path)
+    status, _, err = run(capsys, "relays", path, "--iec")
+    assert status == 0
+    lines = [line for line in err.splitlines() if line.startswith("warning: ")]
+    assert lines[:2] == [
+        "warning: q3 : directionality not in use",
+        "warning: T1,T2,T3,T4,T5: Small magnetization current. Default used. "
+        "See parameter Hint",
+    ]

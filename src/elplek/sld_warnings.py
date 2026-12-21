@@ -30,7 +30,8 @@ The phase shift (``Trf_warn``) and the autotransformer (``AtV_warn``) warnings a
 here: the port refuses those diagrams with an error. Neither are the slip, efficiency,
 power factor and locked-rotor current that Elplek replaces silently in ``AsMotPar``: the
 port refuses them too. The directionality warning of an IEC 60909 relay calculation is a
-`DirectionalityNotInUseWarning` of `elplek.sld_relays.sld_relay_activations`.
+`DirectionalityNotInUseWarning` of `elplek.sld_relays.sld_relay_activations`; Elplek lists
+it after Tqm and before the kinds in `LATER_THAN_DIRECTIONALITY`, as the command line does.
 """
 
 from __future__ import annotations
@@ -42,7 +43,10 @@ from .elplek_iec60909 import largest_leakage
 from .asynchronous_motor import AsynchronousMotorError
 from .sld import SldComponent, SldDiagram
 
-__all__ = ["sld_warnings"]
+__all__ = ["LATER_THAN_DIRECTIONALITY", "sld_warning_kinds", "sld_warnings"]
+
+# ``ShowWarnings`` lists dir_warn after XXd, XXq, Tdg, Tqg, Tqm and Trf, before these
+LATER_THAN_DIRECTIONALITY = frozenset({"Asm", "RX0", "T3w", "TIo"})
 
 _MAGNETIZING_FRACTION = 0.004  # ``frac`` of ``CheckMagnetizingCurrent``
 _SMALLEST_INDUCTANCE = 1e-6  # ``Lmin``
@@ -190,6 +194,11 @@ def _three_winding(component: SldComponent) -> str | None:
 def sld_warnings(diagram: SldDiagram) -> tuple[str, ...]:
     """The lines of Elplek's "Warnings" box for the parameters of ``diagram``, empty
     when there is nothing to warn about."""
+    return tuple(line for _, line in sld_warning_kinds(diagram))
+
+
+def sld_warning_kinds(diagram: SldDiagram) -> tuple[tuple[str, str], ...]:
+    """The lines of `sld_warnings`, each with its kind ("XXd", ..., "T3w", "TIo")."""
     labels: dict[str, list[str]] = {}
     three_winding: list[str] = []
 
@@ -224,7 +233,7 @@ def sld_warnings(diagram: SldDiagram) -> tuple[str, ...]:
     def joined(kind: str) -> str:
         return ",".join(labels[kind])
 
-    lines: list[str] = []
+    lines: list[tuple[str, str]] = []
     texts = {
         "XXd": " : X, X', or X\" not correct, default values used !",
         "XXq": ":  Xq' or Xq\" not correct",
@@ -237,9 +246,9 @@ def sld_warnings(diagram: SldDiagram) -> tuple[str, ...]:
     }
     for kind, text in texts.items():
         if kind in labels:
-            lines.append(joined(kind) + text)
-    lines.extend(three_winding)
+            lines.append((kind, joined(kind) + text))
+    lines.extend(("T3w", line) for line in three_winding)
     if "TIo" in labels:
-        lines.append(joined("TIo") + ": Small magnetization current. Default used. "
-                     "See parameter Hint")  # fmt: skip
+        lines.append(("TIo", joined("TIo") + ": Small magnetization current. Default used. "
+                      "See parameter Hint"))  # fmt: skip
     return tuple(lines)

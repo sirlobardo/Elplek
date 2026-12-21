@@ -32,10 +32,10 @@ from .sld_dynamic_fault import SldDynamicFault, solve_sld_dynamic_fault
 from .sld_emtp import write_emtp
 from .sld_iec60909 import solve_sld_iec_fault
 from .sld_load_flow import solve_sld_load_flow
-from .sld_relays import sld_relay_activations
+from .sld_relays import DirectionalityNotInUseWarning, sld_relay_activations
 from .sld_results_export import write_currents_with_time
 from .sld_summing import SUMMING_TRANSFORMER
-from .sld_warnings import sld_warnings
+from .sld_warnings import LATER_THAN_DIRECTIONALITY, sld_warning_kinds
 
 FAULT_TYPES = {
     "3ph": "three_phase",
@@ -98,9 +98,34 @@ class _Output:
 def _diagram(arguments: argparse.Namespace) -> SldDiagram:
     """The diagram, with Elplek's warnings about its parameters."""
     diagram = read_sld(arguments.file)
-    for line in sld_warnings(diagram):
-        warnings.warn(line, stacklevel=1)
+    for kind, line in sld_warning_kinds(diagram):
+        warnings.warn(_ParameterWarning(line, kind), stacklevel=1)
     return diagram
+
+
+class _ParameterWarning(UserWarning):
+    """A line of Elplek's "Warnings" box about a parameter, with its kind."""
+
+    def __init__(self, line: str, kind: str) -> None:
+        super().__init__(line)
+        self.kind = kind
+
+
+def _in_elpleks_order(caught: Sequence[warnings.WarningMessage]) -> list[str]:
+    """The messages once each, the directionality warning moved where ``ShowWarnings``
+    puts it: before the parameter warnings Asm, RX0, T3w and TIo, which the port gives
+    when it reads the diagram."""
+    directional = [w for w in caught if w.category is DirectionalityNotInUseWarning]
+    others = [w for w in caught if w.category is not DirectionalityNotInUseWarning]
+    later = [
+        i
+        for i, w in enumerate(others)
+        if isinstance(w.message, _ParameterWarning)
+        and w.message.kind in LATER_THAN_DIRECTIONALITY
+    ]
+    place = later[0] if later else len(others)
+    ordered = others[:place] + directional + others[place:]
+    return list(dict.fromkeys(str(w.message) for w in ordered))
 
 
 def _times(text: str | None) -> list[float] | None:
@@ -326,7 +351,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"pyplek: {text}", file=sys.stderr)
             return 1
         finally:
-            for message in dict.fromkeys(str(warning.message) for warning in caught):
+            for message in _in_elpleks_order(caught):
                 print(f"warning: {message}", file=sys.stderr)
     return 0
 

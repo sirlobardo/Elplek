@@ -96,7 +96,7 @@ from .sld_distance_relays import (
     sld_distance_relays,
 )
 from .sld_relays import SldRelayActivation, sld_relay_activations
-from .sld_warnings import sld_warnings
+from .sld_warnings import sld_warning_kinds, sld_warnings
 from .sld_iec60909 import (
     SldIecFault,
     SldIecNetwork,
@@ -320,6 +320,7 @@ __all__ = [
     "sld_distance_relays",
     "SldRelayActivation",
     "sld_relay_activations",
+    "sld_warning_kinds",
     "sld_warnings",
     "solve_elplek_iec_fault",
     "load_flow_prefault_state",

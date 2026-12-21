@@ -2039,8 +2039,10 @@ warning for `distDemo.sld`, for which the port gives none. After a three-phase I
 `relay_coordination.sld` with module P of q3 directional (parameter 58 = 1) it showed
 "q3 : directionality not in use", the port's warning, and tP = 0.10 beside q3, the
 port's time. Every warning text of the port has now been seen on the screen. In
-Elplek's box the directionality line comes before that of the magnetizing current; the
-port gives the latter when it reads the diagram and the former with the relays.
+Elplek's box the directionality line comes before that of the magnetizing current. The
+port finds the latter when it reads the diagram and the former with the relays, and
+`pyplek` prints its warnings in Elplek's order: the directionality line after Tqm and
+before Asm, RX0, T3w and TIo (`sld_warning_kinds`, `tests/test_cli.py`).
 
 ## Calculators of the menu "Advanced"
 
