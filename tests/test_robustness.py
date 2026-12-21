@@ -12,11 +12,9 @@ import pytest
 from elplek.bench import CALCULATIONS
 from elplek.cli import main
 from elplek.sld import SldDiagram, SldError, parse_sld, read_sld
-from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
 from elplek.sld_iec60909 import solve_sld_iec_fault
 from elplek.sld_initial_state import solve_sld_initial_state
 from elplek.sld_load_flow import solve_sld_load_flow
-from elplek.sld_sequence_impedances import solve_sld_sequence_impedances
 from elplek.sld_symbols import SLD_PARAMETERS
 
 SLD = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases" / "sld"
@@ -71,17 +69,6 @@ def test_iec_without_reactance_at_the_fault() -> None:
     diagram = _changed("relay_equations.sld", "F1", X1=-1.0)  # Elplek takes X1 < 0 as 0
     with pytest.raises(ValueError, match="no reactance"):
         solve_sld_iec_fault(diagram, "three_phase")
-
-
-def test_generator_without_zero_sequence_impedance() -> None:
-    diagram = _changed("earth_fault_base.sld", "G1", Rs=0.0, X0=0.0)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        solve_sld_dynamic_fault(diagram, "three_phase")  # without the zero sequence
-        with pytest.raises(SldError, match="zero sequence impedance"):
-            solve_sld_dynamic_fault(diagram, "single_line_to_ground")
-        with pytest.raises(SldError, match="zero sequence impedance"):
-            solve_sld_sequence_impedances(diagram)
 
 
 def test_the_command_line_reports_an_overflow(capsys, tmp_path) -> None:

@@ -1569,6 +1569,18 @@ the angles of phases b and c are stored as that of a minus and plus 120 degrees,
 -180..180 (`TCurrT.SaveCurr`, `shortcmp.pas`), so all phases turn the same way.
 "Ideal transformer" is not saved in the file and is taken as off.
 
+A generator whose zero sequence has no impedance, Rs, X0 and its earthing all 0, is no
+problem for Elplek, whose `Generzero` writes it as an impedance; the port inverts it, and
+holds the generator's bus at 0 V instead, as for a feeder without impedance in the
+negative sequence (and in the sequence impedances of a diagram). On
+`generator_zero_sequence_zero.sld`, `earth_fault_base.sld` with Rs = 0, Elplek 0.9945's
+report of a line-to-earth fault (`exports/generator_zero_sequence_zero_report.txt`) gives
+the initial current of the fault and the sequence currents of CT1 and CT7: the port's are
+within the display. Its sum current transformer ST5, behind the "Ground current trafo"
+gct3 at the generator's earthing, shows 3I0 of the generator there; the port has no
+current for a "Ground current trafo" and gives ST5 no current, in this file and in
+`earth_fault_base.sld`.
+
 ### Sequence impedances of a diagram
 
 `elplek.sld_sequence_impedances.solve_sld_sequence_impedances` ports Elplek's button

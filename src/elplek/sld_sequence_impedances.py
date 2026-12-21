@@ -40,7 +40,6 @@ from .elplek_unbalanced_fault import asynchronous_negative_sequence_impedance
 from .sld import SldComponent, SldDiagram, SldError
 from .sld_dynamic_fault import (
     _INDUCTION_MACHINE,
-    ZERO_SEQUENCE_WITHOUT_IMPEDANCE,
     _hold_at_zero,
     _passive_parts,
     _source_impedances,
@@ -172,7 +171,8 @@ class _SubtransientNetworks:
     with their subtransient impedances. ``unturned`` is the negative sequence with the
     asynchronous machines at that impedance instead of the one of the slip 2 - s, as
     ``ASMotNeg`` leaves them in some calculations. A feeder without impedance holds its row
-    at 0 V: ``held_positive`` and ``held_negative``.
+    at 0 V: ``held_positive`` and ``held_negative``; so does a generator whose zero
+    sequence has none, Rs, X0 and its earthing all 0: ``held_zero``.
     """
 
     data: SldLoadFlowNetwork
@@ -186,6 +186,7 @@ class _SubtransientNetworks:
     held_positive: list[int]
     held_negative: list[int]
     machines: list[tuple[int, SldComponent]]
+    held_zero: list[int]
 
     @classmethod
     def build(
@@ -212,15 +213,16 @@ class _SubtransientNetworks:
         sources = [bus for bus, _, _ in data.feeders]
         sources += [g.bus_id for g in data.generators]
         sources += [data._terminals(place)[0] for place in _synchronous_motors(data)]
-        held_negative = []
+        held_negative, held_zero = [], []
         for bus, (second, earthed) in zip(sources, sequences, strict=True):
             if second:
                 negative[rows[bus], rows[bus]] += 1 / second
             else:
                 held_negative.append(rows[bus])
-            if not earthed:
-                raise SldError(ZERO_SEQUENCE_WITHOUT_IMPEDANCE)
-            zero[rows[bus], rows[bus]] += 1 / earthed
+            if earthed:
+                zero[rows[bus], rows[bus]] += 1 / earthed
+            else:
+                held_zero.append(rows[bus])
 
         machines = [
             (rows[data._terminals(place)[0]], components[place])
@@ -237,7 +239,7 @@ class _SubtransientNetworks:
             unturned[row, row] += 1 / _subtransient(component)
         networks = cls(
             data, rows, passive, passive.copy(), negative, transient_negative, unturned, zero,
-            held_positive, held_negative, machines,
+            held_positive, held_negative, machines, held_zero,
         )  # fmt: skip
         networks.add_machines(networks.positive, "positive")
         return networks
@@ -269,6 +271,6 @@ class _SubtransientNetworks:
         return (
             _thevenin(self.positive, row, self.held_positive),
             _thevenin(self.unturned if unturned else self.negative, row, self.held_negative),
-            _thevenin(self.zero, row, []),
+            _thevenin(self.zero, row, self.held_zero),
         )
 

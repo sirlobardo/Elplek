@@ -23,7 +23,9 @@ The positive-sequence network is the one of `sld_load_flow`. The others differ:
   sequence, and its zero sequence has 0.0001 ohm. A fault at its bus is refused.
 * Generators have Rs + jX2, or X" when X2 is negative, and Rs + jX0 with three
   times the earthing impedance drawn at their neutral, or 1e6 + j1e6 ohm
-  without one (``GeneratNeg2``, ``Generzero``).
+  without one (``GeneratNeg2``, ``Generzero``). Elplek writes this zero sequence as an
+  impedance, which may be 0; then the port holds the generator's bus at 0 V in the zero
+  sequence, and its current is what the rest of the bus takes.
 * Transformers turn the negative sequence the other way. Their zero sequence is
   the one of `elplek_iec60909`, without the correction factors. This goes for
   three-winding, auto- and ideal Y-D transformers as well.
@@ -494,14 +496,6 @@ def _machine(
     )
 
 
-# Elplek's Generzero has the generator's zero sequence as an impedance, which may be 0;
-# the port inverts it, and refuses it instead
-ZERO_SEQUENCE_WITHOUT_IMPEDANCE = (
-    "a generator's zero sequence impedance, Rs + jX0 and three times its earthing, is 0, "
-    "which the port does not calculate"
-)
-
-
 def _generator_impedances(
     component: SldComponent, units: float, earthing: SldComponent | None
 ) -> tuple[complex, complex]:
@@ -793,12 +787,12 @@ def _results(
     phases: np.ndarray,
     unbalanced: UnbalancedLoadFlowFault | None,
     samples: Sequence[MixedFaultSample],
-    passive_negative: np.ndarray,
+    passive: tuple[np.ndarray, np.ndarray],
 ) -> SldDynamicFault:
     """Node voltages and component currents of every sample.
 
     ``state`` and the samples are without the phase shifts; ``phases`` has them.
-    ``passive_negative`` is the negative sequence without the feeders that have no
+    ``passive`` has the negative and zero sequences without the sources that have no
     impedance there; their currents are what the rest of their bus takes.
     """
     rows = state.bus_index
@@ -866,8 +860,9 @@ def _results(
         for sequence, impedance in enumerate(sequences[number], start=1):
             if impedance:
                 current[:, sequence] = voltages[:, sequence, source.node] / impedance
-            elif sequence == 1:
-                current[:, 1] = -(voltages[:, 1] @ passive_negative.T)[:, source.node]
+            else:
+                rest = voltages[:, sequence] @ passive[sequence - 1].T
+                current[:, sequence] = -rest[:, source.node]
         into[place] = {0: current}
     internal = {}
     for number, (place, source) in enumerate(zip(places, state.sources, strict=True)):
@@ -956,12 +951,12 @@ def solve_sld_dynamic_fault(
         for source, (second, earthed) in zip(state.sources, sequences, strict=True):
             if second:
                 negative[source.node, source.node] += 1 / second
-            if earth:
-                if not earthed:
-                    raise SldError(ZERO_SEQUENCE_WITHOUT_IMPEDANCE)
+            if earth and earthed:
                 zero[source.node, source.node] += 1 / earthed
-        passive_negative = negative.copy()
+        passive_negative, passive_zero = negative.copy(), zero.copy()
         _hold_at_zero(negative, [s.node for s, (z, _) in zip(state.sources, sequences) if not z])
+        if earth:
+            _hold_at_zero(zero, [s.node for s, (_, z) in zip(state.sources, sequences) if not z])
         machines = [
             _machine(component, max(_value(component, "paral"), 1.0), diagram.frequency)
             for component in (components[place] for place in data.generator_indices)
@@ -994,5 +989,5 @@ def solve_sld_dynamic_fault(
         raise SldError("a part of the diagram has no connection to a source or to earth") from exc
     return _results(
         data, fault_type, fault_bus, fault_place, parts, sequences, load_admittances,
-        state, phases, unbalanced, samples, passive_negative,
+        state, phases, unbalanced, samples, (passive_negative, passive_zero),
     )  # fmt: skip

@@ -1,0 +1,73 @@
+"""A generator whose zero sequence has no impedance: Rs, X0 and its earthing all 0.
+
+Elplek's ``Generzero`` writes the generator's zero sequence as an impedance, so 0 is no
+problem there; the port holds the generator's bus at 0 V in the zero sequence, as it
+does for a feeder without impedance in the negative one. The values are those of
+Elplek's report (View > Report, "Ap", "abc", "Ik''") after a line-to-earth fault on
+generator_zero_sequence_zero.sld, earth_fault_base.sld with Rs = 0.
+"""
+
+from __future__ import annotations
+
+import warnings
+from pathlib import Path
+
+import pytest
+
+from elplek.sld import read_sld
+from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
+from elplek.sld_sequence_impedances import solve_sld_sequence_impedances
+
+CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
+SLD = CASES / "sld" / "generator_zero_sequence_zero.sld"
+REPORT = CASES / "exports" / "generator_zero_sequence_zero_report.txt"
+
+
+def _elpleks_sequences() -> dict[str, list[complex]]:
+    """The initial sequence currents of the current transformers in Elplek's report."""
+    lines = REPORT.read_text(encoding="utf-8").splitlines()
+    start = max(i for i, line in enumerate(lines) if "The initial sequence currents" in line)
+    found = {}
+    for line in lines[start + 2:]:
+        label, *numbers = line.split()
+        values = [float(n) for n in numbers]
+        found[label] = [complex(values[k], values[k + 1]) for k in (0, 2, 4)]
+    return found
+
+
+def _within_the_display(port: complex, shown: complex) -> bool:
+    """Four or five significant digits of each part, as the report shows them."""
+    return all(abs(p - s) <= max(abs(s) * 5e-4, 0.051)
+               for p, s in ((port.real, shown.real), (port.imag, shown.imag)))  # fmt: skip
+
+
+def test_the_sequence_currents_agree_with_elplek() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fault = solve_sld_dynamic_fault(read_sld(SLD), "single_line_to_ground", times=[0.0])
+    elplek = _elpleks_sequences()
+    assert sorted(elplek) == ["CT1", "CT7"]
+    for label, shown in elplek.items():
+        port = fault.sequence_currents(label, 0)[0]
+        assert all(_within_the_display(p, s) for p, s in zip(port, shown)), (label, port)
+    short = fault.fault_currents[0][0]
+    assert _within_the_display(short, -466.2 - 1011j)
+
+
+def test_the_generator_gives_the_zero_sequence_current() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fault = solve_sld_dynamic_fault(read_sld(SLD), "single_line_to_ground", times=[0.0])
+    # a radial network: what CT7 measures comes from the generator
+    assert fault.sequence_currents("G1", 0)[0][2] == pytest.approx(
+        fault.sequence_currents("CT7", 0)[0][2]
+    )
+
+
+def test_the_zero_sequence_impedance_is_the_rest_of_the_network() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        zero = solve_sld_sequence_impedances(read_sld(SLD)).zero
+        base = solve_sld_sequence_impedances(read_sld(CASES / "sld" / "earth_fault_base.sld"))
+    # the generator in parallel with the rest, now 0: less than before, and not 0
+    assert 0 < abs(zero) < abs(base.zero)
