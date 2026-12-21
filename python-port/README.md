@@ -101,7 +101,8 @@ validated for certified engineering use.
   `info`, `load-flow`, `initial-state`, `fault` (also with "Save Currents" and "Save
   Impedances with Time"), `iec`, `z012`, `all-buses`, `open-line`, `relays`, `distance`,
   `coordination` (also "multi Z" and a fault between two buses), `impedance-sum`, `k0`,
-  `export` (ATP and EMTP), `write`, and the calculators `capacitor` and `per-unit`.
+  `export` (ATP and EMTP), `write`, the calculators `capacitor` and `per-unit`, and
+  `bench`, which times the calculations on many diagrams in one process.
   `pyplek COMMAND --help` lists the options; `--csv` writes the numbers as CSV.
 
 ## Development and validation

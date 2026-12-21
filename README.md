@@ -37,7 +37,13 @@ pyplek k0 network.sld TL1
 pyplek write network.sld copy.sld                    # as Elplek 0.995 saves it
 pyplek capacitor --reactive-power 300000             # shunt capacitor calculator
 pyplek per-unit --base-kv 20 --base-mva 100 --first 8
+pyplek bench diagrams/ --calc fault,iec --repeat 10   # time the calculations
 ```
+
+`pyplek bench` reads each diagram, and each `.sld` file of a folder, and runs each
+calculation (`load-flow`, `initial-state`, `fault`, `iec`, `z012`, `all-buses`, `relays`,
+`distance`) once untimed and then `--repeat` times in the same process; it shows the
+median, fastest and slowest time of each, or why the port refused the diagram for it.
 
 Fault types are `3ph`, `ll` (a-b), `le` (a to earth) and `lle` (a-b to earth).
 `--csv` writes real and imaginary parts as CSV; otherwise magnitudes and angles in

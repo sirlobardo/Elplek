@@ -17,6 +17,7 @@
     pyplek write network.sld copy.sld
     pyplek capacitor --reactive-power 300000
     pyplek per-unit --base-kv 20 --base-mva 100 --first 8
+    pyplek bench diagrams/ --calc fault,iec --repeat 10
 
 Currents are in amperes and voltages in volts, written as magnitude and angle in degrees,
 or as real and imaginary parts with ``--csv``. Warnings of the calculation go to the error
@@ -35,6 +36,7 @@ from collections.abc import Iterable, Sequence
 from math import degrees
 from pathlib import Path
 
+from .bench import CALCULATIONS, benchmark
 from .capacitor_bank import CONNECTIONS, capacitor_bank
 from .impedance_sum import impedance_sum
 from .k0_calculator import line_k0
@@ -476,6 +478,35 @@ def _per_unit(arguments: argparse.Namespace, out: _Output) -> None:
     ), out)  # fmt: skip
 
 
+def _bench(arguments: argparse.Namespace, out: _Output) -> None:
+    names = [name.strip() for name in arguments.calc.split(",") if name.strip()]
+    results = benchmark(
+        arguments.paths,
+        names,
+        fault_type=FAULT_TYPES[arguments.type],
+        repeat=arguments.repeat,
+        warmup=arguments.warmup,
+    )
+    if not results:
+        raise ValueError("no .sld file found")
+    out.header("file", "calculation", "runs", "median (ms)", "fastest (ms)",
+               "slowest (ms)", "refused")  # fmt: skip
+    for result in results:
+        times = [result.median, result.fastest, result.slowest]
+        out.add(
+            result.path.name, result.calculation, len(result.times),
+            *("" if value is None else f"{1000 * value:.3f}" for value in times),
+            result.error,
+        )  # fmt: skip
+    out.write(sys.stdout)
+    if not arguments.csv:
+        timed = [r for r in results if r.times and r.calculation != "read"]
+        refused = sum(1 for r in results if r.error)
+        total = sum(r.median for r in timed if r.median is not None)
+        print(f"{len(timed)} calculations timed, {refused} refused; "
+              f"sum of the medians {1000 * total:.1f} ms")  # fmt: skip
+
+
 def _z012(arguments: argparse.Namespace, out: _Output) -> None:
     diagram = _diagram(arguments)
     result = solve_sld_sequence_impedances(
@@ -666,6 +697,16 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--base-mva", type=float, required=True)
     sub.add_argument("--first", type=float, required=True, help="first impedance in %%")
     sub.add_argument("--second", type=float, default=1.0, help="second impedance in %%")
+    sub = command("bench", _bench, "time the calculations on diagrams, in one process",
+                  file=False)  # fmt: skip
+    sub.add_argument("paths", nargs="+", type=Path, metavar="PATH",
+                     help="diagrams, or folders whose .sld files are taken")
+    sub.add_argument("--calc", default=",".join(CALCULATIONS), metavar="NAME,...",
+                     help=f"the calculations, of {', '.join(CALCULATIONS)}; all by default")
+    sub.add_argument("--type", choices=FAULT_TYPES, default="3ph",
+                     help="the fault of the calculations that have one")
+    sub.add_argument("--repeat", type=int, default=5, help="timed runs of each")
+    sub.add_argument("--warmup", type=int, default=1, help="untimed runs before them")
     sub = command("z012", _z012, "sequence impedances at the fault, Elplek's button Z012")
     sub.add_argument("--at", metavar="LABEL",
                      help="the fault on the bus of this component, not at the short circuit")
