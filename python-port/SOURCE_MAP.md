@@ -1214,7 +1214,13 @@ with them. This shows what the port accepts; only some of the results were compa
   Whatever `Zapp` is, these currents with the internal voltages `U - Zint*I` therefore solve
   the `Derivates` network too, and the terms cancel. Still open: the entries of Elplek's
   `dI/dV` in the line-to-earth fault (`Calc_dIdV` with `SolveEarthFaultCurrent`), which no
-  report shows either.
+  report shows either. Read from the source they are linear in the changed voltage:
+  `SolveEarthCurrent` scales a trial current of 0.025 times the voltage at the fault,
+  `PosSeqNet` copies the right hand side before it adds the fault current, and the negative
+  and zero sequence matrices are those of the solution after the fault (`EarthFault` makes
+  them from the `Steady` matrix and rebuilds only the positive one for `Derivates`). Nothing
+  there was found to differ from the port, and without a way to read the entries in
+  Elplek the search was stopped.
 - `GPP.sld`: `reference-cases/compare_sld_gpp.py` compares the state with defined output
   voltages, the four IEC 60909 faults and five pages of dynamic faults at the 14 current
   transformers. Nothing in the port had to be changed. Elplek shows some angles at 0.1 s up to
