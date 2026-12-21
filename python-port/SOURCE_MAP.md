@@ -1526,9 +1526,13 @@ takes as 0 and the machine model cannot.
 `reference-cases/compare_sld_replaced_machine_data.py` compares a three-phase fault of
 `z012_synchronous_motor.sld` with Elplek 0.9945's report, as it is, with G1 X' < X",
 G2 T' = 0, Ms1 X" > X' and Ms1 Tq" = 0, and with G2 Tq" = Tq' and Ms1 Xq' = Xd, at up
-to four instants to 0.5 s: 162 values
+to four instants to 0.5 s, and `asm_motor_fault.sld` with IsIn = 30 for Asm1: 216 values
 within half a unit of the fourth digit, but one value at a current's zero crossing that
-is within a unit, cause unknown. Elplek's warnings for the changed files were the port's.
+is within a unit and Asm1's current within 1.2e-4 of its magnitude, causes unknown.
+Elplek's warnings for the changed files were the port's. Elplek's report interpolates
+between its calculated instants linearly in magnitude and angle; in a three-phase fault
+the angles of phases b and c are stored as that of a minus and plus 120 degrees, outside
+-180..180 (`TCurrT.SaveCurr`, `shortcmp.pas`), so all phases turn the same way.
 "Ideal transformer" is not saved in the file and is taken as off.
 
 ### Sequence impedances of a diagram
@@ -1999,10 +2003,11 @@ After a line-to-earth dynamic fault in `belyaeva_example6.sld` it showed
 "T1,T2,T3,T4 : R0 or X0 > 0, while R1 or X1 = 0. Set R1 or X1 to > 0", the port's line.
 After a three-phase dynamic fault of `z012_synchronous_motor.sld` with G1 X' < X", G2
 T' = 0, Ms1 X" > X' and Ms1 Tq" = 0 it showed the port's XXd, Tdg and Tqm lines, and
-with G2 Tq" = Tq' and Ms1 Xq' = Xd its XXq and Tqg lines. After a
+with G2 Tq" = Tq' and Ms1 Xq' = Xd its XXq and Tqg lines. After a three-phase
+dynamic fault of `asm_motor_fault.sld` with IsIn = 30 it showed the port's Asm line. After a
 load flow of `relay_coordination.sld` it showed "T1,T2,T3,T4,T5: Small
 magnetization current. Default used. See parameter Hint", the port's line. It showed no
-warning for `distDemo.sld`, for which the port gives none. The texts Asm and dir
+warning for `distDemo.sld`, for which the port gives none. The text dir
 come from the source and were not seen on the screen.
 
 ## Calculators of the menu "Advanced"
