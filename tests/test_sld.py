@@ -61,14 +61,20 @@ def diagram(*components: str, version: str = "0.95") -> SldDiagram:
 
 def test_every_reference_diagram_is_read() -> None:
     paths = sorted((REFERENCE_CASES / "sld").glob("*.sld"))
-    assert len(paths) == 44
+    assert len(paths) == 45
     for path in paths:
         result = read_sld(path)
         # the files of the relay equations, of the generator without a zero sequence
-        # impedance, of the star with a gct and of the transformer connections were written
-        # for Elplek 0.995 and read by it
+        # impedance, of the star with a gct, of the transformer connections and of the
+        # exports were written for Elplek 0.995 and read by it
         written = path.name.startswith(
-            ("relay", "generator_zero_sequence", "star_ground", "lf_transformer_connections")
+            (
+                "relay",
+                "generator_zero_sequence",
+                "star_ground",
+                "lf_transformer_connections",
+                "export_",
+            )
         )
         assert result.version == (0.995 if written else 0.9932)
         assert result.frequency == 50

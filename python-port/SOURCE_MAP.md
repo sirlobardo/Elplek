@@ -2467,8 +2467,11 @@ impedance. `format_atp` takes such a load flow with `load_flow`. Compared with t
 Elplek 0.9945 wrote right after the load flow of `lf_transformer_connections.sld`, with a D-Y
 and a D-D transformer, a capacitor bank, a line with a load at its middle and a generator:
 the same 128 lines, two of them differing in the sixth digit of a source's angle
-(0.1528148 for 0.1528178 degrees). Impedances, unsymmetrical loads and open line faults were
-read from the source but not compared.
+(0.1528148 for 0.1528178 degrees). And with the file Elplek 0.9945 wrote after "Yv=i" of
+`export_open_line_unsymmetrical.sld`, which the port wrote, with an impedance, an
+unsymmetrical load earthed through an impedance and an open line fault: the same 62 lines,
+one differing in the last digit of the feeder's angle (-0.0309970 for -0.0309969 degrees).
+Both files were predicted before Elplek's were read.
 Refused: synchronous motors, three-winding transformers (`Trafo3WATP`), mutual impedances
 (`MutualLineATP`), a load without voltage or current (`NominalLoadPar`) and more than 16
 line sections. A transformer's tap is its tap parameter; the position of a tap changer
@@ -2499,8 +2502,10 @@ generator has the load flow's internal voltage (`GetGenPar` reads it with `GetVa
 `format_emtp` takes the load flow with `load_flow`. This was predicted before Elplek's file
 was read: for `lf_transformer_connections.sld` right after its load flow, the same 78 lines,
 two of them differing in the sixth digit (the generator's 11209.8 V at 7.1725 degrees for
-11209.9 V at 7.17249 degrees, and the feeder's angle). Impedances, unsymmetrical loads and
-open line faults were read from the source but not compared. Refused: synchronous motors (`GetSMotPar`), a load without voltage or current
+11209.9 V at 7.17249 degrees, and the feeder's angle). For
+`export_open_line_unsymmetrical.sld` after "Yv=i", with an impedance, an unsymmetrical load
+and an open line fault, the same 42 lines, one differing in the last digit of the feeder's
+angle, as in the ATP file. Refused: synchronous motors (`GetSMotPar`), a load without voltage or current
 (`NominalLoadPar`) and more than 16 lines.
 
 ### Save Currents with Time

@@ -4,7 +4,9 @@ relay_coordination.atp was written after "Yv=i". lf_transformer_connections.atp 
 by Elplek 0.9945 right after a load flow of lf_transformer_connections.sld, and it has the
 load flow's voltages and currents: the feeder's internal voltage, the generator's terminal
 voltage and loads of V / I. It has D-Y and D-D transformers, a capacitor bank and a line
-with a load at its middle.
+with a load at its middle. export_open_line_unsymmetrical.atp was written after "Yv=i" of
+export_open_line_unsymmetrical.sld, with an impedance, an unsymmetrical load earthed through
+an impedance and an open line fault.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ DIAGRAM = ROOT / "sld" / "relay_coordination.sld"
 REFERENCE = ROOT / "exports" / "relay_coordination.atp"
 LOAD_FLOW_DIAGRAM = ROOT / "sld" / "lf_transformer_connections.sld"
 LOAD_FLOW_REFERENCE = ROOT / "exports" / "lf_transformer_connections.atp"
+UNSYMMETRICAL = "export_open_line_unsymmetrical"
 NUMBER = re.compile(r"-?\d+\.?\d*(?:[Ee][-+]?\d+)?")
 # The relay coordination calculator leaves the position of its last case in s1: Elplek
 # exported the file after the case "LLE, zero sequence", which showed 0.679.
@@ -76,6 +79,14 @@ def test_file_after_a_load_flow_matches_elplek():
     diagram = read_sld(LOAD_FLOW_DIAGRAM)
     text = format_atp(diagram, load_flow=solve_sld_load_flow(diagram))
     assert _differences(text.split("\r\n"), _reference(LOAD_FLOW_REFERENCE)) == 2
+
+
+def test_impedance_unsymmetrical_load_and_open_line_match_elplek():
+    """One line differs, in the last digit of the feeder's angle: -0.0309970 for -0.0309969
+    degrees."""
+    text = format_atp(read_sld(ROOT / "sld" / f"{UNSYMMETRICAL}.sld"))
+    reference = _reference(ROOT / "exports" / f"{UNSYMMETRICAL}.atp")
+    assert _differences(text.split("\r\n"), reference) == 1
 
 
 def test_file_after_yv_i_has_nominal_loads():

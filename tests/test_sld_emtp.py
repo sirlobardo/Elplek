@@ -1,7 +1,9 @@
 """Elplek's EMTP export (``emtp.pas``) against files Elplek wrote.
 
 relay_coordination.dat was written after "Yv=i", lf_transformer_connections.dat by Elplek
-0.9945 right after a load flow of lf_transformer_connections.sld (see test_sld_atp).
+0.9945 right after a load flow of lf_transformer_connections.sld (see test_sld_atp), and
+export_open_line_unsymmetrical.dat after "Yv=i" of export_open_line_unsymmetrical.sld, with an
+impedance, an unsymmetrical load and an open line fault.
 """
 
 from __future__ import annotations
@@ -85,6 +87,24 @@ def test_file_after_a_load_flow_matches_elplek():
     assert "50A18   A23         50.0    11547. 0.0       0.001    " in format_emtp(
         diagram
     ).split("\r\n")
+
+
+def test_impedance_unsymmetrical_load_and_open_line_match_elplek():
+    """One line differs, in the last digit of the feeder's angle: -0.0309970 for -0.0309969
+    degrees."""
+    name = "export_open_line_unsymmetrical"
+    mine = format_emtp(read_sld(ROOT / "sld" / f"{name}.sld")).split("\r\n")
+    path = ROOT / "exports" / f"{name}.dat"
+    reference = path.read_bytes().decode("latin-1").replace("\r\n", "\n").split("\n")
+    assert len(mine) == len(reference)
+    different = [
+        (ours, theirs) for ours, theirs in zip(mine, reference, strict=True) if ours != theirs
+    ]
+    assert len(different) == 1
+    ours, theirs = different[0]
+    assert NUMBER.sub("#", ours) == NUMBER.sub("#", theirs)
+    for a, b in zip(NUMBER.findall(ours), NUMBER.findall(theirs), strict=True):
+        assert float(a) == pytest.approx(float(b), rel=1e-5)
 
 
 def test_line_is_not_split(diagram):

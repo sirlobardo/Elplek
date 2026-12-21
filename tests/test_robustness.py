@@ -1,4 +1,8 @@
-"""Odd diagrams end in a clear refusal, a ValueError (SldError among them), not a crash."""
+"""Odd diagrams end in a clear refusal, not a crash.
+
+A refusal is a ValueError (SldError among them), or a NotImplementedError for what is not
+ported, such as an unsymmetrical load in a load flow.
+"""
 
 from __future__ import annotations
 
@@ -109,5 +113,5 @@ def test_changed_parameters_never_crash() -> None:
                 for name, calculation in CALCULATIONS.items():
                     try:
                         calculation(changed, "single_line_to_ground")
-                    except (ValueError, OverflowError):
+                    except (ValueError, OverflowError, NotImplementedError):
                         pass
