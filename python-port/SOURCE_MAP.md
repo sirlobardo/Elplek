@@ -994,7 +994,13 @@ for the version line and the 3 I2 setting, which these versions do not write. `a
 of `python-port/reference-cases/sld` and of the archive reads back as the same diagram. A
 file saved by Elplek 0.995 itself was not compared: saving from Elplek would need its "Save
 as" dialog. The equations of PQ relays are written as read; Elplek writes those that its
-relays use, once each (`CollectPQEquations`), which was not ported.
+relays use, once each (`CollectPQEquations`), which was not ported on purpose. A relay
+gives its equation by its number in Elplek's whole list, the equations of Elplek's folder
+and then those of the file, and that list would change: written so,
+`reference-cases/sld/relay_folder.sld` reads back with a relay that used the equation "Two"
+using "Four". By the source, Elplek would do the same when the file is opened by an Elplek
+just started; while it runs, it keeps its list, and the numbers stay right. This was not
+seen on the screen.
 
 ### Load flow from a diagram
 
