@@ -100,7 +100,7 @@ def test_agrees_with_elplek() -> None:
     assert all(port == elplek for port, elplek in results.values()), results
 
 
-@pytest.mark.parametrize("which", ["compare_distance", "compare_recloser"])
+@pytest.mark.parametrize("which", ["compare_distance", "compare_recloser", "compare_switched"])
 def test_other_relays_agree_with_elplek(which: str) -> None:
     """The distance, recloser and user defined relays change their groups as in Elplek."""
     import sys

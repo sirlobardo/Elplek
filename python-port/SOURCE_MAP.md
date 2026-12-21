@@ -1826,9 +1826,12 @@ without conditions that goes to the group 1, a recloser relay whose group 2 need
 closed OR BR2 open and whose group 3 BR1 open and BR2 closed, and a user defined relay
 whose group 2 has another curve. The impedances, angles, zones and times of the distance
 relays and the times of the others agree (eight readings); without the change the zones
-and times would differ. Not compared: the electromechanical relay, the names of the load
-and additional zones (Elplek's flag ``Improbg``), and breakers opened or closed on the
-screen.
+and times would differ. With "Parameters changed automatically" ticked, BR1 was then closed
+on the screen (the recloser relay goes to the group 2 and the user defined one back to the
+group 1), and after that BR1 and BR2 opened (both relays in the group 2, the recloser
+relay by the OR): the times agree with the port's for the diagram with these breakers (eight more readings). Not
+compared: the electromechanical relay and the names of the load and additional zones
+(Elplek's flag ``Improbg``).
 
 ### User defined relays
 

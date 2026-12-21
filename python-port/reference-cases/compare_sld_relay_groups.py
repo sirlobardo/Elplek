@@ -37,12 +37,15 @@ comparisons, with the breakers BR1 open and BR2 closed beside them:
   ``FAST`` in the group 1, which it is in, and ``BENT`` in the group 2 with BR1 open; it
   would act after 0.011 s without the change.
 
-Elplek calculated a dynamic three-phase and line-to-earth fault on each.
+Elplek calculated a dynamic three-phase and line-to-earth fault on each. On the second file,
+with "Parameters changed automatically" ticked, BR1 was then closed on the screen, and after
+that BR1 opened again and BR2 opened, and the faults calculated again each time.
 """
 
 from __future__ import annotations
 
 from cmath import phase
+from dataclasses import replace
 from math import degrees, floor, log10
 from pathlib import Path
 
@@ -66,6 +69,13 @@ ELPLEK_RECLOSER = {
     (THREE_PHASE, "RC"): 3.25, (THREE_PHASE, "UD"): 4.82,
     (EARTH, "RC"): 3.25, (EARTH, "UD"): 0.68,
 }  # fmt: skip
+# after BR1 and BR2 were set closed (True) or open on the screen
+ELPLEK_SWITCHED = {
+    (True, True, THREE_PHASE): {"RC": 2.25, "UD": 0.01},
+    (True, True, EARTH): {"RC": 2.25, "UD": 0.02},
+    (False, False, THREE_PHASE): {"RC": 2.25, "UD": 4.82},
+    (False, False, EARTH): {"RC": 2.25, "UD": 0.68},
+}
 
 
 def compare() -> dict[str, tuple[float | None, float]]:
@@ -114,8 +124,32 @@ def compare_recloser() -> dict[tuple[str, str], tuple[float | None, float]]:
     return results
 
 
+def _times(diagram, fault_type: str) -> dict[str, float]:
+    fault = solve_sld_dynamic_fault(diagram, fault_type)
+    return {
+        a.relays[0]: round(a.time_s, 2)
+        for a in sld_relay_activations(fault)
+        if a.quantity == "P" and a.time_s
+    }
+
+
+def compare_switched() -> dict[tuple[bool, bool, str], tuple[dict, dict]]:
+    """The times after the breakers were switched on the screen, the port's and Elplek's."""
+    diagram = read_sld(RECLOSER)
+    results = {}
+    for key, elplek in ELPLEK_SWITCHED.items():
+        closed = dict(zip(("BR1", "BR2"), key[:2], strict=True))
+        switched = replace(diagram, components=tuple(
+            replace(c, status="wire" if closed[c.label] else "Breaker")
+            if c.label in closed else c
+            for c in diagram.components
+        ))  # fmt: skip
+        results[key] = (_times(switched, key[2]), elplek)
+    return results
+
+
 def main() -> None:
-    results = {**compare(), **compare_distance(), **compare_recloser()}
+    results = {**compare(), **compare_distance(), **compare_recloser(), **compare_switched()}
     different = {name: pair for name, pair in results.items() if pair[0] != pair[1]}
     assert not different, different
     print(f"{len(results)} readings agree with Elplek")
