@@ -110,4 +110,4 @@ def test_the_command_line_shows_the_warnings(capsys) -> None:
     assert status == 0
     assert err.splitlines() == [
         "warning: T1,T2,T3,T4 : R0 or X0 > 0, while R1 or X1 = 0. Set R1 or X1 to > 0"
-    ]
+    ]  # the line that Elplek 0.9945 showed after a line-to-earth fault

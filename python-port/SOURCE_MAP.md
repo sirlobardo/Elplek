@@ -1983,10 +1983,11 @@ not. Elplek showed it for the directional case of `compare_sld_iec60909_relays.p
 After a three-phase dynamic fault in `gai_2021_fig6.sld`, Elplek 0.9945 showed
 "3w Transformer T3: X23 >=    6.705" and "NOTE: only one warning of each type", the line
 of the port for T3; the port also gives the same line for T8, which Elplek does not keep.
-The other texts come from the source and were not seen on the screen. On the reference
-diagrams the port also warns about T1 to T4 of `belyaeva_example6.sld` (R0 without R) and
-the no-load current of the transformers of five other diagrams; Elplek showed no warning
-for `distDemo.sld`, for which the port gives none.
+After a line-to-earth dynamic fault in `belyaeva_example6.sld` it showed
+"T1,T2,T3,T4 : R0 or X0 > 0, while R1 or X1 = 0. Set R1 or X1 to > 0", the port's line.
+It showed no warning for `distDemo.sld`, for which the port gives none. The other texts
+come from the source and were not seen on the screen; the port also warns about the
+no-load current of the transformers of five reference diagrams.
 
 ## Calculators of the menu "Advanced"
 
