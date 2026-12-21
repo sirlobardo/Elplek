@@ -475,8 +475,8 @@ def test_machine_data_that_elplek_replaces(changes: dict, replaced: dict) -> Non
 
 
 def test_replaced_machine_data_reproduce_elplek() -> None:
-    diagram = replaced_reference.diagram("replaced")
-    assert sld_warnings(diagram) == replaced_reference.WARNINGS
+    for case, warnings in replaced_reference.WARNINGS.items():
+        assert sld_warnings(replaced_reference.diagram(case)) == warnings
     for name, (error, limit) in replaced_reference.compare().items():
         assert error <= limit, name
 

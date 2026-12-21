@@ -1524,10 +1524,11 @@ network before the fault keeps the file's Rs + jX: X <= X', which Elplek makes 1
 and a motor's Rs <= 0, which it makes 1e-4 ohm; and a generator's X" <= 0, which Elplek
 takes as 0 and the machine model cannot.
 `reference-cases/compare_sld_replaced_machine_data.py` compares a three-phase fault of
-`z012_synchronous_motor.sld` with Elplek 0.9945's report, as it is and with G1 X' < X",
-G2 T' = 0, Ms1 X" > X' and Ms1 Tq" = 0, at up to four instants to 0.5 s: 108 values
+`z012_synchronous_motor.sld` with Elplek 0.9945's report, as it is, with G1 X' < X",
+G2 T' = 0, Ms1 X" > X' and Ms1 Tq" = 0, and with G2 Tq" = Tq' and Ms1 Xq' = Xd, at up
+to four instants to 0.5 s: 162 values
 within half a unit of the fourth digit, but one value at a current's zero crossing that
-is within a unit, cause unknown. Elplek's warnings for the changed file were the port's.
+is within a unit, cause unknown. Elplek's warnings for the changed files were the port's.
 "Ideal transformer" is not saved in the file and is taken as off.
 
 ### Sequence impedances of a diagram
@@ -1997,10 +1998,11 @@ of the port for T3; the port also gives the same line for T8, which Elplek does 
 After a line-to-earth dynamic fault in `belyaeva_example6.sld` it showed
 "T1,T2,T3,T4 : R0 or X0 > 0, while R1 or X1 = 0. Set R1 or X1 to > 0", the port's line.
 After a three-phase dynamic fault of `z012_synchronous_motor.sld` with G1 X' < X", G2
-T' = 0, Ms1 X" > X' and Ms1 Tq" = 0 it showed the port's XXd, Tdg and Tqm lines. After a
+T' = 0, Ms1 X" > X' and Ms1 Tq" = 0 it showed the port's XXd, Tdg and Tqm lines, and
+with G2 Tq" = Tq' and Ms1 Xq' = Xd its XXq and Tqg lines. After a
 load flow of `relay_coordination.sld` it showed "T1,T2,T3,T4,T5: Small
 magnetization current. Default used. See parameter Hint", the port's line. It showed no
-warning for `distDemo.sld`, for which the port gives none. The texts XXq, Tqg, Asm and dir
+warning for `distDemo.sld`, for which the port gives none. The texts Asm and dir
 come from the source and were not seen on the screen.
 
 ## Calculators of the menu "Advanced"

@@ -2,8 +2,9 @@
 
 The base is ``sld/z012_synchronous_motor.sld``: two synchronous generators, a
 synchronous motor and a load, with the three-phase fault behind T1. ``REPLACED`` sets
-four values out of order, as in a file that Elplek opened: G1 X' below X", G2 T' = 0,
-and Ms1 X" above X' and Tq" = 0. Elplek showed the warnings of
+values out of order, as in files that Elplek opened: in "replaced" G1 X' below X",
+G2 T' = 0, and Ms1 X" above X' and Tq" = 0; in "quadrature" G2 Tq" = Tq' and Ms1
+Xq' = Xd. Elplek showed the warnings of
 `elplek.sld_warnings` and the currents below, read from its report (buttons "Ap" and
 "abc") after a three-phase dynamic fault with "No old initial state": the real and
 imaginary parts of phases a, b and c, to four digits. The report interpolates the
@@ -30,12 +31,21 @@ from elplek.sld import SldDiagram
 from elplek.sld_symbols import SLD_PARAMETERS
 
 BASE = Path(__file__).resolve().parent / "sld" / "z012_synchronous_motor.sld"
-REPLACED = {"G1": {"X'": 0.2}, "G2": {"T'": 0.0}, "Ms1": {'X"': 2.5, 'Tq"': 0.0}}
-WARNINGS = (
-    'G1,Ms1 : X, X\', or X" not correct, default values used !',
-    "G2:  d-axis time constants not correct",
-    "Ms1:  Tq' or Tq\" not correct",
-)
+REPLACED = {
+    "replaced": {"G1": {"X'": 0.2}, "G2": {"T'": 0.0}, "Ms1": {'X"': 2.5, 'Tq"': 0.0}},
+    "quadrature": {"G2": {'Tq"': 0.15}, "Ms1": {"Xq'": 9.0}},
+}
+WARNINGS = {
+    "replaced": (
+        'G1,Ms1 : X, X\', or X" not correct, default values used !',
+        "G2:  d-axis time constants not correct",
+        "Ms1:  Tq' or Tq\" not correct",
+    ),
+    "quadrature": (
+        "Ms1:  Xq' or Xq\" not correct",
+        "G2:  q-axis time constants not correct",
+    ),
+}
 
 # case: time: current transformer: real and imaginary parts of phases a, b and c
 READINGS: dict[str, dict[float, dict[str, tuple[float, ...]]]] = {
@@ -73,6 +83,23 @@ READINGS: dict[str, dict[float, dict[str, tuple[float, ...]]]] = {
             "CTM": (95.8, 906.4, 737.1, -536.2, -832.9, -370.3),
         },
     },
+    "quadrature": {
+        0.0: {
+            "CT1": (-401.4, -2125, -1640, 1410, 2041, 715),
+            "CT7": (-4415, -2.338e4, -1.804e4, 1.551e4, 2.245e4, 7865),
+            "CTM": (648.6, 1603, 1064, -1363, -1712, -239.8),
+        },
+        0.1: {
+            "CT1": (-151.9, -1672, -1372, 967.7, 1524, 704.5),
+            "CT7": (-1671, -1.839e4, -1.509e4, 1.064e4, 1.677e4, 7750),
+            "CTM": (678.9, 892.5, 433.5, -1034, -1112, 141.7),
+        },
+        0.5: {
+            "CT1": (56.76, -1328, -1178, 614.6, 1121, 712.9),
+            "CT7": (624.3, -1.46e4, -1.296e4, 6761, 1.233e4, 7842),
+            "CTM": (587.7, 665.4, 282.3, -841.7, -870.1, 176.3),
+        },
+    },
 }
 
 
@@ -87,7 +114,7 @@ def diagram(case: str) -> SldDiagram:
     for component in base.components:
         values = list(component.parameters)
         names = SLD_PARAMETERS[component.kind][0]
-        for name, value in REPLACED.get(component.label, {}).items():
+        for name, value in REPLACED[case].get(component.label, {}).items():
             values[names.index(name)] = value
         components.append(replace(component, parameters=tuple(values)))
     return replace(base, components=tuple(components))
@@ -127,7 +154,7 @@ def compare() -> dict[str, tuple[float, float]]:
 
 
 def main() -> None:
-    print(sld_warnings(diagram("replaced")) == WARNINGS)
+    print(all(sld_warnings(diagram(case)) == WARNINGS[case] for case in WARNINGS))
     failed = {name: value for name, value in compare().items() if value[0] > value[1]}
     print(f"{len(compare())} values, {len(failed)} outside the limits")
     for name, (error, limit) in failed.items():
