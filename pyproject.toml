@@ -9,11 +9,16 @@ description = "Incremental Python port of Elplek electrical network calculations
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
 
+[project.urls]
+Documentation = "https://sirlobardo.github.io/Elplek/"
+Repository = "https://github.com/sirlobardo/Elplek"
+
 [project.scripts]
 pyplek = "elplek.cli:main"
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+docs = ["mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
