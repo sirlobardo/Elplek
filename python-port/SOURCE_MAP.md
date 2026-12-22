@@ -532,8 +532,17 @@ The same comparator runs 11 more faults with the motor and the load on B1 not in
 use, so that G1 and T1 form a station: on B3, on B3 with T1's Vs1 at 21 kV, and on
 B1. They agree as the others do (at most 1.4 A in 49 kA). When a transformer's
 system voltage is given, Elplek also uses it as Un of a fault on that voltage
-level; callers pass it as `system_voltage`. Several generators on a station, a station away
-from a fault at another generator follow the source and were not compared there.
+level; callers pass it as `system_voltage`.
+
+`reference-cases/sld/iec_power_stations.sld`, which the port wrote, has two stations on a
+110 kV bus, A with two generators and B with one, and a current transformer on the 110 kV side
+of each. Elplek 0.9945 calculated the four faults on that bus and the three-phase and
+line-to-line faults on each generator bus, the short circuit dragged there on the screen
+(`exports/iec_power_stations_reports.txt`, `tests/test_sld_iec_power_stations.py`). The port's
+values, written down first, agree within the last digit shown or 3e-5 of the largest current
+of a row, Ip and Ib as well. This checks KS with several generators, whose xd'' Elplek divides
+by their number (not dividing would move CTA's current by 15 A in 1991 A), and a station away
+from a fault on another generator's bus, which then has KT = 1 and the ordinary Kg.
 Auxiliary transformers were compared from a diagram, see "Auxiliary transformer of a
 power station".
 
