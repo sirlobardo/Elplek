@@ -863,7 +863,14 @@ agree within half a unit of the last digit shown and 5e-5 of the largest current
 (at most 2.3 A, in 80 kA). Each station has KS whatever the connection, and only "+30?" = 5
 gives the currents of the faults behind the Y-D transformer.
 
-Not compared: "+30?" = 1, 3, 7, 9 and 11 of Y-D transformers and 3 to 11 of D-Y ones.
+`reference-cases/sld/iec_transformer_shifts.sld` has the other odd values of "+30?": ten
+stations on one bus, with Y-D transformers of 1, 3, 7, 9 and 11 and D-Y ones of 3, 5, 7, 9
+and 11, and current transformers on the lower side. Elplek 0.9945 calculated eight faults, on
+the 110 kV bus and behind a transformer of each connection
+(`exports/iec_transformer_shifts_reports.txt`, `tests/test_sld_iec_transformer_shifts.py`).
+The port's values, written down first, agree within half a unit of the last digit shown and
+4e-5 of the largest current in the row (at most 1.8 A, in 49 kA).
+
 Stations with D-Y transformers are in `iec_ideal_parallel_transformers.sld`, see "Ideal
 transformers".
 

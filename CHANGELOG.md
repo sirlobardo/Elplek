@@ -40,6 +40,8 @@ Python functions may still change between minor versions.
   "ideal transformer" down, D-Y transformers of a power station included.
 - A comparison with Elplek of IEC 60909 faults at power stations with several auxiliary
   transformers, and of a fault on such a branch when there are other stations.
+- A comparison with Elplek of IEC 60909 faults with the other odd values of "+30?" of Y-D and
+  D-Y transformers.
 
 ## [0.1.0] - 2026-12-21
 
