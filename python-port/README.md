@@ -134,7 +134,7 @@ with a message; values so large that a calculation overflows end in `OverflowErr
 as Elplek's in a floating point overflow.
 The transformer zero-sequence and magnetizing-branch models remain
 simplified.
-Check the root README and `SOURCE_MAP.md` for feature-specific assumptions and
+Check `docs/calculations.md` and `SOURCE_MAP.md` for feature-specific assumptions and
 validation coverage.
 
 ## Attribution
