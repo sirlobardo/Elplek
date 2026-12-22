@@ -160,6 +160,7 @@ def test_node_names():
 REFUSED = {
     "gai_2021_fig6.sld": "Three-winding transformer",
     "iec_open_line.sld": "Mutual impedance",
+    "iec_three_winding_system_voltages.sld": "Three-winding transformer",
     "iec_terminating_star.sld": "Mutual impedance",
     "open_line_load_flow.sld": "Mutual impedance",
     "relay_coordination_mutual.sld": "Mutual impedance",

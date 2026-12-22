@@ -7,6 +7,11 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- A comparison with Elplek of IEC 60909 faults beside a three-winding transformer whose
+  system voltages differ from its rated ones, on all three sides.
+
 ## [0.1.0] - 2026-12-21
 
 The first release, alpha: the calculations without the graphical interface. The port was

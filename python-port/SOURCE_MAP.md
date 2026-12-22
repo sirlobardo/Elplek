@@ -467,8 +467,18 @@ details, which follow the source only: the mutual reactance 1-2 without KT, the
 50 Hz mutual reactances in the 20 Hz network, and the positive-sequence X23 in
 one zero-sequence coefficient.
 
-Not compared: a system voltage Vs1 other than the rated one, a transformer at a
-power station, and an earthed source on the delta side. Elplek's option "3w trafo
+`reference-cases/sld/iec_three_winding_system_voltages.sld`, which the port wrote, has a
+Y-Y-D transformer rated 115/21/10.5 kV with the system voltages 110/20/10 kV, feeders on the
+110 kV and 20 kV buses and an induction motor on the 10 kV one. Elplek 0.9945 calculated a
+three-phase and a line-to-earth fault on the first two buses and a three-phase and a
+line-to-line fault on the third (`exports/iec_three_winding_system_voltages_reports.txt`,
+`tests/test_sld_iec_three_winding_system_voltages.py`). The port's values, written down first,
+agree within half a unit of the last digit shown at the fault and at the three current
+transformers, Ip and Ib as well. Each system voltage is the voltage of faults on its bus;
+without one, the three-phase current there would be 746 to 850 A higher.
+
+Not compared: a Vs1 that moves c across the 1000 V limit in KT (above it c is 1.1 either
+way), a transformer at a power station, and an earthed source on the delta side. Elplek's option "3w trafo
 impedances checked", which reduces a reactance larger than the sum of the other
 two, was off and is not ported; the manual asks for consistent values.
 
