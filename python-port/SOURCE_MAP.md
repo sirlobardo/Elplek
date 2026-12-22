@@ -510,7 +510,9 @@ emulation of the zero-sequence equations in single precision gave errors up to
 reproduce Elplek's own order or values. The port keeps the exact solution.
 
 Not compared: a feeder at low voltage, two-winding transformers with a
-low-voltage side, and a synchronous motor of 100 MVA or more.
+low-voltage side, and a synchronous motor of 100 MVA or more. The feeder of `distDemo.sld`
+is at 1000 V, but only the impedances its distance relays measure were read in its IEC
+60909 faults, and they do not depend on c.
 
 ### Power stations
 
@@ -755,7 +757,9 @@ this; with a susceptance of zero it gives the series current.
 open end with one and with two parallel lines, and at 30 % of its length. All
 currents agree within 0.6 A, fault currents within 0.2 A. The line is radial, so a
 line between two sources, the mutual impedance component and lines at the
-generator's voltage were not compared.
+generator's voltage were not compared here. All lines of `beispiel.sld` but one lie
+between its feeder and its generator, and its four IEC 60909 faults were compared at its
+16 current transformers (see "The diagrams that come with Elplek").
 
 ## Dynamic asynchronous-machine path
 

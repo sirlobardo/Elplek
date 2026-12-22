@@ -28,7 +28,7 @@ this page only gathers them. The port is not a certified engineering tool.
 | Load flow | feeder, generators (also in parallel and on the feeder's bus), constant-power loads, a free bus, the load multiplier and scenarios, tap changers (also parallel ones), given output voltages, "unconnected" generators | Current Python load-flow path |
 | Load flow from a diagram | the transformer connections, "+30?" = 1, 3, 5, 7, 9 and 11, lines in parallel, capacitor banks | Load flow from a diagram |
 | Dynamic faults | synchronous generators, induction motors and generators, synchronous motors, Y-D transformers, mutually coupled lines, open lines and line faults, all four fault types, from the nominal state and from a load flow | Dynamic synchronous-generator path, Dynamic asynchronous-machine path, Dynamic fault from a load flow, Dynamic faults from a diagram |
-| IEC 60909 faults | feeders, generators, induction and synchronous motors, lines, two- and three-winding transformers, autotransformers, the low-voltage rules, parallel units, power stations (two generators on one station, a station away from a fault), auxiliary transformers, mutually coupled lines, ideal transformers, impedances and capacitors, terminating stars, open lines; Ip and Ib | IEC 60909 path and its subsections, IEC 60909 faults from a diagram |
+| IEC 60909 faults | feeders, generators, induction and synchronous motors, lines (also meshed between a feeder and a generator), two- and three-winding transformers, autotransformers, the low-voltage rules, parallel units, power stations (two generators on one station, a station away from a fault), auxiliary transformers, mutually coupled lines, ideal transformers, impedances and capacitors, terminating stars, open lines; Ip and Ib | IEC 60909 path and its subsections, IEC 60909 faults from a diagram |
 | All buses | IEC 60909 at all buses with Zf; superposition and Z012 at all buses | IEC 60909 faults at all buses, Superposition and Z012 at all buses |
 | Sequence impedances | Z1, Z2, Z0 of a diagram | Sequence impedances of a diagram |
 | Unsymmetrical loads | phases, neutral voltage, with an induction motor and a generator | Unsymmetrical loads |
@@ -64,18 +64,20 @@ The port follows Elplek's source in these cases, but no Elplek reference was rea
 is not complete; each heading of `SOURCE_MAP.md` ends with its own.
 
 - Load flow: isolated generators and loads; limits reached by parallel tap changers.
-- IEC 60909: a system voltage Vs1 other than the rated one (three-winding transformers, a
-  synchronous motor's own transformer); a synchronous motor of 100 MVA or more, or ending a
-  power station; a feeder at low voltage; an earthed source on the delta side of a
-  three-winding transformer; an autotransformer's tertiary without a bus; more than three
+- IEC 60909: a system voltage Vs1 other than the rated one in a three-winding transformer
+  or a synchronous motor's own transformer (a station's two-winding transformer was
+  compared); a synchronous motor of 100 MVA or more, or ending a power station; an
+  earthed source on the delta side of a three-winding transformer; an autotransformer's tertiary without a bus; more than three
   mutually coupled lines, a negative mutual impedance and coupled lines between voltage
   levels; ideal transformers next to a power station, and a power station or parallel
   transformers with the button "ideal transformer" down; "+30?" other than 1 and power
-  stations with Y-Y or D-D transformers; lines between two sources; several auxiliary
-  transformers or stations in one network.
+  stations with Y-Y or D-D transformers; several auxiliary transformers, and several
+  stations when the fault is on the branch to an auxiliary transformer.
 - Dynamic faults: a synchronous motor behind a transformer, more than one synchronous
   motor; D-Y shifts that close a loop; more than three coupled lines.
 - Load flow from a diagram: a non-integer "+30?".
+- A feeder at low voltage in IEC 60909 faults. `distDemo.sld` has one at 1000 V, but only
+  its distance relays were read, and the impedances they measure do not depend on c.
 - Relays: the electromechanical factor below the first current, the recloser curves not
   read, the time below Is, `.equ` files other than `InverseEPAC.equ`.
 - The k0 calculator: `k0calcpr.exe` is not in the Elplek installation used.
