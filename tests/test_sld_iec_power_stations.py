@@ -43,7 +43,8 @@ NUMBER = re.compile(r"-?(\d+)(?:\.(\d+))?(?:E([-+]?\d+))?$")
 
 
 def _reports() -> dict[tuple[str, str], str]:
-    text = REPORTS.read_text(encoding="utf-8")
+    # Git may check the file out with CRLF
+    text = REPORTS.read_bytes().decode("utf-8").replace("\r\n", "\n")
     parts = re.split(r"^== fault on (\w+): (\w+)\n", text, flags=re.MULTILINE)
     return {(bus, name): body for bus, name, body in zip(parts[1::3], parts[2::3], parts[3::3])}
 
