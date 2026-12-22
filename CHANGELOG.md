@@ -19,6 +19,8 @@ Python functions may still change between minor versions.
   transformers have system voltages on the motors' side.
 - A comparison with Elplek of IEC 60909 faults with an earthed feeder on the delta side
   of a three-winding transformer.
+- A comparison with Elplek 0.995 of IEC 60909 faults with nothing connected to an
+  autotransformer's tertiary, and Elplek 0.9945's different values for them.
 
 ## [0.1.0] - 2026-12-21
 

@@ -664,8 +664,25 @@ synchronous motor and one generator unit; after the first fault read, both were 
 to what the diagram has. All values agree to about the last digit shown. Undoing one
 rule at a time (11 variants) makes the comparison fail in 4 to 18 cases.
 
-Not compared: a tertiary without a bus, V2 >= V1 (Elplek warns; the port refuses
-it), a negative neutral reactance, and several voltage levels in one group.
+A tertiary with nothing connected gets a bus of its own, whose current is zero.
+`iec_autotransformer_open_tertiary_d.sld` and `..._y.sld` are the case above without the
+synchronous motor. Elplek 0.995 (`Imagopro.exe` of `elpleksource.zip`) calculated a
+three-phase and a line-to-earth fault on B3 and on the 6 kV bus with each tertiary, and
+all values agree with the port's, written down before, within half a unit of the last
+digit, Ip and Ib as well (`tests/test_sld_iec_autotransformer_open_tertiary.py`).
+
+Elplek 0.9945 gave other values for the same eight faults: 33.4 kA instead of 30.9 kA for
+the three-phase fault on B3, and the same three-phase currents with a delta and a wye.
+They all fit, within half a unit (two small parts within 2e-6 of their row), an
+autotransformer of two windings with `U1 - (P/S) U2 = Z1 I1 - r Zc (I1 + I2)` and
+`P I1 + S I2 = 0`, where Zc = 0.01 + j0.01 ohm replaces Z2. In the zero sequence Zc has
+3 Zn added; with a delta the equations become `U1 - U2 = Z1 I1` and `U2 = Zc (I1 + I2)`.
+0.01 ohm is the common winding that `AutoTrafoImp` gives in the 0.995 source, used only by
+the old autotransformer without a tertiary, which that source has commented out. Why 0.9945
+takes that model was not found. The port keeps the calculation of 0.995.
+
+Not compared: V2 >= V1 (Elplek warns; the port refuses it), a negative neutral reactance,
+and several voltage levels in one group.
 
 ### Mutually coupled lines
 

@@ -58,6 +58,7 @@ its result in each of them.
 | "Save Currents with Time" from 0.332 s on | up to 0.16 % and 0.1 degree | not established |
 | Replaced machine data, Asm1 | up to 2.2e-5 of the current (0.13 A) | not known |
 | IEC 60909, synchronous motors behind Y-D transformers (`iec_large_synchronous_motor.sld`, `iec_synchronous_motor_ends_station.sld`, `iec_synchronous_motor_system_voltages.sld`) | current transformers up to 0.2 A (7.4e-5) beyond the last digit, one Ip 8.4 A in 99.4 kA, one Ib 0.7 A in 76 kA | fits the Y-D difference with small no-load currents, not established |
+| IEC 60909, an autotransformer's tertiary with nothing connected (`iec_autotransformer_open_tertiary_d.sld`, `..._y.sld`) | Elplek 0.9945 33.4 kA for a three-phase fault where the port has 30.9 kA | Elplek 0.995 agrees with the port; 0.9945's values fit an autotransformer of two windings whose common winding is 0.01 + j0.01 ohm, as in the old model that the 0.995 source has commented out; why 0.9945 uses it was not found |
 
 ## From the source only
 
@@ -67,8 +68,7 @@ is not complete; each heading of `SOURCE_MAP.md` ends with its own.
 - Load flow: isolated generators and loads; limits reached by parallel tap changers.
 - IEC 60909: a Vs1 that moves c across 1000 V in a three-winding transformer's KT (the
   system voltages of a station's two-winding transformer, of a three-winding one and of a
-  synchronous motor's own transformer were compared); an autotransformer's tertiary without
-  a bus; more than three mutually coupled lines, a negative mutual impedance and coupled
+  synchronous motor's own transformer were compared); more than three mutually coupled lines, a negative mutual impedance and coupled
   lines between voltage levels; ideal transformers next to a power station, and a power
   station or parallel transformers with the button "ideal transformer" down; "+30?" other
   than 1 and power stations with Y-Y or D-D transformers; several auxiliary transformers,

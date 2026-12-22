@@ -1,0 +1,208 @@
+== D tertiary, fault on B3: three_phase
+ 
+      22.12.2026   12:39:44 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Autotransformer with an open delta tertiary - IEC 60909
+      Comments: 
+      No of components: 24
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3059   -3.08E4   -2.82E4   1.275E4   2.514E4   1.805E4
+ 
+ Peak current     Ip =  7.661E4
+ Breaking current Ib =  3.087E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT1                      670.4     -7385     -6731      3112      6060      4273
+CT7                     -201.1      2215      2019    -933.5     -1818     -1282
+CTM                          0         0         0         0         0         0
+CTA                       1316  -1.463E4  -1.333E4      6174   1.201E4      8453
+== D tertiary, fault on B3: single_line_to_ground
+ 
+      22.12.2026   12:40:03 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Autotransformer with an open delta tertiary - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          2937  -2.081E4         0         0         0         0
+ 
+ Peak current     Ip =  5.203E4
+ Breaking current Ib =  2.102E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I0)    Im(I0)
+                         978.9     -6937
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT1                      703.9     -5261     42.12    -268.9     42.23    -269.4
+CT7                     -853.1      4009    -654.5      2511    -654.6      2512
+CTM                          0         0         0         0         0         0
+CTA                       1394  -1.046E4     91.08    -569.8     91.32    -570.9
+ 
+Sum current transformers
+ST1                      -2162      9032
+== D tertiary, fault on B1: three_phase
+ 
+      22.12.2026   12:40:34 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Autotransformer with an open delta tertiary - IEC 60909
+      Comments: 
+      No of components: 24
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          6823  -2.415E5  -2.126E5   1.149E5   2.058E5   1.267E5
+ 
+ Peak current     Ip =  6.213E5
+ Breaking current Ib =  1.587E5
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT1                      -2553   2.553E4   2.339E4  -1.055E4  -2.083E4  -1.498E4
+CT7                      765.9     -7659     -7016      3166      6250      4493
+CTM                          0         0         0         0         0         0
+CTA                      -5525   5.525E4   5.061E4  -2.284E4  -4.508E4  -3.241E4
+== D tertiary, fault on B1: single_line_to_ground
+ 
+      22.12.2026   12:40:50 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Autotransformer with an open delta tertiary - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       4.509E4  -4.771E4         0         0         0         0
+ 
+ Peak current     Ip =  1.688E5
+ Breaking current Ib =  6.564E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I0)    Im(I0)
+                       1.503E4   -1.59E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT1                      -5424      9407    -292.9      4693    -288.6      4689
+CT7                      912.8     -3876    -626.6     -2462    -627.9     -2461
+CTM                          0         0         0         0         0         0
+CTA                   -1.141E4   1.933E4    -305.3      9129      -296      9121
+ 
+Sum current transformers
+ST1                     -341.7     -8799
+== Y tertiary, fault on B3: three_phase
+ 
+      22.12.2026   12:44:41 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Autotransformer with an open wye tertiary - IEC 60909
+      Comments: 
+      No of components: 24
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3462  -4.101E4  -3.724E4   1.751E4   3.378E4    2.35E4
+ 
+ Peak current     Ip =   1.03E5
+ Breaking current Ib =  3.812E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT1                       2014  -4.142E4  -3.688E4   1.897E4   3.486E4   2.245E4
+CT7                     -604.1   1.243E4   1.106E4     -5690  -1.046E4     -6736
+CTM                          0         0         0         0         0         0
+CTA                       3924  -8.203E4  -7.301E4   3.762E4   6.908E4   4.442E4
+== Y tertiary, fault on B3: single_line_to_ground
+ 
+      22.12.2026   12:44:57 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Autotransformer with an open wye tertiary - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          2339   -1.66E4         0         0         0         0
+ 
+ Peak current     Ip =  4.195E4
+ Breaking current Ib =  1.676E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I0)    Im(I0)
+                         779.5     -5532
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT1                       2398  -1.224E4     632.9      4560       634      4553
+CT7                     -719.5      3671    -189.9     -1368    -190.2     -1366
+CTM                          0         0         0         0         0         0
+CTA                       4756  -2.426E4      1286      9012      1288      8998
+ 
+Sum current transformers
+ST1                      -1100     937.8
+== Y tertiary, fault on B1: three_phase
+ 
+      22.12.2026   12:45:23 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Autotransformer with an open wye tertiary - IEC 60909
+      Comments: 
+      No of components: 24
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       2.159E4  -3.892E5  -3.479E5   1.759E5   3.263E5   2.133E5
+ 
+ Peak current     Ip =  1.005E6
+ Breaking current Ib =  3.069E5
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT1                   -1.732E4   1.732E5   1.587E5  -7.161E4  -1.414E5  -1.016E5
+CT7                       5197  -5.197E4   -4.76E4   2.148E4   4.241E4   3.048E4
+CTM                          0         0         0         0         0         0
+CTA                   -3.506E4   3.506E5   3.212E5   -1.45E5  -2.861E5  -2.057E5
+== Y tertiary, fault on B1: single_line_to_ground
+ 
+      22.12.2026   12:45:39 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Autotransformer with an open wye tertiary - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       5.763E4  -5.289E4         0         0         0         0
+ 
+ Peak current     Ip =  2.017E5
+ Breaking current Ib =  7.822E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I0)    Im(I0)
+                       1.921E4  -1.763E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT1                   -2.313E4   2.306E4      3609     599.3      3622     587.5
+CT7                       6939     -6918     -1083    -179.8     -1087    -176.3
+CTM                          0         0         0         0         0         0
+CTA                   -4.669E4   4.649E4      7433      1018      7460     993.8
+ 
+Sum current transformers
+ST1                       4770     -7275
