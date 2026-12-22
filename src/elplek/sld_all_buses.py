@@ -139,11 +139,8 @@ def _state(
     if data.diagram != diagram:
         raise ValueError("the load flow is of another diagram")
     voltages = dict(load_flow.load_flow.bus_voltages)
-    admittances = [
-        current / voltages[load.bus_id]
-        for load, current in zip(data.loads, load_flow.load_flow.load_currents, strict=True)
-    ]
-    return _SubtransientNetworks.build(data, load_flow.taps, admittances), voltages
+    networks = _SubtransientNetworks.build(data, load_flow.taps, load_flow.load_admittances)
+    return networks, voltages
 
 
 def _impedances(

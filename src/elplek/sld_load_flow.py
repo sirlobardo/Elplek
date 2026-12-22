@@ -75,6 +75,7 @@ from .elplek_load_flow import (
     ElplekLoadFlowResult,
     ElplekLoadParameters,
     elplek_load,
+    elplek_nominal_load_admittance,
     elplek_unconnected,
     solve_elplek_load_flow,
 )
@@ -828,6 +829,21 @@ class SldLoadFlowResult:
         if state is None:
             raise KeyError(f"{component.kind} {label} has no result")
         return state
+
+    @property
+    def load_admittances(self) -> tuple[complex, ...]:
+        """The loads as a fault from this load flow has them, in the order of ``data.loads``.
+
+        They are the currents by the voltages. A load without current, as behind an open
+        breaker, has its nominal admittance (``LoadImped``).
+        """
+        flow = self.load_flow
+        return tuple(
+            current / flow.bus_voltages[load.bus_id]
+            if current
+            else elplek_nominal_load_admittance(load)
+            for load, current in zip(self.data.loads, flow.load_currents, strict=True)
+        )
 
 
 def _component_states(

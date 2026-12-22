@@ -106,14 +106,10 @@ def solve_sld_open_line_fault(
     if load_flow is None:
         network = _nominal_network(data)
     else:
-        flow = load_flow.load_flow
         network = _nominal_network(
             data,
             taps=load_flow.taps,
-            load_admittances=[
-                current / flow.bus_voltages[load.bus_id]
-                for load, current in zip(load_flow.data.loads, flow.load_currents, strict=True)
-            ],
+            load_admittances=load_flow.load_admittances,
             source_voltages=_load_flow_sources(load_flow.data, load_flow),
         )
     nodes = data._terminals(place)

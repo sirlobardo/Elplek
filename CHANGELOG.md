@@ -42,6 +42,7 @@ Python functions may still change between minor versions.
   transformers, and of a fault on such a branch when there are other stations.
 - A comparison with Elplek of IEC 60909 faults with the other odd values of "+30?" of Y-D and
   D-Y transformers.
+- `SldLoadFlowResult.load_admittances`: the loads as a fault from that load flow has them.
 - `mixed_machine_fault_at`: the currents of a `MixedMachineFault` at any times, in Elplek's
   steps.
 - A comparison with Elplek of IEC 60909 faults behind breakers and relays on the branches
@@ -56,6 +57,9 @@ Python functions may still change between minor versions.
   interval was long: 13 % in the fault current of `earth_fault_base.sld` at 0.1 s. The
   calculation now always steps through Elplek's times, whose first steps are of 1 ms. Results
   at Elplek's times, the default, are the same as before.
+- Dynamic faults of a diagram with a synchronous motor without supply, earth faults with a
+  load or a synchronous motor without supply, and faults from a load flow with such a load
+  stopped with an error. They now give the currents of Elplek.
 
 ## [0.1.0] - 2026-12-21
 

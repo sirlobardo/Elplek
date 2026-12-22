@@ -128,8 +128,6 @@ def test_invalid_inputs_are_rejected() -> None:
     with pytest.raises(AsynchronousMotorError):
         replace(fault, synchronous=(replace(generator, index=1),))
     with pytest.raises(AsynchronousMotorError):
-        replace(fault, synchronous=(replace(generator, reference_voltage=0j),))
-    with pytest.raises(AsynchronousMotorError):
         replace(fault, synchronous=(generator, generator))
     state = mixed_fault_initial_state(fault)
     with pytest.raises(AsynchronousMotorError):

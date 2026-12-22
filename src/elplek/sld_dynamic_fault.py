@@ -548,6 +548,17 @@ def _hold_at_zero(matrix: np.ndarray, rows: Sequence[int]) -> None:
         matrix[row, row] = 1
 
 
+def _apart(matrix: np.ndarray, row: int) -> list[int]:
+    """The rows that nothing in ``matrix`` connects to ``row``."""
+    reached, new = {row}, [row]
+    while new:
+        at = new.pop()
+        others = np.flatnonzero((matrix[at] != 0) | (matrix[:, at] != 0)).tolist()
+        new += [other for other in others if other not in reached]
+        reached.update(others)
+    return [other for other in range(len(matrix)) if other not in reached]
+
+
 def _ideal_feeder_buses(data: SldLoadFlowNetwork) -> list[int]:
     """The buses of the feeders without impedance in the positive or negative sequence."""
     components = data.diagram.components
@@ -947,10 +958,7 @@ def solve_sld_dynamic_fault(
         data, taps = load_flow.data, load_flow.taps
         if data.diagram != diagram:
             raise ValueError("the load flow is of another diagram")
-        load_admittances = [
-            current / load_flow.load_flow.bus_voltages[load.bus_id]
-            for load, current in zip(data.loads, load_flow.load_flow.load_currents, strict=True)
-        ]
+        load_admittances = load_flow.load_admittances
     components = diagram.components
     if not (data.feeders or data.generators):
         raise SldError("the fault needs a feeder or a generator")
@@ -985,6 +993,9 @@ def solve_sld_dynamic_fault(
         _hold_at_zero(negative, [s.node for s, (z, _) in zip(state.sources, sequences) if not z])
         if earth:
             _hold_at_zero(zero, [s.node for s, (_, z) in zip(state.sources, sequences) if not z])
+            # A part of the zero sequence without the fault has no voltage. It may also have
+            # no earth, as a load behind an open breaker, and its equations no solution.
+            _hold_at_zero(zero, _apart(zero, rows[fault_bus]))
         machines = [
             _machine(component, max(_value(component, "paral"), 1.0), diagram.frequency)
             for component in (components[place] for place in data.generator_indices)

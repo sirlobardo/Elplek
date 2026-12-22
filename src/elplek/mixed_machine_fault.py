@@ -70,7 +70,8 @@ class SynchronousSource:
     (``Vnf``); its angle defines the machine D/Q frame, as in
     ``synchronous_machine.internal_voltage_from_rotor_state``.
     ``prefault_current`` is the machine's prefault current, positive out of
-    the machine.
+    the machine. A motor without supply, as behind an open breaker, has neither;
+    its D axis is then at zero degrees, as in ``InitialRotorCurrents``.
     """
 
     index: int
@@ -81,7 +82,8 @@ class SynchronousSource:
 
     @property
     def unit(self) -> complex:
-        return self.reference_voltage / abs(self.reference_voltage)
+        size = abs(self.reference_voltage)
+        return self.reference_voltage / size if size else 1 + 0j
 
     @property
     def field_voltage(self) -> float:
@@ -102,8 +104,6 @@ class MixedMachineFault:
         for item in self.synchronous:
             if not 0 <= item.index < len(self.network.feeder_voltage):
                 raise AsynchronousMotorError("synchronous index outside the voltage sources")
-            if abs(item.reference_voltage) == 0:
-                raise AsynchronousMotorError("reference_voltage must be nonzero")
             if abs(self.network.network_angular_frequency - item.physical.angular_frequency) > 1e-3:
                 raise AsynchronousMotorError("machines must share the network frequency")
 

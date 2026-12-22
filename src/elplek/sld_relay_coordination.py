@@ -254,11 +254,7 @@ class _Faults:
         else:  # the loads as the load flow has them
             flow = self._load_flow(diagram)
             data, taps = flow.data, flow.taps
-            voltages = flow.load_flow.bus_voltages
-            admittances = [
-                current / voltages[load.bus_id]
-                for load, current in zip(data.loads, flow.load_flow.load_currents, strict=True)
-            ]
+            admittances = flow.load_admittances
         networks = _SubtransientNetworks.build(data, taps, admittances)
         bus = connect_sld(diagram)[short][0]
         phases = fault_currents(

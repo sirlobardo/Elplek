@@ -1824,15 +1824,32 @@ not change its current and it is not connected to one that feels the fault. The 
 motor, with a current that stays zero. In `iec_auxiliary_breakers.sld` the motor MA3 is behind
 the open breaker Q3. Elplek 0.9945 calculated a three-phase, a line-to-line and a
 line-to-earth dynamic fault behind the relay R4
-(`exports/dynamic_auxiliary_breakers_reports.txt`, `tests/test_sld_unsupplied_motor.py`). Its
+(`exports/dynamic_auxiliary_breakers_reports.txt`, `tests/test_sld_without_supply.py`). Its
 currents at 0 and 0.1 s are the port's within half a unit of the last digit shown and 1e-4 of
 the largest current in the row. At 0.1 s Elplek interpolates the phase currents and takes the
 sequence currents from them, so that a line-to-line fault shows a small zero sequence.
 
 From the source only: the slip of the motor without supply still counts in the limit of the
-time step (`maxslip_gm`); here all motors have the same slip. Not ported: a synchronous motor
-without supply, and a load without supply when the fault starts from a load flow; both raise
-an error.
+time step (`maxslip_gm`); here all motors have the same slip.
+
+A synchronous motor without supply has no internal voltage either. `InitialRotorCurrents`
+then puts its D axis at zero degrees, and with no field current it stays at 0 V. A load
+without current in the load flow gets its nominal impedance in the fault (`LoadImped`); the
+port does so in every calculation that starts from a load flow
+(`SldLoadFlowResult.load_admittances`). In an earth fault the part of the zero sequence
+behind the breaker has no earth, and `CLUdecomp` goes on with a very small pivot. The port
+holds every part of the zero sequence that is not connected to the fault at 0 V, which is
+the same, since nothing gives it a current. `dynamic_unsupplied_loads.sld` has such a motor
+and load behind an open breaker. Elplek 0.9945 calculated a three-phase, a line-to-line and a
+line-to-earth fault from the nominal state and from its load flow
+(`exports/dynamic_unsupplied_loads_reports.txt`, `tests/test_sld_without_supply.py`). The
+currents at 0 and 0.1 s are the port's within half a unit of the last digit shown and 2e-6 of
+the largest current in the row; the branch without supply has none.
+
+An IEC 60909 fault of that diagram is refused, because nothing gives the bus behind the
+breaker a system voltage. So are its sequence impedances ("Z012") and the superposition at
+all buses, because that part of the zero sequence has no earth. What Elplek does in these was
+not read.
 
 ### Sequence impedances of a diagram
 
