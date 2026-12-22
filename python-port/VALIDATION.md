@@ -68,8 +68,8 @@ is not complete; each heading of `SOURCE_MAP.md` ends with its own.
 - Load flow: isolated generators and loads; limits reached by parallel tap changers.
 - IEC 60909: more than four mutually coupled lines; ideal transformers next to a power
   station, and a power station or parallel transformers with the button "ideal transformer"
-  down; "+30?" other than 1 and power stations with Y-Y or D-D transformers; several auxiliary transformers,
-  and several stations when the fault is on the branch to an auxiliary transformer.
+  down; "+30?" other than 1 and power stations with Y-Y or D-D transformers; several auxiliary
+  transformers, and several stations when the fault is on the branch to an auxiliary transformer.
 - Dynamic faults: a synchronous motor behind a transformer, more than one synchronous
   motor; D-Y shifts that close a loop; more than three coupled lines.
 - Load flow from a diagram: a non-integer "+30?".

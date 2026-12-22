@@ -30,6 +30,8 @@ Python functions may still change between minor versions.
 - A comparison with Elplek of IEC 60909 faults on mutually coupled lines of different
   voltages. Elplek, and the port with it, calculates all of them with the voltage of the
   first source found.
+- `SourceVoltageWarning`: an IEC 60909 fault of a diagram warns when feeders and generators
+  of one voltage level differ by more than 1 %. The results are not changed.
 
 ## [0.1.0] - 2026-12-21
 

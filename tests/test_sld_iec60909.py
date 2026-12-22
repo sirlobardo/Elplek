@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+import warnings
 from dataclasses import replace
 from pathlib import Path
 
@@ -14,12 +15,17 @@ from elplek.sld import (
     SldDiagram,
     SldError,
 )
-from elplek.sld_iec60909 import sld_iec_network, solve_sld_iec_fault
+from elplek.sld_iec60909 import SourceVoltageWarning, sld_iec_network, solve_sld_iec_fault
 
 REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
 sys.path.insert(0, str(REFERENCE_CASES))
 
 import compare_sld_iec60909_fault as reference  # noqa: E402
+
+# an autotransformer joins levels, so that its networks give this warning, tested below
+pytestmark = pytest.mark.filterwarnings(
+    "ignore::elplek.sld_iec60909.SourceVoltageWarning"
+)
 
 FEEDER = {"Vpp": 20000, "R1": 0.04, "X1": 0.4, "R0": 0.16, "X0": 1.6, "R2": 0.04, "X2": 0.4}
 GENERATOR = {"Vn": 6000, "Rs": 0.002, 'X"': 0.11, "X0": 0.05, "X2": 0.11, "VAn": 5e6}
@@ -388,11 +394,33 @@ def test_first_source_gives_the_level_without_a_transformer() -> None:
     feeder = drawn("feeder_d", "F1", 160, 160, **FEEDER)
     generator = drawn("Gener_u", "G1", 160, 160, **{**GENERATOR, "Vs": 19000})
     short = drawn("Short_d", "", 160, 160)
-    assert sld_iec_network(diagram(feeder, generator, short)).system_voltage == 20000
-    assert sld_iec_network(diagram(generator, feeder, short)).system_voltage == 19000
+    with pytest.warns(SourceVoltageWarning, match=r"F1 \(20000 V\) and G1 .* uses 20000 V"):
+        assert sld_iec_network(diagram(feeder, generator, short)).system_voltage == 20000
+    with pytest.warns(SourceVoltageWarning, match=r"G1 \(19000 V\) and F1 .* uses 19000 V"):
+        assert sld_iec_network(diagram(generator, feeder, short)).system_voltage == 19000
     motor = drawn("Asmot_d", "M1", 160, 160, Vn=6000, Pn=1e6)
     with pytest.raises(SldError, match="system voltage"):
         sld_iec_network(diagram(motor, short))
+
+
+def test_sources_of_one_level_may_differ_by_one_percent() -> None:
+    feeder = drawn("feeder_d", "F1", 160, 160, **FEEDER)
+    short = drawn("Short_d", "", 160, 160)
+
+    def network(voltage: float, *others: SldComponent):
+        generator = drawn("Gener_u", "G2", 160, 160, **{**GENERATOR, "Vs": voltage})
+        return sld_iec_network(diagram(feeder, generator, *others, short))
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", SourceVoltageWarning)
+        network(20190)
+    with pytest.warns(SourceVoltageWarning):
+        network(20210)
+    # a transformer gives the level its voltage, whatever the sources have
+    transformer = drawn("TrafoYD_d", "T1", 160, 160, **{**reference.YD, "V1": 21000})
+    motor = drawn("Asmot_d", "M1", 160, 192, Vn=6000, Pn=1e6)
+    with pytest.warns(SourceVoltageWarning, match="uses 21000 V"):
+        assert network(10000, transformer, motor).system_voltage == 21000
 
 
 def test_transformers_must_agree_on_the_level() -> None:

@@ -7,7 +7,8 @@ transformer at its upstream end. Nothing but the mutual impedances joins the lin
 Elplek takes the ends of all the lines for one voltage level (`TVoltComp`), and without a
 transformer that level has the voltage of the first source found, here F1's 45 kV. It uses
 this voltage for a fault on any of the lines, without a warning, so that its currents on
-the 110 kV and the 20 kV line are not those of these lines. The port does the same.
+the 110 kV and the 20 kV line are not those of these lines. The port does the same, with a
+`SourceVoltageWarning`.
 
 Elplek 0.9945 opened the diagram and calculated, with the button "IEC 60909", line-to-earth
 faults at the middle of lines 1 and 2, and a three-phase and a line-line-earth fault at the
@@ -29,7 +30,7 @@ from pathlib import Path
 import pytest
 
 from elplek.sld import read_sld
-from elplek.sld_iec60909 import sld_iec_network, solve_sld_iec_fault
+from elplek.sld_iec60909 import SourceVoltageWarning, sld_iec_network, solve_sld_iec_fault
 from elplek.sld_symbols import SLD_PARAMETERS
 
 CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
@@ -166,7 +167,8 @@ def _with(diagram, label: str, **values: float):
 
 def test_all_lines_have_the_voltage_of_the_first_feeder(diagram):
     for place in PLACES:
-        assert sld_iec_network(_short_at(diagram, place)).system_voltage == 45e3
+        with pytest.warns(SourceVoltageWarning, match="uses 45000 V for all of it"):
+            assert sld_iec_network(_short_at(diagram, place)).system_voltage == 45e3
 
 
 def test_the_voltage_of_the_other_feeders_does_not_count(diagram):

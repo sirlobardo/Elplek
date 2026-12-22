@@ -10,7 +10,9 @@ comes from the drawing here, with the rules of the Delphi source:
   a transformer on that level or, if that is not given, its rated one. Without
   a transformer it is the voltage of a feeder or a generator. With several,
   Elplek takes the first one it meets, and so does this. It warns when
-  transformers differ by more than 0.5 %; here that is an error.
+  transformers differ by more than 0.5 %; here that is an error. Elplek says nothing when
+  feeders and generators of one level differ; here a `SourceVoltageWarning` comes when they
+  do by more than 1 %, and the result is still Elplek's.
 * An autotransformer and the ideal 1:1 Y-D transformer do not separate levels.
 * A generator's neutral is isolated unless an earthing impedance is drawn exactly
   at its neutral point (``FindZg``).
@@ -142,7 +144,16 @@ class TerminatingStarWarning(UserWarning):
     It does so in a current transformer of a dynamic fault, and in IEC 60909 faults.
     """
 
+class SourceVoltageWarning(UserWarning):
+    """Feeders and generators of one voltage level have different voltages.
+
+    Elplek takes all buses that are connected without a transformer for one level, the lines
+    of a "Mutual impedance" included, and calculates a fault on any of them with one voltage.
+    """
+
+
 _INCONSISTENT = 0.005  # `TVoltComp.Trafo`
+_INCONSISTENT_SOURCES = 0.01  # commented out in `TVoltComp.Source`
 _SMALLEST_FEEDER_RESISTANCE = 1e-4  # `Feedzero`
 
 
@@ -581,7 +592,7 @@ def _level(
 
     # From the lowest node on, Elplek scans nodes upwards as they become known.
     transformers: list[tuple[str, float]] = []
-    sources: list[float] = []
+    sources: list[tuple[str, float]] = []
     known, scanned = {min(group)}, set()
     while known - scanned:
         for node in sorted(group):
@@ -599,10 +610,11 @@ def _level(
                     transformers.append((component.label, voltage))
                     continue
                 if component.kind == "Feeder":
-                    sources.append(_value(component, "Vpp"))
+                    sources.append((component.label, _value(component, "Vpp")))
                 elif component.kind == "Generator":
                     given = 0.0 if nominal else _value(component, "Vs")
-                    sources.append(given if given > 0 else _value(component, "Vn"))
+                    voltage = given if given > 0 else _value(component, "Vn")
+                    sources.append((component.label, voltage))
                 known |= set(nodes)
     for label, voltage in () if nominal else transformers:
         first_label, first = transformers[0]
@@ -611,11 +623,20 @@ def _level(
                 f"transformers {first_label} and {label} give the same bus the system "
                 f"voltages {first:g} V and {voltage:g} V"
             )
-    if transformers:
-        return transformers[0][1]
-    if sources:
-        return sources[0]
-    raise SldError(f"nothing gives node {bus} a system voltage")
+    if not transformers and not sources:
+        raise SldError(f"nothing gives node {bus} a system voltage")
+    chosen = (transformers or sources)[0][1]
+    for label, voltage in () if nominal else sources:
+        first_label, first = sources[0]
+        if abs(first - voltage) > _INCONSISTENT_SOURCES * abs(first):
+            warnings.warn(
+                f"{first_label} ({first:g} V) and {label} ({voltage:g} V) are on one voltage "
+                f"level; like Elplek, the calculation uses {chosen:g} V for all of it",
+                SourceVoltageWarning,
+                stacklevel=3,
+            )
+            break
+    return chosen
 
 
 def _fault_bus(

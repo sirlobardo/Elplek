@@ -745,7 +745,8 @@ commented out in `TVoltComp.Source`. Elplek 0.9945 calculated a fault on each li
 gives 45/110 of the current of that line, on the 20 kV line 45/20 of it. The port gives the
 same values, those of the current transformers in the other lines included, within half a
 unit of the last digit, but for one part of a current that is 1.5e-6 A beyond it, 3e-7 of
-that current (`exports/iec_coupled_voltage_levels_reports.txt`,
+that current; it also gives a `SourceVoltageWarning` when feeders and generators of a level
+differ by more than 1 %, the limit in the commented check (`exports/iec_coupled_voltage_levels_reports.txt`,
 `tests/test_sld_iec_coupled_voltage_levels.py`). For a fault on such lines, the voltages of
 the sources have to be looked at first. With transformers of different voltages at the lines
 Elplek warns and the port refuses the diagram, see "IEC 60909 faults from a diagram"; that

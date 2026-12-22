@@ -100,6 +100,7 @@ from .sld_warnings import sld_warning_kinds, sld_warnings
 from .sld_iec60909 import (
     SldIecFault,
     SldIecNetwork,
+    SourceVoltageWarning,
     sld_iec_network,
     solve_sld_iec_fault,
 )
@@ -197,6 +198,7 @@ __all__ = [
     "AsynchronousMotorEquivalent",
     "AsynchronousMotorError",
     "MachineCouplingWarning",
+    "SourceVoltageWarning",
     "TerminatingStarWarning",
     "AutotransformerCurrentWarning",
     "DirectionalityNotInUseWarning",

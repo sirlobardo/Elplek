@@ -332,6 +332,15 @@ the drawing. An open line is closed, as in Elplek, and `compare_sld_iec_open_lin
 compares this. Unsymmetrical loads, current drains and an open line with an end at earth are
 refused. Elplek itself
 turns its fault buttons off while a diagram has an unsymmetrical load.
+
+All buses connected without a transformer have one voltage level in Elplek, and so have all the
+lines of a "Mutual impedance" and the sides of an autotransformer. A fault on any of them is
+calculated with one voltage, that of the first transformer found or, without one, of the first
+feeder or generator. With coupled lines of 45, 110 and 20 kV, only the currents on one of the
+lines are then right. Elplek says nothing; the port gives the same currents and, when feeders
+and generators of the level differ by more than 1 %, a `SourceVoltageWarning` with the voltage
+used.
+
 `python-port/reference-cases/compare_sld_iec60909_fault.py` compares 181 faults with
 Elplek; most of the diagrams are the saved one with changes made in the script.
 `compare_sld_iec60909_impedances.py` compares 15 faults with impedances, capacitors, isolating
