@@ -2,13 +2,16 @@
 
 All notable changes to pyplek, the Python port of Elplek 0.995, are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
-project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). No version has
-been released yet; `pyproject.toml` has 0.1.0, the version the first release will have.
+project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1.0 the
+Python functions may still change between minor versions.
 
 ## [Unreleased]
 
-The port was developed on the branch `python-port` from 2026-10-24. Everything below is
-new in it. What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
+## [0.1.0] - 2026-12-21
+
+The first release, alpha: the calculations without the graphical interface. The port was
+developed on the branch `python-port` from 2026-10-24, and everything below is new in it.
+What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
 
 ### Added
 
@@ -42,3 +45,6 @@ new in it. What was compared with Elplek is summed up in `python-port/VALIDATION
   Python package is still imported as `elplek`. It is marked alpha: it has no graphical
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
+
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.1.0...python-port
+[0.1.0]: https://github.com/sirlobardo/Elplek/releases/tag/v0.1.0
