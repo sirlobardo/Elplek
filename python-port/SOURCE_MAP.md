@@ -507,8 +507,15 @@ last digit shown. In the line-to-earth fault on the delta bus, 14.3 kA, Elplek s
 zero-sequence currents of `TrfYYDzero` on the wye sides (808 A in CT1, 145 A in CT2), and
 the port has the same.
 
-Not compared: a Vs1 that moves c across the 1000 V limit in KT (above it c is 1.1 either
-way) and a transformer at a power station. Elplek's option "3w trafo
+`reference-cases/sld/iec_three_winding_low_voltage_primary.sld` has the same network with
+the primary at low voltage: 2 MVA, rated 1050 V / 21 kV / 10.5 kV, system voltages
+1000 V / 20 kV / 10 kV, and the feeder at 1000 V. Vs1 moves the c of KT below the 1000 V
+limit, 1.05 instead of the 1.1 of the rated 1050 V. Elplek 0.9945 calculated the same six
+kinds of fault (`tests/test_sld_iec_three_winding_low_voltage_primary.py`); all agree within
+half a unit of the last digit, Ip and Ib as well. With the rated voltage in place of Vs1 the
+three-phase fault on the 10 kV bus no longer agrees.
+
+Not compared: a transformer at a power station. Elplek's option "3w trafo
 impedances checked", which reduces a reactance larger than the sum of the other
 two, was off and is not ported; the manual asks for consistent values.
 
@@ -549,10 +556,11 @@ emulation of the zero-sequence equations in single precision gave errors up to
 24 A, depending on the order of the equations, for this case only; it did not
 reproduce Elplek's own order or values. The port keeps the exact solution.
 
-Not compared: a feeder at low voltage, two-winding transformers with a
-low-voltage side, and a synchronous motor of 100 MVA or more. The feeder of `distDemo.sld`
-is at 1000 V, but only the impedances its distance relays measure were read in its IEC
-60909 faults, and they do not depend on c.
+A feeder at 1000 V, with c = 1.05 for itself and for the faults on its bus, was compared in
+`iec_three_winding_low_voltage_primary.sld` ("Three-winding transformers"); with c = 1.1 at
+1000 V the faults there no longer agree.
+
+Not compared: two-winding transformers with a low-voltage side.
 
 ### Power stations
 

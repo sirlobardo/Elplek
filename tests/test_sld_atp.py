@@ -164,6 +164,7 @@ REFUSED = {
     "iec_synchronous_motor_ends_station.sld": "Synch.Motor",
     "iec_synchronous_motor_system_voltages.sld": "Synch.Motor",
     "iec_three_winding_earthed_delta.sld": "Three-winding transformer",
+    "iec_three_winding_low_voltage_primary.sld": "Three-winding transformer",
     "iec_three_winding_system_voltages.sld": "Three-winding transformer",
     "iec_terminating_star.sld": "Mutual impedance",
     "open_line_load_flow.sld": "Mutual impedance",

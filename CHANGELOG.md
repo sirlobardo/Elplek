@@ -21,6 +21,9 @@ Python functions may still change between minor versions.
   of a three-winding transformer.
 - A comparison with Elplek 0.995 of IEC 60909 faults with nothing connected to an
   autotransformer's tertiary, and Elplek 0.9945's different values for them.
+- A comparison with Elplek of IEC 60909 faults beside a three-winding transformer whose
+  primary system voltage of 1000 V sets the low-voltage c of its correction factor, with a
+  feeder at 1000 V.
 
 ## [0.1.0] - 2026-12-21
 
