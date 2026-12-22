@@ -1583,8 +1583,17 @@ within half a unit of the last digit shown and 4e-5 of the largest current in th
 One on A's branch counts as one on A's bus, because B's generator is the last in the file. The
 other answer would change the currents of the unit transformers by 8 to 21 %.
 
-The following come from the source only: branches with a relay or a breaker, crossings, and
-several generators on the bus of a station with an auxiliary transformer. Elplek solves a
+`reference-cases/sld/iec_auxiliary_breakers.sld` has a station with two generators and four
+branches: through a closed "Breaker", a closed "breaker-2", an open "Breaker" at the end of a
+wire and a "relay" in series; a PGQ relay is connected to the first. Elplek 0.9945 calculated
+seven faults (`exports/iec_auxiliary_breakers_reports.txt`,
+`tests/test_sld_iec_auxiliary_breakers.py`). A fault right behind a closed breaker or the relay
+is on the branch, and one on the wire to the open breaker is not, as the port had predicted.
+The values agree within half a unit of the last digit shown and 5e-5 of the largest current in
+the row (at most 0.2 A, in 118 kA). The other answer would change the unit transformer's
+current by 9 to 13 %.
+
+Crossings of wires in such a station come from the source only. Elplek solves a
 spanning tree of the connections and the port all of them, so that rings of wires could give
 another answer.
 

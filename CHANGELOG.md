@@ -42,6 +42,8 @@ Python functions may still change between minor versions.
   transformers, and of a fault on such a branch when there are other stations.
 - A comparison with Elplek of IEC 60909 faults with the other odd values of "+30?" of Y-D and
   D-Y transformers.
+- A comparison with Elplek of IEC 60909 faults behind breakers and relays on the branches
+  from a power station with two generators to its auxiliary transformers.
 
 ## [0.1.0] - 2026-12-21
 
