@@ -15,6 +15,8 @@ Python functions may still change between minor versions.
   50 MVA, whose peak currents use 0.05 and 0.07 Xd''.
 - A comparison with Elplek of IEC 60909 faults with a synchronous motor on a power
   station's generator bus, which ends that station.
+- A comparison with Elplek of IEC 60909 faults beside synchronous motors whose
+  transformers have system voltages on the motors' side.
 
 ## [0.1.0] - 2026-12-21
 

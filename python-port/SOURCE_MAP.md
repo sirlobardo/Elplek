@@ -444,10 +444,14 @@ faults, on the 110 kV bus and on both generator buses
 0.2 A (5.4e-5) beyond the last digit at the current transformers. Had the station been kept,
 CTB's current would change by 77 to 278 A.
 
-Not compared: a transformer with a system voltage of its own on the motor's side
-(the caller gives `system_voltage`), and Elplek's
-replacement of reactances that are not in the order Xd'' < Xd' < Xd and
-Xq'' < Xq' < Xd.
+`reference-cases/sld/iec_synchronous_motor_system_voltages.sld` gives the transformers of
+`iec_large_synchronous_motor.sld` system voltages on the motors' side, 15 kV for 15.75 kV and
+10 kV for 11 kV. Elplek 0.9945's reports of the same six faults agree within the same limit
+(`tests/test_sld_iec_synchronous_motor_system_voltages.py`); with Vn in Kg the fault currents
+would change by 108 to 1357 A.
+
+Not compared: Elplek's replacement of reactances that are not in the order
+Xd'' < Xd' < Xd and Xq'' < Xq' < Xd.
 
 ### Three-winding transformers
 
