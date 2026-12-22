@@ -1060,10 +1060,11 @@ With one unit of the line again, T1's "+30?" was set on Elplek's screen to 3, 7,
 way. "+30?" = 2, a lead of 60 degrees that no wye-delta transformer has, is not the same in
 both: `PhaseShiftWarning` (`elplex.pas`) only notes it, and Elplek showed "Warnings in T1"
 and the secondary turned by 60 degrees, while the port refuses it with an `SldError`. The
-refusal is kept on purpose: Elplek's own comment calls any phase shift "a test", a shift that
-no transformer has would give circulating currents of no real device in a meshed network, and
-the port's `Transformer` (`model.py`) accepts only the clock numbers of its connections. It
-can be revisited if Elplek files with such values must be calculated.
+refusal is kept on purpose: Elplek's own comment calls any phase shift "a test"; in a meshed
+network a shift that this connection cannot have would give circulating currents of no real
+device; and the port's `Transformer` (`model.py`) accepts only the clock numbers of its
+connections. Wye-wye and delta-delta transformers have the even ones. It can be revisited if
+Elplek files with such values must be calculated.
 
 The following come from the source only, without a reference from Elplek: D-Y transformers
 with a non-integer "+30?". `distDemo.sld` does not converge in 25 iterations, because it has no
