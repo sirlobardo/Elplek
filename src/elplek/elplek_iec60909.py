@@ -94,7 +94,7 @@ from .impedance import impedance_admittance
 from .model import Branch, Bus, Network, Shunt
 from .sequence import FaultType, SequenceFaultResult, solve_sequence_fault
 from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
-from .ybus import build_sequence_ybus
+from .ybus import build_sequence_ybus, rows_apart, solve_nearly_unearthed
 
 _LOAD_CONDUCTANCE = 1e-6
 _DELTA_EARTH_CONDUCTANCE = 1e-6
@@ -1327,8 +1327,16 @@ class _Equipment:
             matrix[np.ix_(rows, ends)] = voltages
         injected = np.zeros(total, dtype=complex)
         injected[index[fault_bus]] = 1
+        # A part without the fault has no voltage. In the zero sequence it may also have no
+        # earth, as a load behind an open breaker, and its equations no solution.
+        apart = rows_apart(matrix, index[fault_bus])
+        matrix[apart] = 0
+        matrix[apart, apart] = 1
         try:
-            solution = np.linalg.solve(matrix, injected)
+            if sequence == "zero":
+                solution = solve_nearly_unearthed(matrix, injected, index[fault_bus])
+            else:
+                solution = np.linalg.solve(matrix, injected)
         except np.linalg.LinAlgError as exc:
             raise ValueError(f"Singular {sequence}-sequence network") from exc
         drawn = [part @ solution[ends] for ends, part in parts]

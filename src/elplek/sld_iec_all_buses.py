@@ -105,6 +105,8 @@ def solve_sld_iec_all_buses(
             if impedance_correction:
                 equipment = equipment.corrected(station_fault, at_auxiliary)
         bus = data.fault_bus_id
+        if bus not in equipment.buses:
+            raise SldError(f"nothing in use is connected to {components[place].label}")
         if any(
             place == bus and impedance == 0
             for place, impedance in equipment.source_impedances("positive", False)

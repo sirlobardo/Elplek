@@ -561,16 +561,23 @@ def _line_sections(component: SldComponent, nodes: Sequence[int]) -> list[IecLin
     ]
 
 
+def _is_open_breaker(component: SldComponent) -> bool:
+    return component.kind in ("Breaker", "breaker-2") and component.status in ("Breaker", "open")
+
+
 def _level(
     bus: int,
     components: Sequence[SldComponent],
     buses: dict[int, tuple[int, ...]],
     *,
     nominal: bool = False,
+    unknown: float | None = None,
 ) -> float:
     """The system voltage level of a bus, in the order of ``ConnectionsOfNodes``.
 
     ``nominal`` gives the level by the rated voltages instead of the system voltages.
+    ``unknown`` is the level of a bus without a transformer or source; without it that is
+    an error. Open breakers in ``buses`` connect, as in Elplek.
     """
 
     def is_transformer(place: int) -> bool:
@@ -623,6 +630,8 @@ def _level(
                 f"transformers {first_label} and {label} give the same bus the system "
                 f"voltages {first:g} V and {voltage:g} V"
             )
+    if not transformers and not sources and unknown is not None:
+        return unknown
     if not transformers and not sources:
         raise SldError(f"nothing gives node {bus} a system voltage")
     chosen = (transformers or sources)[0][1]
@@ -771,7 +780,14 @@ def sld_iec_network(
         places[name] = tuple(origin)
         return tuple(found)
 
-    level = partial(_level, components=components, buses=buses)
+    # ``ConnectionsOfNodes`` goes through all components that are not wires, and an open
+    # breaker is none: the buses behind it have the voltage level before it.
+    levels = buses | {
+        place: tuple(int(node or 0) for node in nodes[place])
+        for place, component in enumerate(components)
+        if component.in_use and _is_open_breaker(component)
+    }
+    level = partial(_level, components=components, buses=dict(sorted(levels.items())))
     data = SldIecNetwork(
         diagram=diagram,
         places=places,
@@ -789,7 +805,8 @@ def sld_iec_network(
         load_buses=build("load_buses", lambda _, bus: bus, "Load"),
         synchronous_motors=build(
             "synchronous_motors",
-            lambda component, bus: _synchronous_motor(component, bus, level(bus)),
+            # ``SMotmat`` takes 1 V when nothing gives a level
+            lambda component, bus: _synchronous_motor(component, bus, level(bus, unknown=1.0)),
             "Synch.Motor",
         ),
         three_winding_transformers=build(

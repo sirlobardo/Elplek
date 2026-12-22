@@ -1846,10 +1846,23 @@ line-to-earth fault from the nominal state and from its load flow
 currents at 0 and 0.1 s are the port's within half a unit of the last digit shown and 2e-6 of
 the largest current in the row; the branch without supply has none.
 
-An IEC 60909 fault of that diagram is refused, because nothing gives the bus behind the
-breaker a system voltage. So are its sequence impedances ("Z012") and the superposition at
-all buses, because that part of the zero sequence has no earth. What Elplek does in these was
-not read.
+Elplek 0.9945 also calculated this diagram's IEC 60909 faults, "Z012" and the three methods of
+"Short Circuit all buses" (`exports/iec_unsupplied_loads_reports.txt`,
+`tests/test_sld_iec_without_supply.py`). The branch without supply has no current in the IEC
+faults and changes nothing at the other buses. The port's currents, Ip and Ib are within half a
+unit of the last digit shown and 5e-5 of the largest current in the row, the impedances within
+5e-5.
+
+- The bus behind the open breaker has the voltage level of the bus before it.
+  `ConnectionsOfNodes` (`nodes.pas`) goes through every component that is not a wire, and an
+  open breaker is none. An IEC fault at all buses therefore shows 11990 A at that bus (three
+  phases) and 10158 A (line to line), from the synchronous motor there. The superposition
+  shows 0, because the bus has no voltage before the fault.
+- `SMotmat` takes 1 V for a synchronous motor at a bus without any level. From the source only.
+- That part of the zero sequence has no earth. `CLUdecomp` (`cmatmul.pas`) replaces a pivot of
+  0 by 1e-10 and goes on, and Elplek shows Z0 = 1E8 + j5.51E9 ohm there. The port puts 1e-10 S
+  at the faulted bus and gets about 1e10 ohm (`solve_nearly_unearthed`). The two sizes differ,
+  since Elplek's follows from its rounding; the earth-fault current is 0 A in both.
 
 ### Sequence impedances of a diagram
 
@@ -1931,6 +1944,15 @@ currents; and "Z012", the sizes and angles of the 39 impedances. All agree withi
 of `compare_sld_beispiel.py`, 2e-4 of the current and 0.05 A, and the impedances to the
 digits shown. At the drawn short circuit of `ex3.sld` the superposition is the dynamic fault
 at t = 0.
+
+The toolbar's IEC button must be up for "Superpos". With it down, `ImpedMult` (`earthflt.pas`)
+multiplies the negative and zero sequence impedances of the feeders by the voltage factor c,
+and leaves the positive sequence alone; "Z012" (`Appl_but = 23`) is exempt. In
+`dynamic_unsupplied_loads.sld` this makes the line-to-earth current at B3 5 % smaller. The port
+has the values of the button up, which agree with Elplek's. With c = 1.1 put into those two
+sequences it gives the others too. By the source, the button also scales X2 of generators and
+synchronous motors with their last correction factor (`GeneratNeg2`, `SMotNeg2`); no effect of
+that was seen here.
 
 ### Overcurrent relays of a diagram
 

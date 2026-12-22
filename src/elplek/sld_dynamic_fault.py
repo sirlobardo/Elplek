@@ -114,7 +114,7 @@ from .sld_load_flow import (
 from .sld_summing import SUMMING_TRANSFORMER, summed_currents
 from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
 from .synchronous_machine import AxisReactanceData, SynchronousMachineParameters
-from .ybus import build_sequence_ybus
+from .ybus import build_sequence_ybus, rows_apart
 
 _FAULT_TYPES = (
     "three_phase",
@@ -546,17 +546,6 @@ def _hold_at_zero(matrix: np.ndarray, rows: Sequence[int]) -> None:
         matrix[row, :] = 0
         matrix[:, row] = 0
         matrix[row, row] = 1
-
-
-def _apart(matrix: np.ndarray, row: int) -> list[int]:
-    """The rows that nothing in ``matrix`` connects to ``row``."""
-    reached, new = {row}, [row]
-    while new:
-        at = new.pop()
-        others = np.flatnonzero((matrix[at] != 0) | (matrix[:, at] != 0)).tolist()
-        new += [other for other in others if other not in reached]
-        reached.update(others)
-    return [other for other in range(len(matrix)) if other not in reached]
 
 
 def _ideal_feeder_buses(data: SldLoadFlowNetwork) -> list[int]:
@@ -995,7 +984,7 @@ def solve_sld_dynamic_fault(
             _hold_at_zero(zero, [s.node for s, (_, z) in zip(state.sources, sequences) if not z])
             # A part of the zero sequence without the fault has no voltage. It may also have
             # no earth, as a load behind an open breaker, and its equations no solution.
-            _hold_at_zero(zero, _apart(zero, rows[fault_bus]))
+            _hold_at_zero(zero, rows_apart(zero, rows[fault_bus]))
         machines = [
             _machine(component, max(_value(component, "paral"), 1.0), diagram.frequency)
             for component in (components[place] for place in data.generator_indices)

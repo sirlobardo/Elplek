@@ -1,0 +1,392 @@
+== iec three_phase
+ 
+      22.12.2026   8:36:14 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Three phase fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1651  -1.819E4  -1.658E4      7663   1.492E4   1.052E4
+ 
+ Peak current     Ip =  4.553E4
+ Breaking current Ib =  1.807E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                       2893      5258      3106     -5135     -6000      -123      -
+CT                      -79.26      2467      2176     -1165     -2097     -1302      -
+CB1                       2893      5258      3106     -5135     -6000      -123      -
+CL1                          0         0         0         0         0         0      -
+
+== iec line_to_line_ab
+ 
+      22.12.2026   8:36:25 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Line to line fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          9111  -1.292E4     -9111   1.292E4         0         0
+ 
+ Peak current     Ip =  3.942E4
+ Breaking current Ib =  1.581E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         825.7     -9090      8285     -3830         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                      -1441      2571      3046     -5039     -1604      2467      -
+CT                       -1123      1812      1127     -1810    -4.623    -2.637      -
+CB1                      -1441      2571      3046     -5039     -1604      2467      -
+CL1                          0         0         0         0         0         0      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                      -39.66      1233     -1083     579.4         0         0
+CB1                       1446      2628     -2888    -56.58         0         0
+CL1                          0         0         0         0         0         0
+CM1                       1446      2628     -2888    -56.58         0         0
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+
+== iec single_line_to_ground
+ 
+      22.12.2026   8:36:36 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Line to earth fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1916  -1.727E4         0         0         0         0
+ 
+ Peak current     Ip =  4.334E4
+ Breaking current Ib =  1.738E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         638.7     -5758     638.7     -5758     638.7     -5758
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                     -93.97      3236     164.6     -3231    -70.61    -4.572      -
+CT                      -104.8      3574     20.29      1233     14.43      1233      -
+CB1                     -93.98      3236     164.6     -3231    -70.61    -4.572      -
+CL1                          0         0         0         0         0         0      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                      -40.73     781.9    -40.68     778.5    -23.34      2013
+CB1                      884.5      1686    -978.5      1550         0         0
+CL1                          0         0         0         0         0         0
+CM1                      884.5      1686    -978.5      1550         0         0
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+
+== iec double_line_to_ground_ab
+ 
+      22.12.2026   8:36:47 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Line to line to earth fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          2521  -1.795E4   -1.57E4      7889         0         0
+ 
+ Peak current     Ip =  4.521E4
+ Breaking current Ib =  1.813E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          1180  -1.183E4      5735     -2767     -4394     -3355
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                     -160.9      3434      3065     -5067     -2904      1633      -
+CT                       820.2      3032      3072      -593      1012     589.8      -
+CB1                     -160.9      3434      3065     -5067     -2904      1633      -
+CL1                          0         0         0         0         0         0      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                      -65.81      1606    -748.7     416.6      1635      1010
+CB1                       1854      3440     -2015    -6.299         0         0
+CL1                          0         0         0         0         0         0
+CM1                       1854      3440     -2015    -6.298         0         0
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+
+== iec all buses
+ 
+      22.12.2026   8:38:10 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Fault at all buses/voltmeters
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+      fault impedance = 0 + j 0 Ohm
+      Calculated with the IEC-method
+  
+ 
+Three phase fault
+      The initial short circuit currents  Ik" at the buses
+                           Ia          Ib          Ic   
+B3                         18261       18261       18261
+BB                         91043       91043       91043
+D1                         91043       91043       91043
+D2                         11990       11990       11990
+ 
+Line to line fault
+      The initial short circuit currents  Ik" at the buses
+                           Ia          Ib          Ic   
+B3                         15810       15810           0
+BB                         78624       78624           0
+D1                         78624       78624           0
+D2                         10158       10158           0
+ 
+Line to earth fault
+      The initial short circuit currents  Ik" at the buses
+                           Ia          Ib          Ic   
+B3                         17380           0           0
+BB                             0           0           0
+D1                             0           0           0
+D2                             0           0           0
+ 
+Line to line to earth fault
+      The initial short circuit currents  Ik" at the buses
+                           Ia          Ib          Ic   
+B3                         18130       17573           0
+BB                         78624       78624           0
+D1                         78624       78624           0
+D2                         10158       10158           0
+
+== z012 all buses
+ 
+      22.12.2026   8:43:46 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Fault at all buses/voltmeters
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+      Sequence impedances
+  
+ 
+      The sequence impedances at the buses
+                           Re(Z1)   Im(Z1)     Re(Z2)   Im(Z2)     Re(Z0)   Im(Z0)    nom.Voltage
+B3                        0.3236    3.506j    0.3239    3.508j    0.6196    4.126j    110000
+BB                      0.003235  0.07213j  0.003257  0.07253j     8.4E5    1.2E5j     10500
+D1                      0.003235  0.07213j  0.003257  0.07253j     8.4E5    1.2E5j     10500
+D2                       0.03758   0.5345j   0.04003   0.5575j       1E8   5.51E9j     10500
+
+== superposition all buses
+ 
+      22.12.2026   8:47:18 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Fault at all buses/voltmeters
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+      fault impedance = 0 + j 0 Ohm
+      Calculated using the superposition method
+  
+ 
+Three phase fault
+      The initial short circuit currents  Ik" at the buses
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+B3                        1628  -1.784E4  -1.626E4      7508   1.463E4   1.033E4
+BB                    -3.793E4  -7.196E4  -4.335E4   6.883E4   8.129E4      3130
+D1                    -3.793E4  -7.196E4  -4.335E4   6.883E4   8.129E4      3130
+D2                           0         0         0         0         0         0
+ 
+Line to line fault
+      The initial short circuit currents  Ik" at the buses
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+B3                        8943  -1.267E4     -8943   1.267E4         0         0
+BB                        2705   -7.02E4     -2705    7.02E4         0         0
+D1                        2705   -7.02E4     -2705    7.02E4         0         0
+D2                           0         0         0         0         0         0
+ 
+Line to earth fault
+      The initial short circuit currents  Ik" at the buses
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+B3                        1891  -1.677E4         0         0         0         0
+BB                           0         0         0         0         0         0
+D1                           0         0         0         0         0         0
+D2                           0         0         0         0         0         0
+ 
+Line to line to earth fault
+      The initial short circuit currents  Ik" at the buses
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+B3                        2615  -1.753E4  -1.527E4      7812         0         0
+BB                        2705   -7.02E4     -2705    7.02E4         0         0
+D1                        2705   -7.02E4     -2705    7.02E4         0         0
+D2                           0         0         0         0         0         0
+ 
+Three phase fault
+      The initial sequence currents  Iseq" at the buses
+                        Re(I0)    Im(I0)
+B3                           0         0
+BB                           0         0
+D1                           0         0
+D2                           0         0
+ 
+Line to line fault
+      The initial sequence currents  Iseq" at the buses
+                        Re(I0)    Im(I0)
+B3                           0         0
+BB                           0         0
+D1                           0         0
+D2                           0         0
+ 
+Line to earth fault
+      The initial sequence currents  Iseq" at the buses
+                        Re(I0)    Im(I0)
+B3                       630.2     -5590
+BB                           0         0
+D1                           0         0
+D2                           0         0
+ 
+Line to line to earth fault
+      The initial sequence currents  Iseq" at the buses
+                        Re(I0)    Im(I0)
+B3                       -4219     -3239
+BB                           0         0
+D1                           0         0
+D2                           0         0
+
+== superposition all buses, IEC button down
+ 
+      22.12.2026   8:44:38 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Fault at all buses/voltmeters
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+      fault impedance = 0 + j 0 Ohm
+      Calculated using the superposition method
+  
+ 
+Three phase fault
+      The initial short circuit currents  Ik" at the buses
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+B3                        1628  -1.784E4  -1.626E4      7508   1.463E4   1.033E4
+BB                    -3.793E4  -7.196E4  -4.335E4   6.883E4   8.129E4      3130
+D1                    -3.793E4  -7.196E4  -4.335E4   6.883E4   8.129E4      3130
+D2                           0         0         0         0         0         0
+ 
+Line to line fault
+      The initial short circuit currents  Ik" at the buses
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+B3                        8567  -1.215E4     -8567   1.215E4         0         0
+BB                        2708  -6.988E4     -2708   6.988E4         0         0
+D1                        2708  -6.988E4     -2708   6.988E4         0         0
+D2                           0         0         0         0         0         0
+ 
+Line to earth fault
+      The initial short circuit currents  Ik" at the buses
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+B3                        1779  -1.595E4         0         0         0         0
+BB                           0         0         0         0         0         0
+D1                           0         0         0         0         0         0
+D2                           0         0         0         0         0         0
+ 
+Line to line to earth fault
+      The initial short circuit currents  Ik" at the buses
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+B3                        2450  -1.706E4  -1.492E4      7528         0         0
+BB                        2708  -6.988E4     -2708   6.988E4         0         0
+D1                        2708  -6.988E4     -2708   6.988E4         0         0
+D2                           0         0         0         0         0         0
+ 
+Three phase fault
+      The initial sequence currents  Iseq" at the buses
+                        Re(I0)    Im(I0)
+B3                           0         0
+BB                           0         0
+D1                           0         0
+D2                           0         0
+ 
+Line to line fault
+      The initial sequence currents  Iseq" at the buses
+                        Re(I0)    Im(I0)
+B3                           0         0
+BB                           0         0
+D1                           0         0
+D2                           0         0
+ 
+Line to earth fault
+      The initial sequence currents  Iseq" at the buses
+                        Re(I0)    Im(I0)
+B3                       593.1     -5315
+BB                           0         0
+D1                           0         0
+D2                           0         0
+ 
+Line to line to earth fault
+      The initial sequence currents  Iseq" at the buses
+                        Re(I0)    Im(I0)
+B3                       -4155     -3178
+BB                           0         0
+D1                           0         0
+D2                           0         0

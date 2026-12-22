@@ -30,8 +30,9 @@ their nominal impedances. A feeder may have no impedance; its bus is then at 0 V
 from __future__ import annotations
 
 import warnings
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 
 import numpy as np
 
@@ -53,6 +54,7 @@ from .sld_load_flow import (
     _value,
     sld_load_flow_network,
 )
+from .ybus import rows_apart, solve_nearly_unearthed
 
 _SMALLEST_MOTOR_REACTANCE = 0.001  # ohm, X" of a synchronous motor in ``SMotmat``
 _VARIANTS = ("thevenin", "transient", "positive")
@@ -104,16 +106,19 @@ def _subtransient(component: SldComponent) -> complex:
     )
 
 
-def _thevenin(matrix: np.ndarray, row: int, held: Sequence[int]) -> complex:
+def _thevenin(
+    matrix: np.ndarray, row: int, held: Sequence[int], solve: Callable = np.linalg.solve
+) -> complex:
     """The voltage at ``row`` for a current of 1 A into it, with ``held`` at 0 V."""
     if row in held:
         return 0j
     matrix = matrix.copy()
     _hold_at_zero(matrix, held)
+    _hold_at_zero(matrix, rows_apart(matrix, row))  # no voltage, and perhaps no earth
     unit = np.zeros(len(matrix), dtype=complex)
     unit[row] = 1
     try:
-        return complex(np.linalg.solve(matrix, unit)[row])
+        return complex(solve(matrix, unit)[row])
     except np.linalg.LinAlgError as exc:
         raise SldError("a part of the diagram has no connection to a source or to earth") from exc
 
@@ -271,6 +276,6 @@ class _SubtransientNetworks:
         return (
             _thevenin(self.positive, row, self.held_positive),
             _thevenin(self.unturned if unturned else self.negative, row, self.held_negative),
-            _thevenin(self.zero, row, self.held_zero),
+            _thevenin(self.zero, row, self.held_zero, partial(solve_nearly_unearthed, row=row)),
         )
 

@@ -9,6 +9,9 @@ from .impedance import impedance_admittance, stamp_two_node
 from .model import Network
 
 
+_SMALLEST_PIVOT = 1e-10  # ``tiny`` in ``CLUdecomp``
+
+
 def _clock_displacement_rad(clock: int) -> float:
     """Return positive-sequence to-side displacement from the IEC clock number.
 
@@ -284,3 +287,27 @@ def build_sequence_ybus(
 
     return ybus
 
+
+def solve_nearly_unearthed(matrix: np.ndarray, injected: np.ndarray, row: int) -> np.ndarray:
+    """Solve a zero sequence in which the part with ``row`` may have no earth.
+
+    ``CLUdecomp`` (``cmatmul.pas``) replaces a pivot of 0 by 1e-10 S and goes on. The port
+    puts that admittance at ``row``, so that the impedance there is about 1e10 ohm.
+    """
+    try:
+        return np.linalg.solve(matrix, injected)
+    except np.linalg.LinAlgError:
+        matrix = matrix.copy()
+        matrix[row, row] += _SMALLEST_PIVOT
+        return np.linalg.solve(matrix, injected)
+
+
+def rows_apart(matrix: np.ndarray, row: int) -> list[int]:
+    """The rows that nothing in ``matrix`` connects to ``row``."""
+    reached, new = {row}, [row]
+    while new:
+        at = new.pop()
+        others = np.flatnonzero((matrix[at] != 0) | (matrix[:, at] != 0)).tolist()
+        new += [other for other in others if other not in reached]
+        reached.update(others)
+    return [other for other in range(len(matrix)) if other not in reached]

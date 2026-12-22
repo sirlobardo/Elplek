@@ -47,6 +47,8 @@ Python functions may still change between minor versions.
   steps.
 - A comparison with Elplek of IEC 60909 faults behind breakers and relays on the branches
   from a power station with two generators to its auxiliary transformers.
+- A comparison with Elplek of IEC 60909 faults, "Z012" and the faults at all buses with a load
+  and a synchronous motor behind an open breaker.
 
 ### Fixed
 
@@ -60,6 +62,9 @@ Python functions may still change between minor versions.
 - Dynamic faults of a diagram with a synchronous motor without supply, earth faults with a
   load or a synchronous motor without supply, and faults from a load flow with such a load
   stopped with an error. They now give the currents of Elplek.
+- IEC 60909 faults, sequence impedances and faults at all buses of a diagram with a load or a
+  synchronous motor without supply stopped with an error. They now give Elplek's values. A bus
+  behind an open breaker has the voltage level of the bus before it, as in Elplek.
 
 ## [0.1.0] - 2026-12-21
 
