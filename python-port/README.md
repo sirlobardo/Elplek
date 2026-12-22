@@ -110,7 +110,7 @@ Elplek, what follows its source only and what the port refuses.
 
 ## Development and validation
 
-Install the package and test dependencies, then run the suite:
+From the repository root, install the package and test dependencies, then run the suite:
 
 ```powershell
 python -m pip install -e ".[test]"
