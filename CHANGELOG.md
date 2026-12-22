@@ -27,6 +27,9 @@ Python functions may still change between minor versions.
 - A comparison with Elplek of IEC 60909 faults on four mutually coupled lines.
 - A comparison with Elplek of IEC 60909 faults on mutually coupled lines with negative
   mutual impedances.
+- A comparison with Elplek of IEC 60909 faults on mutually coupled lines of different
+  voltages. Elplek, and the port with it, calculates all of them with the voltage of the
+  first source found.
 
 ## [0.1.0] - 2026-12-21
 

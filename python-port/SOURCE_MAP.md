@@ -736,9 +736,24 @@ middle of line 3 (`exports/iec_negative_mutual_impedance_reports.txt`,
 `tests/test_sld_iec_negative_mutual_impedance.py`). All values agree within half a unit of
 the last digit; with the same mutual impedances made positive, no fault agrees.
 
-Not compared: more than four lines, the current of each line at its upstream end
-(only their sum, the feeder's current), and lines between different voltage levels. That
-coupled lines end a power station (`FindPowerStations`) comes from the source only.
+In `reference-cases/sld/iec_coupled_voltage_levels.sld`, also written by the port, the
+three lines are of 45, 110 and 20 kV, each between feeders of its own voltage. `TVoltComp`
+gives the ends of all of them one voltage level, and without a transformer that is the
+voltage of the first source it finds; the check that would warn of different sources is
+commented out in `TVoltComp.Source`. Elplek 0.9945 calculated a fault on each line with
+45 kV, the voltage of the feeder on node 1, and showed no warning: on the 110 kV line it
+gives 45/110 of the current of that line, on the 20 kV line 45/20 of it. The port gives the
+same values, those of the current transformers in the other lines included, within half a
+unit of the last digit, but for one part of a current that is 1.5e-6 A beyond it, 3e-7 of
+that current (`exports/iec_coupled_voltage_levels_reports.txt`,
+`tests/test_sld_iec_coupled_voltage_levels.py`). For a fault on such lines, the voltages of
+the sources have to be looked at first. With transformers of different voltages at the lines
+Elplek warns and the port refuses the diagram, see "IEC 60909 faults from a diagram"; that
+was not read.
+
+Not compared: more than four lines, and the current of each of several lines on one bus
+at its upstream end (only their sum, the feeder's current). That coupled lines end a power
+station (`FindPowerStations`) comes from the source only.
 
 ### Ideal transformers
 
@@ -1459,9 +1474,8 @@ within half a unit of the last digit. The currents of the other transformers are
 only against the source and the fault at both sides of them.
 
 The following come from the source only: the choice between transformers that
-give a level different voltages, levels without a transformer, voltmeters and
-open breakers on a generator's bus, synchronous-motor reactances out of order,
-and negative or missing values.
+give a level different voltages, voltmeters and open breakers on a generator's bus,
+synchronous-motor reactances out of order, and negative or missing values.
 
 Elplek goes on with the first voltage found when the transformers of a level
 differ by more than 0.5 %, after a warning; this is refused here, because the
