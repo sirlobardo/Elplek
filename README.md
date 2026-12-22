@@ -12,7 +12,8 @@ Read the preserved original description of the program in the Wiki: https://gith
 ## Incremental Python port (`python-port`)
 
 The Python implementation is an incremental port and is not yet a drop-in
-replacement for the original Delphi program.
+replacement for the original Delphi program. `python-port/VALIDATION.md` sums up what was
+compared with Elplek, what follows its source only and what the port refuses.
 
 The `pyplek` command (`python -m elplek`) calculates an Elplek diagram (`.sld` file):
 

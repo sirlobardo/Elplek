@@ -2,6 +2,9 @@
 
 This map was prepared by inspecting the uploaded `elpleksource.zip` and the original Delphi units. It is a planning aid, not a claim that every dependency has been exhaustively traced.
 
+`VALIDATION.md` gathers what the headings below say was compared with Elplek, what follows
+the source only and what the port refuses.
+
 ## Application entry point and UI
 
 - `Imagopro.dpr`: Delphi application entry point; registers forms and units.

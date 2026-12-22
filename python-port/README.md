@@ -2,7 +2,8 @@
 
 The Python implementation is an incremental numerical port alongside the
 original Delphi application. It is not a drop-in replacement and has not been
-validated for certified engineering use.
+validated for certified engineering use. `VALIDATION.md` sums up what was compared with
+Elplek, what follows its source only and what the port refuses.
 
 ## Current scope
 

@@ -1,0 +1,100 @@
+# Validation against Elplek
+
+This page sums up how far the port has been checked against Elplek itself. The details,
+the numbers and the reasons are in `SOURCE_MAP.md`, under the heading named in each row;
+this page only gathers them. The port is not a certified engineering tool.
+
+## How the comparisons were made
+
+- Elplek 0.995 (or 0.9945) ran on Windows. Its values were read from the boxes on its
+  screen, from its report window or from the files it exported, and saved under
+  `reference-cases/` with the diagram that produced them.
+- Most diagrams were written by the port, so that every parameter is known; some are
+  Elplek's own examples or calculations published by others.
+- In the recent comparisons the port's values were written down before Elplek was read,
+  and the port was not changed afterwards unless the page says so.
+- A value agrees when it is within half a unit of the last digit that Elplek shows, plus a
+  small relative margin where Elplek computes in single precision. Each comparison states
+  its own limit.
+- Many comparisons were also checked against mutations: undoing one rule of the port at a
+  time must make the comparison or the tests fail.
+- The comparisons are kept as `reference-cases/compare_*.py` (65 scripts) and as tests in
+  `tests/` (run by `pytest` locally and in GitHub Actions).
+
+## What was compared
+
+| Area | Compared with Elplek | `SOURCE_MAP.md` heading |
+|---|---|---|
+| Load flow | feeder, generators (also in parallel and on the feeder's bus), constant-power loads, a free bus, the load multiplier and scenarios, tap changers (also parallel ones), given output voltages, "unconnected" generators | Current Python load-flow path |
+| Load flow from a diagram | the transformer connections, "+30?" = 1, 3, 5, 7, 9 and 11, lines in parallel, capacitor banks | Load flow from a diagram |
+| Dynamic faults | synchronous generators, induction motors and generators, synchronous motors, Y-D transformers, mutually coupled lines, open lines and line faults, all four fault types, from the nominal state and from a load flow | Dynamic synchronous-generator path, Dynamic asynchronous-machine path, Dynamic fault from a load flow, Dynamic faults from a diagram |
+| IEC 60909 faults | feeders, generators, induction and synchronous motors, lines, two- and three-winding transformers, autotransformers, the low-voltage rules, parallel units, power stations (two generators on one station, a station away from a fault), auxiliary transformers, mutually coupled lines, ideal transformers, impedances and capacitors, terminating stars, open lines; Ip and Ib | IEC 60909 path and its subsections, IEC 60909 faults from a diagram |
+| All buses | IEC 60909 at all buses with Zf; superposition and Z012 at all buses | IEC 60909 faults at all buses, Superposition and Z012 at all buses |
+| Sequence impedances | Z1, Z2, Z0 of a diagram | Sequence impedances of a diagram |
+| Unsymmetrical loads | phases, neutral voltage, with an induction motor and a generator | Unsymmetrical loads |
+| Open line faults | one and two open lines ("Yv=i"), with current transformers beside them | Open line faults |
+| Relays | simple, combined, directional, user defined and distance relays, user defined equations, parameter groups, summing current transformers, relays after an IEC 60909 fault | the relay headings |
+| Calculators | shunt capacitor, impedance sum, relay coordination, per unit | Calculators of the menu "Advanced" |
+| Exports | ATP and EMTP files (also after a load flow), "Save Currents with Time" | ATP export, EMTP export, Save Currents with Time |
+| Warnings | every warning text of the port was seen on Elplek's screen | Warnings about parameters |
+| File format | diagrams that Elplek saved are written back as the same text, but for the version line and settings that their versions do not write | Writing diagrams |
+| Elplek's examples | `autotrafo`, `beispiel`, `distDemo`, `ex3`, `GPP` and others | The diagrams that come with Elplek |
+| Published calculations | Belyaeva's example 6; Gai, Bodunov et al. 2021, fig. 6 | Published calculations |
+
+## Known differences
+
+These are the differences from Elplek that remain beyond the stated limits. The port keeps
+its result in each of them.
+
+| Case | Difference | Explanation |
+|---|---|---|
+| IEC 60909, Y-Y-Y three-winding at low voltage | Elplek shows 5.528 A in an unfaulted phase, the port 0 A | likely rounding in Elplek's zero sequence; an emulation did not reproduce its values |
+| IEC 60909, line-to-line-to-earth on a 1:1 ideal transformer with Z0 = 0 | Elplek 2.4468E5 A, the port 423790 A | Elplek's 1e-10 pivot in single precision, shown by an emulation |
+| Dynamic line-to-earth fault of `beispiel.sld` | motors 0.10 to 0.25 A higher in Elplek at the first instant | not found |
+| Dynamic fault after a load flow in a hand-made Y-D network | a motor differs by 0.9 A and 1.2 A after the first instant | the phase shift left in that network |
+| `ex3.sld` and `GPP.sld` load flow | Elplek does not converge; the port finds a solution | not found |
+| `distDemo.sld`, relay zm3 | 7.46E4 ohm against 74627 ohm | not known; single precision was not checked |
+| Relay coordination, three-phase fault | Elplek's positions depend on where TL1's middle point was before the calculation | Elplek adds the solution saved before the fault, solved with the old middle point; started from that point it agrees |
+| "Save Currents with Time" from 0.332 s on | up to 0.16 % and 0.1 degree | not established |
+| Replaced machine data, Asm1 | up to 2.2e-5 of the current (0.13 A) | not known |
+
+## From the source only
+
+The port follows Elplek's source in these cases, but no Elplek reference was read. The list
+is not complete; each heading of `SOURCE_MAP.md` ends with its own.
+
+- Load flow: isolated generators and loads; limits reached by parallel tap changers.
+- IEC 60909: a system voltage Vs1 other than the rated one (three-winding transformers, a
+  synchronous motor's own transformer); a synchronous motor of 100 MVA or more, or ending a
+  power station; a feeder at low voltage; an earthed source on the delta side of a
+  three-winding transformer; an autotransformer's tertiary without a bus; more than three
+  mutually coupled lines, a negative mutual impedance and coupled lines between voltage
+  levels; ideal transformers next to a power station, and a power station or parallel
+  transformers with the button "ideal transformer" down; "+30?" other than 1 and power
+  stations with Y-Y or D-D transformers; lines between two sources; several auxiliary
+  transformers or stations in one network.
+- Dynamic faults: a synchronous motor behind a transformer, more than one synchronous
+  motor; D-Y shifts that close a loop; more than three coupled lines.
+- Load flow from a diagram: a non-integer "+30?".
+- Relays: the electromechanical factor below the first current, the recloser curves not
+  read, the time below Is, `.equ` files other than `InverseEPAC.equ`.
+- The k0 calculator: `k0calcpr.exe` is not in the Elplek installation used.
+
+## Refused on purpose
+
+The port raises an error instead of giving a result that Elplek gives after a warning,
+or that depends on the order of the drawing. The main ones:
+
+- a "+30?" that the transformer's connection cannot have (even clock numbers in a wye-delta);
+- current drains (disabled in Elplek 0.995);
+- unsymmetrical loads in the load flow, dynamic and IEC 60909 faults, as in Elplek, which
+  turns those buttons off;
+- two feeders on one bus, and two zero-impedance feeders on one bus;
+- transformers of one voltage level that differ by more than 0.5 %;
+- machine data that Elplek replaces silently (slip, efficiency, power factor,
+  locked-rotor current) and data that the machine model cannot take;
+- a fault at the bus of a terminating star, and two stars on one bus;
+- in the ATP and EMTP exports: synchronous motors, three-winding transformers (ATP),
+  mutual impedances (ATP), loads without voltage or current, more than 16 line sections;
+- two inverse relays at one current transformer, and a delta at a summing current
+  transformer.
