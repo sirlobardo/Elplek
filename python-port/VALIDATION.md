@@ -28,7 +28,7 @@ this page only gathers them. The port is not a certified engineering tool.
 | Load flow | feeder, generators (also in parallel and on the feeder's bus), constant-power loads, a free bus, the load multiplier and scenarios, tap changers (also parallel ones), given output voltages, "unconnected" generators | Current Python load-flow path |
 | Load flow from a diagram | the transformer connections, "+30?" = 1, 3, 5, 7, 9 and 11, lines in parallel, capacitor banks | Load flow from a diagram |
 | Dynamic faults | synchronous generators, induction motors and generators, synchronous motors, Y-D transformers, mutually coupled lines, open lines and line faults, all four fault types, from the nominal state and from a load flow | Dynamic synchronous-generator path, Dynamic asynchronous-machine path, Dynamic fault from a load flow, Dynamic faults from a diagram |
-| IEC 60909 faults | feeders (also at 1000 V), generators, induction and synchronous motors, lines (also meshed between a feeder and a generator), two- and three-winding transformers (also with system voltages, and a Vs1 of 1000 V that sets the low-voltage c of KT), autotransformers, the low-voltage rules, parallel units, power stations (two generators on one station, a station away from a fault), auxiliary transformers, mutually coupled lines (up to four, also with negative mutual impedances, and of different voltages, which Elplek calculates with one of them), ideal transformers (also at a power station), impedances and capacitors, terminating stars, open lines; Ip and Ib | IEC 60909 path and its subsections, IEC 60909 faults from a diagram |
+| IEC 60909 faults | feeders (also at 1000 V), generators, induction and synchronous motors, lines (also meshed between a feeder and a generator), two- and three-winding transformers (also with system voltages, and a Vs1 of 1000 V that sets the low-voltage c of KT), autotransformers, the low-voltage rules, parallel units, power stations (two generators on one station, a station away from a fault, stations with Y-Y and D-D transformers), auxiliary transformers, mutually coupled lines (up to four, also with negative mutual impedances, and of different voltages, which Elplek calculates with one of them), ideal transformers (also at a power station), impedances and capacitors, terminating stars, open lines; Ip and Ib | IEC 60909 path and its subsections, IEC 60909 faults from a diagram |
 | All buses | IEC 60909 at all buses with Zf; superposition and Z012 at all buses | IEC 60909 faults at all buses, Superposition and Z012 at all buses |
 | Sequence impedances | Z1, Z2, Z0 of a diagram | Sequence impedances of a diagram |
 | Unsymmetrical loads | phases, neutral voltage, with an induction motor and a generator | Unsymmetrical loads |
@@ -67,9 +67,10 @@ is not complete; each heading of `SOURCE_MAP.md` ends with its own.
 
 - Load flow: isolated generators and loads; limits reached by parallel tap changers.
 - IEC 60909: more than four mutually coupled lines; transformers with "parall" above 1
-  with the button "ideal transformer" down; "+30?" other than 1 and power stations with Y-Y or
-  D-D transformers; several auxiliary transformers, and several stations when the fault is on
-  the branch to an auxiliary transformer.
+  with the button "ideal transformer" down; "+30?" other than 0 and 5 of Y-D
+  transformers and other than 0 and 1 of D-Y ones; power stations with D-Y transformers;
+  several auxiliary transformers, and several stations when the fault is on the branch to an
+  auxiliary transformer.
 - Dynamic faults: a synchronous motor behind a transformer, more than one synchronous
   motor; D-Y shifts that close a loop; more than three coupled lines.
 - Load flow from a diagram: a non-integer "+30?".

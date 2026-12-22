@@ -844,11 +844,21 @@ power-station rules do not depend on the connection.
 both buses, with "+30?" = 1 for D-Y as well. D-Y agrees within 0.5 A, D-D within
 1.4 A in 46 kA and Y-Y to the last digit shown. Y-Y is the only one whose
 equations do not take a small difference of single-precision inductances, which
-supports that explanation of the remaining differences without proving it. Other
-values of "+30?", Y-D with "+30?" = 1 and power stations with these connections
-follow the source and were not compared. These readings do not test the 1 Mohm,
+supports that explanation of the remaining differences without proving it. These readings do not test the 1 Mohm,
 the first equation of D-D or the leakage term of Y-Y: changing them leaves every
 value within its limit.
+
+`reference-cases/sld/iec_power_station_connections.sld` has three power stations on one
+110 kV bus, with a Y-Y, a D-D and a Y-D transformer, the last with "+30?" = 5. Elplek 0.9945
+calculated eight faults, on that bus and on each generator bus
+(`exports/iec_power_station_connections_reports.txt`,
+`tests/test_sld_iec_power_station_connections.py`). The port's values, written down first,
+agree within half a unit of the last digit shown and 5e-5 of the largest current in the row
+(at most 2.3 A, in 80 kA). Each station has KS whatever the connection, and only "+30?" = 5
+gives the currents of the faults behind the Y-D transformer.
+
+Not compared: "+30?" = 1, 3, 7, 9 and 11 of Y-D transformers and 3 to 11 of D-Y ones, and
+power stations with D-Y transformers.
 
 ### Lines
 

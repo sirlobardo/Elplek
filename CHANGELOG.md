@@ -34,6 +34,8 @@ Python functions may still change between minor versions.
   of one voltage level differ by more than 1 %. The results are not changed.
 - A comparison with Elplek of IEC 60909 faults with a 1:1 ideal transformer on a power
   station's generator bus, and of power stations with the button "ideal transformer" down.
+- A comparison with Elplek of IEC 60909 faults with power stations behind Y-Y, D-D and Y-D
+  transformers, the last with "+30?" = 5.
 
 ## [0.1.0] - 2026-12-21
 
