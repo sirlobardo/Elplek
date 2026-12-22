@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes to pyplek, the Python port of Elplek 0.995, are recorded here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). No version has
+been released yet; `pyproject.toml` has 0.1.0, the version the first release will have.
+
+## [Unreleased]
+
+The port was developed on the branch `python-port` from 2026-10-24. Everything below is
+new in it. What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
+
+### Added
+
+- Reading Elplek's single-line diagrams (`.sld`), and writing them as Elplek 0.995 saves
+  them; Elplek's warnings about the parameters it replaces.
+- Elplek's load flow, with tap changers, parallel transformers, load scenarios, the load
+  multiplier and given generator output voltages; the network without a fault, also with
+  unsymmetrical loads.
+- Dynamic faults of all four types, from the nominal state or from a load flow, with
+  synchronous generators and motors, induction machines, two- and three-winding
+  transformers, autotransformers, mutually coupled lines and terminating stars.
+- IEC 60909 faults with Elplek's correction factors, power stations and auxiliary
+  transformers, low-voltage rules, parallel units and ideal transformers; Ip and Ib.
+- Faults at all buses (IEC 60909, superposition and Z012), sequence impedances at a fault,
+  and one or two open phases of a line.
+- Overcurrent relays (simple, combined, directional, user defined, with Elplek's
+  equations and parameter groups), summing current transformers, distance relays and the
+  relay coordination calculator.
+- Elplek's calculators: shunt capacitor, impedance sum, k0 with its complex calculator,
+  and per unit.
+- ATP and EMTP exports, also after a load flow, and "Save Currents" and "Save Impedances
+  with Time".
+- The `pyplek` command (`python -m elplek`) for all of the above, with `bench` to time
+  the calculations and `check` to run the comparisons with Elplek.
+- Comparisons with Elplek 0.995 kept in `python-port/reference-cases/`, a test suite run
+  by GitHub Actions on Python 3.10 and 3.14, and a documentation site built with MkDocs.
+
+### Changed
+
+- The distribution is named `pyplek`, like its command; it was `elplek-python`. The
+  Python package is still imported as `elplek`.
+- The README is short; the notes on the port moved to the documentation site.

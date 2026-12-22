@@ -43,6 +43,7 @@ The documentation is in `docs/` and is built with MkDocs (`mkdocs serve`):
 - `python-port/VALIDATION.md`: what was compared with Elplek, the differences that remain,
   what follows the source only and what the port refuses;
 - `python-port/SOURCE_MAP.md`: the Delphi routine behind each rule;
-- `python-port/SLD_FORMAT.md`: the diagram file format.
+- `python-port/SLD_FORMAT.md`: the diagram file format;
+- `CHANGELOG.md`: what changed.
 
 Run the tests with `python -m pip install -e ".[test]"` and `python -m pytest`.

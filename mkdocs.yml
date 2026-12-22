@@ -49,6 +49,7 @@ nav:
       - Calculators: reference/calculators.md
       - Exports: reference/exports.md
   - Development: development.md
+  - Changelog: changelog.md
 
 markdown_extensions:
   - admonition

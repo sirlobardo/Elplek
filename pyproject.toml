@@ -1,17 +1,29 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "elplek-python"
+name = "pyplek"
 version = "0.1.0"
-description = "Incremental Python port of Elplek electrical network calculations"
+description = "A Python port of Elplek 0.995: short circuits, load flows and relays"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
+keywords = ["Elplek", "short circuit", "IEC 60909", "load flow", "protection relays"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+]
 
 [project.urls]
 Documentation = "https://sirlobardo.github.io/Elplek/"
 Repository = "https://github.com/sirlobardo/Elplek"
+Changelog = "https://github.com/sirlobardo/Elplek/blob/python-port/CHANGELOG.md"
 
 [project.scripts]
 pyplek = "elplek.cli:main"
