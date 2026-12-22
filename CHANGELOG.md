@@ -38,6 +38,8 @@ Python functions may still change between minor versions.
   transformers, the last with "+30?" = 5.
 - A comparison with Elplek of IEC 60909 faults with parallel transformers and the button
   "ideal transformer" down, D-Y transformers of a power station included.
+- A comparison with Elplek of IEC 60909 faults at power stations with several auxiliary
+  transformers, and of a fault on such a branch when there are other stations.
 
 ## [0.1.0] - 2026-12-21
 

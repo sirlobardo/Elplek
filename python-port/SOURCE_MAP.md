@@ -1566,8 +1566,18 @@ and nothing was changed in the calculation afterwards. The largest difference is
 auxiliary transformer. Elplek counts it as on the branch, like the port (90159 A; at the bus it
 would be 97918 A).
 
-The following come from the source only: branches with a relay, a breaker or a bus, crossings,
-several auxiliary transformers or generators on the bus and several stations. Elplek solves a
+`reference-cases/sld/iec_auxiliary_transformers.sld` has three power stations on one 110 kV
+bus: A with one auxiliary transformer, B with three, two of them on a bus of their own, and C
+without any. Elplek 0.9945 calculated seven faults
+(`exports/iec_auxiliary_transformers_reports.txt`,
+`tests/test_sld_iec_auxiliary_transformers.py`). The port's values, written down first, agree
+within half a unit of the last digit shown and 4e-5 of the largest current in the row (at most
+0.8 A, in 80 kA). A fault on a branch of B, the bus included, changes KT in all three stations.
+One on A's branch counts as one on A's bus, because B's generator is the last in the file. The
+other answer would change the currents of the unit transformers by 8 to 21 %.
+
+The following come from the source only: branches with a relay or a breaker, crossings, and
+several generators on the bus of a station with an auxiliary transformer. Elplek solves a
 spanning tree of the connections and the port all of them, so that rings of wires could give
 another answer.
 
