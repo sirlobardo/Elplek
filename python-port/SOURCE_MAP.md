@@ -728,10 +728,17 @@ downstream bus (`exports/iec_four_coupled_lines_reports.txt`,
 current transformers, Ip and Ib agree within half a unit of the last digit; without the
 couplings of line 4 the earth faults on line 4 and on the bus no longer agree.
 
+`reference-cases/sld/iec_negative_mutual_impedance.sld`, also written by the port, has
+three lines, with a negative mutual reactance for lines 1 and 2 and a negative mutual
+resistance and reactance for lines 1 and 3. Elplek 0.9945 calculated line-to-earth faults
+at the middle of lines 1 and 2 and on the downstream bus, and a line-line-earth fault at the
+middle of line 3 (`exports/iec_negative_mutual_impedance_reports.txt`,
+`tests/test_sld_iec_negative_mutual_impedance.py`). All values agree within half a unit of
+the last digit; with the same mutual impedances made positive, no fault agrees.
+
 Not compared: more than four lines, the current of each line at its upstream end
-(only their sum, the feeder's current), a negative mutual impedance, and lines between
-different voltage levels. That coupled lines end a power station
-(`FindPowerStations`) comes from the source only.
+(only their sum, the feeder's current), and lines between different voltage levels. That
+coupled lines end a power station (`FindPowerStations`) comes from the source only.
 
 ### Ideal transformers
 
