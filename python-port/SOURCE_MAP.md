@@ -720,7 +720,15 @@ All agree to the last digit shown, apart from one peak current 0.0006 A beyond i
 rounding in 35.8 kA. Undoing one rule at a time (10 variants) makes the comparison fail
 in 4 to 13 cases.
 
-Not compared: more than three lines, the current of each line at its upstream end
+`reference-cases/sld/iec_four_coupled_lines.sld`, which the port wrote, has the same
+network with four lines and six mutual impedances, and a current transformer at each
+feeder. Elplek 0.9945 calculated five faults: at the middle of lines 1, 3 and 4 and on the
+downstream bus (`exports/iec_four_coupled_lines_reports.txt`,
+`tests/test_sld_iec_four_coupled_lines.py`). The fault currents, the currents of the two
+current transformers, Ip and Ib agree within half a unit of the last digit; without the
+couplings of line 4 the earth faults on line 4 and on the bus no longer agree.
+
+Not compared: more than four lines, the current of each line at its upstream end
 (only their sum, the feeder's current), a negative mutual impedance, and lines between
 different voltage levels. That coupled lines end a power station
 (`FindPowerStations`) comes from the source only.

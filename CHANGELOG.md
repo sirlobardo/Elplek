@@ -24,6 +24,7 @@ Python functions may still change between minor versions.
 - A comparison with Elplek of IEC 60909 faults beside a three-winding transformer whose
   primary system voltage of 1000 V sets the low-voltage c of its correction factor, with a
   feeder at 1000 V.
+- A comparison with Elplek of IEC 60909 faults on four mutually coupled lines.
 
 ## [0.1.0] - 2026-12-21
 
