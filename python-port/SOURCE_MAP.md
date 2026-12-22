@@ -818,7 +818,13 @@ raises "Singular zero-sequence network". With 1 ohm in TB's neutral, which leave
 only short circuit, the port gives Elplek's report. Give the neutrals impedances to
 calculate such a fault.
 
-Not compared: transformers with "parall" above 1 with the button down.
+`reference-cases/sld/iec_ideal_parallel_transformers.sld` has three stations with "parall"
+above 1 and impedances to earth: two Y-Y units, three D-Y ones and four Y-D ones. Elplek
+0.9945 calculated six faults with the button down and two with it up
+(`exports/iec_ideal_parallel_transformers_reports.txt`,
+`tests/test_sld_iec_ideal_parallel_transformers.py`). The port's values, written down first,
+agree to the last digit shown. The neutral impedances are divided by "parall" with the button
+down too, and the generators keep KS with the reactance of one unit.
 
 ### Transformer connections
 
@@ -844,9 +850,9 @@ power-station rules do not depend on the connection.
 both buses, with "+30?" = 1 for D-Y as well. D-Y agrees within 0.5 A, D-D within
 1.4 A in 46 kA and Y-Y to the last digit shown. Y-Y is the only one whose
 equations do not take a small difference of single-precision inductances, which
-supports that explanation of the remaining differences without proving it. These readings do not test the 1 Mohm,
-the first equation of D-D or the leakage term of Y-Y: changing them leaves every
-value within its limit.
+supports that explanation of the remaining differences without proving it. These
+readings do not test the 1 Mohm, the first equation of D-D or the leakage term of
+Y-Y: changing them leaves every value within its limit.
 
 `reference-cases/sld/iec_power_station_connections.sld` has three power stations on one
 110 kV bus, with a Y-Y, a D-D and a Y-D transformer, the last with "+30?" = 5. Elplek 0.9945
@@ -857,8 +863,9 @@ agree within half a unit of the last digit shown and 5e-5 of the largest current
 (at most 2.3 A, in 80 kA). Each station has KS whatever the connection, and only "+30?" = 5
 gives the currents of the faults behind the Y-D transformer.
 
-Not compared: "+30?" = 1, 3, 7, 9 and 11 of Y-D transformers and 3 to 11 of D-Y ones, and
-power stations with D-Y transformers.
+Not compared: "+30?" = 1, 3, 7, 9 and 11 of Y-D transformers and 3 to 11 of D-Y ones.
+Stations with D-Y transformers are in `iec_ideal_parallel_transformers.sld`, see "Ideal
+transformers".
 
 ### Lines
 

@@ -36,6 +36,8 @@ Python functions may still change between minor versions.
   station's generator bus, and of power stations with the button "ideal transformer" down.
 - A comparison with Elplek of IEC 60909 faults with power stations behind Y-Y, D-D and Y-D
   transformers, the last with "+30?" = 5.
+- A comparison with Elplek of IEC 60909 faults with parallel transformers and the button
+  "ideal transformer" down, D-Y transformers of a power station included.
 
 ## [0.1.0] - 2026-12-21
 
