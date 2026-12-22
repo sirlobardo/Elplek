@@ -1097,8 +1097,17 @@ and this one rule was changed. The current in the motor's own box was predicted 
 before it was read. 28 of 29 changes of one rule each are detected by the tests; the other
 one only calculates sequences without a source.
 
-From the source only: asynchronous motors and generators beside an unsymmetrical load, and a
-current transformer with the synchronous motor on its first side.
+`unsymmetrical_load_machines.sld`, written by the port, has an unsymmetrical load earthed
+through an impedance beside an induction motor, a synchronous generator and a feeder on one
+bus. The port's values were written down first; Elplek 0.9945 then showed, after "Yv=i", the
+bus voltage, the currents of all four components in all three phases and the neutral voltage
+of the load within the last digit of its boxes (`tests/test_sld_unsymmetrical_load_machines.py`).
+The machines take unequal currents from the negative sequence; a generator X2 of 8 instead of
+6 ohm would move them by ten times the limit. Elplek's boxes switch phase with the toolbar
+button "a/b/c"; a single click on the motor or the load opens its box, a double click on the
+motor gives an access violation, as on loads.
+
+From the source only: a current transformer with the synchronous motor on its first side.
 
 A feeder may have no impedance, as in `Feedmat`: its bus is held at its voltage in the
 positive sequence and at 0 V in the negative one where it has no impedance there, and its
