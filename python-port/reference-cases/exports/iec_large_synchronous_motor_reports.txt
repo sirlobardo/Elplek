@@ -1,0 +1,156 @@
+== fault on B1: three_phase
+ 
+      21.12.2026   11:20:28 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Synchronous motors of 120 and 50 MVA - IEC 60909
+      Comments: 
+      No of components: 16
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1484  -1.772E4  -1.609E4      7575    1.46E4   1.015E4
+ 
+ Peak current     Ip =  4.449E4
+ Breaking current Ib =  1.739E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTB                     -15.14      1037     905.7    -505.4    -890.6    -531.7      -
+CTA                     -39.64      2393      2092     -1162     -2053     -1231      -
+
+== fault on B1: single_line_to_ground
+ 
+      21.12.2026   11:20:42 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Synchronous motors of 120 and 50 MVA - IEC 60909
+      Comments: 
+      No of components: 16
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1676  -1.845E4         0         0         0         0
+ 
+ Peak current     Ip =  4.635E4
+ Breaking current Ib =  1.853E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         558.8     -6151     558.8     -6151     558.8     -6151
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTB                     -30.02      1785    -4.121     709.5    -9.728     709.2      -
+CTA                     -72.45      3906    -6.357      1428     -22.5      1427      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                     -19.64       831    -19.05     821.7    -33.77      2254
+CTB                       -7.8     360.2    -7.595     356.9    -14.62      1068
+
+== fault on BA: three_phase
+ 
+      21.12.2026   11:21:25 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Synchronous motors of 120 and 50 MVA - IEC 60909
+      Comments: 
+      No of components: 16
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          2033  -5.954E4  -5.258E4   2.801E4   5.055E4   3.153E4
+ 
+ Peak current     Ip =  1.567E5
+ Breaking current Ib =  5.316E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTB                     -160.2     296.2     336.6    -9.404    -176.5    -286.8      -
+CTA                       2719     -4195     -4992      -257      2274      4452      -
+
+== fault on BA: line_to_line
+ 
+      21.12.2026   11:21:41 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Synchronous motors of 120 and 50 MVA - IEC 60909
+      Comments: 
+      No of components: 16
+      Line to line fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       2.719E4  -4.359E4  -2.719E4   4.359E4         0         0
+ 
+ Peak current     Ip =  1.351E5
+ Breaking current Ib =  5.138E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          1013  -2.964E4   2.618E4  -1.394E4         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTB                     -159.3     294.6     79.92    -147.1     79.33    -147.5      -
+CTA                       2718     -4194     -1344      2107     -1374      2088      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                       1354     -2089      1365     -2106         0         0
+CTB                     -79.75     147.5     -79.5     147.1         0         0
+
+== fault on BB: three_phase
+ 
+      21.12.2026   11:22:09 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Synchronous motors of 120 and 50 MVA - IEC 60909
+      Comments: 
+      No of components: 16
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1273  -4.368E4  -3.847E4   2.074E4   3.719E4   2.294E4
+ 
+ Peak current     Ip =  1.151E5
+ Breaking current Ib =  3.988E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTB                       1548     -2451     -2897    -115.2      1349      2567      -
+CTA                     -195.8     365.2     414.1    -13.04    -218.4    -352.1      -
+
+== fault on BB: line_to_line
+ 
+      21.12.2026   11:22:22 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Synchronous motors of 120 and 50 MVA - IEC 60909
+      Comments: 
+      No of components: 16
+      Line to line fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       1.981E4  -3.212E4  -1.981E4   3.212E4         0         0
+ 
+ Peak current     Ip =  9.942E4
+ Breaking current Ib =  3.774E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         635.3  -2.178E4   1.918E4  -1.034E4         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTB                       1548     -2451    -768.4      1229    -779.8      1222      -
+CTA                     -194.5       363     98.23    -180.9     96.27    -182.1      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                     -97.61     182.1     -96.9     180.9         0         0
+CTB                        772     -1222     776.2     -1229         0         0

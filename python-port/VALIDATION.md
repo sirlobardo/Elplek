@@ -57,6 +57,7 @@ its result in each of them.
 | Relay coordination, three-phase fault | Elplek's positions depend on where TL1's middle point was before the calculation | Elplek adds the solution saved before the fault, solved with the old middle point; started from that point it agrees |
 | "Save Currents with Time" from 0.332 s on | up to 0.16 % and 0.1 degree | not established |
 | Replaced machine data, Asm1 | up to 2.2e-5 of the current (0.13 A) | not known |
+| IEC 60909, synchronous motors behind Y-D transformers (`iec_large_synchronous_motor.sld`) | current transformers up to 0.2 A (7.4e-5) beyond the last digit, one Ip 8.4 A in 99.4 kA | fits the Y-D difference with small no-load currents, not established |
 
 ## From the source only
 
@@ -66,14 +67,14 @@ is not complete; each heading of `SOURCE_MAP.md` ends with its own.
 - Load flow: isolated generators and loads; limits reached by parallel tap changers.
 - IEC 60909: a system voltage of a synchronous motor's own transformer, and a Vs1 that moves
   c across 1000 V in a three-winding transformer's KT (the system voltages of a station's
-  two-winding transformer and of a three-winding one were compared); a synchronous motor of
-  100 MVA or more, or ending a power station; an earthed source on the delta side of a
-  three-winding transformer; an autotransformer's tertiary without a bus; more than three
-  mutually coupled lines, a negative mutual impedance and coupled lines between voltage
-  levels; ideal transformers next to a power station, and a power station or parallel
-  transformers with the button "ideal transformer" down; "+30?" other than 1 and power
-  stations with Y-Y or D-D transformers; several auxiliary transformers, and several
-  stations when the fault is on the branch to an auxiliary transformer.
+  two-winding transformer and of a three-winding one were compared); a synchronous motor
+  ending a power station; an earthed source on the delta side of a three-winding
+  transformer; an autotransformer's tertiary without a bus; more than three mutually coupled
+  lines, a negative mutual impedance and coupled lines between voltage levels; ideal
+  transformers next to a power station, and a power station or parallel transformers with
+  the button "ideal transformer" down; "+30?" other than 1 and power stations with Y-Y or
+  D-D transformers; several auxiliary transformers, and several stations when the fault is
+  on the branch to an auxiliary transformer.
 - Dynamic faults: a synchronous motor behind a transformer, more than one synchronous
   motor; D-Y shifts that close a loop; more than three coupled lines.
 - Load flow from a diagram: a non-integer "+30?".

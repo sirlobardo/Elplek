@@ -11,6 +11,8 @@ Python functions may still change between minor versions.
 
 - A comparison with Elplek of IEC 60909 faults beside a three-winding transformer whose
   system voltages differ from its rated ones, on all three sides.
+- A comparison with Elplek of IEC 60909 faults beside synchronous motors of 120 and
+  50 MVA, whose peak currents use 0.05 and 0.07 Xd''.
 
 ## [0.1.0] - 2026-12-21
 

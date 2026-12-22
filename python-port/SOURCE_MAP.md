@@ -427,10 +427,19 @@ for Vs, another power factor, Xd'' in the negative sequence, its resistance
 corrected once, Rs in the peak network, or no share in the breaking current each
 make the comparison fail.
 
+`reference-cases/sld/iec_large_synchronous_motor.sld`, which the port wrote, has two
+synchronous motors of 120 and 50 MVA behind Y-D transformers on a 110 kV bus. Elplek 0.9945
+calculated six faults on the three buses (`exports/iec_large_synchronous_motor_reports.txt`,
+`tests/test_sld_iec_large_synchronous_motor.py`). The fault currents, Ip and Ib agree
+within half a unit of the last digit shown, apart from 8.4 A in an Ip of 99.4 kA; the
+currents of the current transformers differ beyond that by up to 0.2 A (7.4e-5), as with
+the small no-load currents above. With 0.07 Xd'' for the motor of 120 MVA the Ip on its
+bus would be 1723 A lower, with 0.05 Xd'' for that of 50 MVA 1042 A higher.
+
 Not compared: a transformer with a system voltage of its own on the motor's side
-(the caller gives `system_voltage`), a motor that ends a power station, a motor
-of 100 MVA or more (0.05 Xd''), and Elplek's replacement of reactances
-that are not in the order Xd'' < Xd' < Xd and Xq'' < Xq' < Xd.
+(the caller gives `system_voltage`), a motor that ends a power station, and Elplek's
+replacement of reactances that are not in the order Xd'' < Xd' < Xd and
+Xq'' < Xq' < Xd.
 
 ### Three-winding transformers
 
