@@ -498,8 +498,17 @@ agree within half a unit of the last digit shown at the fault and at the three c
 transformers, Ip and Ib as well. Each system voltage is the voltage of faults on its bus;
 without one, the three-phase current there would be 746 to 850 A higher.
 
+`reference-cases/sld/iec_three_winding_earthed_delta.sld` adds a 10 kV feeder, an earthed
+source, to the delta bus of that file. Elplek 0.9945 calculated six faults: line-to-earth on
+the 110 kV bus, line-to-earth and line-to-line-to-earth on the 20 kV bus, and three-phase,
+line-to-earth and line-to-line-to-earth on the delta bus
+(`tests/test_sld_iec_three_winding_earthed_delta.py`). All agree within half a unit of the
+last digit shown. In the line-to-earth fault on the delta bus, 14.3 kA, Elplek shows the
+zero-sequence currents of `TrfYYDzero` on the wye sides (808 A in CT1, 145 A in CT2), and
+the port has the same.
+
 Not compared: a Vs1 that moves c across the 1000 V limit in KT (above it c is 1.1 either
-way), a transformer at a power station, and an earthed source on the delta side. Elplek's option "3w trafo
+way) and a transformer at a power station. Elplek's option "3w trafo
 impedances checked", which reduces a reactance larger than the sum of the other
 two, was off and is not ported; the manual asks for consistent values.
 

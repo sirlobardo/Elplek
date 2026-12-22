@@ -17,6 +17,8 @@ Python functions may still change between minor versions.
   station's generator bus, which ends that station.
 - A comparison with Elplek of IEC 60909 faults beside synchronous motors whose
   transformers have system voltages on the motors' side.
+- A comparison with Elplek of IEC 60909 faults with an earthed feeder on the delta side
+  of a three-winding transformer.
 
 ## [0.1.0] - 2026-12-21
 

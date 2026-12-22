@@ -67,13 +67,12 @@ is not complete; each heading of `SOURCE_MAP.md` ends with its own.
 - Load flow: isolated generators and loads; limits reached by parallel tap changers.
 - IEC 60909: a Vs1 that moves c across 1000 V in a three-winding transformer's KT (the
   system voltages of a station's two-winding transformer, of a three-winding one and of a
-  synchronous motor's own transformer were compared); an earthed source on the delta side of
-  a three-winding transformer; an autotransformer's tertiary without a bus; more than three
-  mutually coupled lines, a negative mutual impedance and coupled lines between voltage
-  levels; ideal transformers next to a power station, and a power station or parallel
-  transformers with the button "ideal transformer" down; "+30?" other than 1 and power
-  stations with Y-Y or D-D transformers; several auxiliary transformers, and several
-  stations when the fault is on the branch to an auxiliary transformer.
+  synchronous motor's own transformer were compared); an autotransformer's tertiary without
+  a bus; more than three mutually coupled lines, a negative mutual impedance and coupled
+  lines between voltage levels; ideal transformers next to a power station, and a power
+  station or parallel transformers with the button "ideal transformer" down; "+30?" other
+  than 1 and power stations with Y-Y or D-D transformers; several auxiliary transformers,
+  and several stations when the fault is on the branch to an auxiliary transformer.
 - Dynamic faults: a synchronous motor behind a transformer, more than one synchronous
   motor; D-Y shifts that close a loop; more than three coupled lines.
 - Load flow from a diagram: a non-integer "+30?".

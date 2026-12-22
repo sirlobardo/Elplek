@@ -1,0 +1,191 @@
+== fault on B1: single_line_to_ground
+ 
+      22.12.2026   12:01:52 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Earthed feeder on the delta side of a three-winding transformer - IEC 60909
+      Comments: 
+      No of components: 20
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1926  -1.456E4         0         0         0         0
+ 
+ Peak current     Ip =  3.637E4
+ Breaking current Ib =  1.469E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         641.9     -4854     641.9     -4854     641.9     -4854
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT3                     -209.8      2456     209.8     -2456         0         0      -
+CT2                     -235.1      1673     27.24    -821.4     27.24    -821.4      -
+CT1                     -50.81      1140     30.29     295.5     30.29     295.5      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT1                     -27.03     281.4    -27.03     281.4     3.254     576.9
+CT2                     -87.45     831.4    -87.45     831.4    -60.21     10.07
+CT3                      604.1      1289    -813.9      1167         0         0
+
+== fault on B2: single_line_to_ground
+ 
+      22.12.2026   12:02:16 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Earthed feeder on the delta side of a three-winding transformer - IEC 60909
+      Comments: 
+      No of components: 20
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1265     -8043         0         0         0         0
+ 
+ Peak current     Ip =  2.069E4
+ Breaking current Ib =     8142
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         421.8     -2681     421.8     -2681     421.8     -2681
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT3                     -361.2      1961     361.2     -1961         0         0      -
+CT2                      781.6     -3661    -22.17      1812    -22.17      1812      -
+CT1                      76.42    -460.3    -13.23       229    -13.23       229      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT1                      29.88    -229.8     29.88    -229.8     16.66   -0.7247
+CT2                      267.9     -1825     267.9     -1825     245.8    -12.17
+CT3                      385.5      1085    -746.7     876.2         0         0
+
+== fault on B2: double_line_to_ground
+ 
+      22.12.2026   12:02:32 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Earthed feeder on the delta side of a three-winding transformer - IEC 60909
+      Comments: 
+      No of components: 20
+      Line to line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          6774  -1.449E4  -1.079E4   1.109E4         0         0
+ 
+ Peak current     Ip =  4.066E4
+ Breaking current Ib =    1.6E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         854.2     -9794      7258     -3565     -1339     -1133
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT3                      -1751      3505      4464     -6151     -2712      2647      -
+CT2                       5495     -9273     -6261      8233     993.2     620.9      -
+CT1                      667.1     -1168    -773.5      1055       122     84.23      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT1                      50.58    -837.8     611.3    -320.8     5.194     -9.44
+CT2                      512.3     -6661      4907     -2472     75.82    -139.8
+CT3                       1664      3824     -3415    -319.3         0         0
+
+== fault on B3: three_phase
+ 
+      22.12.2026   12:02:56 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Earthed feeder on the delta side of a three-winding transformer - IEC 60909
+      Comments: 
+      No of components: 20
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          2057  -2.841E4  -2.563E4   1.242E4   2.358E4   1.599E4
+ 
+ Peak current     Ip =  7.305E4
+ Breaking current Ib =    2.8E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT3                      823.2  -1.607E4  -1.433E4      7323   1.351E4      8749      -
+CT2                      -1631      2275      2785       275     -1154     -2550      -
+CT1                      500.9    -817.7    -958.6    -24.95     457.7     842.6      -
+
+== fault on B3: single_line_to_ground
+ 
+      22.12.2026   12:03:12 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Earthed feeder on the delta side of a three-winding transformer - IEC 60909
+      Comments: 
+      No of components: 20
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1526  -1.422E4         0         0         0         0
+ 
+ Peak current     Ip =  3.667E4
+ Breaking current Ib =   1.43E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         508.8     -4739     508.8     -4739     508.8     -4739
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT3                      461.7     -5366    -230.8      2683    -230.8      2683      -
+CT2                     -241.7     747.8    -134.1    -56.18    -26.45    -860.2      -
+CT1                      437.3    -967.4     420.5      -690     403.6    -412.6      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT1                      88.51    -133.8    -71.66    -143.6     420.5      -690
+CT2                     -285.9     370.9     178.3     433.1    -134.1    -56.18
+CT3                      230.9     -2683     230.9     -2683         0         0
+
+== fault on B3: double_line_to_ground
+ 
+      22.12.2026   12:03:27 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Earthed feeder on the delta side of a three-winding transformer - IEC 60909
+      Comments: 
+      No of components: 20
+      Line to line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       1.002E4  -2.328E4  -1.767E4   1.756E4         0         0
+ 
+ Peak current     Ip =  6.499E4
+ Breaking current Ib =  2.534E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          1217  -1.579E4   1.136E4     -5585     -2548     -1905
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT3                       6846  -1.222E4     -8308   1.117E4      1462      1046      -
+CT2                      -1709      2332     949.9    -911.7       525     -1247      -
+CT1                      247.9     -1294    -580.2    -119.4    -426.7    -15.35      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT1                      280.5    -453.2     220.4    -364.5      -253    -476.2
+CT2                     -912.2      1260    -718.5      1015    -77.89     57.84
+CT3                        499     -8930      6347     -3290         0         0
