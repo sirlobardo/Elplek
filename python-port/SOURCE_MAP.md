@@ -1641,6 +1641,13 @@ networks without generators or without induction machines, so that all diagrams 
 the same way. The current of a current transformer, which is a plain connection in
 the network, is the sum of what everything on its first side gives out.
 
+`times=` may name any times. Elplek calculates at those of `GetAndSaveTime`, whose first steps
+are of 1 ms, and interpolates between them for the time shown. The port steps through the same
+times (`mixed_machine_fault_at`) and reaches a time between two of them with a step of its own
+from the one before. Values between Elplek's times therefore differ from those that Elplek
+shows. At 0.02, 0.1 and 1 s the generators and motors of three diagrams are within 0.4 % of
+their current from a calculation in 2000 steps.
+
 A feeder may have no impedance. `Feedmat` (`elplex.pas`) writes a feeder as the equation
 V + Z I = E with its current as an unknown, so Elplek takes Z = 0, and so does `FeedNeg`
 (`twoshort.pas`) in the negative sequence; `Feedzero` (`earthflt.pas`) puts 0.0001 ohm

@@ -24,6 +24,7 @@ from .mixed_machine_fault import (
     MixedMachineFault,
     SynchronousSource,
     mixed_fault_initial_state,
+    mixed_machine_fault_at,
     simulate_mixed_machine_fault,
     step_mixed_fault_state,
 )
@@ -191,6 +192,7 @@ __all__ = [
     "MixedMachineFault",
     "SynchronousSource",
     "mixed_fault_initial_state",
+    "mixed_machine_fault_at",
     "simulate_mixed_machine_fault",
     "step_mixed_fault_state",
     "RMIN",

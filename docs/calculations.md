@@ -363,6 +363,10 @@ for time, (a, b, c) in zip(result.times, result.currents("CT1")):
     print(time, abs(a), abs(b), abs(c))
 ```
 
+Without `times=` the result is at Elplek's 28 times up to 11 s. With `times=[0, 0.1]` it is at
+those times; the calculation still steps through Elplek's, so that the values at a time do not
+depend on the others. Elplek itself interpolates between its times.
+
 The components that the load flow refuses are refused. Reactances and time constants of
 generators and synchronous motors out of order are replaced as in Elplek, with its
 warning, except X <= X' (and a generator's X" <= 0 or a motor's Rs <= 0), which are

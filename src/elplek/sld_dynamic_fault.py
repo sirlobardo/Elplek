@@ -72,7 +72,7 @@ from .elplek_unbalanced_fault import (
 from .mixed_machine_fault import (
     MixedFaultSample,
     MixedMachineFault,
-    simulate_mixed_machine_fault,
+    mixed_machine_fault_at,
 )
 from .model import AdmittanceBlock, Branch, Network
 from .sequence import FaultType
@@ -931,7 +931,9 @@ def solve_sld_dynamic_fault(
     The fault is at the diagram's only short circuit in use or, with
     ``fault_at``, on the bus of the component with that label. ``scenario`` is the
     load scenario "A", "B" or "C" of the nominal state; a load flow brings its own.
-    ``times`` starts at zero; by default it is Elplek's grid of 28 times up to 11 s.
+    ``times`` starts at zero; by default it is Elplek's grid of 28 times up to 11 s. The
+    calculation always steps through that grid, so that the values at a time do not depend
+    on the others. Between two of its times Elplek itself shows interpolated values.
     """
     if fault_type not in _FAULT_TYPES:
         raise ValueError(f"fault_type must be one of {', '.join(_FAULT_TYPES)}")
@@ -1006,9 +1008,9 @@ def solve_sld_dynamic_fault(
             )
             fault = unbalanced.machines
         instants = list(elplek_fault_time_grid() if times is None else times)
-        samples = simulate_mixed_machine_fault(fault, instants[:1])
+        samples = mixed_machine_fault_at(fault, instants[:1])
         if _is_felt(fault, state, samples[0]):
-            samples = simulate_mixed_machine_fault(fault, instants)
+            samples = mixed_machine_fault_at(fault, instants)
         else:
             samples = [replace(samples[0], time_s=time) for time in instants]
     except np.linalg.LinAlgError as exc:

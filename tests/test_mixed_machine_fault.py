@@ -22,6 +22,7 @@ from elplek.mixed_machine_fault import (
     MixedMachineFault,
     SynchronousSource,
     mixed_fault_initial_state,
+    mixed_machine_fault_at,
     simulate_mixed_machine_fault,
     step_mixed_fault_state,
 )
@@ -204,6 +205,51 @@ def test_generators_without_asynchronous_machines_use_tenth_second_steps() -> No
         state = step_mixed_fault_state(fault, state, k * 0.25 / 3, 0.25 / 3)
     for expected, actual in zip(state.rotors, whole.state.rotors, strict=True):
         np.testing.assert_allclose(actual.as_array(), expected.as_array(), rtol=1e-12)
+
+
+def _currents(sample) -> list[complex]:
+    return [*sample.feeder_currents, *sample.asynchronous_currents]
+
+
+def _generators_and_motor() -> MixedMachineFault:
+    return _load_comparator(TWO_GENERATOR_ASM_COMPARATOR).build_fault()
+
+
+def test_the_calculation_steps_through_elplek_times() -> None:
+    fault = _generators_and_motor()
+    grid = elplek_fault_time_grid(33)
+    assert grid[-1] > 30
+    every = simulate_mixed_machine_fault(fault, grid)
+    chosen = [0, 1, 9, 20, 32]
+    samples = mixed_machine_fault_at(fault, [grid[n] for n in chosen])
+    assert [sample.time_s for sample in samples] == [grid[n] for n in chosen]
+    for n, sample in zip(chosen, samples, strict=True):
+        np.testing.assert_allclose(_currents(sample), _currents(every[n]), rtol=1e-9)
+
+
+def test_the_values_do_not_depend_on_the_other_times() -> None:
+    fault = _generators_and_motor()
+    alone = mixed_machine_fault_at(fault, [0.0, 0.1])[-1]
+    among = mixed_machine_fault_at(fault, [0.0, 0.0005, 0.04, 0.095, 0.1, 0.5])[4]
+    assert among.time_s == alone.time_s == 0.1
+    assert _currents(among) == _currents(alone)
+
+
+@pytest.mark.parametrize("time", [0.02, 0.1, 1.0])
+def test_a_time_between_those_of_elplek_agrees_with_fine_steps(time) -> None:
+    fault = _generators_and_motor()
+    fine = _currents(simulate_mixed_machine_fault(fault, list(np.linspace(0, time, 1001)))[-1])
+    own = _currents(mixed_machine_fault_at(fault, [0.0, time])[-1])
+    largest = max(map(abs, fine))
+    np.testing.assert_allclose(own, fine, rtol=0, atol=1e-3 * largest)
+
+
+@pytest.mark.parametrize(
+    "times", [[], [0.001, 0.002], [0.0, 0.002, 0.001], [0.0, 0.1, 0.1], [0.0, float("inf")]]
+)
+def test_times_out_of_order_are_refused(times) -> None:
+    with pytest.raises(AsynchronousMotorError):
+        mixed_machine_fault_at(_generators_and_motor(), times)
 
 
 def test_feeder_only_nodal_network_needs_a_frequency() -> None:

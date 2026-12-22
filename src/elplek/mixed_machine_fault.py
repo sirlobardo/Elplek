@@ -45,6 +45,7 @@ import numpy as np
 from .asynchronous_fault import (
     AsynchronousFaultNetwork,
     _clamped_derivative_impedance,
+    elplek_fault_time_grid,
     elplek_local_step_limit,
 )
 from .asynchronous_motor import (
@@ -505,6 +506,28 @@ def step_mixed_fault_state(
     return MixedFaultState(rotors, states.astype(complex))
 
 
+def _step_limit(fault: MixedMachineFault) -> float:
+    """``TraFDQPVolt``'s longest local time step."""
+    machines = fault.network.machines
+    if not machines:
+        return ELPLEK_MAX_LOCAL_STEP_S
+    return elplek_local_step_limit(max(p.slip for p in machines))
+
+
+def _advance(
+    fault: MixedMachineFault, state: MixedFaultState, start: float, dt: float, limit: float
+) -> tuple[MixedFaultState, float]:
+    """The state ``dt`` after ``start`` and its time, in equal steps up to ``limit``."""
+    if dt <= 0:
+        raise AsynchronousMotorError("times must increase")
+    substeps = int(dt / limit) + 1 if dt > limit else 1
+    local_dt = dt / substeps
+    for _ in range(substeps):
+        state = step_mixed_fault_state(fault, state, start, local_dt)
+        start += local_dt
+    return state, start
+
+
 def simulate_mixed_machine_fault(
     fault: MixedMachineFault,
     times: Sequence[float],
@@ -516,24 +539,52 @@ def simulate_mixed_machine_fault(
     Intervals longer than ``TraFDQPVolt``'s local step limit are split into
     equal local steps. With asynchronous machines the limit comes from their
     largest slip; without them it is ``maxalldt = 0.1`` s.
+
+    The steps are those of ``times``, so that a long first interval misses the fast start
+    of the fault. `mixed_machine_fault_at` steps through Elplek's own times instead.
     """
     if not times or times[0] != 0:
         raise AsynchronousMotorError("times must start at zero")
     state = mixed_fault_initial_state(fault) if initial_state is None else initial_state
-    machines = fault.network.machines
-    limit = (
-        elplek_local_step_limit(max(p.slip for p in machines)) if machines else ELPLEK_MAX_LOCAL_STEP_S
-    )
+    limit = _step_limit(fault)
     samples = [_sample(fault, 0.0, state)]
     elapsed = 0.0
     for previous, current in zip(times, times[1:]):
-        dt = current - previous
-        if dt <= 0:
-            raise AsynchronousMotorError("times must increase")
-        substeps = int(dt / limit) + 1 if dt > limit else 1
-        local_dt = dt / substeps
-        for _ in range(substeps):
-            state = step_mixed_fault_state(fault, state, elapsed, local_dt)
-            elapsed += local_dt
+        # the interval as given; `elapsed` differs from it by rounding
+        state, elapsed = _advance(fault, state, elapsed, current - previous, limit)
         samples.append(_sample(fault, elapsed, state))
+    return samples
+
+
+def mixed_machine_fault_at(
+    fault: MixedMachineFault, times: Sequence[float]
+) -> list[MixedFaultSample]:
+    """Return the coupled currents at each time in ``times``, in Elplek's steps.
+
+    Elplek calculates at its own times (`elplek_fault_time_grid`), whose first steps are of
+    1 ms, whatever time is shown. So does this. A time between two of them is reached from
+    the one before it, and its values do not depend on the other times asked for.
+    """
+    if not times or times[0] != 0:
+        raise AsynchronousMotorError("times must start at zero")
+    if not all(isfinite(time) for time in times):
+        raise AsynchronousMotorError("times must be finite")
+    if any(after <= before for before, after in zip(times, times[1:])):
+        raise AsynchronousMotorError("times must increase")
+    count = 1
+    while elplek_fault_time_grid(count)[-1] < times[-1]:
+        count += 1
+    grid = elplek_fault_time_grid(count)
+    limit = _step_limit(fault)
+    state, elapsed, reached = mixed_fault_initial_state(fault), 0.0, 0
+    samples = []
+    for time in times:
+        while reached + 1 < len(grid) and grid[reached + 1] <= time:
+            interval = grid[reached + 1] - grid[reached]
+            state, elapsed = _advance(fault, state, elapsed, interval, limit)
+            reached += 1
+        shown = state
+        if time > grid[reached]:
+            shown, _ = _advance(fault, state, elapsed, time - grid[reached], limit)
+        samples.append(_sample(fault, time, shown))
     return samples

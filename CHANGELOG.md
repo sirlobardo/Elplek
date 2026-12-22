@@ -42,6 +42,8 @@ Python functions may still change between minor versions.
   transformers, and of a fault on such a branch when there are other stations.
 - A comparison with Elplek of IEC 60909 faults with the other odd values of "+30?" of Y-D and
   D-Y transformers.
+- `mixed_machine_fault_at`: the currents of a `MixedMachineFault` at any times, in Elplek's
+  steps.
 - A comparison with Elplek of IEC 60909 faults behind breakers and relays on the branches
   from a power station with two generators to its auxiliary transformers.
 
@@ -50,6 +52,10 @@ Python functions may still change between minor versions.
 - A dynamic fault of a diagram with an induction motor that has no supply, as behind an open
   breaker, stopped with "D/Q voltage changes must be finite". The motor now has no current and
   changes nothing for the others, as in Elplek.
+- Dynamic faults at times given with `times=` or `--times` could be far off when the first
+  interval was long: 13 % in the fault current of `earth_fault_base.sld` at 0.1 s. The
+  calculation now always steps through Elplek's times, whose first steps are of 1 ms. Results
+  at Elplek's times, the default, are the same as before.
 
 ## [0.1.0] - 2026-12-21
 

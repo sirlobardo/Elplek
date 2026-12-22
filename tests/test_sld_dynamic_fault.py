@@ -676,3 +676,21 @@ def test_refused_feeders_without_impedance() -> None:
     second = replace(diagram, components=(*diagram.components, replace(feeder, label="F3")))
     with pytest.raises(SldError, match="two feeders without impedance on one bus"):
         solve_sld_dynamic_fault(second, "three_phase")
+
+
+def test_a_time_does_not_depend_on_the_others() -> None:
+    """In one long step the fault current at 0.1 s was 13 % off."""
+    drawing = read_sld(REFERENCE_CASES / "sld" / "earth_fault_base.sld")
+    whole = solve_sld_dynamic_fault(drawing)
+    before = max(n for n, time in enumerate(whole.times) if time < 0.1)
+    alone = solve_sld_dynamic_fault(drawing, times=[0.0, 0.1])
+    among = solve_sld_dynamic_fault(drawing, times=[*whole.times[: before + 1], 0.1])
+    assert alone.times == (0.0, 0.1)
+    assert alone.fault_currents[-1] == among.fault_currents[-1]
+    size = abs(alone.fault_currents[-1][0])
+    around = [abs(whole.fault_currents[n][0]) for n in (before, before + 1)]
+    assert min(around) < size < max(around)
+    at_elplek = solve_sld_dynamic_fault(drawing, times=[0.0, whole.times[before]])
+    np.testing.assert_allclose(
+        at_elplek.fault_currents[-1], whole.fault_currents[before], rtol=1e-9
+    )
