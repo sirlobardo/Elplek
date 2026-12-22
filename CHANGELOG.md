@@ -39,5 +39,6 @@ new in it. What was compared with Elplek is summed up in `python-port/VALIDATION
 ### Changed
 
 - The distribution is named `pyplek`, like its command; it was `elplek-python`. The
-  Python package is still imported as `elplek`.
+  Python package is still imported as `elplek`. It is marked alpha: it has no graphical
+  interface yet.
 - The README is short; the notes on the port moved to the documentation site.

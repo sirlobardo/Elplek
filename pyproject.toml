@@ -13,7 +13,7 @@ requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
 keywords = ["Elplek", "short circuit", "IEC 60909", "load flow", "protection relays"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",

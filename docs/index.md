@@ -24,6 +24,24 @@ pyplek iec network.sld --type 3ph --at B2
 - Elplek's **calculators** (shunt capacitor, impedance sum, k0, per unit) and its **ATP
   and EMTP exports**.
 
+## Status: alpha
+
+pyplek is not yet a complete port of Elplek. What it does and does not do today:
+
+- **It does** every calculation listed above on a diagram saved by Elplek 0.995, from the
+  [command line](command-line.md) or [from Python](python.md), and writes diagrams as
+  Elplek saves them.
+- **It has no graphical interface.** Diagrams cannot be drawn or edited on a screen; they
+  are drawn in Elplek, or built in code and written with `write_sld`. Results are numbers
+  in the terminal, CSV or Python objects, not the boxes beside the drawing.
+- **It refuses** some diagrams that Elplek calculates after a warning, see
+  [Validation](validation.md#refused-on-purpose).
+- **It is still being compared** with Elplek: some rules follow Elplek's source without a
+  reading of Elplek yet, see [Validation](validation.md#from-the-source-only).
+
+The interface is the last stage of the port. Until then the version stays below 1.0 and
+the Python functions may still change.
+
 ## How far it can be trusted
 
 The port is checked calculation by calculation against Elplek itself: Elplek's results

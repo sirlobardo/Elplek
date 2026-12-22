@@ -19,7 +19,8 @@ diagrams (`.sld` files) and gives the results that Elplek gives, without its gra
 interface: load flows, dynamic and IEC 60909 faults, faults at all buses, sequence
 impedances, open lines, overcurrent and distance relays, Elplek's calculators and its ATP
 and EMTP exports. It is checked calculation by calculation against Elplek itself; it is
-not a certified engineering tool.
+not a certified engineering tool. It is alpha: it has no graphical interface yet, so
+diagrams are drawn in Elplek or built in code.
 
 ```powershell
 python -m pip install "git+https://github.com/sirlobardo/Elplek@python-port"
