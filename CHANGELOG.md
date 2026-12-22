@@ -45,6 +45,12 @@ Python functions may still change between minor versions.
 - A comparison with Elplek of IEC 60909 faults behind breakers and relays on the branches
   from a power station with two generators to its auxiliary transformers.
 
+### Fixed
+
+- A dynamic fault of a diagram with an induction motor that has no supply, as behind an open
+  breaker, stopped with "D/Q voltage changes must be finite". The motor now has no current and
+  changes nothing for the others, as in Elplek.
+
 ## [0.1.0] - 2026-12-21
 
 The first release, alpha: the calculations without the graphical interface. The port was

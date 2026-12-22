@@ -221,10 +221,18 @@ def _steady_asynchronous_currents(
 ) -> np.ndarray:
     """Steady-state fault currents with the machines as their prefault impedances.
 
-    ``source_currents`` are the sources' currents without asynchronous currents.
+    ``source_currents`` are the sources' currents without asynchronous currents. A machine
+    without current before the fault, as behind an open breaker, has no such impedance. No
+    source reaches it, so that its current stays zero with any; Elplek leaves it out of the
+    equations (``IsFaultFeltHere``).
     """
     load = np.array(
-        [p.terminal_voltage / p.terminal_current - p.internal_impedance for p in network.machines]
+        [
+            p.terminal_voltage / p.terminal_current - p.internal_impedance
+            if p.terminal_current
+            else 0
+            for p in network.machines
+        ]
     )
     return np.linalg.solve(
         network.impedance

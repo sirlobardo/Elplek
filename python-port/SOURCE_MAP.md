@@ -1811,6 +1811,22 @@ same file (`exports/star_ground_current_iec_report.txt`), where the star has no 
 ST5 is 0 in both. The IEC fault was calculated first, so no earlier dynamic fault had
 made the link.
 
+An induction motor without supply, as behind an open breaker, has no voltage and no current
+before the fault. `IsFaultFeltHere` leaves a machine out of the equations when the fault does
+not change its current and it is not connected to one that feels the fault. The port keeps the
+motor, with a current that stays zero. In `iec_auxiliary_breakers.sld` the motor MA3 is behind
+the open breaker Q3. Elplek 0.9945 calculated a three-phase, a line-to-line and a
+line-to-earth dynamic fault behind the relay R4
+(`exports/dynamic_auxiliary_breakers_reports.txt`, `tests/test_sld_unsupplied_motor.py`). Its
+currents at 0 and 0.1 s are the port's within half a unit of the last digit shown and 1e-4 of
+the largest current in the row. At 0.1 s Elplek interpolates the phase currents and takes the
+sequence currents from them, so that a line-to-line fault shows a small zero sequence.
+
+From the source only: the slip of the motor without supply still counts in the limit of the
+time step (`maxslip_gm`); here all motors have the same slip. Not ported: a synchronous motor
+without supply, and a load without supply when the fault starts from a load flow; both raise
+an error.
+
 ### Sequence impedances of a diagram
 
 `elplek.sld_sequence_impedances.solve_sld_sequence_impedances` ports Elplek's button

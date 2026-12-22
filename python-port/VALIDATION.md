@@ -69,7 +69,8 @@ is not complete; each heading of `SOURCE_MAP.md` ends with its own.
 - IEC 60909: more than four mutually coupled lines; crossing wires or rings of
   wires at a power station with an auxiliary transformer.
 - Dynamic faults: a synchronous motor behind a transformer, more than one synchronous
-  motor; D-Y shifts that close a loop; more than three coupled lines.
+  motor; D-Y shifts that close a loop; more than three coupled lines; the slip of a
+  motor without supply in the limit of the time step.
 - Load flow from a diagram: a non-integer "+30?".
 - Relays: the electromechanical factor below the first current, the recloser curves not
   read, the time below Is, `.equ` files other than `InverseEPAC.equ`.
