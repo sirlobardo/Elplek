@@ -32,6 +32,8 @@ Python functions may still change between minor versions.
   first source found.
 - `SourceVoltageWarning`: an IEC 60909 fault of a diagram warns when feeders and generators
   of one voltage level differ by more than 1 %. The results are not changed.
+- A comparison with Elplek of IEC 60909 faults with a 1:1 ideal transformer on a power
+  station's generator bus, and of power stations with the button "ideal transformer" down.
 
 ## [0.1.0] - 2026-12-21
 

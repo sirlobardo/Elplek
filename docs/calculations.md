@@ -248,7 +248,8 @@ Unlike single lines, they enter with their susceptance, as in Elplek.
 the two- and three-winding transformers, and `IecIdealTransformer` is Elplek's ideal 1:1
 wye-delta component. Where an ideal transformer makes the zero-sequence impedance at the
 fault exactly zero, Elplek's line-to-line-to-earth fault is wrong by rounding and the
-port does not follow it (see `SOURCE_MAP.md`). Low voltage was compared at 400 V, 1000 V and
+port does not follow it (see `SOURCE_MAP.md`). An earth fault beside two such transformers in
+parallel, both solidly earthed, raises an error: their shares of the current are undetermined. Low voltage was compared at 400 V, 1000 V and
 100 V; there the line-to-line-to-earth fault next to a Y-Y-D transformer can differ
 by a few amperes, because of rounding in Elplek.
 

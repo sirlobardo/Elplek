@@ -28,7 +28,7 @@ this page only gathers them. The port is not a certified engineering tool.
 | Load flow | feeder, generators (also in parallel and on the feeder's bus), constant-power loads, a free bus, the load multiplier and scenarios, tap changers (also parallel ones), given output voltages, "unconnected" generators | Current Python load-flow path |
 | Load flow from a diagram | the transformer connections, "+30?" = 1, 3, 5, 7, 9 and 11, lines in parallel, capacitor banks | Load flow from a diagram |
 | Dynamic faults | synchronous generators, induction motors and generators, synchronous motors, Y-D transformers, mutually coupled lines, open lines and line faults, all four fault types, from the nominal state and from a load flow | Dynamic synchronous-generator path, Dynamic asynchronous-machine path, Dynamic fault from a load flow, Dynamic faults from a diagram |
-| IEC 60909 faults | feeders (also at 1000 V), generators, induction and synchronous motors, lines (also meshed between a feeder and a generator), two- and three-winding transformers (also with system voltages, and a Vs1 of 1000 V that sets the low-voltage c of KT), autotransformers, the low-voltage rules, parallel units, power stations (two generators on one station, a station away from a fault), auxiliary transformers, mutually coupled lines (up to four, also with negative mutual impedances, and of different voltages, which Elplek calculates with one of them), ideal transformers, impedances and capacitors, terminating stars, open lines; Ip and Ib | IEC 60909 path and its subsections, IEC 60909 faults from a diagram |
+| IEC 60909 faults | feeders (also at 1000 V), generators, induction and synchronous motors, lines (also meshed between a feeder and a generator), two- and three-winding transformers (also with system voltages, and a Vs1 of 1000 V that sets the low-voltage c of KT), autotransformers, the low-voltage rules, parallel units, power stations (two generators on one station, a station away from a fault), auxiliary transformers, mutually coupled lines (up to four, also with negative mutual impedances, and of different voltages, which Elplek calculates with one of them), ideal transformers (also at a power station), impedances and capacitors, terminating stars, open lines; Ip and Ib | IEC 60909 path and its subsections, IEC 60909 faults from a diagram |
 | All buses | IEC 60909 at all buses with Zf; superposition and Z012 at all buses | IEC 60909 faults at all buses, Superposition and Z012 at all buses |
 | Sequence impedances | Z1, Z2, Z0 of a diagram | Sequence impedances of a diagram |
 | Unsymmetrical loads | phases, neutral voltage, with an induction motor and a generator | Unsymmetrical loads |
@@ -57,7 +57,7 @@ its result in each of them.
 | Relay coordination, three-phase fault | Elplek's positions depend on where TL1's middle point was before the calculation | Elplek adds the solution saved before the fault, solved with the old middle point; started from that point it agrees |
 | "Save Currents with Time" from 0.332 s on | up to 0.16 % and 0.1 degree | not established |
 | Replaced machine data, Asm1 | up to 2.2e-5 of the current (0.13 A) | not known |
-| IEC 60909, synchronous motors behind Y-D transformers (`iec_large_synchronous_motor.sld`, `iec_synchronous_motor_ends_station.sld`, `iec_synchronous_motor_system_voltages.sld`) | current transformers up to 0.2 A (7.4e-5) beyond the last digit, one Ip 8.4 A in 99.4 kA, one Ib 0.7 A in 76 kA | fits the Y-D difference with small no-load currents, not established |
+| IEC 60909, synchronous motors behind Y-D transformers (`iec_large_synchronous_motor.sld`, `iec_synchronous_motor_ends_station.sld`, `iec_synchronous_motor_system_voltages.sld`), and a generator behind an ideal one (`iec_ideal_transformer_ends_station.sld`) | current transformers up to 7.4e-5 of the largest current in the row beyond the last digit (0.2 A; 1.5 A in 97 kA with the ideal one), one Ip 8.4 A in 99.4 kA, one Ib 0.7 A in 76 kA | fits the Y-D difference with small no-load currents, not established |
 | IEC 60909, an autotransformer's tertiary with nothing connected (`iec_autotransformer_open_tertiary_d.sld`, `..._y.sld`) | Elplek 0.9945 33.4 kA for a three-phase fault where the port has 30.9 kA | Elplek 0.995 agrees with the port; 0.9945's values fit an autotransformer of two windings whose common winding is 0.01 + j0.01 ohm, as in the old model that the 0.995 source has commented out; why 0.9945 uses it was not found |
 
 ## From the source only
@@ -66,10 +66,10 @@ The port follows Elplek's source in these cases, but no Elplek reference was rea
 is not complete; each heading of `SOURCE_MAP.md` ends with its own.
 
 - Load flow: isolated generators and loads; limits reached by parallel tap changers.
-- IEC 60909: more than four mutually coupled lines; ideal transformers next to a power
-  station, and a power station or parallel transformers with the button "ideal transformer"
-  down; "+30?" other than 1 and power stations with Y-Y or D-D transformers; several auxiliary
-  transformers, and several stations when the fault is on the branch to an auxiliary transformer.
+- IEC 60909: more than four mutually coupled lines; transformers with "parall" above 1
+  with the button "ideal transformer" down; "+30?" other than 1 and power stations with Y-Y or
+  D-D transformers; several auxiliary transformers, and several stations when the fault is on
+  the branch to an auxiliary transformer.
 - Dynamic faults: a synchronous motor behind a transformer, more than one synchronous
   motor; D-Y shifts that close a loop; more than three coupled lines.
 - Load flow from a diagram: a non-integer "+30?".
@@ -82,6 +82,8 @@ is not complete; each heading of `SOURCE_MAP.md` ends with its own.
 The port raises an error instead of giving a result that Elplek gives after a warning,
 or that depends on the order of the drawing. The main ones:
 
+- an earth fault where ideal transformers with solidly earthed neutrals are in parallel, whose
+  zero-sequence currents are undetermined;
 - a "+30?" that the transformer's connection cannot have (even clock numbers in a wye-delta);
 - current drains (disabled in Elplek 0.995);
 - unsymmetrical loads in the load flow, dynamic and IEC 60909 faults, as in Elplek, which

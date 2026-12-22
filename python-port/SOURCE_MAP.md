@@ -803,8 +803,22 @@ although that phase is not faulted; in double precision it gives the port's valu
 port keeps the exact solution. The same must be expected with the button down for any
 solidly earthed wye of a transformer with a delta winding, but only the component was read.
 
-Not compared: a power station or parallel transformers with the button down, the
-component next to a power station, and a "+30?" greater than 1.
+`reference-cases/sld/iec_ideal_transformer_ends_station.sld` has two power stations on one
+110 kV bus, and on station B's generator bus the component, with "+30?" = 5, leading to a
+third generator. Elplek 0.9945 calculated six faults with the button up and four with it down
+(`tests/test_sld_iec_ideal_transformer_ends_station.py`). Nine were predicted. They agree
+within half a unit of the last digit shown and 5.4e-5 of the largest current in the row
+(at most 1.5 A, in 97 kA), as other Y-D transformers with small no-load currents. The component does end
+station B, and station A remains one with the button down.
+
+The tenth is a line-to-earth fault on the 110 kV bus with the button down. The wyes of both
+unit transformers are then short circuits to earth in parallel, and their shares of the
+zero-sequence current are undetermined. Elplek gives all of it to TA and none to TB; the port
+raises "Singular zero-sequence network". With 1 ohm in TB's neutral, which leaves TA as the
+only short circuit, the port gives Elplek's report. Give the neutrals impedances to
+calculate such a fault.
+
+Not compared: transformers with "parall" above 1 with the button down.
 
 ### Transformer connections
 
