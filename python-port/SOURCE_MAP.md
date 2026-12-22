@@ -436,8 +436,16 @@ currents of the current transformers differ beyond that by up to 0.2 A (7.4e-5),
 the small no-load currents above. With 0.07 Xd'' for the motor of 120 MVA the Ip on its
 bus would be 1723 A lower, with 0.05 Xd'' for that of 50 MVA 1042 A higher.
 
+`reference-cases/sld/iec_synchronous_motor_ends_station.sld` is `iec_power_stations.sld`
+with a synchronous motor of 30 MVA on station B's generator bus, which ends that station:
+its generator and transformer get Kg and KT instead of KS. Elplek 0.9945 calculated six
+faults, on the 110 kV bus and on both generator buses
+(`tests/test_sld_iec_synchronous_motor_ends_station.py`). They agree as those above, within
+0.2 A (5.4e-5) beyond the last digit at the current transformers. Had the station been kept,
+CTB's current would change by 77 to 278 A.
+
 Not compared: a transformer with a system voltage of its own on the motor's side
-(the caller gives `system_voltage`), a motor that ends a power station, and Elplek's
+(the caller gives `system_voltage`), and Elplek's
 replacement of reactances that are not in the order Xd'' < Xd' < Xd and
 Xq'' < Xq' < Xd.
 
