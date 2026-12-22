@@ -1055,8 +1055,14 @@ as was done on Elplek's screen, and they agree as well. With two parallel units 
 "load flow did not converge", and the port does not converge in 25 iterations either: the
 correction of the generator's internal voltage changes its sign every iteration and grows.
 
+With one unit of the line again, T1's "+30?" was set on Elplek's screen to 3, 7, 9 and 11
+(leads of 90, 210, 270 and 330 degrees): its secondary voltage and current agree in the same
+way. "+30?" = 2, a lead of 60 degrees that no wye-delta transformer has, is not the same in
+both: `PhaseShiftWarning` (`elplex.pas`) only notes it, and Elplek showed "Warnings in T1"
+and the secondary turned by 60 degrees, while the port refuses it with an `SldError`.
+
 The following come from the source only, without a reference from Elplek: D-Y transformers
-with "+30?" other than 0, 1 and 5. `distDemo.sld` does not converge in 25 iterations, because it has no
+with a non-integer "+30?". `distDemo.sld` does not converge in 25 iterations, because it has no
 solution; see "The diagrams that come with Elplek".
 
 Refused: unsymmetrical loads, current drains and two feeders on one bus.

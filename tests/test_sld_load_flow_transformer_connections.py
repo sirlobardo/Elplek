@@ -21,6 +21,11 @@ Then T1's "+30?" was set to 5 and TL1 given three parallel units on Elplek's scr
 saving, and the load flow was read again (`CHANGED`). With two units Elplek said "load flow
 did not converge", and the port does not converge in its 25 iterations either: the
 correction of G1's internal voltage changes its sign every iteration and grows.
+
+Last, with one unit of TL1 again, T1's "+30?" was set on the screen to 3, 7, 9 and 11, leads
+of 90, 210, 270 and 330 degrees (`LEADS`); only T1's secondary turns. With 2, a lead of 60
+degrees that no wye-delta transformer has, Elplek showed "Warnings in T1" and still calculated
+the secondary turned by 60 degrees (3097.5 + j5269.4 V); the port refuses it.
 """
 
 from __future__ import annotations
@@ -74,6 +79,13 @@ CHANGED = {
     ("F1", "internal", 0): ("20074.8", "53.33"),
     ("F1", "current", 0): ("86.90", "-99.34"),
 }
+# T1's secondary with other values of "+30?" and one unit of TL1
+LEADS = {
+    3: {("T1", "voltage", 1): ("47.83", "6112.2"), ("T1", "current", 1): ("100.8", "159.8")},
+    7: {("T1", "voltage", 1): ("-5317.2", "-3014.7"), ("T1", "current", 1): ("-188.8", "7.373")},
+    9: {("T1", "voltage", 1): ("-47.83", "-6112.2"), ("T1", "current", 1): ("-100.8", "-159.8")},
+    11: {("T1", "voltage", 1): ("5269.4", "-3097.5"), ("T1", "current", 1): ("88.00", "-167.2")},
+}
 _PHASE_VOLTAGE = cmath.rect(1, -cmath.pi / 6)
 
 
@@ -124,6 +136,20 @@ def test_the_load_flow_reproduces_elplek(result, key) -> None:
 @pytest.mark.parametrize("key", list(CHANGED), ids=lambda key: " ".join(map(str, key)))
 def test_a_lead_of_150_degrees_and_parallel_lines_reproduce_elplek(key) -> None:
     _check(_solve(_changed(5, 3)), key, CHANGED[key])
+
+
+@pytest.mark.parametrize("lead", sorted(LEADS))
+def test_other_leads_of_t1_reproduce_elplek(lead) -> None:
+    result = _solve(_changed(lead, 1))
+    for key, shown in LEADS[lead].items():
+        _check(result, key, shown)
+    _check(result, ("T1", "current", 0), SHOWN[("T1", "current", 0)])
+
+
+def test_a_lead_that_no_wye_delta_transformer_has_is_refused() -> None:
+    """Elplek warns and calculates; the port does not."""
+    with pytest.raises(ValueError, match="2.0 is not a phase shift of a wye-delta transformer"):
+        _solve(_changed(2, 1))
 
 
 def test_the_changed_powers_agree_with_elplek() -> None:
