@@ -217,7 +217,7 @@ def _impedance(component: SldComponent) -> list[Shape]:
 
 def _is_open(component: SldComponent) -> bool:
     if component.kind == "Breaker":
-        return component.status != "wire"
+        return component.status not in ("wire", "nowire")
     return component.status == "open"
 
 

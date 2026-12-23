@@ -335,6 +335,18 @@ class DiagramView(QGraphicsView):
         self._area = scene.itemsBoundingRect().adjusted(-24, -24, 24, 24)
         self.setScene(scene)
 
+    def corner(self) -> QPointF:
+        return self.mapToScene(0, 0)
+
+    def move_corner(self, corner: QPointF) -> None:
+        """Bring the point of the diagram that was in the corner back to it."""
+        moved = self.mapFromScene(corner)
+        for bar, distance in (
+            (self.horizontalScrollBar(), moved.x()),
+            (self.verticalScrollBar(), moved.y()),
+        ):
+            bar.setValue(bar.value() + distance)
+
     def zoom(self, factor: float) -> None:
         scale = self.transform().m11() * factor
         if 0.1 <= scale <= 12:

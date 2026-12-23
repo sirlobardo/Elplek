@@ -28,6 +28,7 @@ def window(application):
     window = MainWindow()
     window.show()
     yield window
+    window.changes.setClean()  # or it would ask whether to save
     window.close()
 
 
@@ -122,7 +123,7 @@ def test_a_selected_component_shows_its_parameters(window) -> None:
     window.open_file(CASES / "relay_coordination.sld")
     item = next(i for i in window.view.scene().items_by_index if i.component.label == "B2")
     item.setSelected(True)
-    assert window.heading.text() == "bus B2"
+    assert (window.heading.text(), window.name.text()) == ("bus", "B2")
     assert window.properties.item(0, 0).text() == "Vn"
     assert window.side.currentIndex() == 1
 

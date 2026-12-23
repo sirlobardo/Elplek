@@ -1,7 +1,7 @@
 # Graphical interface
 
-`pyplek-gui` opens a diagram, calculates it and shows the results at the components. This is
-its first stage: it does not change or save diagrams.
+`pyplek-gui` opens a diagram, calculates it and shows the results at the components. The
+parameters can be changed and the diagram saved; it cannot draw a new one yet.
 
 ![A load flow in the window](images/gui-load-flow.png)
 
@@ -54,7 +54,7 @@ calculation, or why the port refuses it.
 
 The wheel zooms at the pointer, dragging moves the diagram and Ctrl+0 fits it to the window. A
 diagram that is too large to be read as a whole opens at its short circuit. A click on a
-component shows its parameters, with the names that they have in Python.
+component shows it in the Properties panel.
 
 Positions, connection points, colors and labels are those of the file. When several labels have the
 same position in the file, each one is shown beside its component instead. The symbols are redrawn
@@ -65,8 +65,38 @@ A text that would cover the drawing or another text there moves to the nearest f
 does not change the file. The times of the relays are the ones that Elplek shows; the texts of
 the other results were not compared with its screen.
 
+## Changes
+
+The Properties panel has the label of the selected component, whether it is in use, whether a
+breaker is closed, and its parameters. Their names are those that they have in Python. Below them is
+the meaning of the current one, from the comments in Elplek's source. A double click, or typing on a
+line, changes a value; the decimal sign may be a point or a comma, and numbers are kept with six
+digits, as in Elplek's files. What is not a number, or a label that the file cannot hold, is
+refused.
+
+A change calculates the study that is shown again. Ctrl+Z undoes changes and Ctrl+Y repeats
+them, without a limit, until another diagram is opened.
+
+The parameters of current transformers, of combined and distance relays and of mutual impedances
+are shown but cannot be changed. Many of them depend on each other or are repeated in the relay's
+parameter groups. Elplek's option to use I2 in the relays is kept in the file, as Elplek does,
+so it is also a change.
+
+| Tool | Key | What it does |
+|---|---|---|
+| Save | Ctrl+S | writes the changes to the file |
+| Save as | Ctrl+Shift+S | writes the diagram to another file |
+
+Nothing is written before that, and closing the window or opening another diagram asks about
+changes that were not saved. Files are written as Elplek 0.995 does. Before it saves over a file
+the interface asks if that changes more than what you did: the file is of another version, has
+lines that Elplek does not read or numbers with more than six digits, or another program
+changed it meanwhile. The reference diagrams of the repository are the same when they are saved and
+read again, except for those digits. Files saved by the interface itself were not opened in
+Elplek.
+
 ## Not there yet
 
-Editing and saving, other calculations than those above (distance relays, open lines, all
+New components, moving and connecting them, other calculations than those above (distance relays, open lines, all
 buses, initial states and load scenarios, which the [command line](command-line.md) has), relay
 curves and phasors.
