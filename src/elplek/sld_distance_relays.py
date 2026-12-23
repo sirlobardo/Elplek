@@ -54,7 +54,15 @@ import numpy as np
 
 from .sld import SldComponent, SldDiagram, SldError, connect_sld
 from .sld_dynamic_fault import SldDynamicFault, _phase_lags
-from .sld_iec60909 import _LINE, _TERMINALS, SldIecFault, _level
+from .sld_iec60909 import (
+    _CONNECTIONS,
+    _LINE,
+    _TERMINALS,
+    _THREE_WINDING,
+    SldIecFault,
+    _level,
+    _with_open_breakers,
+)
 from .sld_load_flow import _terminal_nodes
 from .sld_relay_groups import sld_relay_parameter_groups
 from .sld_relays import (
@@ -70,6 +78,7 @@ from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
 
 _MHO = "Mho distance relay"
 _POLYGONAL = "Polygonal distance relay"
+_SHIFTING = (*_CONNECTIONS, _THREE_WINDING)  # ``IsTrafo``
 _ZONES = 5
 _NO_CURRENT = 1e6 + 0j  # ohm, instead of a division by zero
 _UNDEFINED = complex(1.015625, 1.015625 / 2)  # ``Improbg``: neither voltage nor current
@@ -390,13 +399,62 @@ def _measurement(
 
     active = next((zone for zone in zones if is_active(zone)), None)
     a, b, c = (None if value == _UNDEFINED else complex(value) for value in impedances)
+    if a is b is c is None:
+        active = None  # Elplek hides its label (``ImpedanceBox``)
     return SldDistanceMeasurement(
         (a, b, c), active.number if active else None, active.time_s if active else None
     )
 
 
+def _clocks(
+    buses: dict[int, tuple[int, ...]], lags: dict[int, tuple[int, ...]]
+) -> dict[int, int]:
+    """``DetermineRelativePhase`` (``nodes.pas``): the lag of the buses, in 30 degrees.
+
+    ``lags`` has the transformers, in the order of the file; everything else in ``buses``
+    connects without a shift. A bus keeps the first lag it gets, which matters where
+    transformers of different shifts are in one loop, as over an open breaker.
+    """
+    clocks: dict[int, int] = {}
+
+    def pass_on(new: list[int]) -> None:
+        while new:
+            bus = new.pop()
+            for place, ends in buses.items():
+                if place not in lags and bus in ends:
+                    found = [end for end in ends if end and end not in clocks]
+                    clocks.update(dict.fromkeys(found, clocks[bus]))
+                    new += found
+
+    start, waiting = True, list(lags)
+    while waiting:
+        left = []
+        for place in waiting:
+            ends = [(bus, lag) for bus, lag in zip(buses[place], lags[place], strict=True) if bus]
+            known = next(((bus, lag) for bus, lag in ends if bus in clocks), None)
+            if known is None and not start:
+                left.append(place)
+                continue
+            if known is None:
+                start, origin = False, 0
+            else:
+                origin = clocks[known[0]] - known[1]
+            new = [bus for bus, _ in ends if bus not in clocks]
+            for bus, lag in ends:
+                clocks.setdefault(bus, origin + lag)
+            pass_on(new)
+        start = len(left) == len(waiting)  # another network, with its own reference
+        waiting = left
+    return clocks
+
+
 def _iec_voltages(fault: SldIecFault, node: int) -> PhaseCurrents:
-    """The voltages that Elplek gives a relay after an IEC 60909 fault."""
+    """The voltages that Elplek gives a relay after an IEC 60909 fault.
+
+    Behind an open breaker a relay without supply has the voltage before the fault too. One
+    that nothing connects to the fault or gives a level has it like the faulted bus; Elplek's
+    phase is another there, but without a current the relay shows 1e6 ohm in any phase.
+    """
     diagram, data = fault.data.diagram, fault.data
     nodes = connect_sld(diagram)
     buses, lags = {}, {}
@@ -408,25 +466,14 @@ def _iec_voltages(fault: SldIecFault, node: int) -> PhaseCurrents:
                 else _terminal_nodes(component, nodes[place])
             )
             buses[place] = tuple(int(entry or 0) for entry in own)
-            lags[place] = (
-                (0,) * len(own)
-                if component.kind == _LINE
-                else _phase_lags(component, buses[place])
-            )
-    clocks, waiting = {data.fault_bus_id: 0}, [data.fault_bus_id]
-    while waiting:
-        bus = waiting.pop()
-        for place, ends in buses.items():
-            if bus not in ends:
-                continue
-            own_lag = lags[place][ends.index(bus)]
-            for other, lag in zip(ends, lags[place], strict=True):
-                if other not in clocks:
-                    clocks[other] = clocks[bus] + lag - own_lag
-                    waiting.append(other)
-    level = _level(node, diagram.components, buses, nominal=True)
+            if component.kind in _SHIFTING:
+                lags[place] = _phase_lags(component, buses[place])
+    buses = _with_open_breakers(diagram.components, nodes, buses)
+    clocks = _clocks(buses, lags)
+    clock = clocks.get(node, 0) - clocks.get(data.fault_bus_id, 0)
+    level = _level(node, diagram.components, buses, nominal=True, unknown=data.system_voltage)
     before = fault.solution.prefault_voltage * level / data.system_voltage
-    before *= exp(-1j * pi / 6 * clocks[node])
+    before *= exp(-1j * pi / 6 * clock)
     a, b, c = fault.solution.voltage_changes[node]
     return a + before, b + before * _TURN**2, c + before * _TURN
 

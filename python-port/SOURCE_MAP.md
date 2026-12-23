@@ -2297,6 +2297,12 @@ not suggest, and the port does the same:
 - The voltage before an IEC 60909 fault follows the nominal ratios and the clock numbers of
   the transformers, but not the shift of ideal Y-D transformers or of the tertiary of an
   autotransformer (from the source only).
+- That voltage reaches across open breakers (`ConnectionsOfNodes`, `DetermineRelativePhase`,
+  `nodes.pas`). The phases follow the transformers in the order of the file, and a bus keeps
+  the first one it gets. A transformer behind an open breaker can so change what a relay with
+  supply shows, if its shift is another: 0.681 ohm at -37.3 degrees instead of 0.553 at -91.3
+  in `distance_open_breakers.sld`.
+- A relay with neither voltage nor current shows no impedance and no zone (`ImpedanceBox`).
 
 One result depends on what the user did before. With a delta of 0, `BluntDelta` reads beta
 from the window of the polygonal relays instead of the relay. A relay with a negative beta
@@ -2314,6 +2320,13 @@ polygons with the region between their lines. Undoing one rule at a time makes t
 47 of 54 changes. One of the others changes nothing. The rest, from the source only, are
 cases of `corners`: reversed zones with a delta above 90 degrees or a side that meets the
 bottom line on the other side, sides that do not meet the bottom line, and a delta above 180.
+
+`tests/test_sld_distance_open_breakers.py` compares `distance_open_breakers.sld`, with two
+relays at a bus without supply and one with supply beside an open breaker, with the reports of
+Elplek 0.9945 (`exports/distance_open_breakers_reports.txt`): the ground and the phase
+impedances, zones and times after four IEC 60909 and four dynamic faults, all within half a
+unit of the last digit and 5e-5 of the impedance. A relay behind an open breaker with a source of its own is from the
+source only.
 
 `reference-cases/compare_sld_distdemo.py` compares Elplek's own example `distDemo.sld`,
 seven relays on a 1000 V line, with what Elplek 0.9945 showed beside them after

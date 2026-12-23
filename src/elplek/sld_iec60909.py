@@ -561,8 +561,25 @@ def _line_sections(component: SldComponent, nodes: Sequence[int]) -> list[IecLin
     ]
 
 
-def _is_open_breaker(component: SldComponent) -> bool:
-    return component.kind in ("Breaker", "breaker-2") and component.status in ("Breaker", "open")
+def _with_open_breakers(
+    components: Sequence[SldComponent],
+    nodes: Sequence[Sequence[int | None]],
+    buses: dict[int, tuple[int, ...]],
+) -> dict[int, tuple[int, ...]]:
+    """``buses`` and the ends of the open breakers, in the order of the file.
+
+    ``ConnectionsOfNodes`` and ``DetermineRelativePhase`` (``nodes.pas``) go through all
+    components that are not wires, and an open breaker is none: the buses behind it have the
+    voltage level and the phase before it.
+    """
+    breakers = {
+        place: tuple(int(node or 0) for node in nodes[place])
+        for place, component in enumerate(components)
+        if component.in_use
+        and component.kind in ("Breaker", "breaker-2")
+        and component.status in ("Breaker", "open")
+    }
+    return dict(sorted((buses | breakers).items()))
 
 
 def _level(
@@ -780,14 +797,8 @@ def sld_iec_network(
         places[name] = tuple(origin)
         return tuple(found)
 
-    # ``ConnectionsOfNodes`` goes through all components that are not wires, and an open
-    # breaker is none: the buses behind it have the voltage level before it.
-    levels = buses | {
-        place: tuple(int(node or 0) for node in nodes[place])
-        for place, component in enumerate(components)
-        if component.in_use and _is_open_breaker(component)
-    }
-    level = partial(_level, components=components, buses=dict(sorted(levels.items())))
+    levels = _with_open_breakers(components, nodes, buses)
+    level = partial(_level, components=components, buses=levels)
     data = SldIecNetwork(
         diagram=diagram,
         places=places,

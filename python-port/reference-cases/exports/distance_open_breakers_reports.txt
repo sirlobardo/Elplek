@@ -1,0 +1,351 @@
+== iec three_phase
+ 
+      22.12.2026   9:02:59 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Distance relays and open breakers
+      Comments: 
+      No of components: 39
+      Three phase fault
+ 
+OPEN BREAKERS:  Q3  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                      -79.29      2468      2177     -1165     -2097     -1303
+CB1                       2903      5275      3117     -5152     -6020    -123.4
+CL1                          0         0         0         0         0         0
+CM1                       2903      5275      3117     -5152     -6020    -123.4
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+ 
+ initial Ground impedance of distance relays
+ 
+                     dir      Zag   phase        Zbg   phase        Zcg   phase zone time
+ZB2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZM2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZB1                   -    0.6811   -37.3     0.6811   -37.3     0.6811   -37.3  1Â°Z 1.1s
+ 
+ initial Phase impedance of distance relays
+ 
+                     dir      Zab   phase        Zbc   phase        Zca   phase zone time
+ZB2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZM2                   -       1E6     0.0        1E6     0.0        1E6     0.0  2Â°Z 0.2s
+ZB1                   F    0.6811   -37.3     0.6811   -37.3     0.6811   -37.3  2Â°Z 0.2s
+
+== iec line_to_line_ab
+ 
+      22.12.2026   9:03:26 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Distance relays and open breakers
+      Comments: 
+      No of components: 39
+      Line to line fault
+ 
+OPEN BREAKERS:  Q3  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                       -1123      1813      1128     -1810    -4.632    -2.654
+CB1                      -1446      2580      3056     -5056     -1609      2476
+CL1                          0         0         0         0         0         0
+CM1                      -1446      2580      3056     -5056     -1609      2476
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+ 
+ initial Ground impedance of distance relays
+ 
+                     dir      Zag   phase        Zbg   phase        Zcg   phase zone time
+ZB2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZM2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZB1                   F     1.781  -128.5     0.6935   -37.2      2.321    11.1  2Â°Z 1.2s
+ 
+ initial Phase impedance of distance relays
+ 
+                     dir      Zab   phase        Zbc   phase        Zca   phase zone time
+ZB2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZM2                   -       1E6     0.0        1E6     0.0        1E6     0.0  2Â°Z 0.2s
+ZB1                   F     0.732   -90.7      1.127    -6.0      59.48   -62.7  2Â°Z 0.2s
+ 
+      The initial sequence currents
+                        Re(I0)    Im(I0)
+CT                           0         0
+CB1                          0         0
+CL1                          0         0
+CM1                          0         0
+CB2                          0         0
+CL2                          0         0
+CM2                          0         0
+
+== iec single_line_to_ground
+ 
+      22.12.2026   9:03:51 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Distance relays and open breakers
+      Comments: 
+      No of components: 39
+      Line to earth fault
+ 
+OPEN BREAKERS:  Q3  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                      -104.8      3574     20.29      1233     14.42      1233
+CB1                     -94.23      3247       165     -3242    -70.81    -4.693
+CL1                          0         0         0         0         0         0
+CM1                     -94.23      3247       165     -3242    -70.81    -4.693
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+ 
+ 
+ initial Ground impedance of distance relays
+ 
+                     dir      Zag   phase        Zbg   phase        Zcg   phase zone time
+ZB2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZM2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZB1                   F     1.479   -92.2      1.819   -17.5      93.68   -63.8  1Â°Z 1.1s
+ 
+ initial Phase impedance of distance relays
+ 
+                     dir      Zab   phase        Zbc   phase        Zca   phase zone time
+ZB2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZM2                   -       1E6     0.0        1E6     0.0        1E6     0.0  2Â°Z 0.2s
+ZB1                   F     1.304   -50.2       3.58     4.9      3.071  -125.9  2Â°Z 0.2s
+ 
+      The initial sequence currents
+                        Re(I0)    Im(I0)
+CT                      -23.36      2013
+CB1                          0         0
+CL1                          0         0
+CM1                          0         0
+CB2                          0         0
+CL2                          0         0
+CM2                          0         0
+
+== iec double_line_to_ground_ab
+ 
+      22.12.2026   9:04:03 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Distance relays and open breakers
+      Comments: 
+      No of components: 39
+      Line to line to earth fault
+ 
+OPEN BREAKERS:  Q3  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                       819.9      3033      3072    -593.7      1012     589.6
+CB1                     -161.5      3445      3075     -5084     -2914      1639
+CL1                          0         0         0         0         0         0
+CM1                     -161.5      3445      3075     -5084     -2914      1639
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+ 
+ 
+ initial Ground impedance of distance relays
+ 
+                     dir      Zag   phase        Zbg   phase        Zcg   phase zone time
+ZB2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZM2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZB1                   F     1.372   -94.0     0.6897   -37.2      1.794   -14.8  1Â°Z 1.1s
+ 
+ initial Phase impedance of distance relays
+ 
+                     dir      Zab   phase        Zbc   phase        Zca   phase zone time
+ZB2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZM2                   -       1E6     0.0        1E6     0.0        1E6     0.0  2Â°Z 0.2s
+ZB1                   F     0.714   -73.2      1.013   -16.6      3.037   -58.7  2Â°Z 0.2s
+ 
+      The initial sequence currents
+                        Re(I0)    Im(I0)
+CT                        1635      1010
+CB1                          0         0
+CL1                          0         0
+CM1                          0         0
+CB2                          0         0
+CL2                          0         0
+CM2                          0         0
+
+== dynamic three_phase
+ 
+      22.12.2026   9:04:38 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Distance relays and open breakers
+      Comments: 
+      No of components: 39
+      Three phase fault
+ 
+OPEN BREAKERS:  Q3  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                      -46.41      2104      1845     -1012     -1798     -1092
+CB1                       3510      3080     912.1     -4580     -4422      1500
+CL1                      174.8    -264.7    -316.6    -19.07     141.8     283.8
+CM1                       3336      3345      1229     -4561     -4564      1216
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+ 
+ initial Ground impedance of distance relays
+ 
+                     dir      Zag   phase        Zbg   phase        Zcg   phase zone time
+ZB2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZM2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZB1                   -    0.6241   -72.0     0.6241   -72.0     0.6241   -72.0  1Â°Z 1.1s
+ 
+ initial Phase impedance of distance relays
+ 
+                     dir      Zab   phase        Zbc   phase        Zca   phase zone time
+ZB2                   -      --?--   --?--       --?--   --?--       --?--   --?--  
+ZM2                   -      --?--   --?--       --?--   --?--       --?--   --?--  
+ZB1                   R    0.6241   -72.0     0.6241   -72.0     0.6241   -72.0  2Â°Z 0.2s
+
+== dynamic line_to_line_ab
+ 
+      22.12.2026   9:04:53 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Distance relays and open breakers
+      Comments: 
+      No of components: 39
+      Line to line fault
+ 
+OPEN BREAKERS:  Q3  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                        -989      1516     910.8     -1597     78.17     80.36
+CB1                     -359.7     600.5      1004     -4555    -644.8      3955
+CL1                      194.3    -542.2    -316.8    -19.82     122.5     562.1
+CM1                       -554      1143      1321     -4535    -767.3      3393
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+ 
+ initial Ground impedance of distance relays
+ 
+                     dir      Zag   phase        Zbg   phase        Zcg   phase zone time
+ZB2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZM2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZB1                   F      7.56  -165.4     0.6252   -73.0      1.319     4.3  2Â°Z 1.2s
+ 
+ initial Phase impedance of distance relays
+ 
+                     dir      Zab   phase        Zbc   phase        Zca   phase zone time
+ZB2                   -      --?--   --?--       --?--   --?--       --?--   --?--  
+ZM2                   -      --?--   --?--       --?--   --?--       --?--   --?--  
+ZB1                   R     1.259  -124.6     0.7727   -22.2       3.02    24.7  1Â°Z 0.1s
+ 
+      The initial sequence currents
+                        Re(I0)    Im(I0)
+CT                           0         0
+CB1                          0         0
+CL1                          0         0
+CM1                          0         0
+CB2                          0         0
+CL2                          0         0
+CM2                          0         0
+
+== dynamic single_line_to_ground
+ 
+      22.12.2026   9:05:08 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Distance relays and open breakers
+      Comments: 
+      No of components: 39
+      Line to earth fault
+ 
+OPEN BREAKERS:  Q3  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                       -68.7      3084    -83.66      1137     102.6      1187
+CB1                      832.7      1294     -1651     -3019     817.8      1725
+CL1                      196.3    -457.6      -479    -115.5     282.6     573.1
+CM1                      636.4      1752     -1172     -2904     535.2      1152
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+ 
+ 
+ initial Ground impedance of distance relays
+ 
+                     dir      Zag   phase        Zbg   phase        Zcg   phase zone time
+ZB2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZM2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZB1                   F     2.973   -98.2      1.316   -21.9      3.075    25.0  2Â°Z 1.2s
+ 
+ initial Phase impedance of distance relays
+ 
+                     dir      Zab   phase        Zbc   phase        Zca   phase zone time
+ZB2                   -      --?--   --?--       --?--   --?--       --?--   --?--  
+ZM2                   -      --?--   --?--       --?--   --?--       --?--   --?--  
+ZB1                   R     1.397   -61.1      1.764     5.4      22.02    19.1  2Â°Z 0.2s
+ 
+      The initial sequence currents
+                        Re(I0)    Im(I0)
+CT                      -16.59      1803
+CB1                          0         0
+CL1                          0         0
+CM1                          0         0
+CB2                          0         0
+CL2                          0         0
+CM2                          0         0
+
+== dynamic double_line_to_ground_ab
+ 
+      22.12.2026   9:05:23 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Distance relays and open breakers
+      Comments: 
+      No of components: 39
+      Line to line to earth fault
+ 
+OPEN BREAKERS:  Q3  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                       735.1      2595      2632    -518.8     986.8     602.9
+CB1                      757.6      1381     976.9     -4561     -1734      3180
+CL1                      185.2    -460.1    -316.8     -19.6     131.5     479.7
+CM1                      572.3      1841      1294     -4542     -1866      2701
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+ 
+ 
+ initial Ground impedance of distance relays
+ 
+                     dir      Zag   phase        Zbg   phase        Zcg   phase zone time
+ZB2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZM2                   -       1E6     0.0        1E6     0.0        1E6     0.0  ------
+ZB1                   F     2.893  -103.5      0.625   -72.7      1.261   -18.1  1Â°Z 1.1s
+ 
+ initial Phase impedance of distance relays
+ 
+                     dir      Zab   phase        Zbc   phase        Zca   phase zone time
+ZB2                   -      --?--   --?--       --?--   --?--       --?--   --?--  
+ZM2                   -      --?--   --?--       --?--   --?--       --?--   --?--  
+ZB1                   R     1.032  -107.5     0.7515   -35.4      2.814   -25.1  2Â°Z 0.2s
+ 
+      The initial sequence currents
+                        Re(I0)    Im(I0)
+CT                        1451     892.9
+CB1                          0         0
+CL1                          0         0
+CM1                          0         0
+CB2                          0         0
+CL2                          0         0
+CM2                          0         0
