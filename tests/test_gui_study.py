@@ -136,6 +136,18 @@ def test_an_overcurrent_relay_beside_a_bus_does_not_touch_it() -> None:
     assert len(shapes["d13"]) == len(shapes["d12"]) - 1
 
 
+def test_the_line_of_a_current_transformer_reaches_a_combined_relay_below() -> None:
+    from elplek.gui.symbols import drawings
+
+    components = read_sld(CASES / "relay_parameter_groups_recloser.sld").components
+    shapes = {c.label: s for c, s in zip(components, drawings(components)) if c.label}
+    for transformer, relay in (("CT37", "RC"), ("CT38", "UD")):
+        line = shapes[relay][-1]
+        assert line.points[0] in [point for s in shapes[transformer] for point in s.points]
+        box = [shape for shape in shapes[relay] if len(shape.points) == 5]
+        assert line.points[1][1] == min(y for shape in box for _, y in shape.points)
+
+
 def test_open_and_closed_breakers_differ() -> None:
     from dataclasses import replace
 

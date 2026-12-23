@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from math import cos, pi, sin
 
 from ..sld import SldComponent
+from ..sld_relays import _current_point
 from ..sld_symbols import SLD_SYMBOLS
 
 Point = tuple[float, float]
@@ -529,7 +530,7 @@ def drawing(component: SldComponent) -> tuple[Shape, ...]:
 def drawings(components: Sequence[SldComponent]) -> list[tuple[Shape, ...]]:
     """The shapes of every component of a diagram.
 
-    A simple relay below its current transformer also has the end of the line between them.
+    A relay below its current transformer also has the end of the line between them.
     It is not in `drawing`, because above other relays there may be a bus.
     """
     ends = {
@@ -541,10 +542,16 @@ def drawings(components: Sequence[SldComponent]) -> list[tuple[Shape, ...]]:
     shapes = []
     for component in components:
         drawn = drawing(component)
+        point = None
         if component.kind == "relay" or component.kind in _SIMPLE_RELAYS:
-            if not ends.isdisjoint(component.points):
-                x, y = component.points[0]
-                drawn += (_line(x + 8, y - 16, x + 8, y - 11, role="measure"),)
+            point = next((point for point in component.points if point in ends), None)
+        elif component.kind in _RELAYS and _current_point(component) in ends:
+            point = _current_point(component)
+        if point is not None:
+            left = point[0] if component.kind in _RELAYS else component.points[0][0]
+            x, y = left + 8, point[1] - 16
+            box = min(y for shape in drawn if len(shape.points) == 5 for _, y in shape.points)
+            drawn += (_line(x, y, x, box, role="measure"),)
         shapes.append(drawn)
     return shapes
 
