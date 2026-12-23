@@ -170,6 +170,10 @@ def test_reference_diagrams(path):
         with pytest.raises(SldError, match="Synch.Motor"):
             format_emtp(diagram)
         return
+    if path.name == "lf_parallel_tap_limits.sld":
+        with pytest.raises(SldError, match="load L1 has no voltage or current"):
+            format_emtp(diagram)
+        return
     lines = format_emtp(diagram).split("\r\n")
     assert max(len(line) for line in lines if not line.startswith("*  ")) <= 80
     assert lines[-3:] == ["$ end of voltage output", "$ end of data", ""]

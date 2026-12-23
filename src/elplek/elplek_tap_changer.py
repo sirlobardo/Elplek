@@ -51,8 +51,9 @@ iteration around "Solve net with given generator OUTPUT voltage"
 
 The caller builds the network for given taps, so the transformer model is
 the caller's. Not ported: three-winding transformers (Elplek leaves them
-out) and Elplek's single-precision arithmetic. In the derivative network a generator is held
-at its nominal voltage at its own bus instead of behind 0.001j ohm.
+out) and Elplek's single-precision arithmetic. The 0.001j ohm of the derivative network
+depends on the units, so ``source_impedance`` gives it; without it the feeders and
+generators are held at their nominal voltage at their own buses.
 """
 from __future__ import annotations
 
@@ -168,12 +169,29 @@ def _derivative_network_voltages(
     slack_voltages: Mapping[int, complex],
     generators: Sequence[ElplekGenerator],
     loads: Sequence[ElplekLoad],
+    source_impedance: complex = 0j,
 ) -> dict[int, complex]:
     """Solve the linear `TapDeriv` network: sources fixed, loads impedances."""
     index = network.bus_index
     ybus = build_ybus(network).astype(np.complex128)
     for load in loads:
         ybus[index[load.bus_id], index[load.bus_id]] += elplek_nominal_load_admittance(load)
+    if source_impedance:
+        currents = np.zeros(len(network.buses), dtype=np.complex128)
+        sources = [(index[bus_id], voltage) for bus_id, voltage in slack_voltages.items()]
+        for generator in generators:
+            angle = radians(generator.angle_deg)
+            sources.append(
+                (index[generator.bus_id], generator.voltage_magnitude * np.exp(1j * angle))
+            )
+        for row, voltage in sources:  # several may share a bus
+            ybus[row, row] += 1 / source_impedance
+            currents[row] += voltage / source_impedance
+        try:
+            voltages = np.linalg.solve(ybus, currents)
+        except np.linalg.LinAlgError as error:
+            raise ValueError("The tap-derivative network is singular") from error
+        return {bus.id: complex(voltages[index[bus.id]]) for bus in network.buses}
     fixed = {bus_id: complex(voltage) for bus_id, voltage in slack_voltages.items()}
     for generator in generators:
         fixed[generator.bus_id] = generator.voltage_magnitude * np.exp(
@@ -247,6 +265,7 @@ def solve_elplek_tap_load_flow(
     calculation: str = "load_flow",
     unconnected: ElplekUnconnected | None = None,
     elplek_stop: bool = False,
+    source_impedance: complex = 0j,
 ) -> ElplekTapLoadFlowResult:
     """Solve Elplek's "Load flow with tap changers".
 
@@ -257,7 +276,9 @@ def solve_elplek_tap_load_flow(
     0.001j ohm), which `elplek_unconnected` gives with those impedances. With
     ``calculation="output_voltages"`` each network solution is
     `solve_elplek_output_voltages` instead ("Output voltages and tap
-    changers"), which uses no flags.
+    changers"), which uses no flags. ``source_impedance`` is the 0.001j ohm that
+    Elplek puts behind the feeders and generators of the derivative network, in
+    the network's units.
     """
     if calculation not in ("load_flow", "output_voltages"):
         raise ValueError("calculation must be 'load_flow' or 'output_voltages'")
@@ -305,7 +326,7 @@ def solve_elplek_tap_load_flow(
 
     def derivative_network(taps: tuple[float, ...]) -> dict[int, complex]:
         return _derivative_network_voltages(
-            network_for_taps(taps), slack_voltages, generators, loads
+            network_for_taps(taps), slack_voltages, generators, loads, source_impedance
         )
 
     initial = derivative_network(zero)

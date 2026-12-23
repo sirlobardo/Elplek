@@ -174,6 +174,7 @@ REFUSED = {
     "iec_three_winding_low_voltage_primary.sld": "Three-winding transformer",
     "iec_three_winding_system_voltages.sld": "Three-winding transformer",
     "iec_terminating_star.sld": "Mutual impedance",
+    "lf_parallel_tap_limits.sld": "load L1 has no voltage or current",
     "open_line_load_flow.sld": "Mutual impedance",
     "relay_coordination_mutual.sld": "Mutual impedance",
     "relay_parameter_groups_distance.sld": "Mutual impedance",

@@ -132,8 +132,8 @@ most eight steps, and Elplek shows "not converged" otherwise. `CheckMagnetizingC
 below 0.4 % of rated current (or below 1 A when no rated power is given) to
 that floor, and it applies to Io/(1+t), so a positive tap can change the
 magnetizing reactance. `solve_elplek_tap_load_flow` ports the iteration
-(generators are held at their bus in the derivative network instead of
-behind 0.001j ohm), and `compare_load_flow_tap_changer.py`
+(the 0.001j ohm is its `source_impedance`, which `solve_sld_load_flow` gives),
+and `compare_load_flow_tap_changer.py`
 (`lf_tap_changer.sld`) matches Elplek's tap of 0.946 and T1's and F1's
 boxes; without the magnetizing floor F1's power would be 1 kVA off.
 
@@ -150,8 +150,22 @@ leaves its limit together with m. So taps are equal only for equal rated
 ratios. `compare_load_flow_parallel_tap_changers.py`
 (`lf_parallel_tap_changers.sld`: T1 20/6 kV, T2 20/6.1 kV with 1.5 times the
 impedance) matches Elplek's taps of 0.949 and 0.964 and the T1, T2 and F1
-boxes, and for `TapVolt` the taps of 0.948 and 0.964 and the F1 box. Limits
-reached by parallel transformers have not been compared with Elplek.
+boxes, and for `TapVolt` the taps of 0.948 and 0.964 and the F1 box.
+
+`lf_parallel_tap_limits.sld`, which the port wrote, has four pairs of parallel transformers
+that reach a limit: only the following one, only the one followed, both, and a following one
+that is at its lower limit after the first step and leaves it as its partner moves on.
+Elplek 0.9945 ran its four calculations, those with tap changers for two limits of the last
+(`exports/lf_parallel_tap_limits_reports.txt`, `tests/test_sld_load_flow_tap_limits.py`). All
+taps agree with the 0.01 % shown, all voltages within half a unit of the last digit and 2e-6.
+Without tap changers so do the currents. With them the current of TB1, whose partner TB2
+keeps the tap of the first step, was up to 0.02 A in 128 A too far until the 0.001j ohm were
+ported; 0.009 A beyond half a unit are left. `TapChanger.pas` calculates in single precision, and
+differences of 0.01 in the tap enlarge its rounding: with the derivative network solved in
+single precision in a trial, 0.0025 A were left. Elplek shows "inconsistent voltages in node"
+with one of these buses, because the rated secondary voltages there differ by more than 0.5 %
+(`TVoltComp`), and calculates all the same; the port gives no warning. Not compared: a
+regulating tap that `RemoveConstraintsIf` releases from its limit.
 
 "Solve net with given generator OUTPUT voltage" (`SolveNetWithGivenOutputVoltages`
 in `genvolt.pas`, problem `AdjustVolt`) is linear. Feeders are slack buses,
@@ -196,8 +210,11 @@ equation, the iteration converges linearly (16 and 11 iterations instead of
 volts, amperes and ohms with that rule, `solve_elplek_load_flow` matches
 every box of both cases within display resolution, with `Vn` as the target.
 With Ld2 on the bus G1 carries 48.3 A, is not flagged, and ends at 6000.0 V,
-as Elplek shows. Isolated generators and loads are ported from the source
-and covered by unit tests, but have not been compared with Elplek.
+as Elplek shows. Isolated generators and loads are compared in
+`lf_parallel_tap_limits.sld`: a generator with nothing connected keeps its nominal voltage
+without current, one with only an unloaded transformer keeps its nominal internal voltage in
+the load flow (404.4 V behind the transformer) and has its nominal voltage at its terminal with
+given output voltages (406.5 V), and loads without supply have no voltage and no current.
 
 `compare_load_flow_free_bus.py` removes the generator, leaving Ld2 alone on
 the 6 kV bus (`lf_two_loads.sld`): Elplek shows 2 MVA at 5958.2 V, matched by

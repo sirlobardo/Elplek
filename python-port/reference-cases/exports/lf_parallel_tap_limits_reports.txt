@@ -1,0 +1,278 @@
+== load flow with tap changers
+ 
+      23.12.2026   2:07:38 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Isolated parts and tap limits
+      Comments: 
+      No of components: 44
+      Load Flow with Tap changers
+ 
+OPEN BREAKERS:  B1  
+OPEN BREAKER-2: 
+ 
+ 
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA1                      141.3    -198.3    -242.3    -23.23       101     221.5
+CA2                       77.6      31.9    -11.18    -83.16    -66.43     51.26
+CB1                        102     78.11     16.64    -127.4    -118.6     49.28
+CB2                      83.24    -218.7      -231     37.25     147.8     181.4
+CC1                       91.9      -157      -182    -1.066     90.05     158.1
+CC2                      58.01     43.47     8.643    -71.98    -66.66      28.5
+CD1                      146.5     128.5     38.09    -191.1    -184.5     62.56
+CD2                      135.4    -343.5    -365.2     54.54     229.8       289
+CG1                          0         0         0         0         0         0
+CG2                          0    -3.034    -2.628     1.517     2.628     1.517
+CL1                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+ 
+      The bus voltages  (sqrt(3) times phase to ground voltages )
+                        Real(Va)  Imag(Va)  Real(Vb)  Imag(Vb)  Real(Vc)  Imag(Vc) 
+VA                        6300     -40.1     -3185     -5436     -3115      5476
+VB                        6207    -35.19     -3134     -5358     -3073      5393
+VC                        6140     -29.6     -3095     -5302     -3044      5332
+VD                        5701    -46.81     -2891     -4913     -2810      4960
+VG1                       6000         0     -3000     -5196     -3000      5196
+VT                       404.4   0.03833    -202.2    -350.2    -202.2     350.2
+VL1                          0         0         0         0         0         0
+VL2                          0         0         0         0         0         0
+       
+       TAP positions of transformers 
+       
+                      relative nomi-   Change in nominal
+                      nal prim. Volt.  secondary Voltage
+TA1                        0.942         6.18%
+TA2                        0.970         3.09%
+TB1                        0.970         3.09%
+TB2                        0.947         5.64%
+TC1                        0.975         2.56%
+TC2                        0.980         2.04%
+TD1                        1.059        -5.54%
+TD2                        1.040        -3.81%
+TG                         1.000         0.00%
+== load flow
+ 
+      23.12.2026   2:07:57 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Isolated parts and tap limits
+      Comments: 
+      No of components: 44
+      Load flow calculation
+ 
+OPEN BREAKERS:  B1  
+OPEN BREAKER-2: 
+ 
+ 
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA1                      127.2     17.97    -48.03    -119.1    -79.15     101.2
+CA2                      102.6    -192.7    -218.1     7.519     115.6     185.2
+CB1                      122.6    -93.55    -142.3    -59.37     19.73     152.9
+CB2                      70.11    -52.74    -80.72    -34.35     10.62     87.08
+CC1                      90.41    -122.7    -151.4    -16.97     61.02     139.6
+CC2                      62.99     6.416    -25.94    -57.76    -37.05     51.34
+CD1                      150.5         0    -75.28    -130.3     -75.2     130.3
+CD2                      117.6    -204.3    -235.7    0.3103     118.1       204
+CG1                          0         0         0         0         0         0
+CG2                          0    -3.034    -2.628     1.517     2.628     1.517
+CL1                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+ 
+      The bus voltages  (sqrt(3) times phase to ground voltages )
+                        Real(Va)  Imag(Va)  Real(Vb)  Imag(Vb)  Real(Vc)  Imag(Vc) 
+VA                        6001     -40.1     -3035     -5177     -2966      5217
+VB                        5966    -35.19     -3014     -5150     -2953      5185
+VC                        5999     -29.6     -3025     -5181     -2974      5210
+VD                        5995    -46.81     -3038     -5168     -2957      5215
+VG1                       6000         0     -3000     -5196     -3000      5196
+VT                       404.4   0.03833    -202.2    -350.2    -202.2     350.2
+VL1                          0         0         0         0         0         0
+VL2                          0         0         0         0         0         0
+== output voltages with tap changers
+ 
+      23.12.2026   2:08:04 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Isolated parts and tap limits
+      Comments: 
+      No of components: 44
+      Solved network with tap changers (with defined output volt.)
+ 
+OPEN BREAKERS:  B1  
+OPEN BREAKER-2: 
+ 
+ 
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA1                      155.4    -216.2    -264.9    -26.48     109.5     242.7
+CA2                       85.8     32.65    -14.63    -90.63    -71.18     57.98
+CB1                      110.3     71.36     6.655    -131.2    -116.9     59.84
+CB2                      87.81    -221.8      -236     34.87     148.2       187
+CC1                      95.75      -160    -186.4    -2.928     90.68     162.9
+CC2                      61.16     41.06      4.98     -73.5    -66.14     32.44
+CD1                        129     149.5     64.94    -186.5      -194        37
+CD2                      125.5    -343.3    -360.1     62.96     234.6     280.4
+CG1                          0         0         0         0         0         0
+CG2                          0     -3.05    -2.641     1.525     2.641     1.525
+CL1                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+ 
+      The bus voltages  (sqrt(3) times phase to ground voltages )
+                        Real(Va)  Imag(Va)  Real(Vb)  Imag(Vb)  Real(Vc)  Imag(Vc) 
+VA                        6300    -44.22     -3188     -5434     -3112      5478
+VB                        6204    -37.64     -3135     -5354     -3070      5392
+VC                        6138    -30.99     -3096     -5300     -3042      5331
+VD                        5700    -42.24     -2887     -4915     -2814      4958
+VG1                       6000         0     -3000     -5196     -3000      5196
+VT                       406.5   0.03168    -203.2    -352.1    -203.3       352
+VL1                          0         0         0         0         0         0
+VL2                          0         0         0         0         0         0
+       
+       TAP positions of transformers 
+       
+                      relative nomi-   Change in nominal
+                      nal prim. Volt.  secondary Voltage
+TA1                        0.941         6.29%
+TA2                        0.970         3.09%
+TB1                        0.970         3.09%
+TB2                        0.947         5.64%
+TC1                        0.975         2.56%
+TC2                        0.980         2.04%
+TD1                        1.060        -5.66%
+TD2                        1.040        -3.83%
+TG                         1.000         0.00%
+== output voltages
+ 
+      23.12.2026   2:08:25 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Isolated parts and tap limits
+      Comments: 
+      No of components: 44
+      Solved network (with defined output voltages)
+ 
+OPEN BREAKERS:  B1  
+OPEN BREAKER-2: 
+ 
+ 
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA1                      127.2     17.92    -48.09    -119.1    -79.14     101.2
+CA2                      102.6    -192.7    -218.2     7.502     115.6     185.2
+CB1                      121.2    -92.51    -140.7    -58.72     19.51     151.2
+CB2                      69.34    -52.14    -79.83    -33.97     10.49     86.12
+CC1                       90.4    -122.6    -151.4    -16.96     61.01     139.6
+CC2                      62.98     6.427    -25.92    -57.75    -37.05     51.32
+CD1                      150.2    0.1612    -74.96    -130.2    -75.24       130
+CD2                      117.4    -204.2    -235.5    0.3938     118.1     203.8
+CG1                          0         0         0         0         0         0
+CG2                          0     -3.05    -2.641     1.525     2.641     1.525
+CL1                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+ 
+      The bus voltages  (sqrt(3) times phase to ground voltages )
+                        Real(Va)  Imag(Va)  Real(Vb)  Imag(Vb)  Real(Vc)  Imag(Vc) 
+VA                        6001    -40.12     -3035     -5177     -2966      5217
+VB                        5967     -34.8     -3014     -5150     -2953      5185
+VC                        5999     -29.6     -3025     -5181     -2974      5210
+VD                        5995    -46.73     -3038     -5168     -2957      5215
+VG1                       6000         0     -3000     -5196     -3000      5196
+VT                       406.5   0.03168    -203.2    -352.1    -203.3       352
+VL1                          0         0         0         0         0         0
+VL2                          0         0         0         0         0         0
+== load flow with tap changers, TD2 tapmax 1.03
+ 
+      23.12.2026   2:16:05 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Isolated parts and tap limits
+      Comments: 
+      No of components: 44
+      Load Flow with Tap changers
+ 
+OPEN BREAKERS:  B1  
+OPEN BREAKER-2: 
+ 
+ 
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA1                      141.3    -198.3    -242.3    -23.23       101     221.5
+CA2                       77.6      31.9    -11.18    -83.16    -66.43     51.26
+CB1                        102     78.11     16.64    -127.4    -118.6     49.28
+CB2                      83.24    -218.7      -231     37.25     147.8     181.4
+CC1                       91.9      -157      -182    -1.066     90.05     158.1
+CC2                      58.01     43.47     8.643    -71.98    -66.66      28.5
+CD1                      135.5     247.9       147    -241.3    -282.4    -6.623
+CD2                      146.3    -462.9      -474     104.7     327.7     358.1
+CG1                          0         0         0         0         0         0
+CG2                          0    -3.034    -2.628     1.517     2.628     1.517
+CL1                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+ 
+      The bus voltages  (sqrt(3) times phase to ground voltages )
+                        Real(Va)  Imag(Va)  Real(Vb)  Imag(Vb)  Real(Vc)  Imag(Vc) 
+VA                        6300     -40.1     -3185     -5436     -3115      5476
+VB                        6207    -35.19     -3134     -5358     -3073      5393
+VC                        6140     -29.6     -3095     -5302     -3044      5332
+VD                        5701    -46.81     -2891     -4914     -2810      4961
+VG1                       6000         0     -3000     -5196     -3000      5196
+VT                       404.4   0.03833    -202.2    -350.2    -202.2     350.2
+VL1                          0         0         0         0         0         0
+VL2                          0         0         0         0         0         0
+       
+       TAP positions of transformers 
+       
+                      relative nomi-   Change in nominal
+                      nal prim. Volt.  secondary Voltage
+TA1                        0.942         6.18%
+TA2                        0.970         3.09%
+TB1                        0.970         3.09%
+TB2                        0.947         5.64%
+TC1                        0.975         2.56%
+TC2                        0.980         2.04%
+TD1                        1.065        -6.11%
+TD2                        1.029        -2.84%
+TG                         1.000         0.00%
+== output voltages with tap changers, TD2 tapmax 1.03
+ 
+      23.12.2026   2:16:13 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Isolated parts and tap limits
+      Comments: 
+      No of components: 44
+      Solved network with tap changers (with defined output volt.)
+ 
+OPEN BREAKERS:  B1  
+OPEN BREAKER-2: 
+ 
+ 
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA1                      155.4    -216.2    -264.9    -26.48     109.5     242.7
+CA2                       85.8     32.65    -14.63    -90.63    -71.18     57.98
+CB1                      110.3     71.36     6.655    -131.2    -116.9     59.84
+CB2                      87.81    -221.8      -236     34.87     148.2       187
+CC1                      95.75      -160    -186.4    -2.928     90.68     162.9
+CC2                      61.16     41.06      4.98     -73.5    -66.14     32.44
+CD1                        118     268.3     173.3    -236.4    -291.4    -31.92
+CD2                      136.5    -462.2    -468.5     112.9       332     349.3
+CG1                          0         0         0         0         0         0
+CG2                          0     -3.05    -2.641     1.525     2.641     1.525
+CL1                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+ 
+      The bus voltages  (sqrt(3) times phase to ground voltages )
+                        Real(Va)  Imag(Va)  Real(Vb)  Imag(Vb)  Real(Vc)  Imag(Vc) 
+VA                        6300    -44.22     -3188     -5434     -3112      5478
+VB                        6204    -37.64     -3135     -5354     -3070      5392
+VC                        6138    -30.99     -3096     -5300     -3042      5331
+VD                        5701    -42.25     -2887     -4916     -2814      4958
+VG1                       6000         0     -3000     -5196     -3000      5196
+VT                       406.5   0.03168    -203.2    -352.1    -203.3       352
+VL1                          0         0         0         0         0         0
+VL2                          0         0         0         0         0         0
+       
+       TAP positions of transformers 
+       
+                      relative nomi-   Change in nominal
+                      nal prim. Volt.  secondary Voltage
+TA1                        0.941         6.29%
+TA2                        0.970         3.09%
+TB1                        0.970         3.09%
+TB2                        0.947         5.64%
+TC1                        0.975         2.56%
+TC2                        0.980         2.04%
+TD1                        1.066        -6.23%
+TD2                        1.030        -2.87%
+TG                         1.000         0.00%

@@ -55,9 +55,14 @@ Python functions may still change between minor versions.
   Y-D transformer.
 - A comparison with Elplek of dynamic and IEC 60909 faults on eight mutually coupled lines, the
   most Elplek has, with the current of each line.
+- A comparison with Elplek of the load flow with isolated generators and loads and with parallel
+  tap changers at their limits.
 
 ### Fixed
 
+- The load flow of a diagram with tap changers now has Elplek's 0.001j ohm behind the sources in
+  the calculation of the tap derivatives. A tap that follows one at its limit moves by a few
+  0.0001 %, and its currents are closer to Elplek's.
 - A dynamic fault of a diagram with an induction motor that has no supply, as behind an open
   breaker, stopped with "D/Q voltage changes must be finite". The motor now has no current and
   changes nothing for the others, as in Elplek.

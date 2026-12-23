@@ -25,7 +25,7 @@ this page only gathers them. The port is not a certified engineering tool.
 
 | Area | Compared with Elplek | `SOURCE_MAP.md` heading |
 |---|---|---|
-| Load flow | feeder, generators (also in parallel and on the feeder's bus), constant-power loads, a free bus, the load multiplier and scenarios, tap changers (also parallel ones), given output voltages, "unconnected" generators | Current Python load-flow path |
+| Load flow | feeder, generators (also in parallel and on the feeder's bus), constant-power loads, a free bus, the load multiplier and scenarios, tap changers (also parallel ones, at their limits), isolated generators and loads, given output voltages, "unconnected" generators | Current Python load-flow path |
 | Load flow from a diagram | the transformer connections, "+30?" = 1, 3, 5, 7, 9 and 11, lines in parallel, capacitor banks | Load flow from a diagram |
 | Dynamic faults | synchronous generators, induction motors and generators, synchronous motors (also two, and behind a transformer), Y-D transformers, mutually coupled lines (up to eight), open lines and line faults, motors and loads without supply, all four fault types, from the nominal state and from a load flow | Dynamic synchronous-generator path, Dynamic asynchronous-machine path, Dynamic fault from a load flow, Dynamic faults from a diagram |
 | IEC 60909 faults | feeders (also at 1000 V), generators, induction and synchronous motors, lines (also meshed between a feeder and a generator), two- and three-winding transformers ("+30?" = 0 and all odd values of Y-D and D-Y; also with system voltages, and a Vs1 of 1000 V that sets the low-voltage c of KT), autotransformers, the low-voltage rules, parallel units, power stations (two generators on one station, a station away from a fault, stations with Y-Y, D-D and D-Y transformers), auxiliary transformers (up to three, behind breakers or a relay, and with several stations), mutually coupled lines (up to eight, also with negative mutual impedances, and of different voltages, which Elplek calculates with one of them), ideal transformers (also at a power station and in parallel), impedances and capacitors, terminating stars, open lines; Ip and Ib | IEC 60909 path and its subsections, IEC 60909 faults from a diagram |
@@ -57,6 +57,7 @@ its result in each of them.
 | Relay coordination, three-phase fault | Elplek's positions depend on where TL1's middle point was before the calculation | Elplek adds the solution saved before the fault, solved with the old middle point; started from that point it agrees |
 | "Save Currents with Time" from 0.332 s on | up to 0.16 % and 0.1 degree | not established |
 | Replaced machine data, Asm1 | up to 2.2e-5 of the current (0.13 A) | not known |
+| Load flow with tap changers, a tap that follows one at its limit (`lf_parallel_tap_limits.sld`) | up to 0.009 A in 128 A beyond the last digit | fits Elplek's single precision in the tap derivatives, not established |
 | IEC 60909, synchronous motors behind Y-D transformers (`iec_large_synchronous_motor.sld`, `iec_synchronous_motor_ends_station.sld`, `iec_synchronous_motor_system_voltages.sld`), and a generator behind an ideal one (`iec_ideal_transformer_ends_station.sld`) | current transformers up to 7.4e-5 of the largest current in the row beyond the last digit (0.2 A; 1.5 A in 97 kA with the ideal one), one Ip 8.4 A in 99.4 kA, one Ib 0.7 A in 76 kA | fits the Y-D difference with small no-load currents, not established |
 | IEC 60909, an autotransformer's tertiary with nothing connected (`iec_autotransformer_open_tertiary_d.sld`, `..._y.sld`) | Elplek 0.9945 33.4 kA for a three-phase fault where the port has 30.9 kA | Elplek 0.995 agrees with the port; 0.9945's values fit an autotransformer of two windings whose common winding is 0.01 + j0.01 ohm, as in the old model that the 0.995 source has commented out; why 0.9945 uses it was not found |
 
@@ -65,7 +66,7 @@ its result in each of them.
 The port follows Elplek's source in these cases, but no Elplek reference was read. The list
 is not complete; each heading of `SOURCE_MAP.md` ends with its own.
 
-- Load flow: isolated generators and loads; limits reached by parallel tap changers.
+- Load flow: a regulating tap changer released from its limit (`RemoveConstraintsIf`).
 - IEC 60909: a synchronous motor at a bus without any voltage level; crossing wires
   or rings of wires at a power station with an auxiliary transformer.
 - Dynamic faults: D-Y shifts that close a loop; the slip of a motor without supply in

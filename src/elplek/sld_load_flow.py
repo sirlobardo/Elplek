@@ -949,6 +949,7 @@ def solve_sld_load_flow(
             calculation=calculation,
             unconnected=flags,
             elplek_stop=True,
+            source_impedance=_TAP_SOURCE_IMPEDANCE,
         )
         flow, taps = tapped.load_flow, tapped.taps
     else:
