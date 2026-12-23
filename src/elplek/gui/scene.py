@@ -57,7 +57,7 @@ _MODULES = {"P": QColor("#A21CAF"), "G": QColor("#15803D"), "Q": QColor("#1D4ED8
             "": QColor("#1D4ED8"), "first": QColor("#DC2626")}  # fmt: skip
 _APART = 4  # a result farther from its component gets a line to it
 _GRID = 16
-_ROOM = 2000  # around the diagram, so that it can be moved freely
+_ROOM = 20000  # around the diagram, so that it can be moved freely
 _SHEET = QRectF(0, 0, 640, 448)  # there is room to draw, also in an empty diagram
 _FONT = "Segoe UI"
 

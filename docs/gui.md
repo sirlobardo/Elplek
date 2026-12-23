@@ -74,10 +74,10 @@ on the left has what can be added:
 | To | Do |
 |---|---|
 | add a component | choose it and click on its place; with Shift the tool stays for the next one |
-| draw a wire | click where it begins and at each corner; it ends when it reaches a connection, or with Esc; Backspace takes a corner back |
+| draw a wire | click where it begins and at each corner; it ends when it reaches a connection, or with Esc or a double click; Backspace takes a corner back |
 | draw a bus | click where it begins and where it ends |
 | turn a component | Ctrl+R, before or after adding it |
-| move components | drag them, or use the arrow keys |
+| move components | drag them, or use the arrow keys; the view follows at its edge |
 | make a wire or a bus longer | select it and drag its end |
 | select several | drag on the paper around them, Ctrl+click, or Ctrl+A |
 | cut, copy and paste | Ctrl+X, Ctrl+C and Ctrl+V, also into another window |
@@ -86,7 +86,8 @@ on the left has what can be added:
 The rules are those of Elplek. Connection points are on a grid, and components are connected where
 their points meet, or on a wire or bus. **Two wires that cross are connected.** Wires and buses are
 horizontal or vertical. Near a connection the wire goes to it, and what it would be connected to
-is green. Moving a component does
+is green. A diagram has no edge, but one that is far from where Elplek opens looks empty there
+until the arrow keys, which move it in Elplek, bring it back. Moving a component does
 not take its wires along: select them together. A new component has Elplek's default parameters,
 which are not those of a real network, so they must be set before a calculation. Those of a
 transmission line are all zero.

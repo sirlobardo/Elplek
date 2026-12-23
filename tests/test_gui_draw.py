@@ -33,13 +33,15 @@ def test_a_component_moves_with_its_label_to_the_grid(diagram) -> None:
     ] * len(old.points)
     assert moved.label_position == (old.label_position[0] + 32, old.label_position[1] - 16)
     assert draw.move(draw.move(diagram, [place], 32, 0), [place], -32, 0) == diagram
-    with pytest.raises(ValueError, match="left or up"):
-        draw.move(diagram, [place], -3200, 0)
+    far = draw.move(diagram, [place], -3200, 0)  # there is no edge
+    assert far.components[place].points[0][0] == old.points[0][0] - 3200
 
 
-def test_the_whole_diagram_moves_without_changing_its_connections(diagram) -> None:
-    moved = draw.move(diagram, range(len(diagram.components)), 160, 48)
+@pytest.mark.parametrize("away", [(160, 48), (-480, -320), (-4800, 3200)])
+def test_the_whole_diagram_moves_without_changing_its_connections(diagram, away) -> None:
+    moved = draw.move(diagram, range(len(diagram.components)), *away)
     assert connect_sld(moved) == connect_sld(diagram)
+    assert connect_sld(parse_sld(format_sld(moved))) == connect_sld(diagram)
 
 
 def test_a_component_is_deleted(diagram) -> None:

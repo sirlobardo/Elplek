@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QTransform
 from PySide6.QtWidgets import QGraphicsPathItem, QGraphicsView, QRubberBand
 
@@ -16,6 +16,8 @@ from .symbols import drawings
 LEGIBLE = 1.0  # the least scale at which a diagram is opened
 _END = 7  # a wire is stretched when it is taken this near its end
 _STILL = 4  # a shorter drag is a click
+_TURN = 8  # how far the pointer goes, on the screen, before a wire goes on to it
+_EDGE = 14  # the diagram moves while something is dragged this near the edge of the view
 _TERMINAL = QColor("#94A3B8")
 _CONTACT = QColor("#16A34A")
 _CONTACT_AREA = QColor(22, 163, 74, 70)
@@ -52,12 +54,17 @@ class DiagramView(QGraphicsView):
         self._contacts: list[draw.Point] = []
         self._grip: tuple[ComponentItem, QPointF, bool | None] | None = None
         self._band: QRubberBand | None = None
-        self._band_start = QPoint()
+        self._band_start = QPointF()
+        self._since = QPointF()  # where the pointer was at the last point of the wire
+        self._pressed = QPoint()
+        self._last = QPoint()  # the pointer, in the view
+        self._edge_timer = QTimer(self, interval=20)
+        self._edge_timer.timeout.connect(self._move_at_edge)
         self._fit = self.fit
         self._area = QRectF()
         self.show_scene(DiagramScene())
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
-        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
         self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -78,26 +85,34 @@ class DiagramView(QGraphicsView):
 
     def move_corner(self, corner: QPointF) -> None:
         """Bring the point of the diagram that was in the corner back to it."""
-        moved = self.mapFromScene(corner)
-        for bar, distance in (
-            (self.horizontalScrollBar(), moved.x()),
-            (self.verticalScrollBar(), moved.y()),
-        ):
-            bar.setValue(bar.value() + distance)
+        self._scroll(self.mapFromScene(corner))
 
     def show_selected(self) -> None:
         """Bring the selected components into the window if they are outside."""
         box = QRectF()
         for place in self.selected_places():
             box = box.united(self._scene.items_by_index[place].boundingRect())
-        if not box.isEmpty():
+        view = self.mapToScene(self.viewport().rect()).boundingRect()
+        if not box.isEmpty() and not view.contains(box):
+            self._fit = None
             self.ensureVisible(box)
 
-    def zoom(self, factor: float) -> None:
+    def zoom(self, factor: float, at: QPoint | None = None) -> None:
+        """Zoom, and keep the point of the diagram there, or in the middle, where it is."""
         scale = self.transform().m11() * factor
         if 0.1 <= scale <= 12:
             self._fit = None
+            at = self.viewport().rect().center() if at is None else at
+            place = self.mapToScene(at)
             self.scale(factor, factor)
+            self._scroll(self.mapFromScene(place) - at)
+
+    def _scroll(self, distance: QPoint) -> None:
+        for bar, part in (
+            (self.horizontalScrollBar(), distance.x()),
+            (self.verticalScrollBar(), distance.y()),
+        ):
+            bar.setValue(bar.value() + part)
 
     def fit(self) -> None:
         """Show the whole diagram."""
@@ -180,7 +195,11 @@ class DiagramView(QGraphicsView):
         x, y = self._pointer.x(), self._pointer.y()
         if not self.points:
             return self._targets.start(x, y)
-        return self._targets.end(self.points[-1], x, y)
+        way = self._pointer - self._since
+        if max(abs(way.x()), abs(way.y())) * self.transform().m11() < _TURN:
+            return self.points[-1]  # the pointer may be beside it, which is not a way to go
+        before = self.points[-2] if len(self.points) > 1 else None
+        return self._targets.end(self.points[-1], x, y, self._since.toTuple(), before)
 
     def _show_ghost(self) -> None:
         """What a click would add, at the pointer, and what it would connect to."""
@@ -256,6 +275,7 @@ class DiagramView(QGraphicsView):
         to, or until a click where it is already.
         """
         point = self._next_point()
+        self._since = self._pointer
         if not self.points:
             self.points = [point]
         elif point == self.points[-1]:
@@ -274,7 +294,7 @@ class DiagramView(QGraphicsView):
         self._show_ghost()
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
-        position = event.position().toPoint()
+        position = self._pressed = event.position().toPoint()
         point = self._pointer = self.mapToScene(position)
         left = event.button() == Qt.MouseButton.LeftButton
         if event.button() == Qt.MouseButton.MiddleButton or left and (self.hand or self._space):
@@ -298,7 +318,7 @@ class DiagramView(QGraphicsView):
         item = self._component_at(position)
         if item is None:
             self._band = QRubberBand(QRubberBand.Shape.Rectangle, self.viewport())
-            self._band_start = position
+            self._band_start = point
             self._band.setGeometry(QRect(position, QSize()))
             self._band.show()
             return
@@ -363,22 +383,54 @@ class DiagramView(QGraphicsView):
         return draw.stretched(component, last, to)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
-        position = event.position().toPoint()
+        self._last = event.position().toPoint()
+        self._follow(self._last)
+        dragging = self._grip is not None or self._band is not None
+        far = (self._last - self._pressed).manhattanLength() >= _STILL
+        if (dragging or self.points) and far and not self._beyond_edge().isNull():
+            if not self._edge_timer.isActive():
+                self._edge_timer.start()
+        else:
+            self._edge_timer.stop()
+
+    def _beyond_edge(self) -> QPoint:
+        """How far the pointer is beyond the edge of the view, or too near it."""
+        area = self.viewport().rect().adjusted(_EDGE, _EDGE, -_EDGE, -_EDGE)
+        x, y = self._last.x(), self._last.y()
+        return QPoint(
+            min(x - area.left(), 0) + max(x - area.right(), 0),
+            min(y - area.top(), 0) + max(y - area.bottom(), 0),
+        )
+
+    def _move_at_edge(self) -> None:
+        """Go on moving the diagram, so that what is dragged stays in the view."""
+        beyond = self._beyond_edge()
+        if beyond.isNull() or not (self.points or self._grip or self._band):
+            self._edge_timer.stop()
+            return
+        self._fit = None
+        self._scroll(QPoint(*(max(-24, min(24, round(n / 2))) for n in beyond.toTuple())))
+        self._follow(self._last)
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        if self._grip is None and self._band is None:
+            self._edge_timer.stop()  # the pointer is on its way to a panel
+        super().leaveEvent(event)
+
+    def _follow(self, position: QPoint) -> None:
+        """Show what the pointer does at this place of the view."""
         point = self._pointer = self.mapToScene(position)
         if self._pan is not None:
             self._fit = None
             step, self._pan = position - self._pan, position
-            for bar, distance in (
-                (self.horizontalScrollBar(), step.x()),
-                (self.verticalScrollBar(), step.y()),
-            ):
-                bar.setValue(bar.value() - distance)
+            self._scroll(-step)
         elif self.tool:
             self._show_ghost()
         elif self._grip is not None:
             self._show_grip(point)
         elif self._band is not None:
-            self._band.setGeometry(QRect(self._band_start, position).normalized())
+            start = self.mapFromScene(self._band_start)
+            self._band.setGeometry(QRect(start, position).normalized())
         elif not self.hand and not self._space:
             self._show_cursor(position, point)
 
@@ -393,6 +445,7 @@ class DiagramView(QGraphicsView):
         self.viewport().setCursor(shape)
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        self._edge_timer.stop()
         position = event.position().toPoint()
         point = self._pointer = self.mapToScene(position)
         if self._pan is not None:
@@ -409,10 +462,9 @@ class DiagramView(QGraphicsView):
         elif self._grip is not None:
             self._release_grip(point)
         elif self._band is not None:
-            area = self._band.geometry()
             self._band.deleteLater()
             self._band = None
-            box = self.mapToScene(area).boundingRect()
+            box = QRectF(self._band_start, point).normalized()
             places = [
                 item.index
                 for item in self._scene.items_by_index
@@ -447,8 +499,10 @@ class DiagramView(QGraphicsView):
         if event.key() in steps and self.selected_places():
             dx, dy = steps[event.key()]
             self.moved.emit(dx * draw.GRID, dy * draw.GRID)
+            self.show_selected()
         elif event.key() == Qt.Key.Key_Backspace and self.points:
             self.points.pop()  # one corner back
+            self._since = QPointF(*self.points[-1]) if self.points else self._pointer
             self._show_ghost()
         elif event.key() == Qt.Key.Key_Space:
             if not event.isAutoRepeat():
@@ -468,5 +522,5 @@ class DiagramView(QGraphicsView):
         super().focusOutEvent(event)
 
     def wheelEvent(self, event) -> None:  # noqa: N802
-        self.zoom(1.0015 ** event.angleDelta().y())
+        self.zoom(1.0015 ** event.angleDelta().y(), event.position().toPoint())
         event.accept()

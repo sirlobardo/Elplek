@@ -10,13 +10,14 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QPoint, QPointF, Qt  # noqa: E402
-from PySide6.QtGui import QGuiApplication  # noqa: E402
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt  # noqa: E402
+from PySide6.QtGui import QGuiApplication, QMouseEvent, QWheelEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
-from PySide6.QtWidgets import QFileDialog, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox  # noqa: E402
 
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
 from elplek.sld import read_sld  # noqa: E402
+from elplek.sld_write import format_sld  # noqa: E402
 
 CASES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
 LEFT, SHIFT, CONTROL = (Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier,
@@ -44,6 +45,14 @@ def _at(window, x: float, y: float) -> QPoint:
     return window.view.mapFromScene(QPointF(x, y))
 
 
+def _hover(port, place: QPoint) -> None:
+    """Tell the view of a move; that of QTest moves the pointer of the user on a screen."""
+    QApplication.sendEvent(port, QMouseEvent(
+        QEvent.Type.MouseMove, QPointF(place), QPointF(port.mapToGlobal(place)),
+        Qt.MouseButton.NoButton, QApplication.mouseButtons(), NONE,
+    ))  # fmt: skip
+
+
 def _click(window, x: float, y: float, keys=NONE, button=LEFT) -> None:
     QTest.mouseClick(window.view.viewport(), button, keys, _at(window, x, y))
 
@@ -52,8 +61,8 @@ def _drag(window, start, end, keys=NONE) -> None:
     port = window.view.viewport()
     first, last = _at(window, *start), _at(window, *end)
     QTest.mousePress(port, LEFT, keys, first)
-    QTest.mouseMove(port, (first + last) / 2)
-    QTest.mouseMove(port, last)
+    _hover(port, (first + last) / 2)
+    _hover(port, last)
     QTest.mouseRelease(port, LEFT, keys, last)
 
 
@@ -169,13 +178,18 @@ def test_a_wire_is_drawn_with_the_button_held(window) -> None:
     ]  # fmt: skip
 
 
-def test_what_goes_off_the_sheet_is_refused_and_told(window) -> None:
+def test_a_diagram_goes_left_and_up_without_a_limit(window, tmp_path) -> None:
+    """Elplek moves whole diagrams with the arrows, and saves the places as they are."""
     _network(window)
-    before = window.diagram
+    window.run_load_flow()
+    current = window.result.frames[0].rows
     window._select_all()
-    window._move(-320, 0)
-    assert window.diagram is before
-    assert "left or up" in window.statusBar().currentMessage()
+    window._move(-3200, -1600)
+    assert window.diagram.components[4].points[0] == (240 - 3200, 240 - 1600)
+    assert window.result.frames[0].rows == current
+    file = tmp_path / "far.sld"
+    file.write_text(format_sld(window.diagram), encoding="latin-1", newline="")
+    assert read_sld(file).components == window.diagram.components
 
 
 def test_a_new_short_circuit_is_the_place_of_the_fault(window) -> None:
@@ -255,12 +269,12 @@ def test_a_wire_is_ended_by_esc_and_by_another_tool(window) -> None:
 def test_the_connection_is_shown_while_drawing_and_moving(window) -> None:
     _network(window)
     window.tools["wire"].click()
-    QTest.mouseMove(window.view.viewport(), _at(window, 290, 172))
+    _hover(window.view.viewport(), _at(window, 290, 172))
     assert window.view._contacts == [(288, 160)]
-    QTest.mouseMove(window.view.viewport(), _at(window, 400, 400))
+    _hover(window.view.viewport(), _at(window, 400, 400))
     assert window.view._contacts == []
     window.view.set_tool("Load_d_img")
-    QTest.mouseMove(window.view.viewport(), _at(window, 112, 160))
+    _hover(window.view.viewport(), _at(window, 112, 160))
     assert window.view._contacts == [(112, 160)]
 
 
@@ -297,3 +311,79 @@ def test_other_text_is_not_pasted(window, text) -> None:
     window._paste()
     assert window.diagram is before
     assert "no copied components" in window.statusBar().currentMessage()
+
+
+def _wheel(window, place: QPoint, steps: int) -> None:
+    port = window.view.viewport()
+    where = QPointF(place)
+    QApplication.sendEvent(port, QWheelEvent(
+        where, QPointF(port.mapToGlobal(place)), QPoint(), QPoint(0, 120 * steps),
+        Qt.MouseButton.NoButton, NONE, Qt.ScrollPhase.NoScrollPhase, False,
+    ))  # fmt: skip
+
+
+@pytest.mark.parametrize("steps", [1, 5, -1, -8])
+def test_the_wheel_zooms_at_the_pointer(window, steps) -> None:
+    window.open_file(CASES / "relay_coordination.sld")
+    for place in (QPoint(30, 40), QPoint(500, 90), QPoint(300, 500)):
+        window.view.fit()
+        before, scale = window.view.mapToScene(place), window.view.transform().m11()
+        _wheel(window, place, steps)
+        assert (window.view.transform().m11() > scale) == (steps > 0)
+        after = window.view.mapToScene(place)
+        assert (after - before).manhattanLength() * window.view.transform().m11() < 4
+
+
+def test_a_click_beside_the_wire_does_not_turn_it(window) -> None:
+    window.tools["wire"].click()
+    port = window.view.viewport()
+    _click(window, 160, 160)
+    _click(window, 320, 200)  # the pointer is below the wire, which is straight
+    assert window.view.points == [(160, 160), (320, 160)]
+    for x, y, end in (
+        (322, 201, (320, 160)),  # it stays there until the pointer goes somewhere
+        (320, 180, (320, 160)),  # up, but still below the wire
+        (320, 100, (320, 96)),
+        (400, 205, (400, 160)),  # straight on
+        (330, 280, (320, 288)),
+        (200, 230, (320, 224)),  # not back over itself
+    ):
+        _hover(port, _at(window, x, y))
+        assert window.view._next_point() == end, (x, y)
+    _click(window, 321, 280)
+    QTest.mouseDClick(port, LEFT, NONE, _at(window, 321, 280))  # ends it there
+    assert [c.points for c in window.diagram.components] == [
+        ((160, 160), (320, 160)), ((320, 160), (320, 288))
+    ]  # fmt: skip
+
+
+def test_the_view_follows_what_is_dragged_and_moved(window) -> None:
+    _network(window)
+    view, port = window.view, window.view.viewport()
+    start = _at(window, 240, 250)
+    outside = QPoint(port.width() + 60, start.y())
+    QTest.mousePress(port, LEFT, NONE, start)
+    _hover(port, outside)
+    corner = view.corner().x()
+    QTest.qWait(200)
+    assert view._edge_timer.isActive() and view.corner().x() > corner
+    QTest.mouseRelease(port, LEFT, NONE, outside)
+    assert not view._edge_timer.isActive()
+    corner = view.corner().x()
+    QTest.qWait(60)
+    assert view.corner().x() == corner
+    x, y = window.diagram.components[4].points[0]
+    assert abs(x - view.mapToScene(outside).x()) <= 16 and y == 240
+    for _ in range(12):
+        QTest.keyClick(view, Qt.Key.Key_Right)
+    seen = view.mapToScene(port.rect()).boundingRect()
+    assert seen.contains(QPointF(*window.diagram.components[4].points[0]))
+
+
+def test_a_press_at_the_edge_does_not_move_the_view(window) -> None:
+    corner = window.view.corner()
+    QTest.mousePress(window.view.viewport(), LEFT, NONE, QPoint(3, 200))
+    _hover(window.view.viewport(), QPoint(4, 200))
+    QTest.qWait(60)
+    assert window.view.corner() == corner
+    QTest.mouseRelease(window.view.viewport(), LEFT, NONE, QPoint(4, 200))

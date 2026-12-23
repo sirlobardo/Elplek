@@ -98,12 +98,6 @@ def nearest(value: float) -> int:
     return round(value / GRID) * GRID
 
 
-def _checked(components: Iterable[SldComponent]) -> None:
-    for component in components:
-        if component.left < 0 or component.top < 0:
-            raise ValueError("Elplek's diagrams do not go farther to the left or up")
-
-
 def move(diagram: SldDiagram, places: Collection[int], dx: int, dy: int) -> SldDiagram:
     """Move components by steps of the grid, with their labels (``MoveSnap``)."""
     dx, dy = nearest(dx), nearest(dy)
@@ -117,7 +111,6 @@ def move(diagram: SldDiagram, places: Collection[int], dx: int, dy: int) -> SldD
             top=old.top + dy,
             label_position=(0, 0) if (x, y) == (0, 0) else (x + dx, y + dy),
         )
-    _checked(components[place] for place in places)
     return replace(diagram, components=tuple(components))
 
 
@@ -259,7 +252,6 @@ def at_point(symbol: str, x: float, y: float) -> SldComponent:
 def add(diagram: SldDiagram, symbol: str, x: float, y: float) -> SldDiagram:
     component = replace(at_point(symbol, x, y), identifier=_identifiers(diagram, 1)[0])
     component = _labelled(component, _name(diagram, PALETTE[component.kind][0]))
-    _checked([component])
     return replace(diagram, components=(*diagram.components, component))
 
 
@@ -281,7 +273,6 @@ def turn(diagram: SldDiagram, place: int) -> SldDiagram:
         image_offset=None,
     )  # fmt: skip
     component = _labelled(component, old.label)
-    _checked([component])
     components = list(diagram.components)
     components[place] = component
     return replace(diagram, components=tuple(components))
@@ -365,22 +356,52 @@ class Targets:
         found = self._best(self.terminals, x, y) or self._best(ends, x, y)
         return found or (nearest(x), nearest(y))
 
-    def end(self, start: Point, x: float, y: float) -> Point:
-        """Where a straight line from ``start`` ends, for the pointer at this place."""
-        wide = abs(x - start[0]) >= abs(y - start[1])
+    def end(
+        self,
+        start: Point,
+        x: float,
+        y: float,
+        since: tuple[float, float] | None = None,
+        before: Point | None = None,
+    ) -> Point:
+        """Where a straight line from ``start`` ends, for the pointer at this place.
+
+        It goes the way that the pointer went from ``since``, where it was when ``start`` was
+        chosen, which may be beside ``start``. It is ``start`` while the pointer is still on
+        the other side of it, and does not go back over the line that came from ``before``.
+        """
+        pointer, since = (x, y), since or start
+        way = (x - since[0], y - since[1])
+
+        def possible(along: int) -> bool:
+            back = before is not None and before[1 - along] == start[1 - along]
+            if back and way[along] * (start[along] - before[along]) < 0:
+                return False
+            return (pointer[along] - start[along]) * way[along] > 0
+
+        ways = [along for along in (0, 1) if possible(along)]
+        if not ways:
+            return start
+        along = max(ways, key=lambda n: abs(way[n]))
+        wide = along == 0
         if wide:
             y = start[1]
         else:
             x = start[0]
-        axis = 1 if wide else 0  # the coordinate that stays
-        terminals = [p for p in self.terminals if p[axis] == start[axis] and p != start]
+        axis = 1 - along  # the coordinate that stays
+        sign = 1 if way[along] > 0 else -1
+
+        def ahead(point: Point) -> bool:
+            return (point[along] - start[along]) * sign > 0
+
+        terminals = [p for p in self.terminals if p[axis] == start[axis] and ahead(p)]
         crossings = [
             (a[0], start[1]) if wide else (start[0], a[1])
             for a, b in self.lines
             if a[1 - axis] == b[1 - axis] and _between(start[axis], a[axis], b[axis])
         ]
         found = self._best(terminals, x, y)
-        found = found or self._best((p for p in crossings if p != start), x, y)
+        found = found or self._best(filter(ahead, crossings), x, y)
         return found or (nearest(x), nearest(y))
 
     def of_path(self, points: Sequence[Point]) -> list[Point]:
@@ -444,7 +465,6 @@ def add_line(diagram: SldDiagram, kind: str, points: Sequence[Point]) -> SldDiag
         ]
     identifiers = _identifiers(diagram, len(parts))
     parts = [replace(part, identifier=i) for part, i in zip(parts, identifiers)]
-    _checked(parts)
     return replace(diagram, components=(*diagram.components, *parts))
 
 
@@ -466,5 +486,4 @@ def stretched(component: SldComponent, last: bool, to: float) -> SldComponent:
 def stretch(diagram: SldDiagram, place: int, last: bool, to: float) -> SldDiagram:
     components = list(diagram.components)
     components[place] = stretched(components[place], last, to)
-    _checked([components[place]])
     return replace(diagram, components=tuple(components))
