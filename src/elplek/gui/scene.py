@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
 from ..sld import SldComponent, SldDiagram
 from .layout import TEXT, Box, Taken, free_place, label_places, obstacles
 from .study import Pieces
-from .symbols import bounds, drawing
+from .symbols import Shape, bounds, drawings
 
 BACKGROUND = QColor("#F8FAFC")
 _GRID_COLOR = QColor("#D5DCE6")
@@ -70,13 +70,13 @@ def _font(height: float, bold: bool = False) -> QFont:
 
 
 class ComponentItem(QGraphicsItem):
-    """A component, painted from the shapes of `drawing`."""
+    """A component, painted from the shapes of `drawings`."""
 
-    def __init__(self, index: int, component: SldComponent) -> None:
+    def __init__(self, index: int, component: SldComponent, shapes: tuple[Shape, ...]) -> None:
         super().__init__()
         self.index = index
         self.component = component
-        self.shapes = drawing(component)
+        self.shapes = shapes
         left, top, right, bottom = bounds(self.shapes)
         self._bounds = QRectF(left, top, right - left, bottom - top).adjusted(-3, -3, 3, 3)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
@@ -165,15 +165,15 @@ class DiagramScene(QGraphicsScene):
         self.items_by_index: list[ComponentItem] = []
         self.notes: dict[int, QGraphicsSimpleTextItem] = {}
         self.setBackgroundBrush(BACKGROUND)
-        for index, component in enumerate(diagram.components if diagram else ()):
-            item = ComponentItem(index, component)
+        components = diagram.components if diagram else ()
+        for index, (component, shapes) in enumerate(zip(components, drawings(components))):
+            item = ComponentItem(index, component, shapes)
             self.addItem(item)
             self.items_by_index.append(item)
         # the texts go last, because they give way to all the components
         self._taken: list[Taken] = [
             (box, 1.0) for item in self.items_by_index for box in obstacles(item.shapes)
         ]
-        components = [item.component for item in self.items_by_index]
         self._labels: dict[int, Box] = {}
         for index, place in enumerate(label_places(components)):
             if components[index].label:

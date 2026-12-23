@@ -110,6 +110,28 @@ def test_all_reference_diagrams_can_be_drawn() -> None:
             assert right > left and bottom > top, (file.name, component.label)
 
 
+def test_an_overcurrent_relay_beside_a_bus_does_not_touch_it() -> None:
+    from elplek.gui.layout import obstacles
+    from elplek.gui.symbols import drawings
+
+    components = read_sld(CASES / "relay_coordination.sld").components
+    shapes = {c.label: s for c, s in zip(components, drawings(components)) if c.label}
+    buses = [box for c in components if c.kind == "bus" for box in obstacles(drawing(c))]
+    relays = [c.label for c in components if c.kind == "relay"]
+    assert {"d12", "d13"} <= set(relays)
+    for relay in relays:
+        for left, top, right, bottom in obstacles(shapes[relay]):
+            for bus in buses:
+                apart = max(bus[0] - right, left - bus[2], bus[1] - bottom, top - bus[3])
+                assert apart >= 2, relay
+    # but the line of a current transformer above a relay reaches its box
+    box = next(s for s in shapes["d12"] if len(s.points) == 5)
+    line = shapes["d12"][-1]
+    assert line.points[1][1] == min(y for _, y in box.points)
+    assert line.points[0] in [point for s in shapes["CT13"] for point in s.points]
+    assert len(shapes["d13"]) == len(shapes["d12"]) - 1
+
+
 def test_open_and_closed_breakers_differ() -> None:
     from dataclasses import replace
 

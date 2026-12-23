@@ -8,7 +8,7 @@ Texts keep upright. `drawing` gives the shapes in the coordinates of the diagram
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from math import cos, pi, sin
 
@@ -289,20 +289,21 @@ _SIMPLE_RELAYS = {
 
 
 def _simple_relay(component: SldComponent) -> list[Shape]:
+    # shorter than Elplek's, which touches a bus under it as if it were connected
     twice = component.symbol.startswith("Relay2")
     shapes = [
         _line(0, 16, 2, 16),
         _line(14, 16, 16, 16),
-        _box(2, 2, 12, 28),
-        _text(8, 8.5, "I≫" if twice else "I>", 7),
+        _box(2, 6, 12, 20),
+        _text(8, 11, "I≫" if twice else "I>", 7),
     ]
     if component.kind not in _SIMPLE_RELAYS:  # a definite time
-        ends = [_line(x, 19, x, 25, width=1.2) for x in (4.5, 11.5)]
-        return [*shapes, _line(4.5, 22, 11.5, 22, width=1.2), *ends]
+        ends = [_line(x, 17.5, x, 23.5, width=1.2) for x in (4.5, 11.5)]
+        return [*shapes, _line(4.5, 20.5, 11.5, 20.5, width=1.2), *ends]
     letter, role = _SIMPLE_RELAYS[component.kind]
-    shapes.append(_line(4.5, 14, 5, 19, 6.5, 23, 9, 26, 12, 27, role=role, width=1.2))
+    shapes.append(_line(4.5, 15.5, 5, 18.5, 6.5, 21.5, 9, 23.5, 12, 24, role=role, width=1.2))
     if letter:
-        shapes.append(_text(10, 18, letter, 6.5, role))
+        shapes.append(_text(10.3, 18.5, letter, 6, role))
     return shapes
 
 
@@ -319,7 +320,7 @@ _RELAYS = (
 def _relay(component: SldComponent) -> list[Shape]:
     role = "electromechanical" if component.kind == "Electromechanical relay" else "main"
     trip = _area(13, 0, 19, 0, 19, 3.2, 13, 3.2, role="fault")
-    return [_line(0, 16, 2, 16), _box(2, 4, 14, 26, role), trip]
+    return [_line(0, 16, 2, 16), _box(2, 4, 14, 23, role), trip]
 
 
 def _relay_sign(kind: str, box: Shape) -> list[Shape]:
@@ -338,7 +339,7 @@ def _relay_sign(kind: str, box: Shape) -> list[Shape]:
         return [_line(*zone, role="green"), _circle(x2, y2, 3.6, "green"), line]
     if kind == "PGQ Overcurrent relay":
         letters = (("G", "green"), ("P", "fault"), ("Q", "measure"))
-        places = [(x, y + 8 * i) if upright else (x + 8 * i, y) for i in (-1, 0, 1)]
+        places = [(x, y + 7 * i) if upright else (x + 8 * i, y) for i in (-1, 0, 1)]
         return [_text(*at, text, 7, role) for at, (text, role) in zip(places, letters)]
     if kind == "Electromechanical relay":
         role = "electromechanical"
@@ -523,6 +524,29 @@ def drawing(component: SldComponent) -> tuple[Shape, ...]:
     place = component.points[0]
     left, top = place[0] - first[0], place[1] - first[1]
     return tuple(s.moved(lambda x, y: (left + x, top + y)) for s in _square(component))
+
+
+def drawings(components: Sequence[SldComponent]) -> list[tuple[Shape, ...]]:
+    """The shapes of every component of a diagram.
+
+    A simple relay below its current transformer also has the end of the line between them.
+    It is not in `drawing`, because above other relays there may be a bus.
+    """
+    ends = {
+        component.points[2]
+        for component in components
+        if component.kind in ("Current Transformer", "Sum Current Transformer")
+        and component.symbol.endswith(("_r_img", "_l_img"))
+    }
+    shapes = []
+    for component in components:
+        drawn = drawing(component)
+        if component.kind == "relay" or component.kind in _SIMPLE_RELAYS:
+            if not ends.isdisjoint(component.points):
+                x, y = component.points[0]
+                drawn += (_line(x + 8, y - 16, x + 8, y - 10, role="measure"),)
+        shapes.append(drawn)
+    return shapes
 
 
 def bounds(shapes: Iterable[Shape]) -> tuple[float, float, float, float]:
