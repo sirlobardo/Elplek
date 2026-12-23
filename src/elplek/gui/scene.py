@@ -17,7 +17,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QGraphicsItem,
-    QGraphicsRectItem,
+    QGraphicsPathItem,
     QGraphicsScene,
     QGraphicsSimpleTextItem,
     QGraphicsView,
@@ -43,7 +43,12 @@ _ROLES = {
 # Elplek's colors for wires and buses (`ColArr`, `Drawcomp.pas`), a little darker
 _COLORS = {1: _INK, 2: QColor("#1D4ED8"), 3: QColor("#15803D"), 4: QColor("#DC2626"),
            5: QColor("#0891B2"), 6: QColor("#C026D3")}  # fmt: skip
+# text, tag and its border for a result; no component has these colors
+_RESULT = (QColor("#78350F"), QColor("#FEF3C7"), QColor("#F2C94C"))
+_FAULT_RESULT = (QColor("#991B1B"), QColor("#FEE2E2"), QColor("#F19A9A"))
 _GRID = 16
+_ROOM = 2000  # around the diagram, so that it can be moved freely
+_LEGIBLE = 1.0  # the least scale at which a diagram is opened
 _FONT = "Segoe UI"
 
 
@@ -165,7 +170,7 @@ class DiagramScene(QGraphicsScene):
         self._update_extent()
 
     def _update_extent(self) -> None:
-        self.setSceneRect(self.itemsBoundingRect().adjusted(-80, -80, 80, 80))
+        self.setSceneRect(self.itemsBoundingRect().adjusted(-_ROOM, -_ROOM, _ROOM, _ROOM))
 
     def _add_label(self, component: SldComponent) -> None:
         label = self.addSimpleText(component.label, _font(11))
@@ -181,13 +186,20 @@ class DiagramScene(QGraphicsScene):
         """Put a text at this place or, if it covers something there, near it."""
         size = text.boundingRect()
         # a font has some room above and below its letters
-        box = (x - 1, y + 2, x + size.width() + 1, y + size.height() - 2)
+        box = (x - 2, y + 2, x + size.width() + 2, y + size.height() - 2)
         place = free_place(box, taken)
-        text.setPos(place[0] + 1, place[1] - 2)
+        text.setPos(place[0] + 2, place[1] - 2)
         return place, TEXT
 
-    def show_notes(self, notes: Mapping[int, str]) -> None:
-        """Replace the results that are shown at the components."""
+    def fault_item(self) -> ComponentItem | None:
+        """The short circuit of the diagram."""
+        for item in self.items_by_index:
+            if item.component.kind == "Short Circuit" and item.component.in_use:
+                return item
+        return None
+
+    def show_notes(self, notes: Mapping[int, str], fault: int | None = None) -> None:
+        """Replace the results at the components; ``fault`` is the place of the faulted one."""
         for note in self.notes.values():
             self.removeItem(note)
         self.notes = {}
@@ -196,14 +208,17 @@ class DiagramScene(QGraphicsScene):
             item = self.items_by_index[index]
             component = item.component
             note = self.addSimpleText(text, _font(10, bold=True))
-            note.setBrush(_ROLES["fault" if component.kind == "Short Circuit" else "measure"])
+            ink, paper, border = _FAULT_RESULT if index == fault else _RESULT
+            note.setBrush(ink)
             box = note.boundingRect()
             x, y = _note_place(component, item.boundingRect(), box)
             taken.append(self._place(note, x, y, taken))
             note.setZValue(4)  # above the labels, for a place without room
-            back = QGraphicsRectItem(box.adjusted(-1, 2, 1, -2), note)
-            back.setBrush(QColor(255, 255, 255, 215))
-            back.setPen(QPen(Qt.PenStyle.NoPen))
+            tag = QPainterPath()
+            tag.addRoundedRect(box.adjusted(-2.5, 1, 2.5, -1), 2.5, 2.5)
+            back = QGraphicsPathItem(tag, note)
+            back.setBrush(paper)
+            back.setPen(QPen(border, 0.6))
             back.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent)
             self.notes[index] = note
         self._update_extent()
@@ -225,32 +240,75 @@ class DiagramScene(QGraphicsScene):
 
 
 class DiagramView(QGraphicsView):
-    """The view: the wheel zooms at the pointer and dragging moves the diagram."""
+    """The view: the wheel zooms at the pointer and dragging moves the diagram.
+
+    Until then the diagram stays fitted when the size of the view changes.
+    """
 
     def __init__(self) -> None:
         super().__init__()
+        self._fit = self.fit
+        self._area = QRectF()
         self.show_scene(DiagramScene())
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setFrameShape(QGraphicsView.Shape.NoFrame)
         self.viewport().setCursor(Qt.CursorShape.ArrowCursor)
 
     def show_scene(self, scene: DiagramScene) -> None:
         self._scene = scene  # the view of Qt does not keep it alive
+        self._area = scene.itemsBoundingRect().adjusted(-24, -24, 24, 24)
         self.setScene(scene)
 
     def zoom(self, factor: float) -> None:
         scale = self.transform().m11() * factor
         if 0.1 <= scale <= 12:
+            self._fit = None
             self.scale(factor, factor)
 
     def fit(self) -> None:
-        area = self.scene().itemsBoundingRect().adjusted(-24, -24, 24, 24)
-        self.fitInView(area, Qt.AspectRatioMode.KeepAspectRatio)
-        if self.transform().m11() > 2:  # a small diagram is not blown up
-            self.setTransform(QTransform.fromScale(2, 2))
-            self.centerOn(area.center())
+        """Show the whole diagram."""
+        self._fit = self.fit
+        self._show_area(0.0)
+
+    def fit_legible(self) -> None:
+        """Show the whole diagram or, if its texts were too small then, a part of it."""
+        self._fit = self.fit_legible
+        self._show_area(_LEGIBLE)
+
+    def _show_area(self, least: float) -> None:
+        size = self.viewport().size()
+        if self._area.isEmpty() or size.isEmpty():
+            return
+        whole = min(size.width() / self._area.width(), size.height() / self._area.height())
+        scale = min(max(whole, least), 2.0)  # a small diagram is not blown up
+        self.setTransform(QTransform.fromScale(scale, scale))
+        centre = self._area.center()
+        fault = self._scene.fault_item()
+        if scale > whole and fault is not None:  # the part with the fault
+            half_width, half_height = (n / scale / 2 for n in (size.width(), size.height()))
+            place = fault.boundingRect().center()
+            if self._area.width() > 2 * half_width:
+                centre.setX(min(max(place.x(), self._area.left() + half_width),
+                                self._area.right() - half_width))  # fmt: skip
+            if self._area.height() > 2 * half_height:
+                centre.setY(min(max(place.y(), self._area.top() + half_height),
+                                self._area.bottom() - half_height))  # fmt: skip
+        self.centerOn(centre)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        if self._fit is not None:
+            self._fit()
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        if event.buttons() & Qt.MouseButton.LeftButton:
+            self._fit = None
+        super().mouseMoveEvent(event)
 
     def wheelEvent(self, event) -> None:  # noqa: N802
         self.zoom(1.0015 ** event.angleDelta().y())

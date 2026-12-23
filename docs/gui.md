@@ -23,13 +23,14 @@ macOS.
 | Tool | Key | What it does |
 |---|---|---|
 | DYN, IEC | | the method for the faults: dynamic or IEC 60909 |
-| 3ph, L-L, L-E, L-L-E | F5 to F8 | calculates that fault |
+| three-phase, line-to-line, line-to-earth, double line-to-earth | F5 to F8 | calculates that fault |
 | Load flow | F9 | calculates the load flow, with tap changers if they are chosen in the panel |
-| Clear results | Esc | removes the results |
+| Clear results | Esc | removes the results and hides the table |
 
 The fault is at the short circuit of the diagram or at the bus that is chosen in the panel. A
 dynamic fault starts from the nominal state and has results at 28 times; the panel chooses the
-one that is shown.
+one that is shown. Another method, place or choice of tap changers calculates the study that is
+shown again.
 
 The diagram shows:
 
@@ -40,14 +41,16 @@ The diagram shows:
 - after a load flow, the voltage between phases of the buses, the active and reactive power of
   feeders, generators, loads, motors and lines, and the current of current transformers.
 
-The Results tab has all the values with their angles, and a click on a row finds its component
-in the diagram. The Messages tab has the warnings of the calculation, or why the port refuses
-it.
+The table with all the values and their angles opens with the first results. It has a line for
+each component or, after a load flow, for each of its terminals, such as `T1 (2)`. A click on
+a row finds its component in the diagram. The Messages tab has the warnings of the
+calculation, or why the port refuses it.
 
 ## Diagram
 
 The wheel zooms at the pointer, dragging moves the diagram and Ctrl+0 fits it to the window. A
-click on a component shows its parameters, with the names that they have in Python.
+diagram that is too large to be read as a whole opens at its short circuit. A click on a
+component shows its parameters, with the names that they have in Python.
 
 Positions, connection points, colors and labels are those of the file. The symbols are redrawn
 after Elplek's, so they differ in style. Components that are not in use are gray.

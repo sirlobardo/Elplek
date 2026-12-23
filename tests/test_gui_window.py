@@ -32,7 +32,9 @@ def window(application):
 
 
 def test_a_new_window_cannot_calculate(window) -> None:
-    assert not window.calculate.isEnabled()
+    assert not window.flow_action.isEnabled()
+    assert not any(action.isEnabled() for action in window.fault_actions)
+    assert window.bottom_dock.isHidden()
     window.run_load_flow()
     assert window.result is None
 
@@ -46,25 +48,40 @@ def test_a_diagram_is_shown_and_calculated(window) -> None:
     assert window.windowTitle().startswith("relay_coordination.sld")
     assert not window.grab().isNull()
 
-    window.method.setCurrentText("IEC 60909")
+    assert window.bottom_dock.isHidden()
+    dynamic, iec = window.method_actions.actions()
+    iec.trigger()
+    assert window.result is None
     window.place.setCurrentIndex(window.place.findData("B2"))
     window.run_fault("le")
-    assert window.fault.currentText() == "Line-to-earth"
+    assert [a.data() for a in window.fault_actions if a.isChecked()] == ["le"]
+    assert not window.bottom_dock.isHidden()
     assert set(scene.notes) == set(window.result.frames[0].notes)
     assert window.table.rowCount() == len(window.result.frames[0].rows)
     assert not window.time.isEnabled()
 
-    window.method.setCurrentText("Dynamic")
+    dynamic.trigger()  # calculates the fault that is shown again
+    assert window.result.title == "Line-to-earth fault, dynamic"
     window.run_fault("3ph")
     assert window.time.count() == len(window.result.frames) > 1
     first = window.table.item(0, 2).text()
     window.time.setCurrentIndex(window.time.count() - 1)
     assert window.table.item(0, 2).text() == window.result.frames[-1].rows[0][2] != first
+    window.table.selectRow(0)  # the fault, which is at the bus
+    assert [item.component.label for item in scene.selectedItems()] == ["B2"]
 
     window.run_load_flow()
     assert window.result.title == "Load flow"
+    assert window.flow_action.isChecked()
+    assert not any(action.isChecked() for action in window.fault_actions)
+    row = next(i for i, row in enumerate(window.result.frames[0].rows) if row[0] == "T1 (2)")
+    window.table.selectRow(row)
+    assert [item.component.label for item in scene.selectedItems()] == ["T1"]
+    window.tap_changers.click()
+    assert window.result.title == "Load flow with tap changers"
     window.clear_results()
     assert not scene.notes and window.table.rowCount() == 0
+    assert window.bottom_dock.isHidden()
     assert not window.grab().isNull()
     assert file.read_bytes() == before
 
@@ -84,6 +101,34 @@ def test_a_refused_study_is_explained(window) -> None:
     assert "no positive power P" in window.messages.toPlainText()
     assert window.bottom.currentIndex() == 1
     assert window.result is None
+
+
+def test_a_closed_table_stays_closed_but_errors_are_shown(window) -> None:
+    window.open_file(CASES / "relays_last_cases.sld")
+    window.run_fault("3ph")
+    window.bottom_dock.close()
+    window.run_fault("ll")
+    assert window.result is not None and window.bottom_dock.isHidden()
+    window.run_load_flow()  # refused
+    assert not window.bottom_dock.isHidden()
+
+
+def test_a_large_diagram_opens_legibly_at_its_fault(window) -> None:
+    window.resize(700, 500)
+    window.open_file(CASES / "relay_coordination.sld")
+    view = window.view
+    assert view.transform().m11() == 1.0
+    place = view.mapFromScene(view.scene().fault_item().boundingRect().center())
+    assert view.viewport().rect().contains(place)
+    view.fit()
+    assert view.transform().m11() < 1.0
+    fitted = view.transform().m11()
+    window.resize(1200, 900)
+    assert view.transform().m11() > fitted
+    view.zoom(2)
+    scale = view.transform().m11()
+    window.resize(1000, 800)
+    assert view.transform().m11() == scale
 
 
 def test_a_bad_file_leaves_the_diagram(window, tmp_path, monkeypatch) -> None:

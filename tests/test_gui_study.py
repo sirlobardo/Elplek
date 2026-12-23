@@ -114,7 +114,10 @@ def test_quantities_have_four_digits_and_a_prefix() -> None:
 
 
 def _values(result, label: str, frame: int = 0) -> dict[str, str]:
-    return {name: value for who, name, value in result.frames[frame].rows if who == label}
+    shown = result.frames[frame]
+    row = next(row for row in shown.rows if row[0] == label)
+    assert len(row) == len(shown.columns)
+    return dict(zip(shown.columns, row))
 
 
 def test_dynamic_fault_shows_the_results_of_the_port() -> None:
@@ -136,8 +139,8 @@ def test_iec_fault_at_a_bus_shows_the_results_of_the_port() -> None:
     result = run_study(diagram, Study("iec", "3ph", "B2"))
     solution = solve_sld_iec_fault(diagram, "three_phase", fault_at="B2").solution
     values = _values(result, "Fault")
-    assert values["ip"] == quantity(solution.peak_current, "A")
-    assert values["Ib"] == quantity(solution.breaking_current, "A")
+    assert values["Peak ip"] == quantity(solution.peak_current, "A")
+    assert values["Breaking Ib"] == quantity(solution.breaking_current, "A")
     place = next(i for i, c in enumerate(diagram.components) if c.label == "B2")
     current = max(abs(value) for value in solution.fault.phase_currents)
     assert result.frames[0].notes[place] == f"I″ {quantity(current, 'A')}"
@@ -150,6 +153,10 @@ def test_load_flow_shows_the_voltages_of_the_buses() -> None:
     place = next(i for i, c in enumerate(diagram.components) if c.label == "B2")
     voltage = 3**0.5 * abs(flow.load_flow.bus_voltages[flow.data.nodes[place][0]])
     assert result.frames[0].notes[place] == quantity(voltage, "V")
+    assert result.frames[0].columns == ("Component", "U", "I", "P", "Q")
+    assert _values(result, "B2")["U"].startswith(quantity(voltage, "V"))
+    assert _values(result, "T1 (2)")["P"] == quantity(flow["T1"].powers[1].real, "W")
+    assert result.place is None
 
 
 def test_a_sum_current_transformer_shows_the_sum() -> None:
@@ -161,8 +168,9 @@ def test_a_sum_current_transformer_shows_the_sum() -> None:
             break
     else:
         pytest.fail("no diagram with a sum current transformer")
-    notes = run_study(diagram, Study("iec", "3ph")).frames[0].notes
-    assert notes[sums[0]] == "Σ 0 A"
+    result = run_study(diagram, Study("iec", "3ph"))
+    assert result.frames[0].notes[sums[0]] == "Σ 0 A"
+    assert _values(result, diagram.components[sums[0]].label)["Sum"].startswith("0 A")
 
 
 def test_a_refused_study_gives_the_error_of_the_port() -> None:

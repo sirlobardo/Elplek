@@ -64,20 +64,25 @@ class Study:
 class Frame:
     """The results at a time, which is ``None`` for a study without times.
 
-    ``notes`` has the text to show at a component, by its place in the diagram, and
-    ``rows`` the table: the component, the quantity and the value.
+    ``notes`` has the text to show at a component, by its place in the diagram. ``rows``
+    has a line of the table for each component, or for each of its terminals, with an
+    empty text where it has no value for one of the ``columns``.
     """
 
     time: float | None
     notes: dict[int, str] = field(default_factory=dict)
-    rows: tuple[tuple[str, str, str], ...] = ()
+    columns: tuple[str, ...] = ()
+    rows: tuple[tuple[str, ...], ...] = ()
 
 
 @dataclass(frozen=True)
 class StudyResult:
+    """``place`` is that of the component where the fault is shown."""
+
     title: str
     frames: tuple[Frame, ...]
     messages: tuple[str, ...] = ()
+    place: int | None = None
 
 
 def quantity(value: float, unit: str) -> str:
@@ -115,9 +120,22 @@ def _fault_place(diagram: SldDiagram, study: Study) -> int | None:
     return None
 
 
-def _phase_rows(label: str, values: Sequence[complex], unit: str, letter: str):
-    for name, value in zip("abc", values):
-        yield label, f"{letter}{name}", _polar(value, unit)
+def _frame(time: float | None, notes: dict[int, str], lines: list[dict[str, str]]) -> Frame:
+    """A frame whose table has the columns of the lines, in the order of their appearance."""
+    columns = tuple(dict.fromkeys(name for line in lines for name in line))
+    return Frame(time, notes, columns, tuple(tuple(x.get(c, "") for c in columns) for x in lines))
+
+
+def _phases(label: str, values: Sequence[complex], letter: str) -> dict[str, str]:
+    currents = {f"{letter}{name}": _polar(value, "A") for name, value in zip("abc", values)}
+    return {"Component": label, **currents}
+
+
+def _measured_line(component: SldComponent, values: Sequence[complex], letter: str):
+    line = _phases(component.label, values, letter)
+    if component.kind == "Sum Current Transformer":
+        line["Sum"] = _polar(sum(values), "A")
+    return line
 
 
 def _available(value: Callable[[], Sequence]) -> Sequence | None:
@@ -138,8 +156,8 @@ def _measuring(diagram: SldDiagram) -> list[tuple[int, SldComponent]]:
 
 def _relay_times(
     diagram: SldDiagram, fault: SldDynamicFault | SldIecFault
-) -> tuple[dict[int, str], list[tuple[str, str, str]]]:
-    """The shortest time of each relay that acts, as a note and as a row."""
+) -> tuple[dict[int, str], list[dict[str, str]]]:
+    """The shortest time of each relay that acts, as a note and as a line."""
     times: dict[str, float] = {}
     for activation in sld_relay_activations(fault):
         if activation.time_s is not None and activation.relay is not None:
@@ -150,78 +168,81 @@ def _relay_times(
         for index, component in enumerate(diagram.components)
         if component.label in times and "elay" in component.kind
     }
-    return notes, [(label, "t", f"{time:.4g} s") for label, time in times.items()]
+    return notes, [{"Component": c, "Acts in": f"{time:.4g} s"} for c, time in times.items()]
 
 
 def _dynamic(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
     fault = solve_sld_dynamic_fault(diagram, _FAULT_TYPES[study.fault], fault_at=study.fault_at)
     place = _fault_place(diagram, study)
-    relay_notes, relay_rows = _relay_times(diagram, fault)
+    relay_notes, relay_lines = _relay_times(diagram, fault)
     currents = {
-        index: (component.label, values)
+        index: (component, values)
         for index, component in _measuring(diagram)
         if (values := _available(lambda c=component: fault.currents(c.label))) is not None
     }
     frames = []
     for step, time in enumerate(fault.times):
         notes = dict(relay_notes)
-        rows = list(_phase_rows("Fault", fault.fault_currents[step], "A", "I"))
-        for index, (label, values) in currents.items():
-            notes[index] = _measured(diagram.components[index], values[step])
-            rows += _phase_rows(label, values[step], "A", "I")
+        lines = [_phases("Fault", fault.fault_currents[step], "I")]
+        for index, (component, values) in currents.items():
+            notes[index] = _measured(component, values[step])
+            lines.append(_measured_line(component, values[step], "I"))
         if place is not None:
             notes[place] = quantity(_largest(fault.fault_currents[step]), "A")
-        frames.append(Frame(time, notes, (*rows, *relay_rows)))
+        frames.append(_frame(time, notes, lines + relay_lines))
     return tuple(frames)
 
 
 def _iec(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
     fault = solve_sld_iec_fault(diagram, _FAULT_TYPES[study.fault], fault_at=study.fault_at)
     solution = fault.solution
-    notes, relay_rows = _relay_times(diagram, fault)
-    rows = list(_phase_rows("Fault", solution.fault.phase_currents, "A", "I″"))
-    rows.append(("Fault", "ip", quantity(solution.peak_current, "A")))
+    notes, relay_lines = _relay_times(diagram, fault)
+    lines = [_phases("Fault", solution.fault.phase_currents, "I″")]
+    lines[0]["Peak ip"] = quantity(solution.peak_current, "A")
     if study.fault == "3ph":  # Elplek calculates it for this fault only
-        rows.append(("Fault", "Ib", quantity(solution.breaking_current, "A")))
+        lines[0]["Breaking Ib"] = quantity(solution.breaking_current, "A")
     for index, component in _measuring(diagram):
         values = _available(lambda c=component: fault[c.label])
         if values is not None:
             notes[index] = _measured(component, values[0])
-            rows += _phase_rows(component.label, values[0], "A", "I″")
+            lines.append(_measured_line(component, values[0], "I″"))
     place = _fault_place(diagram, study)
     if place is not None:
         notes[place] = f"I″ {quantity(_largest(solution.fault.phase_currents), 'A')}"
-    return (Frame(None, notes, (*rows, *relay_rows)),)
+    return (_frame(None, notes, lines + relay_lines),)
 
 
 def _load_flow(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
     result = solve_sld_load_flow(diagram, tap_changers=study.tap_changers)
     notes: dict[int, str] = {}
-    rows = []
+    lines = []
     for index, (component, state) in enumerate(zip(diagram.components, result.states)):
         label = component.label
         if component.kind in ("bus", "Voltmeter") and component.in_use:
             voltage = result.load_flow.bus_voltages.get(result.data.nodes[index][0])
             if voltage is not None:  # phase to phase, as the others
                 notes[index] = quantity(abs(voltage * _LINE), "V")
-                rows.append((label, "U", _polar(voltage * _LINE, "V")))
+                lines.append({"Component": label, "U": _polar(voltage * _LINE, "V")})
             continue
         if state is None or not label:
             continue
-        several = len(state.voltages) > 1
-        ends = [f" {end + 1}" if several else "" for end in range(len(state.voltages))]
-        for end, voltage in zip(ends, state.voltages):
-            rows.append((label, f"U{end}", _polar(voltage, "V")))
-        for end, current, power in zip(ends, state.currents, state.powers):
-            rows.append((label, f"I{end}", _polar(current, "A")))
-            rows.append((label, f"P{end}", quantity(power.real, "W")))
-            rows.append((label, f"Q{end}", quantity(power.imag, "var")))
+        values = zip(state.voltages, state.currents, state.powers)
+        for end, (voltage, current, power) in enumerate(values, start=1):
+            lines.append(
+                {
+                    "Component": label if len(state.voltages) == 1 else f"{label} ({end})",
+                    "U": _polar(voltage, "V"),
+                    "I": _polar(current, "A"),
+                    "P": quantity(power.real, "W"),
+                    "Q": quantity(power.imag, "var"),
+                }
+            )
         if component.kind in _CURRENT_TRANSFORMERS and state.currents:
             notes[index] = quantity(abs(state.currents[0]), "A")
         elif component.kind in _POWERS and state.powers:
             power = state.powers[0]
             notes[index] = f"{quantity(power.real, 'W')}\n{quantity(power.imag, 'var')}"
-    return (Frame(None, notes, tuple(rows)),)
+    return (_frame(None, notes, lines),)
 
 
 def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
@@ -233,8 +254,10 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
     messages = [line for _, line in sld_warning_kinds(diagram)]
     messages += [str(warning.message) for warning in caught]
     if study.method == "load-flow":
+        place = None
         title = "Load flow" + (" with tap changers" if study.tap_changers else "")
     else:
+        place = _fault_place(diagram, study)
         method = "IEC 60909" if study.method == "iec" else "dynamic"
         title = f"{FAULT_NAMES[study.fault]} fault, {method}"
-    return StudyResult(title, frames, tuple(dict.fromkeys(messages)))
+    return StudyResult(title, frames, tuple(dict.fromkeys(messages)), place)

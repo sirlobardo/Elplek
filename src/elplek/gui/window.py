@@ -29,7 +29,6 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPlainTextEdit,
-    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -56,9 +55,6 @@ QToolButton { border: 0; border-radius: 4px; padding: 5px 8px; color: #1E293B; }
 QToolButton:hover { background: #DDE3EB; }
 QToolButton:checked { background: #DBE7FE; color: #1D4ED8; }
 QToolButton:disabled { color: #94A3B8; }
-QPushButton { background: #2563EB; color: white; border: 0; border-radius: 4px; padding: 7px; }
-QPushButton:hover { background: #1D4ED8; }
-QPushButton:disabled { background: #B8C0CC; }
 QComboBox { background: white; color: #1E293B; border: 1px solid #CBD5E1;
     border-radius: 4px; padding: 4px; }
 QComboBox QAbstractItemView { background: white; color: #1E293B; }
@@ -73,21 +69,50 @@ QPlainTextEdit { background: white; color: #1E293B; border: 0; }
 """
 
 
-def _icon(*lines: tuple[tuple[float, float], ...], color: str = "#1E293B") -> QIcon:
-    """An icon of lines in a square of 24 x 24."""
-    pixmap = QPixmap(48, 48)
+_RED = "#DC2626"
+_Line = tuple[tuple[float, float], ...]
+
+
+def _icon(*lines: _Line, marks: tuple[_Line, ...] = (), color: str = _RED) -> QIcon:
+    """An icon of lines in a square of 24 x 24, with ``marks`` in another color."""
+    pixmap = QPixmap(96, 96)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.scale(2, 2)
-    pen = QPen(QColor(color), 1.7)
-    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-    painter.setPen(pen)
-    for line in lines:
-        painter.drawPolyline(QPolygonF([QPointF(x, y) for x, y in line]))
+    painter.scale(4, 4)
+    for group, ink, width in ((lines, "#1E293B", 1.6), (marks, color, 2.0)):
+        pen = QPen(QColor(ink), width)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        for line in group:
+            painter.drawPolyline(QPolygonF([QPointF(x, y) for x, y in line]))
     painter.end()
     return QIcon(pixmap)
+
+
+def _fault_icon(phases: int, earth: bool) -> QIcon:
+    """The three conductors: the faulted ones end where they are joined or earthed."""
+    places = (5, 12, 19)
+    joint = 12
+    lines = [((x, 2), (x, joint if i < phases else 22)) for i, x in enumerate(places)]
+    marks = [((places[0], joint), (places[phases - 1], joint))]
+    for x in places[:phases]:
+        marks.append(((x - 1, joint), (x, joint - 1), (x + 1, joint), (x, joint + 1),
+                      (x - 1, joint)))  # fmt: skip
+    if earth:
+        marks += [((5, joint), (5, 18)), ((1.5, 18), (8.5, 18)), ((3.5, 21.5), (6.5, 21.5))]
+    return _icon(*lines, marks=tuple(marks))
+
+
+class _Dock(QDockWidget):
+    """A dock that remembers that the user closed it."""
+
+    closed_by_user = False
+
+    def closeEvent(self, event) -> None:  # noqa: N802
+        self.closed_by_user = True
+        super().closeEvent(event)
 
 
 def _table(*headers: str) -> QTableWidget:
@@ -116,6 +141,7 @@ class MainWindow(QMainWindow):
         self.diagram: SldDiagram | None = None
         self.path: Path | None = None
         self.result: StudyResult | None = None
+        self.study: Study | None = None
         self.setWindowTitle("pyplek")
         self.resize(1280, 800)
         self.setStyleSheet(STYLE)
@@ -131,44 +157,31 @@ class MainWindow(QMainWindow):
 
     # -- the parts of the window
 
-    def _dock(self, title: str, widget: QWidget, area: Qt.DockWidgetArea) -> QDockWidget:
-        dock = QDockWidget(title, self)
+    def _dock(self, title: str, widget: QWidget, area: Qt.DockWidgetArea) -> _Dock:
+        dock = _Dock(title, self)
         dock.setObjectName(title)
         dock.setWidget(widget)
         self.addDockWidget(area, dock)
         return dock
 
     def _make_study_panel(self) -> None:
-        self.method = QComboBox()
-        self.method.addItems(_METHODS)
-        self.fault = QComboBox()
-        for key, name in FAULT_NAMES.items():
-            self.fault.addItem(name, key)
         self.place = QComboBox()
+        self.place.activated.connect(lambda _: self._recalculate_fault())
         self.time = QComboBox()
         self.time.currentIndexChanged.connect(self._show_frame)
-        self.calculate = QPushButton("Calculate fault")
-        self.calculate.clicked.connect(lambda: self.run_fault())
         self.tap_changers = QCheckBox("With tap changers")
-        self.load_flow_button = QPushButton("Calculate load flow")
-        self.load_flow_button.clicked.connect(lambda: self.run_load_flow())
+        self.tap_changers.clicked.connect(lambda _: self._recalculate_load_flow())
         form = QFormLayout()
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        form.addRow("Method", self.method)
-        form.addRow("Fault", self.fault)
         form.addRow("Place", self.place)
-        form.addRow(self.calculate)
         form.addRow("Time", self.time)
-        flow = QFormLayout()
-        flow.addRow(self.tap_changers)
-        flow.addRow(self.load_flow_button)
         study = QWidget(objectName="panel")
         layout = QVBoxLayout(study)
         layout.addWidget(QLabel("<b>Short circuit</b>"))
         layout.addLayout(form)
         layout.addSpacing(12)
         layout.addWidget(QLabel("<b>Load flow</b>"))
-        layout.addLayout(flow)
+        layout.addWidget(self.tap_changers)
         layout.addStretch()
 
         self.properties = _table("Parameter", "Value")
@@ -185,14 +198,16 @@ class MainWindow(QMainWindow):
         self.side_dock = self._dock("Panel", self.side, Qt.DockWidgetArea.RightDockWidgetArea)
 
     def _make_results(self) -> None:
-        self.table = _table("Component", "Quantity", "Value")
+        self.table = _table("Component")
         self.table.itemSelectionChanged.connect(self._select_from_table)
         self.messages = QPlainTextEdit(readOnly=True)
         self.bottom = QTabWidget()
         self.bottom.addTab(self.table, "Results")
         self.bottom.addTab(self.messages, "Messages")
         self.bottom_dock = self._dock("Output", self.bottom, Qt.DockWidgetArea.BottomDockWidgetArea)
-        self.resizeDocks([self.bottom_dock], [190], Qt.Orientation.Vertical)
+        self.bottom_dock.hide()
+        action = self.bottom_dock.toggleViewAction()
+        action.triggered.connect(self._output_toggled)
 
     def _action(self, text: str, slot, shortcut=None, icon: QIcon | None = None) -> QAction:
         action = QAction(text, self)
@@ -218,26 +233,34 @@ class MainWindow(QMainWindow):
                                 _icon(lens, handle, minus))  # fmt: skip
         fit = self._action("&Fit to window", self.view.fit, "Ctrl+0", _icon(*corners))
         clear = self._action("&Clear results", self.clear_results, "Esc")
-        flow = self._action("&Load flow", self.run_load_flow, "F9")
+        arrow = (((8, 6), (18, 6)), ((15, 3), (18, 6), (15, 9)),
+                 ((8, 17), (18, 17)), ((15, 14), (18, 17), (15, 20)))  # fmt: skip
+        flow = self._action("&Load flow", self.run_load_flow, "F9",
+                            _icon(((4, 2), (4, 22)), marks=arrow, color="#2563EB"))  # fmt: skip
+        flow.setCheckable(True)
         flow.setToolTip("Load flow (F9)")
 
         self.method_actions = QActionGroup(self)
         methods = []
         for name, short in (("Dynamic", "DYN"), ("IEC 60909", "IEC")):
             action = QAction(short, self, checkable=True, checked=name == "Dynamic")
+            action.setData(_METHODS[name])
             action.setToolTip(f"{name} short circuits")
-            action.triggered.connect(lambda _=False, n=name: self.method.setCurrentText(n))
+            action.triggered.connect(lambda _=False: self._recalculate_fault())
             self.method_actions.addAction(action)
             methods.append(action)
-        self.method.currentIndexChanged.connect(lambda i: methods[i].setChecked(True))
         faults = []
-        for number, (key, short) in enumerate(
-            (("3ph", "3ph"), ("ll", "L-L"), ("le", "L-E"), ("lle", "L-L-E"))
+        for number, (key, mark) in enumerate(
+            (("3ph", (3, False)), ("ll", (2, False)), ("le", (1, True)), ("lle", (2, True)))
         ):
-            action = self._action(short, lambda k=key: self.run_fault(k), f"F{number + 5}")
+            action = self._action(f"{FAULT_NAMES[key]} fault", lambda k=key: self.run_fault(k),
+                                  f"F{number + 5}", _fault_icon(*mark))  # fmt: skip
+            action.setCheckable(True)
+            action.setData(key)
             action.setToolTip(f"{FAULT_NAMES[key]} fault (F{number + 5})")
             faults.append(action)
         self.study_actions = [flow, clear, *faults]
+        self.flow_action, self.fault_actions = flow, faults
 
         menu = self.menuBar().addMenu("&File")
         menu.addActions([self.open_action, quit_action])
@@ -251,7 +274,7 @@ class MainWindow(QMainWindow):
 
         bar = QToolBar("Tools", movable=False)
         bar.setObjectName("Tools")
-        bar.setIconSize(QSize(20, 20))
+        bar.setIconSize(QSize(24, 24))
         self.addToolBar(bar)
         for group in ([self.open_action], [zoom_in, zoom_out, fit], methods, faults, [flow]):
             bar.addActions(group)
@@ -265,7 +288,7 @@ class MainWindow(QMainWindow):
         )  # fmt: skip
 
     def _set_enabled(self, enabled: bool) -> None:
-        for widget in (self.calculate, self.load_flow_button, self.place):
+        for widget in (self.place, self.tap_changers):
             widget.setEnabled(enabled)
         for action in self.study_actions:
             action.setEnabled(enabled)
@@ -298,7 +321,7 @@ class MainWindow(QMainWindow):
         self._show_component(None)
         self.clear_results()
         self._set_enabled(True)
-        self.view.fit()
+        self.view.fit_legible()
         self.setWindowTitle(f"{path.name} — pyplek")
         self.where.setText(f"{len(diagram.components)} components    {diagram.frequency:g} Hz")
         self.statusBar().showMessage(diagram.title or str(path))
@@ -339,22 +362,29 @@ class MainWindow(QMainWindow):
 
     # -- the studies
 
-    def run_fault(self, fault: str | None = None) -> None:
-        if fault is not None:
-            self.fault.setCurrentIndex(self.fault.findData(fault))
+    def run_fault(self, fault: str = "3ph") -> None:
         if self.place.count() == 0:
             self._show_error("The diagram has no short circuit in use and no bus with a label.")
             return
-        method = _METHODS[self.method.currentText()]
-        self._run(Study(method, self.fault.currentData(), self.place.currentData()))
+        method = self.method_actions.checkedAction().data()
+        self._run(Study(method, fault, self.place.currentData()))
 
     def run_load_flow(self) -> None:
         self._run(Study("load-flow", tap_changers=self.tap_changers.isChecked()))
 
+    def _recalculate_fault(self) -> None:
+        """After another method or place, when a fault is shown."""
+        if self.study is not None and self.study.method != "load-flow":
+            self.run_fault(self.study.fault)
+
+    def _recalculate_load_flow(self) -> None:
+        if self.study is not None and self.study.method == "load-flow":
+            self.run_load_flow()
+
     def _run(self, study: Study) -> None:
         if self.diagram is None or self.path is None:
             return
-        self.clear_results()
+        self._reset()
         QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             result = run_study(self.diagram, study)
@@ -364,7 +394,10 @@ class MainWindow(QMainWindow):
             return
         finally:
             QGuiApplication.restoreOverrideCursor()
-        self.result = result
+        self.result, self.study = result, study
+        for action in self.fault_actions:
+            action.setChecked(study.method != "load-flow" and action.data() == study.fault)
+        self.flow_action.setChecked(study.method == "load-flow")
         self.messages.setPlainText("\n".join(result.messages))
         self.bottom.setTabText(1, f"Messages ({len(result.messages)})" if result.messages
                                else "Messages")  # fmt: skip
@@ -373,27 +406,47 @@ class MainWindow(QMainWindow):
         self.time.blockSignals(False)
         self.time.setEnabled(self.time.count() > 0)
         self.bottom.setCurrentIndex(0)
+        if not self.bottom_dock.closed_by_user:
+            self._show_output()
         self._show_frame()
 
     def _show_frame(self) -> None:
         if self.result is None:
             return
         frame = self.result.frames[max(self.time.currentIndex(), 0)]
-        self.view.scene().show_notes(frame.notes)
+        self.view.scene().show_notes(frame.notes, self.result.place)
         self.table.blockSignals(True)
+        self.table.setColumnCount(len(frame.columns))
+        self.table.setHorizontalHeaderLabels(frame.columns)
         _fill(self.table, frame.rows)
         self.table.blockSignals(False)
         time = "" if frame.time is None else f", t = {frame.time:g} s"
         self.statusBar().showMessage(self.result.title + time)
 
     def _show_error(self, text: str) -> None:
-        self.clear_results()
+        self._reset()
+        self._show_output()
         self.messages.setPlainText(text)
         self.bottom.setCurrentIndex(1)
         self.statusBar().showMessage("Not calculated: see the messages")
 
     def clear_results(self) -> None:
+        self._reset()
+        self.bottom_dock.hide()
+
+    def _output_toggled(self, shown: bool) -> None:
+        self.bottom_dock.closed_by_user = not shown
+
+    def _show_output(self) -> None:
+        if self.bottom_dock.isHidden():
+            self.bottom_dock.show()
+            self.resizeDocks([self.bottom_dock], [170], Qt.Orientation.Vertical)
+
+    def _reset(self) -> None:
         self.result = None
+        self.study = None
+        for action in (self.flow_action, *self.fault_actions):
+            action.setChecked(False)
         self.view.scene().show_notes({})
         self.table.setRowCount(0)
         self.messages.clear()
@@ -408,9 +461,12 @@ class MainWindow(QMainWindow):
         rows = self.table.selectionModel().selectedRows()
         if not rows:
             return
+        # a component with several terminals has a line for each, such as "T1 (2)"
         label = self.table.item(rows[0].row(), 0).text()
+        name = label.rpartition(" (")[0] or label
+        fault = self.result.place if self.result is not None and label == "Fault" else None
         for item in self.view.scene().items_by_index:
-            if item.component.label == label:
+            if item.index == fault or fault is None and item.component.label in (label, name):
                 scene = self.view.scene()
                 scene.blockSignals(True)
                 scene.clearSelection()
