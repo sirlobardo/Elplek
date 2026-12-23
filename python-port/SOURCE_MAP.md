@@ -1753,7 +1753,15 @@ added, read in the same way: beside a generator and an induction motor, and as t
 machine. The faults are of all types, from the nominal state or from a load flow, on two
 buses. All 198 values, up to 0.5 s, are within the display, and the port was not changed
 after Elplek was read. Undoing one rule at a time makes the comparison fail for seven of
-eight changes; the eighth is the shortest T' of 0.01 s, which a test detects. Not compared: a motor behind a transformer and more than one synchronous motor.
+eight changes; the eighth is the shortest T' of 0.01 s, which a test detects.
+
+`dynamic_two_synchronous_motors.sld` has two synchronous motors with different data, M1 at
+10.5 kV and M2 at 6.3 kV behind a Y-D transformer. Elplek 0.9945 calculated faults of all types
+at three buses, one of them beside M2, from the nominal state and from a load flow
+(`exports/dynamic_two_synchronous_motors_reports.txt`, `tests/test_sld_two_synchronous_motors.py`).
+In twelve reports at 0, 0.1 or 0.5 s the currents are the port's, written down before, within
+half a unit of the last digit shown and 1e-5 of the largest current in the row. The port was not
+changed. The report shows a real or imaginary part below 0.1 A as 0 (`CurrentLine`).
 
 Refused: the components that the load flow refuses. Reactances and time constants of
 generators and synchronous motors out of order are replaced as in `GetGenPar`,

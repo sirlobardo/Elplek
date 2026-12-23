@@ -159,6 +159,7 @@ def test_node_names():
 
 REFUSED = {
     "distance_open_breakers.sld": "Synch.Motor",
+    "dynamic_two_synchronous_motors.sld": "Synch.Motor",
     "dynamic_unsupplied_loads.sld": "Synch.Motor",
     "gai_2021_fig6.sld": "Three-winding transformer",
     "iec_large_synchronous_motor.sld": "Synch.Motor",

@@ -51,6 +51,8 @@ Python functions may still change between minor versions.
   and a synchronous motor behind an open breaker.
 - A comparison with Elplek of distance relays beside open breakers, and of dynamic faults at a
   bus without supply.
+- A comparison with Elplek of dynamic faults with two synchronous motors, one of them behind a
+  Y-D transformer.
 
 ### Fixed
 
