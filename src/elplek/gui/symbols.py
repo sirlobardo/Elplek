@@ -292,18 +292,18 @@ def _simple_relay(component: SldComponent) -> list[Shape]:
     # shorter than Elplek's, which touches a bus under it as if it were connected
     twice = component.symbol.startswith("Relay2")
     shapes = [
-        _line(0, 16, 2, 16),
-        _line(14, 16, 16, 16),
-        _box(2, 6, 12, 20),
-        _text(8, 11, "I≫" if twice else "I>", 7),
+        _line(0, 16, 1, 16),
+        _line(15, 16, 16, 16),
+        _box(1, 5, 14, 22),
+        _text(8, 10.5, "I≫" if twice else "I>", 7.5),
     ]
     if component.kind not in _SIMPLE_RELAYS:  # a definite time
-        ends = [_line(x, 17.5, x, 23.5, width=1.2) for x in (4.5, 11.5)]
-        return [*shapes, _line(4.5, 20.5, 11.5, 20.5, width=1.2), *ends]
+        ends = [_line(x, 17.5, x, 24, width=1.2) for x in (4, 12)]
+        return [*shapes, _line(4, 20.75, 12, 20.75, width=1.2), *ends]
     letter, role = _SIMPLE_RELAYS[component.kind]
-    shapes.append(_line(4.5, 15.5, 5, 18.5, 6.5, 21.5, 9, 23.5, 12, 24, role=role, width=1.2))
+    shapes.append(_line(4, 15.5, 4.5, 19, 6, 22, 9, 24, 12.5, 24.5, role=role, width=1.2))
     if letter:
-        shapes.append(_text(10.3, 18.5, letter, 6, role))
+        shapes.append(_text(10.5, 18.5, letter, 6.5, role))
     return shapes
 
 
@@ -544,7 +544,7 @@ def drawings(components: Sequence[SldComponent]) -> list[tuple[Shape, ...]]:
         if component.kind == "relay" or component.kind in _SIMPLE_RELAYS:
             if not ends.isdisjoint(component.points):
                 x, y = component.points[0]
-                drawn += (_line(x + 8, y - 16, x + 8, y - 10, role="measure"),)
+                drawn += (_line(x + 8, y - 16, x + 8, y - 11, role="measure"),)
         shapes.append(drawn)
     return shapes
 

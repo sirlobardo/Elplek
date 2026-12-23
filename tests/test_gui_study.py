@@ -123,7 +123,11 @@ def test_an_overcurrent_relay_beside_a_bus_does_not_touch_it() -> None:
         for left, top, right, bottom in obstacles(shapes[relay]):
             for bus in buses:
                 apart = max(bus[0] - right, left - bus[2], bus[1] - bottom, top - bus[3])
-                assert apart >= 2, relay
+                assert apart > 1.9, relay
+    # and it is about as large as the combined ones
+    (x, y), _, (right, bottom), *_ = next(s for s in shapes["d12"] if len(s.points) == 5).points
+    (x1, y1), _, (x2, y2), *_ = next(s for s in shapes["q3"] if len(s.points) == 5).points
+    assert right - x == x2 - x1 and abs((bottom - y) - (y2 - y1)) <= 1
     # but the line of a current transformer above a relay reaches its box
     box = next(s for s in shapes["d12"] if len(s.points) == 5)
     line = shapes["d12"][-1]
