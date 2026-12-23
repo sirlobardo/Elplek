@@ -25,7 +25,7 @@ this page only gathers them. The port is not a certified engineering tool.
 
 | Area | Compared with Elplek | `SOURCE_MAP.md` heading |
 |---|---|---|
-| Load flow | feeder, generators (also in parallel and on the feeder's bus), constant-power loads, a free bus, the load multiplier and scenarios, tap changers (also parallel ones, at their limits), isolated generators and loads, given output voltages, "unconnected" generators | Current Python load-flow path |
+| Load flow | feeder, generators (also in parallel and on the feeder's bus), constant-power loads, a free bus, the load multiplier and scenarios, tap changers (also parallel ones, at their limits, and released from them), isolated generators and loads, given output voltages, "unconnected" generators | Current Python load-flow path |
 | Load flow from a diagram | the transformer connections, "+30?" = 1, 3, 5, 7, 9 and 11, lines in parallel, capacitor banks | Load flow from a diagram |
 | Dynamic faults | synchronous generators, induction motors and generators, synchronous motors (also two, and behind a transformer), Y-D transformers (also of different shifts in one loop), mutually coupled lines (up to eight), open lines and line faults, motors and loads without supply, all four fault types, from the nominal state and from a load flow | Dynamic synchronous-generator path, Dynamic asynchronous-machine path, Dynamic fault from a load flow, Dynamic faults from a diagram |
 | IEC 60909 faults | feeders (also at 1000 V), generators, induction and synchronous motors, lines (also meshed between a feeder and a generator), two- and three-winding transformers ("+30?" = 0 and all odd values of Y-D and D-Y; also with system voltages, and a Vs1 of 1000 V that sets the low-voltage c of KT), autotransformers, the low-voltage rules, parallel units, power stations (two generators on one station, a station away from a fault, stations with Y-Y, D-D and D-Y transformers), auxiliary transformers (up to three, behind breakers or a relay, and with several stations), mutually coupled lines (up to eight, also with negative mutual impedances, and of different voltages, which Elplek calculates with one of them), ideal transformers (also at a power station and in parallel), impedances and capacitors, terminating stars, open lines; Ip and Ib | IEC 60909 path and its subsections, IEC 60909 faults from a diagram |
@@ -66,8 +66,6 @@ its result in each of them.
 The port follows Elplek's source in these cases, but no Elplek reference was read. The list
 is not complete; each heading of `SOURCE_MAP.md` ends with its own.
 
-- Load flow: a regulating tap changer released from its limit (`RemoveConstraintsIf`).
-- Load flow from a diagram: a non-integer "+30?".
 - Relays: the electromechanical factor below the first current, the recloser curves not
   read, the time below Is, `.equ` files other than `InverseEPAC.equ`.
 - The k0 calculator: `k0calcpr.exe` is not in the Elplek installation used.
@@ -79,7 +77,7 @@ or that depends on the order of the drawing. The main ones:
 
 - an earth fault where ideal transformers with solidly earthed neutrals are in parallel, whose
   zero-sequence currents are undetermined;
-- a "+30?" that the transformer's connection cannot have (even clock numbers in a wye-delta);
+- a "+30?" that the transformer's connection cannot have (even clock numbers in a wye-delta, or a part of 30 degrees);
 - current drains (disabled in Elplek 0.995);
 - unsymmetrical loads in the load flow, dynamic and IEC 60909 faults, as in Elplek, which
   turns those buttons off;

@@ -61,6 +61,7 @@ Python functions may still change between minor versions.
   power station with auxiliary transformers.
 - A comparison with Elplek of dynamic faults with transformers of different phase shifts in one
   loop and a motor alone behind an open breaker.
+- A comparison with Elplek of tap changers that leave their limits again.
 
 ### Fixed
 

@@ -164,8 +164,14 @@ ported; 0.009 A beyond half a unit are left. `TapChanger.pas` calculates in sing
 differences of 0.01 in the tap enlarge its rounding: with the derivative network solved in
 single precision in a trial, 0.0025 A were left. Elplek shows "inconsistent voltages in node"
 with one of these buses, because the rated secondary voltages there differ by more than 0.5 %
-(`TVoltComp`), and calculates all the same; the port gives no warning. Not compared: a
-regulating tap that `RemoveConstraintsIf` releases from its limit.
+(`TVoltComp`), and calculates all the same; the port gives no warning.
+
+`reference-cases/sld/lf_tap_limit_release.sld` has two regulating taps that `RemoveConstraintsIf`
+releases, one from its upper and one from its lower limit. Without the release they would end
+at the ratios 0.855 and 1.080; Elplek 0.9945 shows 0.906 and 1.007, as the port does. The five
+taps agree with the digits shown, the currents and voltages within half a unit of the last
+digit and 1e-5 (`exports/lf_tap_limit_release_reports.txt`,
+`tests/test_sld_load_flow_tap_release.py`).
 
 "Solve net with given generator OUTPUT voltage" (`SolveNetWithGivenOutputVoltages`
 in `genvolt.pas`, problem `AdjustVolt`) is linear. Feeders are slack buses,
@@ -1241,8 +1247,9 @@ device; and the port's `Transformer` (`model.py`) accepts only the clock numbers
 connections. Wye-wye and delta-delta transformers have the even ones. It can be revisited if
 Elplek files with such values must be calculated.
 
-The following come from the source only, without a reference from Elplek: D-Y transformers
-with a non-integer "+30?". `distDemo.sld` does not converge in 25 iterations, because it has no
+A "+30?" that is not whole is refused in the same way. With 2.5 at the Y-D transformer T5 of
+`lf_tap_limit_release.sld`, set on the screen, Elplek says "phase shift not physically possible"
+and turns the secondary by 75 degrees; the sizes stay those of "+30?" = 1. `distDemo.sld` does not converge in 25 iterations, because it has no
 solution; see "The diagrams that come with Elplek".
 
 Refused: unsymmetrical loads, current drains and two feeders on one bus.
