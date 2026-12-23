@@ -8,15 +8,17 @@ parameters, name and label place of its symbol.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import replace
 from datetime import datetime
+from math import hypot
 
 from ..sld import SldComponent, SldDiagram
 from ..sld_load_flow import _NEW_LOAD_SCENARIO
 from ..sld_symbols import SLD_PARAMETERS, SLD_SYMBOLS
 
 GRID = 16
+REACH = 20  # of the pointer to a connection
 _LONGEST = {"h": 608, "v": 448}  # gMaxWidth and gMaxHeight
 _CONDITION = "]"  # RelGrup_g
 _WIRE_SYMBOLS = {("wire", "h"): "wireh_a_img", ("wire", "v"): "wirev_a_img",
@@ -145,6 +147,53 @@ def delete(diagram: SldDiagram, places: Collection[int]) -> SldDiagram:
     return replace(diagram, components=tuple(kept), other_lines=tuple(lines))
 
 
+def copy(diagram: SldDiagram, places: Iterable[int]) -> SldDiagram:
+    """A diagram of only these components, with the conditions of their relays."""
+    components = tuple(diagram.components[place] for place in sorted(places))
+    identifiers = {component.identifier for component in components}
+    lines, taking = [], False
+    for line in diagram.other_lines:
+        if line.startswith(_CONDITION + "0"):
+            taking = line[3:] in identifiers
+        if line.startswith(_CONDITION) and taking:
+            lines.append(line)
+    return replace(diagram, components=components, other_lines=tuple(lines), ignored_lines=())
+
+
+def paste(diagram: SldDiagram, copied: SldDiagram, dx: int, dy: int) -> SldDiagram:
+    """Add copied components, with new identifiers, and new names for those in use.
+
+    What copied components say about each other is then about the new ones.
+    """
+    number = len(copied.components)
+    fresh = _identifiers(diagram, number)
+    new = {old.identifier: i for old, i in zip(copied.components, fresh) if old.identifier}
+    used = {component.label for component in diagram.components}
+    components = []
+    for component, identifier in zip(copied.components, fresh):
+        label = component.label
+        if label in used and label not in ("", "."):
+            label = _free(used, label.rstrip("0123456789") or label + "_")
+        used.add(label)
+        descriptions = list(component.descriptions)
+        if component.kind == "Summing Current Transformer":
+            descriptions = [  # the transformers that it adds: "identifier$identifier$"
+                "$".join(new.get(part, part) for part in text.split("$")) for text in descriptions
+            ]
+        components.append(
+            replace(component, identifier=identifier, label=label,
+                    descriptions=tuple(descriptions))
+        )  # fmt: skip
+    lines = tuple(line[:3] + new.get(line[3:], line[3:]) for line in copied.other_lines)
+    before = len(diagram.components)
+    result = replace(
+        diagram,
+        components=(*diagram.components, *components),
+        other_lines=(*diagram.other_lines, *lines),
+    )
+    return move(result, range(before, before + number), dx, dy)
+
+
 def _identifiers(diagram: SldDiagram, number: int) -> list[str]:
     """New ones, as ``CreateID`` makes them: the time and a running number."""
     now = datetime.now()
@@ -162,7 +211,10 @@ def _identifiers(diagram: SldDiagram, number: int) -> list[str]:
 
 def _name(diagram: SldDiagram, letters: str) -> str:
     """The first free name with these letters."""
-    used = {component.label for component in diagram.components}
+    return _free({component.label for component in diagram.components}, letters)
+
+
+def _free(used: Collection[str], letters: str) -> str:
     number = 1
     while f"{letters}{number}" in used:
         number += 1
@@ -260,18 +312,127 @@ def _straight(kind: str, start: Point, end: Point) -> list[SldComponent]:
     return parts
 
 
-def corner(start: Point, end: Point) -> Point:
-    """Where a wire between two points turns: the longer way goes first."""
-    wide = abs(end[0] - start[0]) >= abs(end[1] - start[1])
-    return (end[0], start[1]) if wide else (start[0], end[1])
+def _between(value: int, one: int, other: int) -> bool:
+    return min(one, other) <= value <= max(one, other)
 
 
-def add_line(diagram: SldDiagram, kind: str, start: Point, end: Point) -> SldDiagram:
-    """Add a wire, with one corner if it needs it, or a straight bus."""
-    start, end = (nearest(start[0]), nearest(start[1])), (nearest(end[0]), nearest(end[1]))
-    middle = corner(start, end)
-    ends = [(start, middle)] if kind == "bus" else [(start, middle), (middle, end)]
-    parts = [part for a, b in ends if a != b for part in _straight(kind, a, b)]
+class Targets:
+    """Where wires and components can be connected to others, those at ``without`` excepted.
+
+    ``terminals`` are the connection points on the grid, and ``lines`` the wires and buses,
+    which are connected in all their length.
+    """
+
+    def __init__(
+        self, components: Sequence[SldComponent], without: Collection[int] = ()
+    ) -> None:
+        self.terminals: set[Point] = set()
+        self.lines: list[tuple[Point, Point]] = []
+        left_out = set(without)
+        for place, component in enumerate(components):
+            if place in left_out or not component.in_use:
+                continue
+            if direction(component):
+                self.lines.append((component.points[0], component.points[1]))
+            else:
+                self.terminals.update(
+                    p for p in component.points if p[0] % GRID == p[1] % GRID == 0
+                )
+
+    def connects(self, point: Point) -> bool:
+        return point in self.terminals or bool(self.lines_at([point]))
+
+    def lines_at(self, points: Iterable[Point]) -> list[tuple[Point, Point]]:
+        points = list(points)
+        return [
+            (a, b)
+            for a, b in self.lines
+            if any(_between(x, a[0], b[0]) and _between(y, a[1], b[1]) for x, y in points)
+        ]
+
+    def _best(self, points: Iterable[Point], x: float, y: float) -> Point | None:
+        found = [(hypot(px - x, py - y), (px, py)) for px, py in points]
+        distance, point = min(found, default=(REACH + 1, None))
+        return point if distance <= REACH else None
+
+    def start(self, x: float, y: float) -> Point:
+        """Where a wire begins: at the connection near the pointer or else on the grid."""
+        ends = {
+            (min(max(nearest(x), min(a[0], b[0])), max(a[0], b[0])),
+             min(max(nearest(y), min(a[1], b[1])), max(a[1], b[1])))
+            for a, b in self.lines
+        }  # fmt: skip
+        found = self._best(self.terminals, x, y) or self._best(ends, x, y)
+        return found or (nearest(x), nearest(y))
+
+    def end(self, start: Point, x: float, y: float) -> Point:
+        """Where a straight line from ``start`` ends, for the pointer at this place."""
+        wide = abs(x - start[0]) >= abs(y - start[1])
+        if wide:
+            y = start[1]
+        else:
+            x = start[0]
+        axis = 1 if wide else 0  # the coordinate that stays
+        terminals = [p for p in self.terminals if p[axis] == start[axis] and p != start]
+        crossings = [
+            (a[0], start[1]) if wide else (start[0], a[1])
+            for a, b in self.lines
+            if a[1 - axis] == b[1 - axis] and _between(start[axis], a[axis], b[axis])
+        ]
+        found = self._best(terminals, x, y)
+        found = found or self._best((p for p in crossings if p != start), x, y)
+        return found or (nearest(x), nearest(y))
+
+    def of_path(self, points: Sequence[Point]) -> list[Point]:
+        """Where a wire through these points is connected: also where it crosses others."""
+        found = {point for point in points if self.connects(point)}
+        for (x1, y1), (x2, y2) in zip(points, points[1:]):
+            found.update(
+                p for p in self.terminals if _between(p[0], x1, x2) and _between(p[1], y1, y2)
+            )
+            for a, b in self.lines:
+                x, y = max(min(x1, x2), min(a[0], b[0])), max(min(y1, y2), min(a[1], b[1]))
+                if x <= min(max(x1, x2), max(a[0], b[0])) and y <= min(
+                    max(y1, y2), max(a[1], b[1])
+                ):
+                    found.add((x, y))
+        return sorted(found)
+
+    def of_components(
+        self, components: Iterable[SldComponent], dx: int = 0, dy: int = 0
+    ) -> list[Point]:
+        """Where components are connected after a move."""
+        found: set[Point] = set()
+        for component in components:
+            points = [(x + dx, y + dy) for x, y in component.points]
+            if direction(component):
+                found.update(self.of_path(points[:2]))
+            else:
+                found.update(point for point in points if self.connects(point))
+        return sorted(found)
+
+
+def joined(points: Sequence[Point]) -> list[Point]:
+    """The corners of a path, without the points in the middle of its straight parts."""
+    found: list[Point] = []
+    for point in points:
+        if found and point == found[-1]:
+            continue
+        if len(found) > 1 and any(
+            found[-2][axis] == found[-1][axis] == point[axis] for axis in (0, 1)
+        ):
+            found.pop()
+        found.append(point)
+    return found
+
+
+def add_line(diagram: SldDiagram, kind: str, points: Sequence[Point]) -> SldDiagram:
+    """Add a wire through these points or a bus between two."""
+    path = joined([(nearest(x), nearest(y)) for x, y in points])
+    pairs = list(zip(path, path[1:]))
+    if any(a[0] != b[0] and a[1] != b[1] for a, b in pairs):
+        raise ValueError("Wires and buses are horizontal or vertical")
+    parts = [part for a, b in pairs if a != b for part in _straight(kind, a, b)]
     if not parts:
         return diagram
     if kind == "bus":

@@ -8,8 +8,9 @@ import pytest
 
 from elplek.gui import draw, edit
 from elplek.gui.study import Study, run_study
-from elplek.sld import connect_sld, read_sld
+from elplek.sld import connect_sld, parse_sld, read_sld
 from elplek.sld_symbols import SLD_SYMBOLS
+from elplek.sld_write import format_sld
 
 CASES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
 
@@ -115,7 +116,7 @@ def test_names_and_identifiers_are_new(diagram) -> None:
 def test_a_wire_connects_its_ends(end) -> None:
     diagram = draw.add(draw.new_diagram(), "feeder_d_img", 160, 160)
     diagram = draw.add(diagram, "Load_d_img", *end)
-    diagram = draw.add_line(diagram, "wire", (160, 160), end)
+    diagram = draw.add_line(diagram, "wire", [(160, 160), (end[0], 160), end])
     wires = [c for c in diagram.components if c.kind == "wire"]
     assert len(wires) == (1 if end[0] == 160 or end[1] == 160 else 2)
     nodes = connect_sld(diagram)
@@ -123,15 +124,15 @@ def test_a_wire_connects_its_ends(end) -> None:
 
 
 def test_a_long_wire_has_several_parts() -> None:
-    diagram = draw.add_line(draw.new_diagram(), "wire", (16, 16), (1600, 16))
+    diagram = draw.add_line(draw.new_diagram(), "wire", [(16, 16), (1600, 16)])
     assert [c.width for c in diagram.components] == [608, 608, 368]
     with pytest.raises(ValueError, match="not longer"):
-        draw.add_line(draw.new_diagram(), "bus", (16, 16), (1600, 16))
-    assert not draw.add_line(draw.new_diagram(), "wire", (16, 16), (18, 14)).components
+        draw.add_line(draw.new_diagram(), "bus", [(16, 16), (1600, 16)])
+    assert not draw.add_line(draw.new_diagram(), "wire", [(16, 16), (18, 14)]).components
 
 
 def test_a_bus_is_stretched_at_either_end() -> None:
-    diagram = draw.add_line(draw.new_diagram(), "bus", (160, 160), (320, 170))
+    diagram = draw.add_line(draw.new_diagram(), "bus", [(160, 160), (320, 160)])
     (bus,) = diagram.components
     assert (bus.label, bus.points) == ("B1", ((160, 160), (320, 160)))
     longer = draw.stretch(diagram, 0, True, 405).components[0]
@@ -143,9 +144,9 @@ def test_a_bus_is_stretched_at_either_end() -> None:
 
 def test_a_network_drawn_from_nothing_is_calculated(tmp_path) -> None:
     diagram = draw.add(draw.new_diagram(), "feeder_d_img", 160, 80)
-    diagram = draw.add_line(diagram, "wire", (160, 80), (160, 160))
-    diagram = draw.add_line(diagram, "bus", (96, 160), (320, 160))
-    diagram = draw.add_line(diagram, "wire", (240, 160), (240, 240))
+    diagram = draw.add_line(diagram, "wire", [(160, 80), (160, 160)])
+    diagram = draw.add_line(diagram, "bus", [(96, 160), (320, 160)])
+    diagram = draw.add_line(diagram, "wire", [(240, 160), (240, 240)])
     diagram = draw.add(diagram, "Load_d_img", 240, 240)
     for label, name, value in (("F1", "Vpp", "10000"), ("Ld1", "VA", "1e6"),
                                ("Ld1", "Vn", "10000")):  # fmt: skip
@@ -155,3 +156,46 @@ def test_a_network_drawn_from_nothing_is_calculated(tmp_path) -> None:
     current = 1e6 / 3**0.5 / 10000
     row = next(row for row in result.frames[0].rows if row[0] == "Ld1")
     assert f"{current:.4g} A" in " ".join(row)
+
+
+def _files():
+    return sorted((Path(__file__).parents[1] / "python-port" / "reference-cases").rglob("*.sld"))
+
+
+def test_copies_refer_to_each_other_and_are_read_back() -> None:
+    """What copied relays and summing transformers name is the copy, in every file."""
+    seen = sums = 0
+    for file in _files():
+        try:
+            diagram = read_sld(file)
+            places = range(len(diagram.components))
+            text = format_sld(draw.copy(diagram, places))
+        except (NotImplementedError, ValueError):
+            continue
+        copied = parse_sld(text)
+        assert len(copied.components) == len(places), file.name
+        result = draw.paste(diagram, copied, 32, 32)
+        old = {c.identifier for c in diagram.components if c.identifier}
+        for component in result.components[len(places) :]:
+            assert component.identifier not in old
+            named = {part for text in component.descriptions for part in text.split("$")}
+            assert not old.intersection(named), (file.name, component.label)
+            if component.kind == "Summing Current Transformer":
+                sums += 1
+        added = result.other_lines[len(diagram.other_lines) :]
+        assert not any(line[3:] in old for line in added), file.name
+        seen += 1
+    assert seen > 20 and sums
+
+
+def test_connections_attract_the_pointer() -> None:
+    diagram = draw.add_line(draw.new_diagram(), "bus", [(96, 160), (320, 160)])
+    diagram = draw.add(diagram, "Load_d_img", 400, 240)
+    targets = draw.Targets(diagram.components)
+    assert targets.start(206, 172) == (208, 160)  # the bus, on the grid
+    assert targets.start(410, 250) == (400, 240)  # the load
+    assert targets.start(206, 206) == (208, 208)  # too far from both
+    assert targets.end((208, 300), 215, 178) == (208, 160)
+    assert targets.end((96, 240), 385, 250) == (400, 240)
+    assert targets.connects((112, 160)) and not targets.connects((112, 176))
+    assert targets.of_path([(208, 96), (208, 304)]) == [(208, 160)]  # it crosses the bus

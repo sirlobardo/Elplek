@@ -1,0 +1,472 @@
+"""The view on the diagram: zooming, selecting, moving and drawing."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QTransform
+from PySide6.QtWidgets import QGraphicsPathItem, QGraphicsView, QRubberBand
+
+from ..sld import SldComponent
+from . import draw
+from .scene import SELECTED, ComponentItem, DiagramScene
+from .symbols import drawings
+
+LEGIBLE = 1.0  # the least scale at which a diagram is opened
+_END = 7  # a wire is stretched when it is taken this near its end
+_STILL = 4  # a shorter drag is a click
+_TERMINAL = QColor("#94A3B8")
+_CONTACT = QColor("#16A34A")
+_CONTACT_AREA = QColor(22, 163, 74, 70)
+
+
+class DiagramView(QGraphicsView):
+    """The view: the wheel zooms at the pointer and dragging the paper selects.
+
+    The hand, the middle button and the space bar move the diagram; until then, or until the
+    wheel turns, it stays fitted when the size of the view changes. Dragging a component, or
+    the end of a wire or bus, and the tools only show what would change: the signals ask for
+    the change itself. ``tool`` is empty, "wire", "bus" or the symbol of the component that a
+    click adds.
+    """
+
+    moved = Signal(int, int)
+    stretched = Signal(int, bool, float)
+    placed = Signal(str, float, float)
+    lined = Signal(str, list)
+    tool_changed = Signal(str)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.tool = ""
+        self._ghost: ComponentItem | None = None
+        self._line: QGraphicsPathItem | None = None
+        self.points: list[draw.Point] = []  # of the wire that is being drawn
+        self.hand = False
+        self._space = False
+        self._pan: QPoint | None = None
+        self._pan_start = QPoint()
+        self._pointer = QPointF()
+        self._targets = self._rest = draw.Targets(())
+        self._contacts: list[draw.Point] = []
+        self._grip: tuple[ComponentItem, QPointF, bool | None] | None = None
+        self._band: QRubberBand | None = None
+        self._band_start = QPoint()
+        self._fit = self.fit
+        self._area = QRectF()
+        self.show_scene(DiagramScene())
+        self.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setFrameShape(QGraphicsView.Shape.NoFrame)
+        self.viewport().setCursor(Qt.CursorShape.ArrowCursor)
+        self.viewport().setMouseTracking(True)
+
+    def show_scene(self, scene: DiagramScene) -> None:
+        self._ghost = self._line = self._grip = None  # they are of the old scene
+        self._targets = draw.Targets(scene.components)
+        self._scene = scene  # the view of Qt does not keep it alive
+        self._area = scene.itemsBoundingRect().adjusted(-24, -24, 24, 24)
+        self.setScene(scene)
+        self._show_ghost()
+
+    def corner(self) -> QPointF:
+        return self.mapToScene(0, 0)
+
+    def move_corner(self, corner: QPointF) -> None:
+        """Bring the point of the diagram that was in the corner back to it."""
+        moved = self.mapFromScene(corner)
+        for bar, distance in (
+            (self.horizontalScrollBar(), moved.x()),
+            (self.verticalScrollBar(), moved.y()),
+        ):
+            bar.setValue(bar.value() + distance)
+
+    def show_selected(self) -> None:
+        """Bring the selected components into the window if they are outside."""
+        box = QRectF()
+        for place in self.selected_places():
+            box = box.united(self._scene.items_by_index[place].boundingRect())
+        if not box.isEmpty():
+            self.ensureVisible(box)
+
+    def zoom(self, factor: float) -> None:
+        scale = self.transform().m11() * factor
+        if 0.1 <= scale <= 12:
+            self._fit = None
+            self.scale(factor, factor)
+
+    def fit(self) -> None:
+        """Show the whole diagram."""
+        self._fit = self.fit
+        self._show_area(0.0)
+
+    def fit_legible(self) -> None:
+        """Show the whole diagram or, if its texts were too small then, a part of it."""
+        self._fit = self.fit_legible
+        self._show_area(LEGIBLE)
+
+    def _show_area(self, least: float) -> None:
+        size = self.viewport().size()
+        if self._area.isEmpty() or size.isEmpty():
+            return
+        whole = min(size.width() / self._area.width(), size.height() / self._area.height())
+        scale = min(max(whole, least), 2.0)  # a small diagram is not blown up
+        self.setTransform(QTransform.fromScale(scale, scale))
+        centre = self._area.center()
+        fault = self._scene.fault_item()
+        if scale > whole and fault is not None:  # the part with the fault
+            half_width, half_height = (n / scale / 2 for n in (size.width(), size.height()))
+            place = fault.boundingRect().center()
+            if self._area.width() > 2 * half_width:
+                centre.setX(min(max(place.x(), self._area.left() + half_width),
+                                self._area.right() - half_width))  # fmt: skip
+            if self._area.height() > 2 * half_height:
+                centre.setY(min(max(place.y(), self._area.top() + half_height),
+                                self._area.bottom() - half_height))  # fmt: skip
+        self.centerOn(centre)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        if self._fit is not None:
+            self._fit()
+
+    # -- selecting, moving and drawing
+
+    def selected_places(self) -> list[int]:
+        return [item.index for item in self._scene.items_by_index if item.isSelected()]
+
+    def set_tool(self, tool: str) -> None:
+        """Take a tool, or none, which is to select and to move components."""
+        self._end_line()  # what is drawn already stays
+        self.tool, self.hand = tool, False
+        self._changed_tool()
+
+    def set_hand(self) -> None:
+        """Move the diagram with every drag, also one that begins at a component."""
+        self._end_line()
+        self.tool, self.hand = "", True
+        self._changed_tool()
+
+    def _changed_tool(self) -> None:
+        self._rest_cursor()
+        self._show_ghost()
+        self.setFocus()
+        self.tool_changed.emit(self.tool)
+
+    def _rest_cursor(self) -> None:
+        shapes = Qt.CursorShape
+        shape = shapes.CrossCursor if self.tool else shapes.ArrowCursor
+        self.viewport().setCursor(shapes.OpenHandCursor if self.hand else shape)
+
+    def turn_tool(self) -> None:
+        self.set_tool(draw.next_symbol(self.tool))
+
+    def escape(self) -> bool:
+        """End the wire that is being drawn or else leave the tool, if there is any."""
+        if self.points:
+            self._end_line()
+            return True
+        if self.tool or self.hand:
+            self.set_tool("")
+            return True
+        return False
+
+    def _next_point(self) -> draw.Point:
+        """The point of the wire or bus at the pointer."""
+        x, y = self._pointer.x(), self._pointer.y()
+        if not self.points:
+            return self._targets.start(x, y)
+        return self._targets.end(self.points[-1], x, y)
+
+    def _show_ghost(self) -> None:
+        """What a click would add, at the pointer, and what it would connect to."""
+        for item in (self._ghost, self._line):
+            if item is not None:
+                self._scene.removeItem(item)
+        self._ghost = self._line = None
+        self._contacts = []
+        if self.tool in ("wire", "bus"):
+            points = [*self.points, self._next_point()]
+            self._contacts = self._targets.of_path(points)
+            path = QPainterPath(QPointF(*points[0]))
+            for point in points[1:]:
+                path.lineTo(*point)
+            self._line = QGraphicsPathItem(path)
+            self._line.setPen(QPen(SELECTED, 4.6 if self.tool == "bus" else 1.7))
+            self._line.setZValue(0.2)  # below the buses, as wires are
+            self._scene.addItem(self._line)
+        elif self.tool:
+            component = draw.at_point(self.tool, self._pointer.x(), self._pointer.y())
+            self._contacts = self._targets.of_components([component])
+            (shapes,) = drawings([component])
+            self._ghost = ComponentItem(-1, component, shapes)
+            self._ghost.setOpacity(0.55)
+            self._ghost.setZValue(5)
+            self._scene.addItem(self._ghost)
+        self.viewport().update()
+
+    def drawForeground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802
+        """Where a wire can be connected, and where what is being drawn or moved will be."""
+        super().drawForeground(painter, rect)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        if self.tool in ("wire", "bus"):
+            painter.setPen(QPen(_TERMINAL, 0.9))
+            for x, y in self._targets.terminals:
+                painter.drawEllipse(QPointF(x, y), 2.4, 2.4)
+        for start, end in self._targets.lines_at(self._contacts):
+            painter.setPen(QPen(_CONTACT_AREA, 10))
+            painter.drawLine(QPointF(*start), QPointF(*end))
+        for x, y in self._contacts:
+            painter.setPen(QPen(_CONTACT, 1.6))
+            painter.setBrush(_CONTACT_AREA)
+            painter.drawEllipse(QPointF(x, y), 5, 5)
+
+    def _component_at(self, position) -> ComponentItem | None:
+        """The component there, or the one whose label is there."""
+        found = self.items(position)
+        labels = {id(label): place for place, label in self._scene.label_items.items()}
+        for item in found:
+            if isinstance(item, ComponentItem) and item.index >= 0:
+                return item
+        for item in found:
+            if id(item) in labels:
+                return self._scene.items_by_index[labels[id(item)]]
+        return None
+
+    @staticmethod
+    def _end_at(item: ComponentItem, point: QPointF) -> bool | None:
+        """Whether the last (or the first) end of a wire or bus is there, else ``None``."""
+        along = draw.direction(item.component)
+        if not along:
+            return None
+        ends = [QPointF(*end) for end in item.component.points[:2]]
+        distances = [(end - point).manhattanLength() for end in ends]
+        if min(distances) > _END:
+            return None
+        return distances[1] < distances[0]
+
+    def _press_line(self) -> None:
+        """Begin a wire or bus, or go on with it from its last point.
+
+        A bus has two points. A wire goes on until it reaches something that it connects
+        to, or until a click where it is already.
+        """
+        point = self._next_point()
+        if not self.points:
+            self.points = [point]
+        elif point == self.points[-1]:
+            if len(self.points) > 1:
+                self._end_line()
+        else:
+            self.points = draw.joined([*self.points, point])
+            if self.tool == "bus" or self._targets.connects(point):
+                self._end_line()
+        self._show_ghost()
+
+    def _end_line(self) -> None:
+        points, self.points = self.points, []
+        if len(points) > 1:
+            self.lined.emit(self.tool, points)
+        self._show_ghost()
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        position = event.position().toPoint()
+        point = self._pointer = self.mapToScene(position)
+        left = event.button() == Qt.MouseButton.LeftButton
+        if event.button() == Qt.MouseButton.MiddleButton or left and (self.hand or self._space):
+            self._pan, self._pan_start = position, position
+            self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+            return
+        if event.button() == Qt.MouseButton.RightButton:
+            self.escape()
+            return
+        if not left:
+            return
+        if self.tool in ("wire", "bus"):
+            self._press_line()
+            return
+        if self.tool:
+            tool = self.tool
+            if not event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                self.set_tool("")
+            self.placed.emit(tool, point.x(), point.y())
+            return
+        item = self._component_at(position)
+        if item is None:
+            self._band = QRubberBand(QRubberBand.Shape.Rectangle, self.viewport())
+            self._band_start = position
+            self._band.setGeometry(QRect(position, QSize()))
+            self._band.show()
+            return
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            item.setSelected(not item.isSelected())
+            return
+        if not item.isSelected():
+            self.select([item.index])
+        places = self.selected_places()
+        end = self._end_at(item, point) if len(places) == 1 else None
+        self._grip = item, point, end
+        self._rest = draw.Targets(self._scene.components, places)  # what stays
+
+    def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
+        self.mousePressEvent(event)  # two quick clicks are two clicks
+
+    def select(self, places: Sequence[int]) -> None:
+        """Select these components, with one signal of the scene."""
+        self._scene.blockSignals(True)
+        self._scene.clearSelection()
+        for place in places:
+            self._scene.items_by_index[place].setSelected(True)
+        self._scene.blockSignals(False)
+        self._scene.selectionChanged.emit()
+        self.viewport().update()
+
+    def _show_grip(self, point: QPointF) -> tuple[int, int]:
+        """Show the selected components, or the end of one, at the pointer."""
+        item, start, last = self._grip
+        dx, dy = draw.nearest(point.x() - start.x()), draw.nearest(point.y() - start.y())
+        if last is not None:
+            component = self._stretched(item, last, point)
+            item.change(component, drawings([component])[0])
+            self._contacts = self._rest.of_components([component])
+            self.viewport().update()
+            return 0, 0
+        places = self.selected_places()
+        for place in places:
+            for part in (
+                self._scene.items_by_index[place],
+                self._scene.label_items.get(place),
+                self._scene.notes.get(place),
+            ):
+                if part is not None:
+                    home = part.data(0)
+                    if home is None:
+                        home = part.pos()
+                        part.setData(0, home)
+                    part.setPos(home + QPointF(dx, dy))
+        self._contacts = []
+        if dx or dy:
+            components = [self._scene.components[place] for place in places]
+            self._contacts = self._rest.of_components(components, dx, dy)
+        self.viewport().update()
+        return dx, dy
+
+    def _stretched(self, item: ComponentItem, last: bool, point: QPointF) -> SldComponent:
+        if item.data(1) is None:
+            item.setData(1, item.component)
+        component = item.data(1)
+        to = point.x() if draw.direction(component) == "h" else point.y()
+        return draw.stretched(component, last, to)
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        position = event.position().toPoint()
+        point = self._pointer = self.mapToScene(position)
+        if self._pan is not None:
+            self._fit = None
+            step, self._pan = position - self._pan, position
+            for bar, distance in (
+                (self.horizontalScrollBar(), step.x()),
+                (self.verticalScrollBar(), step.y()),
+            ):
+                bar.setValue(bar.value() - distance)
+        elif self.tool:
+            self._show_ghost()
+        elif self._grip is not None:
+            self._show_grip(point)
+        elif self._band is not None:
+            self._band.setGeometry(QRect(self._band_start, position).normalized())
+        elif not self.hand and not self._space:
+            self._show_cursor(position, point)
+
+    def _show_cursor(self, position, point: QPointF) -> None:
+        item = self._component_at(position)
+        shape = Qt.CursorShape.ArrowCursor
+        if item is not None:
+            shape = Qt.CursorShape.SizeAllCursor
+            if self._end_at(item, point) is not None:
+                wide = draw.direction(item.component) == "h"
+                shape = Qt.CursorShape.SizeHorCursor if wide else Qt.CursorShape.SizeVerCursor
+        self.viewport().setCursor(shape)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        position = event.position().toPoint()
+        point = self._pointer = self.mapToScene(position)
+        if self._pan is not None:
+            still = (position - self._pan_start).manhattanLength() < _STILL
+            self._pan = None
+            self._rest_cursor()
+            if still and self.hand:
+                item = self._component_at(position)
+                self.select([] if item is None else [item.index])
+        elif self.tool in ("wire", "bus"):
+            left = event.button() == Qt.MouseButton.LeftButton
+            if left and self.points and self._next_point() != self.points[-1]:
+                self._press_line()  # it was drawn with the button held
+        elif self._grip is not None:
+            self._release_grip(point)
+        elif self._band is not None:
+            area = self._band.geometry()
+            self._band.deleteLater()
+            self._band = None
+            box = self.mapToScene(area).boundingRect()
+            places = [
+                item.index
+                for item in self._scene.items_by_index
+                if box.contains(item.boundingRect())
+            ]
+            if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                places += self.selected_places()
+            self.select(places)
+
+    def _release_grip(self, point: QPointF) -> None:
+        item, _, last = self._grip
+        dx, dy = self._show_grip(point)
+        self._grip = None
+        self._contacts = []
+        self.viewport().update()
+        if last is not None:
+            before, after = item.data(1), item.component
+            item.change(before, drawings([before])[0])
+            if after != before:
+                along = 0 if draw.direction(before) == "h" else 1
+                self.stretched.emit(item.index, last, after.points[int(last)][along])
+        elif dx or dy:
+            for part in self._scene.items():  # the change may be refused
+                home = part.data(0)
+                if home is not None:
+                    part.setPos(home)
+            self.moved.emit(dx, dy)
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802
+        steps = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0),
+                 Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}  # fmt: skip
+        if event.key() in steps and self.selected_places():
+            dx, dy = steps[event.key()]
+            self.moved.emit(dx * draw.GRID, dy * draw.GRID)
+        elif event.key() == Qt.Key.Key_Backspace and self.points:
+            self.points.pop()  # one corner back
+            self._show_ghost()
+        elif event.key() == Qt.Key.Key_Space:
+            if not event.isAutoRepeat():
+                self._space = True
+                self.viewport().setCursor(Qt.CursorShape.OpenHandCursor)
+        else:
+            super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event) -> None:  # noqa: N802
+        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
+            self._space = False
+            self._rest_cursor()
+        super().keyReleaseEvent(event)
+
+    def focusOutEvent(self, event) -> None:  # noqa: N802
+        self._space = False  # its release goes elsewhere
+        super().focusOutEvent(event)
+
+    def wheelEvent(self, event) -> None:  # noqa: N802
+        self.zoom(1.0015 ** event.angleDelta().y())
+        event.accept()

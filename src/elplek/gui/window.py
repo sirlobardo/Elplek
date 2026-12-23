@@ -48,6 +48,7 @@ from PySide6.QtWidgets import (
 
 from ..sld import SldDiagram, parse_sld
 from ..sld_symbols import SLD_PARAMETERS, SLD_SYMBOLS
+from ..sld_write import format_sld
 from . import draw
 from .edit import (
     BREAKERS,
@@ -61,9 +62,10 @@ from .edit import (
     save_diagram,
 )
 from .parameters import MEANINGS
-from .scene import ComponentItem, DiagramScene, DiagramView
+from .scene import ComponentItem, DiagramScene
 from .study import FAULT_NAMES, Study, StudyResult, run_study
 from .symbols import drawings
+from .view import DiagramView
 
 _AT_SYMBOL = "Short circuit of the diagram"
 # the components that can be added, as they are grouped in the panel
@@ -277,6 +279,7 @@ class MainWindow(QMainWindow):
         self.study: Study | None = None
         self.changes = QUndoStack(self)
         self.selected: int | None = None
+        self._pasted = 0  # how often what was copied was added
         self._contents = b""  # of the file, when it was read or saved
         self._losses: list[str] = []  # what saving over the file would change besides
         self.setWindowTitle("pyplek")
@@ -355,10 +358,13 @@ class MainWindow(QMainWindow):
         kind = SLD_SYMBOLS[tool].kind if tool in SLD_SYMBOLS else tool
         for name, button in self.tools.items():
             button.setChecked(name == kind)
+        self.select_action.setChecked(not tool and not self.view.hand)
+        self.hand_action.setChecked(self.view.hand)
         texts = {
             "": "",
-            "wire": "Click where the wire begins and where it ends; Esc to finish",
-            "bus": "Click where the bus begins and where it ends; Esc to finish",
+            "wire": "Click where the wire begins and at each corner; it ends at a connection or "
+            "with Esc, and Backspace takes a corner back",
+            "bus": "Click where the bus begins and where it ends; Esc leaves",
         }
         text = f"Click to add {kind}; Ctrl+R turns it, Shift adds several, Esc cancels"
         self.statusBar().showMessage(texts.get(tool, text))
@@ -485,7 +491,26 @@ class MainWindow(QMainWindow):
         self.delete_action = self._action("&Delete", self._delete, keys.Delete)
         self.turn_action = self._action("&Turn", self._turn, "Ctrl+R")
         self.all_action = self._action("Select &all", self._select_all, keys.SelectAll)
-        self.edit_actions = [self.delete_action, self.turn_action, self.all_action]
+        cut = self._action("Cu&t", self._cut, keys.Cut)
+        copy = self._action("&Copy", self._copy, keys.Copy)
+        paste = self._action("&Paste", self._paste, keys.Paste)
+        self.edit_actions = [cut, copy, paste, self.delete_action, self.turn_action,
+                             self.all_action]  # fmt: skip
+        arrow = ((6, 3), (6, 19), (10.2, 15.4), (13, 21.2), (15.6, 20), (12.9, 14.4),
+                 (18.4, 14), (6, 3))  # fmt: skip
+        hand = ((8, 21), (4.2, 14.6), (3.6, 12.2), (5.4, 11.6), (8, 14.4), (8, 5.4), (9.2, 4.4),
+                (10.4, 5.4), (10.7, 10.4), (11.3, 3.6), (12.5, 2.7), (13.6, 3.6), (13.6, 10.4),
+                (14.6, 4.6), (15.7, 3.9), (16.7, 4.8), (16.4, 11), (17.8, 7), (19, 6.6),
+                (19.9, 7.6), (18.8, 15.4), (17, 21), (8, 21))  # fmt: skip
+        self.select_action = self._action("&Select", lambda: self.view.set_tool(""), None,
+                                          _icon((arrow, "#FFFFFF", 0), (arrow, _INK, 1.5)))
+        self.select_action.setToolTip("Select and move components; drag the paper around several")
+        self.hand_action = self._action("&Hand", lambda: self.view.set_hand(), None,
+                                        _icon((hand, "#FFFFFF", 0), (hand, _INK, 1.4)))
+        self.hand_action.setToolTip("Move the diagram, as the middle button or the space bar do")
+        self.edit_actions += [self.select_action, self.hand_action]
+        for action in (self.select_action, self.hand_action):
+            action.setCheckable(True)
         self.open_action = self._action("&Open...", self.choose_file, keys.Open,
                                         _icon((folder, _AMBER, 0), (folder, _INK, 1.5)))
         disk = ((4, 4), (17, 4), (20, 7), (20, 20), (4, 20), (4, 4))
@@ -557,7 +582,8 @@ class MainWindow(QMainWindow):
         self.addToolBar(bar)
         files = [self.new_action, self.open_action, self.save_action]
         view = [zoom_in, zoom_out, fit]
-        for group in (files, [undo, redo], view, methods, faults, [flow]):
+        pointers = [self.select_action, self.hand_action]
+        for group in (files, [undo, redo], pointers, view, methods, faults, [flow]):
             bar.addActions(group)
             bar.addSeparator()
 
@@ -757,8 +783,43 @@ class MainWindow(QMainWindow):
     def _add(self, symbol: str, x: float, y: float) -> None:
         self._change("adding", lambda d: draw.add(d, symbol, x, y), added=True)
 
-    def _add_line(self, kind: str, start: draw.Point, end: draw.Point) -> None:
-        self._change(f"adding a {kind}", lambda d: draw.add_line(d, kind, start, end), added=True)
+    def _add_line(self, kind: str, points: list[draw.Point]) -> None:
+        self._change(f"adding a {kind}", lambda d: draw.add_line(d, kind, points), added=True)
+
+    def _copy(self) -> bool:
+        """Put the selected components on the clipboard, also for another window."""
+        places = self.view.selected_places()
+        if not places:
+            return False
+        try:
+            text = format_sld(draw.copy(self.diagram, places))
+        except NotImplementedError as error:
+            self.statusBar().showMessage(f"{error}.")
+            return False
+        # as text: PySide6 6.12 crashes at the end when a QMimeData made here is left there
+        QGuiApplication.clipboard().setText(text)
+        self._pasted = 0
+        self.statusBar().showMessage(f"{len(places)} copied")
+        return True
+
+    def _cut(self) -> None:
+        if self._copy():
+            self._delete()
+
+    def _paste(self) -> None:
+        """Add what was copied, each time a little farther from it."""
+        try:
+            copied = parse_sld(QGuiApplication.clipboard().text())
+        except ValueError:  # it is some other text
+            copied = None
+        if copied is None or not copied.components:
+            self.statusBar().showMessage("There are no copied components")
+            return
+        self._pasted += 1
+        away = 2 * draw.GRID * self._pasted
+        self.view.set_tool("")
+        self._change("pasting", lambda d: draw.paste(d, copied, away, away), added=True)
+        self.view.show_selected()
 
     def _move(self, dx: int, dy: int) -> None:
         places = self.view.selected_places()
@@ -784,9 +845,7 @@ class MainWindow(QMainWindow):
         self.view.select(range(len(self.diagram.components)))
 
     def _escape(self) -> None:
-        if self.view.tool:
-            self.view.set_tool("")
-        else:
+        if not self.view.escape():
             self.clear_results()
 
     def _change_frequency(self) -> None:

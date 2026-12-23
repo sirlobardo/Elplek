@@ -11,6 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
 from PySide6.QtCore import QPoint, QPointF, Qt  # noqa: E402
+from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QFileDialog, QMessageBox  # noqa: E402
 
@@ -104,7 +105,10 @@ def test_a_component_is_dragged_and_put_back(window) -> None:
     window.view.setFocus()
     QTest.keyClick(window.view, Qt.Key.Key_Left)
     assert window.diagram.components[4].points[0] == (224, 240)
-    _drag(window, (400, 400), (430, 420))  # the paper
+    window.hand_action.trigger()
+    corner = window.view.corner()
+    _drag(window, (240, 250), (300, 300))  # the hand moves the diagram, not the component
+    assert window.view.corner() != corner and window.hand_action.isChecked()
     assert window.diagram.components[4].points[0] == (224, 240)
 
 
@@ -128,7 +132,7 @@ def test_several_components_are_selected_moved_and_deleted(window) -> None:
     _drag(window, (300, 160), (300, 192))
     assert [window.diagram.components[i].points[0][1] for i in (1, 4)] == [192, 272]
     window.changes.undo()
-    _drag(window, (20, 20), (600, 400), SHIFT)
+    _drag(window, (20, 20), (600, 400))
     assert len(window.view.selected_places()) == 5
     window.delete_action.trigger()
     assert not window.diagram.components and window.selected is None
@@ -150,7 +154,7 @@ def test_tools_are_turned_repeated_and_cancelled(window) -> None:
     window.tools["wire"].click()
     _click(window, 160, 300)
     _click(window, 300, 300, button=Qt.MouseButton.RightButton)
-    assert window.view.tool == "wire"  # only that wire is given up
+    assert window.view.tool == "wire"  # only that wire is ended
     _click(window, 300, 300, button=Qt.MouseButton.RightButton)
     assert window.view.tool == "" and len(window.diagram.components) == 2
 
@@ -158,8 +162,10 @@ def test_tools_are_turned_repeated_and_cancelled(window) -> None:
 def test_a_wire_is_drawn_with_the_button_held(window) -> None:
     window.tools["wire"].click()
     _drag(window, (160, 160), (320, 240))
+    assert window.view.points == [(160, 160), (320, 160)]  # and it can go on
+    window._escape()
     assert [c.points for c in window.diagram.components] == [
-        ((160, 160), (320, 160)), ((320, 160), (320, 240))
+        ((160, 160), (320, 160))
     ]  # fmt: skip
 
 
@@ -210,3 +216,84 @@ def test_dragging_in_a_real_diagram_keeps_the_place_of_the_view(window) -> None:
     assert window.diagram.components[place].points[0] == (x + 48, y + 32)
     assert (window.view.corner() - corner).manhattanLength() < 2
     assert window.study is not None  # calculated again, or told why not
+
+
+def test_a_wire_goes_on_until_it_is_connected(window) -> None:
+    _network(window)
+    window.tools["wire"].click()
+    _click(window, 304, 163)  # near the bus
+    _click(window, 304, 304)
+    _click(window, 400, 306)
+    assert window.view.points == [(304, 160), (304, 304), (400, 304)]
+    assert len(window.diagram.components) == 5  # it is one change, when it ends
+    QTest.keyClick(window.view, Qt.Key.Key_Backspace)
+    _click(window, 304, 336)
+    assert window.view.points == [(304, 160), (304, 336)]  # straight on is one wire
+    _click(window, 180, 336)
+    _click(window, 176, 170)  # the bus again
+    assert window.view.points == [] and window.view.tool == "wire"
+    assert [c.points for c in window.diagram.components[5:]] == [
+        ((304, 160), (304, 336)), ((176, 336), (304, 336)), ((176, 160), (176, 336))
+    ]  # fmt: skip
+    window.changes.undo()
+    assert len(window.diagram.components) == 5
+
+
+def test_a_wire_is_ended_by_esc_and_by_another_tool(window) -> None:
+    window.tools["wire"].click()
+    _click(window, 160, 160)
+    _click(window, 320, 160)
+    window._escape()
+    assert len(window.diagram.components) == 1 and window.view.tool == "wire"
+    _click(window, 160, 240)
+    _click(window, 320, 240)
+    window.select_action.trigger()
+    assert len(window.diagram.components) == 2 and window.view.tool == ""
+    assert window.select_action.isChecked()
+
+
+def test_the_connection_is_shown_while_drawing_and_moving(window) -> None:
+    _network(window)
+    window.tools["wire"].click()
+    QTest.mouseMove(window.view.viewport(), _at(window, 290, 172))
+    assert window.view._contacts == [(288, 160)]
+    QTest.mouseMove(window.view.viewport(), _at(window, 400, 400))
+    assert window.view._contacts == []
+    window.view.set_tool("Load_d_img")
+    QTest.mouseMove(window.view.viewport(), _at(window, 112, 160))
+    assert window.view._contacts == [(112, 160)]
+
+
+def test_components_are_copied_cut_and_pasted(window) -> None:
+    _network(window)
+    window._select_all()
+    window._copy()
+    window._paste()
+    components = window.diagram.components
+    assert len(components) == 10 and window.view.selected_places() == [5, 6, 7, 8, 9]
+    assert components[9].points[0] == (272, 272) and components[9].label == "Ld2"
+    assert len({c.identifier for c in components}) == 10
+    window._paste()
+    assert window.diagram.components[14].points[0] == (304, 304)
+    window.changes.undo()
+    window._cut()
+    assert len(window.diagram.components) == 5
+    window.changes.setClean()
+    window.new_diagram()
+    window._paste()
+    assert len(window.diagram.components) == 5
+
+
+def test_a_bus_covers_the_end_of_a_wire(window) -> None:
+    _network(window)
+    items = window.view.scene().items_by_index
+    assert items[1].zValue() > items[2].zValue()
+
+
+@pytest.mark.parametrize("text", ["", "Hello", "1\n2 3\nwire", "\u20ac \u0394\n" * 40])
+def test_other_text_is_not_pasted(window, text) -> None:
+    before = window.diagram
+    QGuiApplication.clipboard().setText(text)
+    window._paste()
+    assert window.diagram is before
+    assert "no copied components" in window.statusBar().currentMessage()

@@ -52,9 +52,10 @@ calculation, or why the port refuses it.
 
 ## Diagram
 
-The wheel zooms at the pointer, dragging the paper moves the diagram and Ctrl+0 fits it to the window. A
-diagram that is too large to be read as a whole opens at its short circuit. A click on a
-component shows it in the Properties panel.
+The wheel zooms at the pointer and Ctrl+0 fits the diagram to the window. The hand moves it, as
+do the middle button and a drag with the space bar held. A diagram that is too large to be read
+as a whole opens at its short circuit. A click on a component selects it and shows it in the
+Properties panel.
 
 Positions, connection points, colors and labels are those of the file. When several labels have the
 same position in the file, each one is shown beside its component instead. The symbols are redrawn
@@ -73,16 +74,19 @@ on the left has what can be added:
 | To | Do |
 |---|---|
 | add a component | choose it and click on its place; with Shift the tool stays for the next one |
-| draw a wire or a bus | click where it begins and where it ends, or drag; Esc finishes |
+| draw a wire | click where it begins and at each corner; it ends when it reaches a connection, or with Esc; Backspace takes a corner back |
+| draw a bus | click where it begins and where it ends |
 | turn a component | Ctrl+R, before or after adding it |
 | move components | drag them, or use the arrow keys |
 | make a wire or a bus longer | select it and drag its end |
-| select several | Ctrl+click, Shift+drag on the paper around them, or Ctrl+A |
+| select several | drag on the paper around them, Ctrl+click, or Ctrl+A |
+| cut, copy and paste | Ctrl+X, Ctrl+C and Ctrl+V, also into another window |
 | delete | Del |
 
 The rules are those of Elplek. Connection points are on a grid, and components are connected where
 their points meet, or on a wire or bus. **Two wires that cross are connected.** Wires and buses are
-horizontal or vertical, so a wire between two other points has a corner. Moving a component does
+horizontal or vertical. Near a connection the wire goes to it, and what it would be connected to
+is green. Moving a component does
 not take its wires along: select them together. A new component has Elplek's default parameters,
 which are not those of a real network, so they must be set before a calculation. Those of a
 transmission line are all zero.
@@ -123,6 +127,6 @@ opened in Elplek; one that was drawn here from the beginning was not.
 ## Not there yet
 
 Combined and distance relays, summing current transformers, mutual impedances and texts among the
-new components, copying, other calculations than those above (distance relays, open lines, all
+new components, other calculations than those above (distance relays, open lines, all
 buses, initial states and load scenarios, which the [command line](command-line.md) has), relay
 curves and phasors.
