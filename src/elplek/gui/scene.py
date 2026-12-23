@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..sld import SldComponent, SldDiagram
-from .layout import TEXT, Box, Taken, free_place, obstacles
+from .layout import TEXT, Box, Taken, free_place, label_places, obstacles
 from .symbols import bounds, drawing
 
 BACKGROUND = QColor("#F8FAFC")
@@ -168,22 +168,23 @@ class DiagramScene(QGraphicsScene):
         self._taken: list[Taken] = [
             (box, 1.0) for item in self.items_by_index for box in obstacles(item.shapes)
         ]
-        for item in self.items_by_index:
-            if item.component.label:
-                self._add_label(item.component)
+        components = [item.component for item in self.items_by_index]
+        self._labels: dict[int, Box] = {}
+        for index, place in enumerate(label_places(components)):
+            if components[index].label:
+                self._labels[index] = self._add_label(components[index], *place)
         self._update_extent()
 
     def _update_extent(self) -> None:
         self.setSceneRect(self.itemsBoundingRect().adjusted(-_ROOM, -_ROOM, _ROOM, _ROOM))
 
-    def _add_label(self, component: SldComponent) -> None:
+    def _add_label(self, component: SldComponent, x: float, y: float) -> Box:
         label = self.addSimpleText(component.label, _font(11))
         label.setBrush(_INK if component.in_use else _NOT_IN_USE)
-        x, y = component.label_position
-        if (x, y) == (0, 0):  # the file gives none
-            x, y = component.left + component.width + 4, component.top
-        self._taken.append(self._place(label, x, y, self._taken))
+        taken = self._place(label, x, y, self._taken)
+        self._taken.append(taken)
         label.setZValue(2)
+        return taken[0]
 
     @staticmethod
     def _place(text: QGraphicsSimpleTextItem, x: float, y: float, taken: list[Taken]) -> Taken:
@@ -196,9 +197,17 @@ class DiagramScene(QGraphicsScene):
         return place, TEXT
 
     def _add_leader(
-        self, note: QGraphicsSimpleTextItem, box: Box, area: QRectF, color: QColor
+        self,
+        note: QGraphicsSimpleTextItem,
+        box: Box,
+        area: QRectF,
+        color: QColor,
+        label: Box | None,
     ) -> None:
-        """A thin line from a result that had to move away to its component."""
+        """A thin line from a result that had to move away to its component.
+
+        It stops at the label of the component when that is between them.
+        """
         left, top, right, bottom = box
         x = min(max((left + right) / 2, area.left()), area.right())
         y = min(max((top + bottom) / 2, area.top()), area.bottom())
@@ -206,6 +215,17 @@ class DiagramScene(QGraphicsScene):
         if hypot(start.x() - x, start.y() - y) < _APART:
             return
         x, y = (x + area.center().x()) / 2, (y + area.center().y()) / 2
+        if label:
+            name = QRectF(QPointF(*label[:2]), QPointF(*label[2:]))
+            path = QPainterPath(start)
+            path.lineTo(x, y)
+            path.lineTo(x, y + 0.1)  # a path without area crosses nothing
+            if path.intersects(name):
+                x = min(max((left + right) / 2, name.left()), name.right())
+                y = min(max((top + bottom) / 2, name.top()), name.bottom())
+                start = QPointF(min(max(x, left), right), min(max(y, top), bottom))
+                if hypot(start.x() - x, start.y() - y) < _APART:
+                    return
         line = QGraphicsLineItem(QLineF(note.mapFromScene(start), note.mapFromScene(x, y)), note)
         line.setPen(QPen(color.darker(125), 0.9))
         line.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent)
@@ -233,7 +253,8 @@ class DiagramScene(QGraphicsScene):
             x, y = _note_place(component, item.boundingRect(), box)
             taken.append(self._place(note, x, y, taken))
             note.setZValue(4)  # above the labels, for a place without room
-            self._add_leader(note, taken[-1][0], item.boundingRect(), border)
+            label = self._labels.get(index)
+            self._add_leader(note, taken[-1][0], item.boundingRect(), border, label)
             tag = QPainterPath()
             tag.addRoundedRect(box.adjusted(-2.5, 1, 2.5, -1), 2.5, 2.5)
             back = QGraphicsPathItem(tag, note)

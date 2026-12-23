@@ -5,9 +5,11 @@ This does not use Qt. A box is its left, top, right and bottom.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from math import hypot
 
+from ..sld import SldComponent
 from .symbols import Shape
 
 Box = tuple[float, float, float, float]
@@ -23,6 +25,33 @@ _MOVES = sorted(
     ),
     key=lambda move: hypot(*move),
 )
+
+# from the corner of the component; the others have it on their right
+_LABEL_PLACES = {
+    "bus": (0, -16),
+    "Current Transformer": (-28, 1),
+    "Sum Current Transformer": (-28, 1),
+}
+
+
+def label_places(components: Sequence[SldComponent]) -> list[tuple[float, float]]:
+    """Where the label of each component goes.
+
+    That is the position in the file, unless it is (0, 0) or labels share it: a file that a
+    program wrote may repeat one position, and then it tells nothing about the component.
+    """
+    count = Counter(component.label_position for component in components if component.label)
+    places: list[tuple[float, float]] = []
+    for component in components:
+        if component.label_position != (0, 0) and count[component.label_position] < 2:
+            places.append(component.label_position)
+            continue
+        if "relay" in component.kind:
+            dx, dy = 0, component.height + 1
+        else:
+            dx, dy = _LABEL_PLACES.get(component.kind, (component.width + 2, component.height / 3))
+        places.append((component.left + dx, component.top + dy))
+    return places
 
 
 def obstacles(shapes: Iterable[Shape]) -> list[Box]:

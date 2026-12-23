@@ -83,6 +83,23 @@ def test_a_text_moves_to_the_nearest_free_place() -> None:
     assert free_place(box, [everywhere]) == box
 
 
+def test_labels_that_share_a_position_go_to_their_components() -> None:
+    from elplek.gui.layout import label_places
+
+    components = read_sld(CASES / "relays_last_cases.sld").components
+    assert len({c.label_position for c in components if c.label}) == 1
+    for component, (x, y) in zip(components, label_places(components)):
+        if not component.label:
+            continue
+        assert abs(x - component.left) <= 40, component.label
+        assert abs(y - component.top) <= 40, component.label
+
+    components = read_sld(CASES / "relay_coordination.sld").components
+    for component, place in zip(components, label_places(components)):
+        if component.label:
+            assert place == component.label_position
+
+
 def test_all_reference_diagrams_can_be_drawn() -> None:
     files = sorted(CASES.glob("*.sld"))
     assert files

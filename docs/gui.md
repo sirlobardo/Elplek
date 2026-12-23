@@ -52,7 +52,8 @@ The wheel zooms at the pointer, dragging moves the diagram and Ctrl+0 fits it to
 diagram that is too large to be read as a whole opens at its short circuit. A click on a
 component shows its parameters, with the names that they have in Python.
 
-Positions, connection points, colors and labels are those of the file. The symbols are redrawn
+Positions, connection points, colors and labels are those of the file. When several labels have the
+same position in the file, each one is shown beside its component instead. The symbols are redrawn
 after Elplek's, so they differ in style. Components that are not in use are gray.
 
 Labels are placed where the file has them, and results where it has Elplek's own box for them.

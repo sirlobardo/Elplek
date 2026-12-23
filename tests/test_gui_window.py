@@ -39,6 +39,26 @@ def test_a_new_window_cannot_calculate(window) -> None:
     assert window.result is None
 
 
+def test_the_line_of_a_result_does_not_cross_the_name_of_its_component(window) -> None:
+    from PySide6.QtWidgets import QGraphicsLineItem
+
+    window.open_file(CASES / "lf_parallel_tap_limits.sld")
+    window.run_load_flow()
+    scene = window.view.scene()
+    lines = 0
+    for index, note in scene.notes.items():
+        left, top, right, bottom = scene._labels[index]
+        for child in note.childItems():
+            if isinstance(child, QGraphicsLineItem):
+                lines += 1
+                line = child.line()
+                for step in range(21):
+                    point = note.mapToScene(line.pointAt(step / 20))
+                    inside = left < point.x() < right and top < point.y() < bottom
+                    assert not inside, window.diagram.components[index].label
+    assert lines
+
+
 def test_a_diagram_is_shown_and_calculated(window) -> None:
     file = CASES / "relay_coordination.sld"
     before = file.read_bytes()
