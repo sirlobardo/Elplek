@@ -1059,7 +1059,7 @@ generator Asm2 on the other side of T2 (`asm_yd_two_machine_fault.sld`); the
 same model matches CTM within 0.007 A and 0.051 degrees, CTG within 0.010 A
 and 0.054 degrees, and CT7 within 0.45 A and 0.029 degrees. In that radial
 network the shift is still only a change of reference frame for the 6 kV side;
-networks in which D-Y shifts close a loop have no reference.
+networks in which D-Y shifts close a loop are compared below (`dynamic_transformer_loops.sld`).
 `compare_sync_yd_generator_fault.py` puts a 6 kV synchronous generator behind
 T2 (`sync_yd_generator_fault.sld`). Elplek's result boxes show that the
 generator's SLD angle (10 degrees) is taken in the 6 kV frame, so in the
@@ -1870,8 +1870,25 @@ currents at 0 and 0.1 s are the port's within half a unit of the last digit show
 the largest current in the row. At 0.1 s Elplek interpolates the phase currents and takes the
 sequence currents from them, so that a line-to-line fault shows a small zero sequence.
 
-From the source only: the slip of the motor without supply still counts in the limit of the
-time step (`maxslip_gm`); here all motors have the same slip.
+The slip of the motor without supply still counts in the limit of the time step
+(`maxslip_gm`). `dynamic_transformer_loops.sld` shows it: its motor M3, with a slip of 10 %
+where the others have 0.8 and 1 %, is alone behind an open breaker. Without M3's slip the
+currents of the others would differ by up to 4.6 % at 0.5 s; with it they are Elplek's. The
+transformer of MA3 gives it a path to earth. M3 has none, and the port had refused such a
+diagram. It now earths each part without voltage, which changes no current.
+
+The same file has transformers of different shifts in one loop: two Y-D transformers and a Y-Y
+one between B1 and three 6 kV buses joined by impedances. `DetermineRelativePhase` goes
+through the transformers in the order of the file, and a bus keeps the first phase it gets, also
+over an open breaker. The rest of the shift stays in the impedances between the machines, where
+`RotorDQEquations` compares their signs with its limits, so that the currents after the first
+instant depend on the order. The port had started at the fault instead, and differed by up to
+5.8 % of a motor's current. Elplek 0.9945 calculated five faults at B1 and B3
+(`exports/dynamic_transformer_loops_reports.txt`, `tests/test_sld_dynamic_transformer_loops.py`);
+the port's values, written down for both orders before they were read, agree within half a unit
+of the last digit shown and 6e-5 of the largest current in the row, or 4 mA (a motor's current
+that has fallen from 613 to 7 A; the cause was not looked for). Elplek shows "negative
+resistance !?" in the unsymmetrical faults, for which the port has a `MachineCouplingWarning`.
 
 A synchronous motor without supply has no internal voltage either. `InitialRotorCurrents`
 then puts its D axis at zero degrees, and with no field current it stays at 0 V. A load
@@ -2902,8 +2919,8 @@ is 0.2470 from the rounded 0.1235, not 0.2469. All texts agree.
    coupled to an induction machine, two synchronous machines, two
    synchronous machines with an induction machine, and induction machines on
    both sides of a Y-D transformer, and a synchronous generator behind a Y-D
-   transformer are ported and validated. Networks whose D-Y shifts close a
-   loop have no Elplek reference.
+   transformer are ported and validated, as are networks whose D-Y shifts
+   close a loop.
 2. Validate load flow against Elplek references. Elplek 0.995 has no
    generator capability curves or reactive limits; its load flow is a
    slack/PV/PQ problem with the feeder terminal as slack. A generator, feeder

@@ -90,6 +90,7 @@ from .sld_iec60909 import (
     _feeder,
     _ground_current_transformers,
     _transformer,
+    _with_open_breakers,
 )
 from .sld_load_flow import (
     _MUTUAL,
@@ -699,6 +700,48 @@ def _phase_lags(component: SldComponent, terminals: tuple[int, ...]) -> tuple[in
     return (0,) * len(terminals)
 
 
+def _clocks(
+    buses: dict[int, tuple[int, ...]], lags: dict[int, tuple[int, ...]]
+) -> dict[int, int]:
+    """``DetermineRelativePhase`` (``nodes.pas``): the lag of the buses, in 30 degrees.
+
+    ``lags`` has the transformers, in the order of the file; everything else in ``buses``
+    connects without a shift. A bus keeps the first lag it gets, which matters where
+    transformers of different shifts are in one loop, as over an open breaker.
+    """
+    clocks: dict[int, int] = {}
+
+    def pass_on(new: list[int]) -> None:
+        while new:
+            bus = new.pop()
+            for place, ends in buses.items():
+                if place not in lags and bus in ends:
+                    found = [end for end in ends if end and end not in clocks]
+                    clocks.update(dict.fromkeys(found, clocks[bus]))
+                    new += found
+
+    start, waiting = True, list(lags)
+    while waiting:
+        left = []
+        for place in waiting:
+            ends = [(bus, lag) for bus, lag in zip(buses[place], lags[place], strict=True) if bus]
+            known = next(((bus, lag) for bus, lag in ends if bus in clocks), None)
+            if known is None and not start:
+                left.append(place)
+                continue
+            if known is None:
+                start, origin = False, 0
+            else:
+                origin = clocks[known[0]] - known[1]
+            new = [bus for bus, _ in ends if bus not in clocks]
+            for bus, lag in ends:
+                clocks.setdefault(bus, origin + lag)
+            pass_on(new)
+        start = len(left) == len(waiting)  # another network, with its own reference
+        waiting = left
+    return clocks
+
+
 def _relative_phases(
     data: SldLoadFlowNetwork, parts: dict[int, _Part], rows: dict[int, int], fault_bus: int
 ) -> np.ndarray:
@@ -706,32 +749,29 @@ def _relative_phases(
 
     Elplek takes them out of the impedances between machines before it compares
     their signs with its limits (``RotorDQEquations``), and puts them in again
-    afterwards. The fault's bus has the phase 0 here. Nothing depends on the
-    choice where transformers of different shifts are in one loop: the network
-    then keeps the rest of them.
+    afterwards. The fault's bus has the phase 0 here. Where transformers of different
+    shifts are in one loop, the network keeps the rest of them, and the result depends
+    on which bus gets which phase (`_clocks`).
     """
-    neighbours: dict[int, list[tuple[int, int]]] = {row: [] for row in rows.values()}
+    components = data.diagram.components
+    buses = {place: data._terminals(place) for place in sorted(parts)}
+    lags = {
+        place: _phase_lags(components[place], ends)
+        for place, ends in buses.items()
+        if components[place].kind in (*_TRANSFORMERS, _THREE_WINDING)
+    }
+    clocks = _clocks(_with_open_breakers(components, data.nodes, buses), lags)
+    of_rows = {row: clocks.get(bus, 0) for bus, row in rows.items() if bus in clocks}
     for place, part in parts.items():
-        lags = {row: 0 for row in part.rows}  # also of a point inside the component
-        terminals = data._terminals(place)
-        shifts = _phase_lags(data.diagram.components[place], terminals)
-        for node, lag in zip(terminals, shifts, strict=True):
-            if node:
-                lags[rows[node]] = lag
-        first, *others = lags
-        for row in others:
-            lag = lags[row] - lags[first]
-            neighbours[first].append((row, lag))
-            neighbours[row].append((first, -lag))
-    clocks = {rows[fault_bus]: 0}
-    waiting = [rows[fault_bus]]
-    while waiting:
-        row = waiting.pop()
-        for other, lag in neighbours[row]:
-            if other not in clocks:
-                clocks[other] = clocks[row] + lag
-                waiting.append(other)
-    return np.array([np.exp(-1j * np.pi / 6 * clocks.get(i, 0)) for i in range(len(rows))])
+        # a point inside a component has the phase of its first side
+        ends = zip(buses[place], lags.get(place, (0,) * len(buses[place])), strict=True)
+        inside = next((clocks[bus] - lag for bus, lag in ends if bus in clocks), 0)
+        for row in part.rows:
+            of_rows.setdefault(row, inside)
+    origin = of_rows.get(rows[fault_bus], 0)
+    return np.array(
+        [np.exp(-1j * np.pi / 6 * (of_rows.get(i, origin) - origin)) for i in range(len(rows))]
+    )
 
 
 def _unshifted(state: LoadFlowPrefaultState, phases: np.ndarray) -> LoadFlowPrefaultState:
@@ -755,6 +795,31 @@ def _unshifted(state: LoadFlowPrefaultState, phases: np.ndarray) -> LoadFlowPref
             )
         ),
     )
+
+
+def _with_dead_parts_earthed(state: LoadFlowPrefaultState) -> LoadFlowPrefaultState:
+    """The state with an admittance to earth in every part without voltage.
+
+    A motor alone behind an open breaker has no path for a current, and the equations of
+    the machines no solution. Elplek leaves such a motor out (``IsFaultFeltHere``). In a
+    part whose machines have no voltage the admittance carries no current either.
+    """
+    matrix = state.node_admittance
+    voltages = np.zeros(len(matrix))
+    for source in state.sources:
+        voltages[source.node] = max(voltages[source.node], abs(source.voltage))
+    for machine, voltage in zip(state.asynchronous, state.asynchronous_voltages, strict=True):
+        row = state.bus_index[machine.bus_id]
+        voltages[row] = max(voltages[row], abs(voltage))
+    earthed = matrix.copy()
+    waiting = set(range(len(matrix)))
+    while waiting:
+        first = min(waiting)
+        part = waiting - set(rows_apart(matrix, first))
+        if not voltages[list(part)].any():
+            earthed[first, first] += 1
+        waiting -= part
+    return replace(state, node_admittance=earthed)
 
 
 def _is_felt(
@@ -970,7 +1035,7 @@ def solve_sld_dynamic_fault(
     try:
         state = _prefault_state(data, load_flow, positive, load_admittances, rows)
         phases = _relative_phases(data, parts, rows, fault_bus)
-        state = _unshifted(state, phases)
+        state = _with_dead_parts_earthed(_unshifted(state, phases))
         for load, value in zip(data.loads, load_admittances, strict=True):
             negative[rows[load.bus_id], rows[load.bus_id]] += value
         for source, (second, earthed) in zip(state.sources, sequences, strict=True):

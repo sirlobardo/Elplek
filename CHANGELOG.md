@@ -59,9 +59,14 @@ Python functions may still change between minor versions.
   tap changers at their limits.
 - A comparison with Elplek of IEC 60909 faults on a ring of wires and on crossing wires at a
   power station with auxiliary transformers.
+- A comparison with Elplek of dynamic faults with transformers of different phase shifts in one
+  loop and a motor alone behind an open breaker.
 
 ### Fixed
 
+- Dynamic faults with transformers of different phase shifts in one loop follow the order of the
+  file, as Elplek does. Currents after the first instant differed by up to 5.8 %.
+- A dynamic fault was refused if a motor was alone behind an open breaker.
 - An IEC 60909 fault on a ring of wires at a power station with an auxiliary transformer could
   get the wrong correction factor (76.6 instead of 81.2 kA in the reference case).
 - IEC 60909 faults at all buses were refused if one bus has no voltage level, such as one with
