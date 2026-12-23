@@ -11,16 +11,16 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
-from elplek.gui.window import MainWindow  # noqa: E402
+from elplek.gui.window import MainWindow, make_application  # noqa: E402
 
 CASES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
 
 
 @pytest.fixture(scope="module")
 def application():
-    return QApplication.instance() or QApplication(["pyplek"])
+    return make_application([])
 
 
 @pytest.fixture

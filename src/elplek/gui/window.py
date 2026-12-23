@@ -431,11 +431,18 @@ class MainWindow(QMainWindow):
                 return
 
 
-def run(arguments: list[str]) -> int:
-    """Start the interface, with the diagram of the first argument if there is one."""
+def make_application(arguments: list[str]) -> QApplication:
     application = QApplication.instance() or QApplication(["pyplek", *arguments])
     application.setApplicationName("pyplek")
     application.setStyle("Fusion")
+    # the colors of the window are light; those that a dark system adds do not go with them
+    application.styleHints().setColorScheme(Qt.ColorScheme.Light)
+    return application
+
+
+def run(arguments: list[str]) -> int:
+    """Start the interface, with the diagram of the first argument if there is one."""
+    application = make_application(arguments)
     window = MainWindow()
     window.show()
     if arguments:
