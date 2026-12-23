@@ -279,7 +279,8 @@ class MainWindow(QMainWindow):
         self.study: Study | None = None
         self.changes = QUndoStack(self)
         self.selected: int | None = None
-        self._pasted = 0  # how often what was copied was added
+        self._pasted = 0  # how often what was copied was added at the same place
+        self._pasted_at: QPointF | None = None
         self._contents = b""  # of the file, when it was read or saved
         self._losses: list[str] = []  # what saving over the file would change besides
         self.setWindowTitle("pyplek")
@@ -798,7 +799,7 @@ class MainWindow(QMainWindow):
             return False
         # as text: PySide6 6.12 crashes at the end when a QMimeData made here is left there
         QGuiApplication.clipboard().setText(text)
-        self._pasted = 0
+        self._pasted, self._pasted_at = 0, None
         self.statusBar().showMessage(f"{len(places)} copied")
         return True
 
@@ -807,7 +808,11 @@ class MainWindow(QMainWindow):
             self._delete()
 
     def _paste(self) -> None:
-        """Add what was copied, each time a little farther from it."""
+        """Add what was copied, with its middle at the pointer.
+
+        It is put beside the original when the pointer is not in the view, as with the menu,
+        and a little farther each time that it is pasted at the same place.
+        """
         try:
             copied = parse_sld(QGuiApplication.clipboard().text())
         except ValueError:  # it is some other text
@@ -815,10 +820,17 @@ class MainWindow(QMainWindow):
         if copied is None or not copied.components:
             self.statusBar().showMessage("There are no copied components")
             return
-        self._pasted += 1
-        away = 2 * draw.GRID * self._pasted
+        place = self.view.pointed()
+        self._pasted = self._pasted + 1 if place == self._pasted_at else 0 if place else 1
+        self._pasted_at = place
+        dx = dy = 2 * draw.GRID * self._pasted
+        if place is not None:
+            points = [point for component in copied.components for point in component.points]
+            xs, ys = zip(*points)
+            dx += draw.nearest(place.x() - (min(xs) + max(xs)) / 2)
+            dy += draw.nearest(place.y() - (min(ys) + max(ys)) / 2)
         self.view.set_tool("")
-        self._change("pasting", lambda d: draw.paste(d, copied, away, away), added=True)
+        self._change("pasting", lambda d: draw.paste(d, copied, dx, dy), added=True)
         self.view.show_selected()
 
     def _move(self, dx: int, dy: int) -> None:

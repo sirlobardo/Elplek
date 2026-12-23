@@ -58,6 +58,7 @@ class DiagramView(QGraphicsView):
         self._since = QPointF()  # where the pointer was at the last point of the wire
         self._pressed = QPoint()
         self._last = QPoint()  # the pointer, in the view
+        self._inside = False  # whether it is there
         self._edge_timer = QTimer(self, interval=20)
         self._edge_timer.timeout.connect(self._move_at_edge)
         self._fit = self.fit
@@ -384,6 +385,7 @@ class DiagramView(QGraphicsView):
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
         self._last = event.position().toPoint()
+        self._inside = self.viewport().rect().contains(self._last)
         self._follow(self._last)
         dragging = self._grip is not None or self._band is not None
         far = (self._last - self._pressed).manhattanLength() >= _STILL
@@ -412,7 +414,12 @@ class DiagramView(QGraphicsView):
         self._scroll(QPoint(*(max(-24, min(24, round(n / 2))) for n in beyond.toTuple())))
         self._follow(self._last)
 
+    def pointed(self) -> QPointF | None:
+        """The place of the diagram at the pointer, if that is in the view."""
+        return self.mapToScene(self._last) if self._inside else None
+
     def leaveEvent(self, event) -> None:  # noqa: N802
+        self._inside = False
         if self._grip is None and self._band is None:
             self._edge_timer.stop()  # the pointer is on its way to a panel
         super().leaveEvent(event)

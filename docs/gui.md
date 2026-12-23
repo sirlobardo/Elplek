@@ -80,7 +80,7 @@ on the left has what can be added:
 | move components | drag them, or use the arrow keys; the view follows at its edge |
 | make a wire or a bus longer | select it and drag its end |
 | select several | drag on the paper around them, Ctrl+click, or Ctrl+A |
-| cut, copy and paste | Ctrl+X, Ctrl+C and Ctrl+V, also into another window |
+| cut, copy and paste | Ctrl+X, Ctrl+C and Ctrl+V, which pastes at the pointer, also in another window |
 | delete | Del |
 
 The rules are those of Elplek. Connection points are on a grid, and components are connected where

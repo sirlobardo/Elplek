@@ -282,7 +282,8 @@ def test_components_are_copied_cut_and_pasted(window) -> None:
     _network(window)
     window._select_all()
     window._copy()
-    window._paste()
+    QApplication.sendEvent(window.view.viewport(), QEvent(QEvent.Type.Leave))
+    window._paste()  # beside the original
     components = window.diagram.components
     assert len(components) == 10 and window.view.selected_places() == [5, 6, 7, 8, 9]
     assert components[9].points[0] == (272, 272) and components[9].label == "Ld2"
@@ -387,3 +388,27 @@ def test_a_press_at_the_edge_does_not_move_the_view(window) -> None:
     QTest.qWait(60)
     assert window.view.corner() == corner
     QTest.mouseRelease(window.view.viewport(), LEFT, NONE, QPoint(4, 200))
+
+
+def test_components_are_pasted_at_the_pointer(window) -> None:
+    _network(window)
+    port = window.view.viewport()
+    window.view.select([4])
+    window._copy()
+    _hover(port, _at(window, 402, 330))
+    window._paste()
+    window._paste()  # not on top of the first one
+    _hover(port, _at(window, 480, 96))
+    window._paste()
+    places = [c.points[0] for c in window.diagram.components[5:]]
+    # the middle of the symbol, which is below its connection, is what goes to the pointer
+    assert places == [(400, 320), (432, 352), (480, 96)]
+    window.view.select([0, 1, 2])  # its middle is at (208, 120)
+    window._copy()
+    _hover(port, _at(window, 400, 244))
+    window._paste()
+    moved = [
+        (new.points[0][0] - old.points[0][0], new.points[0][1] - old.points[0][1])
+        for new, old in zip(window.diagram.components[8:], window.diagram.components)
+    ]
+    assert moved == [(192, 128)] * 3
