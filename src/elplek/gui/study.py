@@ -1,7 +1,6 @@
 """The calculations of the graphical interface and what it shows at each component.
 
-This does not use Qt. `run_study` calls the functions of the port directly;
-``StudyResult.command`` is the `pyplek` command that does the same.
+This does not use Qt. `run_study` calls the functions of the port directly.
 """
 
 from __future__ import annotations
@@ -77,7 +76,6 @@ class Frame:
 @dataclass(frozen=True)
 class StudyResult:
     title: str
-    command: str
     frames: tuple[Frame, ...]
     messages: tuple[str, ...] = ()
 
@@ -104,17 +102,6 @@ def _measured(component: SldComponent, values: Sequence[complex]) -> str:
     if component.kind == "Sum Current Transformer":
         return f"Σ {quantity(abs(sum(values)), 'A')}"
     return quantity(_largest(values), "A")
-
-
-def _command(study: Study, name: str) -> str:
-    file = f'"{name}"' if " " in name else name
-    if study.method == "load-flow":
-        return f"pyplek load-flow {file}" + (" --tap-changers" if study.tap_changers else "")
-    command = "iec" if study.method == "iec" else "fault"
-    text = f"pyplek {command} {file} --type {study.fault} --ct"
-    if study.fault_at is not None:
-        text += f' --at "{study.fault_at}"' if " " in study.fault_at else f" --at {study.fault_at}"
-    return text
 
 
 def _fault_place(diagram: SldDiagram, study: Study) -> int | None:
@@ -237,7 +224,7 @@ def _load_flow(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
     return (Frame(None, notes, tuple(rows)),)
 
 
-def run_study(diagram: SldDiagram, study: Study, name: str = "diagram.sld") -> StudyResult:
+def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
     """Calculate a study. Its errors are those of the functions of the port."""
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -250,4 +237,4 @@ def run_study(diagram: SldDiagram, study: Study, name: str = "diagram.sld") -> S
     else:
         method = "IEC 60909" if study.method == "iec" else "dynamic"
         title = f"{FAULT_NAMES[study.fault]} fault, {method}"
-    return StudyResult(title, _command(study, name), frames, tuple(dict.fromkeys(messages)))
+    return StudyResult(title, frames, tuple(dict.fromkeys(messages)))

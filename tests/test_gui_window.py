@@ -52,7 +52,6 @@ def test_a_diagram_is_shown_and_calculated(window) -> None:
     assert window.fault.currentText() == "Line-to-earth"
     assert set(scene.notes) == set(window.result.frames[0].notes)
     assert window.table.rowCount() == len(window.result.frames[0].rows)
-    assert window.command.text() == "pyplek iec relay_coordination.sld --type le --ct --at B2"
     assert not window.time.isEnabled()
 
     window.method.setCurrentText("Dynamic")

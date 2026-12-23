@@ -42,7 +42,7 @@ The diagram shows:
 
 The Results tab has all the values with their angles, and a click on a row finds its component
 in the diagram. The Messages tab has the warnings of the calculation, or why the port refuses
-it. The panel gives the `pyplek` command that does the same calculation.
+it.
 
 ## Diagram
 
@@ -50,10 +50,12 @@ The wheel zooms at the pointer, dragging moves the diagram and Ctrl+0 fits it to
 click on a component shows its parameters, with the names that they have in Python.
 
 Positions, connection points, colors and labels are those of the file. The symbols are redrawn
-after Elplek's, so they differ in style: a load is an arrow, a feeder a hatched square, and
-relays have letters for their type. Components that are not in use are gray. The results are
-placed where the file has Elplek's own box for them; the texts themselves were not compared
-with those on Elplek's screen.
+after Elplek's, so they differ in style. Components that are not in use are gray.
+
+Labels are placed where the file has them, and results where it has Elplek's own box for them.
+A text that would cover the drawing or another text there moves to the nearest free place; this
+does not change the file. The texts of the results were not compared with those on Elplek's
+screen.
 
 ## Not there yet
 

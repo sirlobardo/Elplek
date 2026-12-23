@@ -23,8 +23,8 @@ _SIDES = {(16, 0): "top", (0, 16): "left", (16, 32): "bottom", (32, 16): "right"
 class Shape:
     """A line through ``points``, a circle around the only one or a text centred on it.
 
-    ``role`` names the color: "main" is that of the component, and "winding",
-    "measure", "relay" and "fault" are the same for all of them.
+    ``role`` names the color: "main" is that of the component, and the others, such as
+    "winding" and "fault", are the same for all of them.
     """
 
     kind: str  # "line", "area", "circle", "disc" or "text"
@@ -158,7 +158,8 @@ def _upright(component: SldComponent, side: str, shapes: list[Shape]) -> list[Sh
 
 
 def _load(_: SldComponent) -> list[Shape]:
-    return [_line(16, 0, 16, 15), _area(10.5, 13, 21.5, 13, 16, 24)]
+    half = _area(4, 21, 28, 11, 28, 21)
+    return [_line(16, 0, 16, 11, width=2), _box(4, 11, 24, 10), half]
 
 
 def _current_drain(_: SldComponent) -> list[Shape]:
@@ -176,15 +177,7 @@ def _unsymmetrical_load(_: SldComponent) -> list[Shape]:
 
 
 def _feeder(_: SldComponent) -> list[Shape]:
-    hatch = [
-        (7, 12, 13, 6), (7, 18, 19, 6), (9, 22, 25, 6), (15, 22, 25, 12), (21, 22, 25, 18),
-        (7, 16, 13, 22), (7, 10, 19, 22), (9, 6, 25, 22), (15, 6, 25, 16), (21, 6, 25, 10),
-    ]  # fmt: skip
-    return [
-        _line(16, 0, 16, 6),
-        _box(7, 6, 18, 16),
-        *(_line(*numbers, width=0.7) for numbers in hatch),
-    ]
+    return [_line(16, 0, 16, 16, width=2), _line(3, 16, 29, 16, width=5)]
 
 
 def _impedance(component: SldComponent) -> list[Shape]:
@@ -257,11 +250,12 @@ def _current_transformer(component: SldComponent) -> list[Shape]:
     return shapes
 
 
+# the letter of the characteristic and its color; the normal one has none
 _SIMPLE_RELAYS = {
-    "relay (normal inverse)": "NI",
-    "relay (very inverse)": "VI",
-    "relay (extremely inverse)": "EI",
-    "relay (long time inverse)": "LI",
+    "relay (normal inverse)": ("", "main"),
+    "relay (very inverse)": ("V", "green"),
+    "relay (extremely inverse)": ("E", "winding"),
+    "relay (long time inverse)": ("L", "measure"),
 }
 
 
@@ -270,38 +264,71 @@ def _simple_relay(component: SldComponent) -> list[Shape]:
     shapes = [
         _line(0, 16, 2, 16),
         _line(14, 16, 16, 16),
-        _box(2, 2, 12, 28, "relay"),
-        _text(8, 9, "I≫" if twice else "I>", 7.5, "relay"),
+        _box(2, 2, 12, 28),
+        _text(8, 8.5, "I≫" if twice else "I>", 7),
     ]
-    characteristic = _SIMPLE_RELAYS.get(component.kind)
-    if characteristic:
-        shapes.append(_text(8, 21, characteristic, 7, "relay"))
-    else:  # a definite time
-        shapes.append(_line(5, 16, 5, 23, 11, 23, role="relay", width=1.2))
+    if component.kind not in _SIMPLE_RELAYS:  # a definite time
+        ends = [_line(x, 19, x, 25, width=1.2) for x in (4.5, 11.5)]
+        return [*shapes, _line(4.5, 22, 11.5, 22, width=1.2), *ends]
+    letter, role = _SIMPLE_RELAYS[component.kind]
+    shapes.append(_line(4.5, 14, 5, 19, 6.5, 23, 9, 26, 12, 27, role=role, width=1.2))
+    if letter:
+        shapes.append(_text(10, 18, letter, 6.5, role))
     return shapes
 
 
-_RELAYS = {
-    "Mho distance relay": ("Z<", "O"),
-    "Polygonal distance relay": ("Z<", "▱"),
-    "PGQ Overcurrent relay": ("PG", "Q"),
-    "Electromechanical relay": ("E", "M"),
-    "Recloser relay": ("R", "C"),
-    "User defined relay": ("U", "D"),
-}
+_RELAYS = (
+    "Mho distance relay",
+    "Polygonal distance relay",
+    "PGQ Overcurrent relay",
+    "Electromechanical relay",
+    "Recloser relay",
+    "User defined relay",
+)
 
 
 def _relay(component: SldComponent) -> list[Shape]:
-    first, second = _RELAYS[component.kind]
-    if component.symbol.removesuffix("_img")[-1] in "ul":  # the mirrored ones
-        first, second = second, first
-    return [
-        _line(0, 16, 2, 16),
-        _box(2, 4, 14, 26, "relay"),
-        _area(13, 0, 19, 0, 16, 4, role="fault"),
-        _text(9, 11, first, 8, "relay"),
-        _text(9, 22, second, 8, "relay"),
-    ]
+    role = "electromechanical" if component.kind == "Electromechanical relay" else "main"
+    trip = _area(13, 0, 19, 0, 19, 3.2, 13, 3.2, role="fault")
+    return [_line(0, 16, 2, 16), _box(2, 4, 14, 26, role), trip]
+
+
+def _relay_sign(kind: str, box: Shape) -> list[Shape]:
+    """The sign in the box of a combined relay, upright for every direction."""
+    left, top = map(min, zip(*box.points))
+    right, bottom = map(max, zip(*box.points))
+    x, y = (left + right) / 2, (top + bottom) / 2
+    upright = bottom - top > right - left
+    (x1, y1), (x2, y2) = ((x, y - 6), (x, y + 6)) if upright else ((x - 6, y), (x + 6, y))
+    if kind == "Mho distance relay":
+        slash = _line(x2 - 3, y2 + 5, x2 + 3, y2 - 5, role="fault", width=1.2)
+        return [_circle(x1, y1, 4.5, "fault"), _circle(x2, y2, 3.8, "fault"), slash]
+    if kind == "Polygonal distance relay":
+        zone = (x1 - 5, y1 + 4, x1 - 2, y1 - 4, x1 + 5, y1 - 4, x1 + 2, y1 + 4, x1 - 5, y1 + 4)
+        line = _line(x2, y2 - 5, x2, y2 + 5, role="green", width=1.2)
+        return [_line(*zone, role="green"), _circle(x2, y2, 3.6, "green"), line]
+    if kind == "PGQ Overcurrent relay":
+        letters = (("G", "green"), ("P", "fault"), ("Q", "measure"))
+        places = [(x, y + 8 * i) if upright else (x + 8 * i, y) for i in (-1, 0, 1)]
+        return [_text(*at, text, 7, role) for at, (text, role) in zip(places, letters)]
+    if kind == "Electromechanical relay":
+        role = "electromechanical"
+        hand = _line(x1, y1, x1 + 2.6, y1 - 2.6, role=role, width=1.2)
+        return [_circle(x1, y1, 4.2, role), hand, _text(x2, y2, "EM", 5.5, role)]
+    fill = _area(left, top, right, top, right, bottom, left, bottom, role="tint")
+    if kind == "Recloser relay":
+        cross = [_line(left, top, right, bottom, width=1), _line(left, bottom, right, top, width=1)]
+        return [fill, *cross]
+    points = (0.2, 0.15), (0.4, 0.4), (0.65, 0.55), (0.85, 0.8)
+    places = [(left + a * (right - left), top + b * (bottom - top)) for a, b in points]
+    curve = Shape("line", tuple(places), role="measure", width=1.2)
+    return [fill, curve, *(Shape("disc", (place,), 1.4, role="measure") for place in places)]
+
+
+def _signed(kind: str, shapes: list[Shape]) -> list[Shape]:
+    """A combined relay with its sign, below the lines of the box."""
+    tick, box, trip = shapes
+    return [tick, *_relay_sign(kind, box), box, trip]
 
 
 _TURNED: dict[str, Callable[[SldComponent], list[Shape]]] = {
@@ -436,8 +463,9 @@ def _square(component: SldComponent) -> list[Shape]:
     if kind in _RELAYS:
         shapes = _relay(component)
         if direction in "rl":
-            return _horizontal_relay(shapes, direction)
-        return [shape.moved(lambda x, y: _mirrored(x, y, direction, 0)) for shape in shapes]
+            return _signed(kind, _horizontal_relay(shapes, direction))
+        moved = [shape.moved(lambda x, y: _mirrored(x, y, direction, 0)) for shape in shapes]
+        return _signed(kind, moved)
     if kind == "relay" or kind in _SIMPLE_RELAYS:
         return _simple_relay(component)
     if kind == "Grounding Impedance":

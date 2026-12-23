@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..sld import SldComponent, SldDiagram
+from .layout import TEXT, Taken, free_place, obstacles
 from .symbols import bounds, drawing
 
 BACKGROUND = QColor("#F8FAFC")
@@ -34,7 +35,9 @@ _SELECTED = QColor("#2563EB")
 _ROLES = {
     "winding": QColor("#7E22CE"),
     "measure": QColor("#1D4ED8"),
-    "relay": QColor("#0F766E"),
+    "green": QColor("#15803D"),
+    "electromechanical": QColor("#9F1239"),
+    "tint": QColor("#BAE6FD"),
     "fault": QColor("#DC2626"),
 }
 # Elplek's colors for wires and buses (`ColArr`, `Drawcomp.pas`), a little darker
@@ -75,6 +78,8 @@ class ComponentItem(QGraphicsItem):
         return path
 
     def _color(self, role: str) -> QColor:
+        if role == "tint":
+            return _ROLES[role] if self.component.in_use else _GRID_COLOR
         if self.isSelected():
             return _SELECTED
         if not self.component.in_use:
@@ -150,36 +155,53 @@ class DiagramScene(QGraphicsScene):
             item = ComponentItem(index, component)
             self.addItem(item)
             self.items_by_index.append(item)
-            if component.label:
-                self._add_label(component)
+        # the texts go last, because they give way to all the components
+        self._taken: list[Taken] = [
+            (box, 1.0) for item in self.items_by_index for box in obstacles(item.shapes)
+        ]
+        for item in self.items_by_index:
+            if item.component.label:
+                self._add_label(item.component)
         self._update_extent()
 
     def _update_extent(self) -> None:
         self.setSceneRect(self.itemsBoundingRect().adjusted(-80, -80, 80, 80))
 
     def _add_label(self, component: SldComponent) -> None:
-        label = self.addSimpleText(component.label, _font(12))
+        label = self.addSimpleText(component.label, _font(11))
         label.setBrush(_INK if component.in_use else _NOT_IN_USE)
         x, y = component.label_position
         if (x, y) == (0, 0):  # the file gives none
             x, y = component.left + component.width + 4, component.top
-        label.setPos(x, y)
+        self._taken.append(self._place(label, x, y, self._taken))
         label.setZValue(2)
+
+    @staticmethod
+    def _place(text: QGraphicsSimpleTextItem, x: float, y: float, taken: list[Taken]) -> Taken:
+        """Put a text at this place or, if it covers something there, near it."""
+        size = text.boundingRect()
+        # a font has some room above and below its letters
+        box = (x - 1, y + 2, x + size.width() + 1, y + size.height() - 2)
+        place = free_place(box, taken)
+        text.setPos(place[0] + 1, place[1] - 2)
+        return place, TEXT
 
     def show_notes(self, notes: Mapping[int, str]) -> None:
         """Replace the results that are shown at the components."""
         for note in self.notes.values():
             self.removeItem(note)
         self.notes = {}
+        taken = list(self._taken)
         for index, text in notes.items():
             item = self.items_by_index[index]
             component = item.component
-            note = self.addSimpleText(text, _font(11, bold=True))
+            note = self.addSimpleText(text, _font(10, bold=True))
             note.setBrush(_ROLES["fault" if component.kind == "Short Circuit" else "measure"])
             box = note.boundingRect()
-            note.setPos(*_note_place(component, item.boundingRect(), box))
-            note.setZValue(4)
-            back = QGraphicsRectItem(box.adjusted(-2, 0, 2, 0), note)
+            x, y = _note_place(component, item.boundingRect(), box)
+            taken.append(self._place(note, x, y, taken))
+            note.setZValue(4)  # above the labels, for a place without room
+            back = QGraphicsRectItem(box.adjusted(-1, 2, 1, -2), note)
             back.setBrush(QColor(255, 255, 255, 215))
             back.setPen(QPen(Qt.PenStyle.NoPen))
             back.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent)

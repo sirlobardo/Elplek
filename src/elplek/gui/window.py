@@ -26,7 +26,6 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QHeaderView,
     QLabel,
-    QLineEdit,
     QMainWindow,
     QMessageBox,
     QPlainTextEdit,
@@ -60,7 +59,7 @@ QToolButton:disabled { color: #94A3B8; }
 QPushButton { background: #2563EB; color: white; border: 0; border-radius: 4px; padding: 7px; }
 QPushButton:hover { background: #1D4ED8; }
 QPushButton:disabled { background: #B8C0CC; }
-QComboBox, QLineEdit { background: white; color: #1E293B; border: 1px solid #CBD5E1;
+QComboBox { background: white; color: #1E293B; border: 1px solid #CBD5E1;
     border-radius: 4px; padding: 4px; }
 QComboBox QAbstractItemView { background: white; color: #1E293B; }
 QTabWidget::pane { border: 0; border-top: 1px solid #CBD5E1; }
@@ -153,9 +152,6 @@ class MainWindow(QMainWindow):
         self.tap_changers = QCheckBox("With tap changers")
         self.load_flow_button = QPushButton("Calculate load flow")
         self.load_flow_button.clicked.connect(lambda: self.run_load_flow())
-        self.command = QLineEdit()
-        self.command.setReadOnly(True)
-        self.command.setToolTip("The command that does the same calculation")
         form = QFormLayout()
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         form.addRow("Method", self.method)
@@ -174,8 +170,6 @@ class MainWindow(QMainWindow):
         layout.addWidget(QLabel("<b>Load flow</b>"))
         layout.addLayout(flow)
         layout.addStretch()
-        layout.addWidget(QLabel("Equivalent command"))
-        layout.addWidget(self.command)
 
         self.properties = _table("Parameter", "Value")
         self.heading = QLabel("Select a component")
@@ -363,7 +357,7 @@ class MainWindow(QMainWindow):
         self.clear_results()
         QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            result = run_study(self.diagram, study, self.path.name)
+            result = run_study(self.diagram, study)
         except (ArithmeticError, LookupError, ValueError, RuntimeError) as error:
             # the port refuses what Elplek does not calculate either, or what is not ported
             self._show_error(str(error))
@@ -371,8 +365,6 @@ class MainWindow(QMainWindow):
         finally:
             QGuiApplication.restoreOverrideCursor()
         self.result = result
-        self.command.setText(result.command)
-        self.command.setCursorPosition(0)
         self.messages.setPlainText("\n".join(result.messages))
         self.bottom.setTabText(1, f"Messages ({len(result.messages)})" if result.messages
                                else "Messages")  # fmt: skip
@@ -406,7 +398,6 @@ class MainWindow(QMainWindow):
         self.table.setRowCount(0)
         self.messages.clear()
         self.bottom.setTabText(1, "Messages")
-        self.command.clear()
         self.time.blockSignals(True)
         self.time.clear()
         self.time.blockSignals(False)

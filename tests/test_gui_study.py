@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from elplek.cli import _parser
+from elplek.gui.layout import free_place
 from elplek.gui.study import Study, quantity, run_study
 from elplek.gui.symbols import bounds, drawing
 from elplek.sld import SldComponent, SldError, read_sld
@@ -63,12 +63,24 @@ def test_drawings_reach_their_connection_points(symbol: str) -> None:
         assert min(_distance(point, s) for s in shapes if s.kind != "text") < 0.01, point
 
 
-@pytest.mark.parametrize("symbol", ["measZ_u_img", "UDrelay_l_img", "Moto_u_img", "Asmot_l_img"])
-def test_texts_are_read_in_order_in_every_direction(symbol: str) -> None:
+@pytest.mark.parametrize(
+    ("symbol", "expected"),
+    [("PGQrelay_u_img", "GPQ"), ("PGQrelay_l_img", "GPQ"), ("Moto_u_img", "MS"),
+     ("Asmot_l_img", "MAS")],
+)  # fmt: skip
+def test_texts_are_read_in_order_in_every_direction(symbol: str, expected: str) -> None:
     texts = [s for s in drawing(_component(symbol)) if s.kind == "text"]
     ordered = sorted(texts, key=lambda s: (s.points[0][1], s.points[0][0]))
-    expected = {"measZ": "Z<O", "UDrel": "UD", "Moto_": "MS", "Asmot": "MAS"}[symbol[:5]]
     assert "".join(s.text for s in ordered) == expected
+
+
+def test_a_text_moves_to_the_nearest_free_place() -> None:
+    box = (0.0, 0.0, 20.0, 10.0)
+    assert free_place(box, []) == box
+    assert free_place(box, [((30.0, 0.0, 40.0, 10.0), 1.0)]) == box
+    assert free_place(box, [((-50.0, 6.0, 70.0, 12.0), 1.0)]) == (0.0, -4.0, 20.0, 6.0)
+    everywhere = ((-200.0, -200.0, 200.0, 200.0), 1.0)
+    assert free_place(box, [everywhere]) == box
 
 
 def test_all_reference_diagrams_can_be_drawn() -> None:
@@ -107,7 +119,7 @@ def _values(result, label: str, frame: int = 0) -> dict[str, str]:
 
 def test_dynamic_fault_shows_the_results_of_the_port() -> None:
     diagram = read_sld(CASES / "relays_last_cases.sld")
-    result = run_study(diagram, Study("dynamic", "lle"), "relays_last_cases.sld")
+    result = run_study(diagram, Study("dynamic", "lle"))
     fault = solve_sld_dynamic_fault(diagram, "double_line_to_ground_ab")
     assert [frame.time for frame in result.frames] == list(fault.times)
     for step in (0, 10):
@@ -151,29 +163,6 @@ def test_a_sum_current_transformer_shows_the_sum() -> None:
         pytest.fail("no diagram with a sum current transformer")
     notes = run_study(diagram, Study("iec", "3ph")).frames[0].notes
     assert notes[sums[0]] == "Σ 0 A"
-
-
-@pytest.mark.parametrize(
-    "study",
-    [
-        Study("dynamic", "le"),
-        Study("iec", "ll", "my bus"),
-        Study("load-flow", tap_changers=True),
-    ],
-)
-def test_the_equivalent_command_is_one_of_pyplek(study: Study) -> None:
-    import shlex
-
-    from elplek.gui.study import _command
-
-    words = shlex.split(_command(study, "my file.sld"))
-    assert words[0] == "pyplek"
-    arguments = _parser().parse_args(words[1:])
-    assert str(arguments.file) == "my file.sld"
-    if study.method == "load-flow":
-        assert arguments.tap_changers
-    else:
-        assert (arguments.type, arguments.at) == (study.fault, study.fault_at)
 
 
 def test_a_refused_study_gives_the_error_of_the_port() -> None:
