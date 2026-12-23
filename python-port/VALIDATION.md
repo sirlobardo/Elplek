@@ -66,8 +66,6 @@ its result in each of them.
 The port follows Elplek's source in these cases, but no Elplek reference was read. The list
 is not complete; each heading of `SOURCE_MAP.md` ends with its own.
 
-- Relays: the electromechanical factor below the first current, the recloser curves not
-  read, the time below Is, `.equ` files other than `InverseEPAC.equ`.
 - The k0 calculator: `k0calcpr.exe` is not in the Elplek installation used.
 
 ## Refused on purpose

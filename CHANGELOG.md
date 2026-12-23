@@ -62,6 +62,8 @@ Python functions may still change between minor versions.
 - A comparison with Elplek of dynamic faults with transformers of different phase shifts in one
   loop and a motor alone behind an open breaker.
 - A comparison with Elplek of tap changers that leave their limits again.
+- A comparison with Elplek of all recloser curves, of relays with a current below the start of
+  their curve, and of several `.equ` files.
 
 ### Fixed
 

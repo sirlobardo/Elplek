@@ -2103,9 +2103,14 @@ first ones drawn at their connection point showed no times. Undoing one rule at 
 the comparison fail for 23 of 36 changes and the tests for 35. The last one is a shortcut
 in the search of a table that changes no result tested.
 
-Not compared, and only from the source: the factor of the electromechanical relays below
-their first current, the repeated values in some tables, the other recloser curves, and
-the quirk behind a delta beyond one module. User defined equations (group 12) are below.
+`reference-cases/sld/relays_last_cases.sld` has all 42 recloser curves and electromechanical
+relays with a current or a factor below the first current of their table. Its times in seven
+dynamic and four IEC 60909 faults agree, too (`exports/relays_last_cases_times.txt`,
+`tests/test_sld_relays_last_cases.py`). An IEC 60909 fault has no pickup: Elplek gives the
+first time of the table for a current up to 0.1 below its first one, and so does the port.
+
+Not compared, and only from the source: the repeated values in some tables, and the quirk
+behind a delta beyond one module. User defined equations (group 12) are below.
 Of a combined relay's groups of settings only the main one is used.
 
 ### Directional overcurrent relays
@@ -2215,10 +2220,16 @@ only with those 18 equations in the list; the port, which had picked the equatio
 and text in the file, was changed for this. Elplek's own window of a relay refuses 2.5 as
 the number.
 
-Not compared: the time below Is and with the pickup factor above 3, `CalculateCurrent` (the
-current for a time, which the coordination uses), the precision of 80 bits, with which a
-number may be as large as 1e4932, `.equ` files other than `InverseEPAC.equ`, and an IEC
-60909 fault.
+`reference-cases/sld/relays_last_cases.sld` has currents below Is, a pickup factor above 3 and
+IEC 60909 faults. A current below Is gets the time at 1.002, in an IEC 60909 fault always, even
+without a current, and in a dynamic one where the current falls to the start of a definite
+time. Elplek 0.9945 was also started with three more files in its folder, which are in
+`reference-cases/equations`: it takes the files of the folder by name, then those of the folder
+under it, reads decimal commas and leaves out an adder without a place. The times agree
+(`tests/test_sld_relays_last_cases.py`).
+
+Not compared: `CalculateCurrent` (the current for a time, which the coordination uses) and the
+precision of 80 bits, with which a number may be as large as 1e4932.
 
 ### Parameter groups of relays
 
