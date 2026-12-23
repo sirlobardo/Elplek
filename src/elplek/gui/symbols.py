@@ -1,0 +1,478 @@
+"""The drawings of the components, as lines, circles and short texts.
+
+They are redrawn after the symbols of Elplek (``Imagopas.dfm``) with its sizes and
+connection points, so that a diagram keeps its layout. Most are drawn once, connected at
+the top of a square of 32 x 32, and turned to the side of the first connection point.
+Texts keep upright. `drawing` gives the shapes in the coordinates of the diagram.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, replace
+from math import cos, pi, sin
+
+from ..sld import SldComponent
+from ..sld_symbols import SLD_SYMBOLS
+
+Point = tuple[float, float]
+_SIDES = {(16, 0): "top", (0, 16): "left", (16, 32): "bottom", (32, 16): "right"}
+
+
+@dataclass(frozen=True)
+class Shape:
+    """A line through ``points``, a circle around the only one or a text centred on it.
+
+    ``role`` names the color: "main" is that of the component, and "winding",
+    "measure", "relay" and "fault" are the same for all of them.
+    """
+
+    kind: str  # "line", "area", "circle", "disc" or "text"
+    points: tuple[Point, ...]
+    size: float = 0.0  # radius of a circle, height of a text
+    text: str = ""
+    role: str = "main"
+    width: float = 1.5
+    dashed: bool = False
+
+    def moved(self, change: Callable[[float, float], Point]) -> Shape:
+        return replace(self, points=tuple(change(x, y) for x, y in self.points))
+
+
+def _line(*numbers: float, role: str = "main", width: float = 1.5, dashed: bool = False) -> Shape:
+    points = tuple(zip(numbers[::2], numbers[1::2], strict=True))
+    return Shape("line", points, role=role, width=width, dashed=dashed)
+
+
+def _area(*numbers: float, role: str = "main") -> Shape:
+    return Shape("area", tuple(zip(numbers[::2], numbers[1::2], strict=True)), role=role)
+
+
+def _box(x: float, y: float, width: float, height: float, role: str = "main") -> Shape:
+    right, bottom = x + width, y + height
+    return _line(x, y, right, y, right, bottom, x, bottom, x, y, role=role)
+
+
+def _circle(x: float, y: float, radius: float, role: str = "main") -> Shape:
+    return Shape("circle", ((x, y),), radius, role=role)
+
+
+def _text(x: float, y: float, text: str, size: float, role: str = "main") -> Shape:
+    return Shape("text", ((x, y),), size, text, role)
+
+
+def _arc(x: float, y: float, radius: float, start: float, end: float) -> Shape:
+    """An arc as a line, with the angles in degrees, clockwise from the right."""
+    angles = [(start + (end - start) * i / 16) * pi / 180 for i in range(17)]
+    return Shape("line", tuple((x + radius * cos(a), y + radius * sin(a)) for a in angles))
+
+
+def _capacitor(_: SldComponent) -> list[Shape]:
+    return [
+        _line(16, 0, 16, 14),
+        _line(8, 14, 24, 14, width=2.2),
+        _line(8, 18, 24, 18, width=2.2),
+        _line(16, 18, 16, 32),
+    ]
+
+
+def _ground(_: SldComponent) -> list[Shape]:
+    lines = [_line(8, 15, 24, 15), _line(11, 18.5, 21, 18.5), _line(14, 22, 18, 22)]
+    return [_line(16, 0, 16, 15), *lines]
+
+
+def _transformer(component: SldComponent) -> list[Shape]:
+    first, second = {
+        "Transformator Y D": "YΔ",
+        "Transformator D Y": "ΔY",
+        "Transformator D D": "ΔΔ",
+    }.get(component.kind, "YY")
+    return [
+        _line(16, 0, 16, 3.5),
+        _circle(16, 11.2, 7.7),
+        _circle(16, 20.8, 7.7),
+        _line(16, 28.5, 16, 32),
+        _text(16, 9, first, 8, "winding"),
+        _text(16, 23, second, 8, "winding"),
+    ]
+
+
+def _three_windings(component: SldComponent) -> list[Shape]:
+    # the symbols "3c" have the second and the third winding in the other order
+    second, third = "32" if component.symbol.startswith("Trafo3c") else "23"
+    return [
+        _line(16, 0, 16, 1.5),
+        _circle(16, 8, 6.5),
+        _circle(11, 16, 6.5),
+        _circle(21, 16, 6.5),
+        _line(0, 16, 4.5, 16),
+        _line(27.5, 16, 32, 16),
+        _text(25, 3.5, "1", 7, "winding"),
+        _text(2.5, 22, second, 7, "winding"),
+        _text(29.5, 22, third, 7, "winding"),
+    ]
+
+
+def _autotransformer(_: SldComponent) -> list[Shape]:
+    return [
+        _line(16, 0, 16, 4),
+        _arc(16, 11, 7, 270, 360),
+        _circle(16, 20, 8),
+        _line(16, 28, 16, 32),
+        _line(23, 11, 23, 16, 32, 16),
+        _text(23, 3, "1", 7, "winding"),
+    ]
+
+
+def _ideal_transformer(_: SldComponent) -> list[Shape]:
+    return [
+        _line(16, 0, 16, 2),
+        _box(9, 2, 14, 12),
+        _line(9, 14, 23, 2),
+        _line(16, 14, 16, 16),
+        _text(12.5, 5.5, "Y", 5.5, "winding"),
+        _text(19.5, 10.5, "Δ", 5.5, "winding"),
+    ]
+
+
+def _generator(_: SldComponent) -> list[Shape]:
+    return [_line(16, 0, 16, 6), _circle(16, 16, 10), _text(16, 16, "G", 12)]
+
+
+def _motor(_: SldComponent) -> list[Shape]:
+    return [_line(16, 0, 16, 5), _circle(16, 15.5, 10.5)]
+
+
+def _upright(component: SldComponent, side: str, shapes: list[Shape]) -> list[Shape]:
+    """What does not turn with the symbol."""
+    if component.kind == "Generator":  # its star point is always at the same place
+        return [_line(8, 22, 4, 24, 0, 24, role="winding")]
+    if "otor" in component.kind:
+        ((x, y),) = shapes[1].points
+        second = "S" if component.kind == "Synch.Motor" else "AS"
+        return [_text(x, y - 3.5, "M", 9.5), _text(x, y + 5, second, 6.5, "winding")]
+    if component.kind.startswith("Transformator"):
+        x, y = {"top": (26, 3.5), "left": (3, 25), "bottom": (26, 28.5), "right": (29, 25)}[side]
+        return [_text(x, y, "1", 7, "winding")]
+    return []
+
+
+def _load(_: SldComponent) -> list[Shape]:
+    return [_line(16, 0, 16, 15), _area(10.5, 13, 21.5, 13, 16, 24)]
+
+
+def _current_drain(_: SldComponent) -> list[Shape]:
+    arrow = _area(12, 18, 20, 18, 16, 24, role="measure")
+    return [_line(16, 0, 16, 5), _box(8, 5, 16, 21), _line(16, 8, 16, 19, role="measure"), arrow]
+
+
+def _unsymmetrical_load(_: SldComponent) -> list[Shape]:
+    return [
+        _line(16, 0, 16, 5),
+        _box(8.5, 5, 15, 10.5),
+        _line(8.5, 15.5, 23.5, 5, role="fault"),
+        _area(12.5, 11, 19.5, 11, 16, 15.5),
+    ]
+
+
+def _feeder(_: SldComponent) -> list[Shape]:
+    hatch = [
+        (7, 12, 13, 6), (7, 18, 19, 6), (9, 22, 25, 6), (15, 22, 25, 12), (21, 22, 25, 18),
+        (7, 16, 13, 22), (7, 10, 19, 22), (9, 6, 25, 22), (15, 6, 25, 16), (21, 6, 25, 10),
+    ]  # fmt: skip
+    return [
+        _line(16, 0, 16, 6),
+        _box(7, 6, 18, 16),
+        *(_line(*numbers, width=0.7) for numbers in hatch),
+    ]
+
+
+def _impedance(component: SldComponent) -> list[Shape]:
+    text, size = {
+        "Isolating impedance": ("∞", 9),
+        "Sequence Impedance": ("012", 5),
+    }.get(component.kind, ("Z", 8))
+    box = [_line(16, 0, 16, 6), _box(11, 6, 10, 20), _line(16, 26, 16, 32)]
+    return [*box, _text(16, 16, text, size, "winding")]
+
+
+def _is_open(component: SldComponent) -> bool:
+    if component.kind == "Breaker":
+        return component.status != "wire"
+    return component.status == "open"
+
+
+def _breaker(component: SldComponent) -> list[Shape]:
+    contact = [_line(13.5, 6.5, 18.5, 11.5), _line(13.5, 11.5, 18.5, 6.5)]
+    blade = _line(16, 24, 7, 10) if _is_open(component) else _line(16, 24, 16, 9)
+    return [_line(16, 0, 16, 9), *contact, blade, _line(16, 24, 16, 32)]
+
+
+def _breaker_box(component: SldComponent) -> list[Shape]:
+    box = _box(11, 7, 10, 18)
+    ends = [_line(16, 0, 16, 7), _line(16, 25, 16, 32)]
+    if _is_open(component):
+        return [*ends, box]
+    return [*ends, box, _area(11, 7, 21, 7, 21, 25, 11, 25)]
+
+
+def _transmission_line(_: SldComponent) -> list[Shape]:
+    ticks = [_line(12, y + 3, 20, y - 3, width=1.2) for y in (11, 16, 21)]
+    return [_line(16, 0, 16, 32, width=2), *ticks]
+
+
+def _fault(_: SldComponent) -> list[Shape]:
+    bolt = _area(17, 2, 9, 14, 15, 14, 12, 27, 23, 11, 17, 11, 21, 2, role="fault")
+    return [_line(16, 0, 18, 3, role="fault"), bolt]
+
+
+def _open_line(_: SldComponent) -> list[Shape]:
+    cross = [
+        _line(12, 4, 20, 12, role="fault", width=2),
+        _line(12, 12, 20, 4, role="fault", width=2),
+    ]
+    return [_line(16, 0, 16, 4), _line(16, 12, 16, 16), *cross]
+
+
+def _star(_: SldComponent) -> list[Shape]:
+    return [
+        _line(16, 0, 16, 8),
+        _line(16, 8, 10, 3, role="winding"),
+        _line(16, 8, 22, 3, role="winding"),
+        _line(16, 8, 16, 15, role="winding"),
+    ]
+
+
+def _current_transformer(component: SldComponent) -> list[Shape]:
+    shapes = [_line(16, 0, 16, 32, width=2)]
+    if component.kind == "Summing Current Transformer":
+        shapes.append(_box(12, 12, 8, 8, "measure"))
+    else:
+        shapes.append(_circle(16, 16, 4.5, "measure"))
+    shapes.append(_line(20.5, 16, 32, 16, role="measure"))
+    if component.kind == "Sum Current Transformer":
+        shapes += [_line(x, 12.5, x - 2, 19.5, role="measure") for x in (24, 27, 30)]
+    shapes.append(_line(23, 20, 23, 26, role="measure", width=1))
+    shapes.append(_area(20.5, 25, 25.5, 25, 23, 30, role="measure"))
+    return shapes
+
+
+_SIMPLE_RELAYS = {
+    "relay (normal inverse)": "NI",
+    "relay (very inverse)": "VI",
+    "relay (extremely inverse)": "EI",
+    "relay (long time inverse)": "LI",
+}
+
+
+def _simple_relay(component: SldComponent) -> list[Shape]:
+    twice = component.symbol.startswith("Relay2")
+    shapes = [
+        _line(0, 16, 2, 16),
+        _line(14, 16, 16, 16),
+        _box(2, 2, 12, 28, "relay"),
+        _text(8, 9, "I≫" if twice else "I>", 7.5, "relay"),
+    ]
+    characteristic = _SIMPLE_RELAYS.get(component.kind)
+    if characteristic:
+        shapes.append(_text(8, 21, characteristic, 7, "relay"))
+    else:  # a definite time
+        shapes.append(_line(5, 16, 5, 23, 11, 23, role="relay", width=1.2))
+    return shapes
+
+
+_RELAYS = {
+    "Mho distance relay": ("Z<", "O"),
+    "Polygonal distance relay": ("Z<", "▱"),
+    "PGQ Overcurrent relay": ("PG", "Q"),
+    "Electromechanical relay": ("E", "M"),
+    "Recloser relay": ("R", "C"),
+    "User defined relay": ("U", "D"),
+}
+
+
+def _relay(component: SldComponent) -> list[Shape]:
+    first, second = _RELAYS[component.kind]
+    if component.symbol.removesuffix("_img")[-1] in "ul":  # the mirrored ones
+        first, second = second, first
+    return [
+        _line(0, 16, 2, 16),
+        _box(2, 4, 14, 26, "relay"),
+        _area(13, 0, 19, 0, 16, 4, role="fault"),
+        _text(9, 11, first, 8, "relay"),
+        _text(9, 22, second, 8, "relay"),
+    ]
+
+
+_TURNED: dict[str, Callable[[SldComponent], list[Shape]]] = {
+    "Capacitor": _capacitor,
+    "Ground": _ground,
+    "Transformator": _transformer,
+    "Transformator Y D": _transformer,
+    "Transformator D Y": _transformer,
+    "Transformator D D": _transformer,
+    "Three-winding transformer": _three_windings,
+    "Autotrafo": _autotransformer,
+    "Ideal 1:1 YD transformer": _ideal_transformer,
+    "Generator": _generator,
+    "Synch.Motor": _motor,
+    "Asynchronous Motor or Generator": _motor,
+    "Load": _load,
+    "Load (current drain)": _current_drain,
+    "Unsymmetrical load": _unsymmetrical_load,
+    "Feeder": _feeder,
+    "Impedance": _impedance,
+    "Isolating impedance": _impedance,
+    "Sequence Impedance": _impedance,
+    "Breaker": _breaker,
+    "breaker-2": _breaker_box,
+    "Transmission line/km": _transmission_line,
+    "Short Circuit": _fault,
+    "Open line fault": _open_line,
+    "Terminating Star": _star,
+}
+_CURRENT_TRANSFORMERS = (
+    "Current Transformer",
+    "Sum Current Transformer",
+    "Summing Current Transformer",
+)
+
+
+def _turned(x: float, y: float, side: str) -> Point:
+    return {
+        "top": (x, y),
+        "left": (y, 32 - x),
+        "bottom": (32 - x, 32 - y),
+        "right": (32 - y, x),
+    }[side]
+
+
+def _mirrored(x: float, y: float, direction: str, along: float) -> Point:
+    """Current transformers and combined relays, which are mirrored rather than turned.
+
+    ``along`` is how far the horizontal symbols are moved to the left, because their
+    secondary side is not at the middle.
+    """
+    return {
+        "d": (x, y),
+        "u": (x, 32 - y),
+        "r": (y - along, x),
+        "l": (32 - y - along, x),
+    }[direction]
+
+
+def _horizontal_transformer(shapes: list[Shape], direction: str) -> list[Shape]:
+    """The secondary side moves to the first quarter; the line keeps its place."""
+    main, *others = shapes
+    return [
+        main.moved(lambda x, y: _mirrored(x, y, direction, 0)),
+        *(shape.moved(lambda x, y: _mirrored(x, y, direction, 8)) for shape in others),
+    ]
+
+
+def _horizontal_relay(shapes: list[Shape], direction: str) -> list[Shape]:
+    """As `_horizontal_transformer`, for the tick on the side of the transformer."""
+    tick, *others = shapes
+    return [
+        tick.moved(lambda x, y: (8, x)),
+        *(shape.moved(lambda x, y: _mirrored(x, y, direction, 0)) for shape in others),
+    ]
+
+
+def _wire(component: SldComponent) -> list[Shape]:
+    (x1, y1), (x2, y2) = component.points
+    if component.kind == "bus":
+        return [_line(x1, y1, x2, y2, width=5)]
+    if component.symbol == "wireb_a_img":  # it crosses another wire
+        arc = _arc((x1 + x2) / 2, y1, 5, 180, 360)
+    elif component.symbol == "wirevb_a_img":
+        arc = _arc(x1, (y1 + y2) / 2, 5, -90, 90)
+    else:
+        return [_line(x1, y1, x2, y2, width=2)]
+    return [Shape("line", ((x1, y1), *arc.points, (x2, y2)), width=2)]
+
+
+def _mutual_impedance(component: SldComponent) -> list[Shape]:
+    points = component.points
+    shapes: list[Shape] = []
+    middles = []
+    for line in range(len(points) // 5):
+        (x1, y1), (x2, y2), (x, y) = points[5 * line : 5 * line + 3]
+        middles.append((x, y))
+        shapes.append(_line(x1, y1, x2, y2, width=2))
+        for part in (-5, 0, 5):
+            if y1 == y2:
+                shapes.append(_line(x + part - 3, y + 4, x + part + 3, y - 4, width=1.2))
+            else:
+                shapes.append(_line(x - 4, y + part + 3, x + 4, y + part - 3, width=1.2))
+        shapes.append(_text(x1 + (4 if y1 == y2 else 7), y1 + (7 if y1 == y2 else 4),
+                            str(line + 1), 6.5, "winding"))  # fmt: skip
+    return [Shape("line", tuple(middles), role="winding", dashed=True), *shapes]
+
+
+def _grounding_impedance() -> list[Shape]:
+    lines = [_line(20, 27, 32, 27), _line(22.5, 29.2, 29.5, 29.2), _line(24.5, 31.4, 27.5, 31.4)]
+    return [_line(32, 8, 26, 8, 26, 11), _box(23, 11, 6, 12), _line(26, 23, 26, 27), *lines]
+
+
+def _ground_current() -> list[Shape]:
+    role = "measure"
+    return [
+        _line(0, 16, 0, 0, 24, 0, role=role),
+        _line(24, 0, 28, -4, 32, 0, 28, 4, 24, 0, role=role),
+    ]
+
+
+def _square(component: SldComponent) -> list[Shape]:
+    """The shapes in the square of a component that does not stretch."""
+    kind = component.kind
+    first = SLD_SYMBOLS[component.symbol].points[0]
+    direction = component.symbol.removesuffix("_img")[-1]
+    if kind in _CURRENT_TRANSFORMERS:
+        shapes = _current_transformer(component)
+        if direction in "rl":
+            return _horizontal_transformer(shapes, direction)
+        return [shape.moved(lambda x, y: _mirrored(x, y, direction, 0)) for shape in shapes]
+    if kind in _RELAYS:
+        shapes = _relay(component)
+        if direction in "rl":
+            return _horizontal_relay(shapes, direction)
+        return [shape.moved(lambda x, y: _mirrored(x, y, direction, 0)) for shape in shapes]
+    if kind == "relay" or kind in _SIMPLE_RELAYS:
+        return _simple_relay(component)
+    if kind == "Grounding Impedance":
+        return _grounding_impedance()
+    if kind == "Ground current trafo":
+        return _ground_current()
+    if kind == "Voltmeter":
+        return [Shape("disc", ((16, 16),), 3.5, role="measure")]
+    side = _SIDES[first]
+    shapes = [s.moved(lambda x, y: _turned(x, y, side)) for s in _TURNED[kind](component)]
+    return shapes + _upright(component, side, shapes)
+
+
+def drawing(component: SldComponent) -> tuple[Shape, ...]:
+    """The shapes of a component, in the coordinates of the diagram."""
+    if component.kind == "Text":
+        return ()
+    if component.kind in ("wire", "bus"):
+        return tuple(_wire(component))
+    if component.kind == "Mutual impedance":
+        return tuple(_mutual_impedance(component))
+    first = SLD_SYMBOLS[component.symbol].points[0]
+    place = component.points[0]
+    left, top = place[0] - first[0], place[1] - first[1]
+    return tuple(s.moved(lambda x, y: (left + x, top + y)) for s in _square(component))
+
+
+def bounds(shapes: Iterable[Shape]) -> tuple[float, float, float, float]:
+    """Left, top, right and bottom of what the shapes cover."""
+    boxes = []
+    for shape in shapes:
+        margin = shape.size if shape.kind != "line" else shape.width / 2
+        for x, y in shape.points:
+            boxes.append((x - margin, y - margin, x + margin, y + margin))
+    if not boxes:
+        return (0.0, 0.0, 0.0, 0.0)
+    lefts, tops, rights, bottoms = zip(*boxes, strict=True)
+    return (min(lefts), min(tops), max(rights), max(bottoms))

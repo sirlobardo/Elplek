@@ -1,0 +1,181 @@
+"""The drawings and the studies of the graphical interface, which need no Qt."""
+
+from __future__ import annotations
+
+from math import dist
+from pathlib import Path
+
+import pytest
+
+from elplek.cli import _parser
+from elplek.gui.study import Study, quantity, run_study
+from elplek.gui.symbols import bounds, drawing
+from elplek.sld import SldComponent, SldError, read_sld
+from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
+from elplek.sld_iec60909 import solve_sld_iec_fault
+from elplek.sld_load_flow import solve_sld_load_flow
+from elplek.sld_symbols import SLD_PARAMETERS, SLD_SYMBOLS
+
+CASES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
+_ONE = ("Ground", "Generator", "Synch.Motor", "Asynchronous Motor or Generator", "Load",
+        "Load (current drain)", "Unsymmetrical load", "Feeder", "Short Circuit",
+        "Terminating Star", "Grounding Impedance", "Voltmeter", "Ground current trafo",
+        "Mho distance relay", "Polygonal distance relay", "PGQ Overcurrent relay",
+        "Electromechanical relay", "Recloser relay", "User defined relay")  # fmt: skip
+_THREE = ("Three-winding transformer", "Autotrafo")
+
+
+def _component(symbol: str) -> SldComponent:
+    shape = SLD_SYMBOLS[symbol]
+    return SldComponent(
+        symbol=symbol, kind=shape.kind, status=shape.kind, identifier="", label="X1",
+        descriptions=(), comments=(), left=160 - shape.snap[0], top=160 - shape.snap[1],
+        width=shape.width, height=shape.height, color=1, label_position=(0, 0),
+        parameters=tuple(SLD_PARAMETERS[shape.kind][1]), reference_voltage=1.0,
+        reference_power=1.0, extra_parameter=0, in_use=True, sections=(),
+    )  # fmt: skip
+
+
+def _distance(point, shape) -> float:
+    """From a point to a horizontal or vertical part of a shape, or to its corners."""
+    distances = [max(dist(point, p) - shape.size, 0) for p in shape.points]
+    for (x1, y1), (x2, y2) in zip(shape.points, shape.points[1:]):
+        if x1 == x2 and min(y1, y2) <= point[1] <= max(y1, y2):
+            distances.append(abs(point[0] - x1))
+        if y1 == y2 and min(x1, x2) <= point[0] <= max(x1, x2):
+            distances.append(abs(point[1] - y1))
+    return min(distances)
+
+
+@pytest.mark.parametrize("symbol", [s for s in SLD_SYMBOLS if s not in ("mutual_a_img",)])
+def test_drawings_reach_their_connection_points(symbol: str) -> None:
+    component = _component(symbol)
+    shapes = drawing(component)
+    if component.kind == "Text":
+        assert shapes == ()
+        return
+    if component.kind == "Mutual impedance":
+        points = [p for i, p in enumerate(component.points) if i % 5 < 2]
+    else:
+        count = 1 if component.kind in _ONE else 3 if component.kind in _THREE else 2
+        points = component.points[:count]
+    for point in points:
+        assert min(_distance(point, s) for s in shapes if s.kind != "text") < 0.01, point
+
+
+@pytest.mark.parametrize("symbol", ["measZ_u_img", "UDrelay_l_img", "Moto_u_img", "Asmot_l_img"])
+def test_texts_are_read_in_order_in_every_direction(symbol: str) -> None:
+    texts = [s for s in drawing(_component(symbol)) if s.kind == "text"]
+    ordered = sorted(texts, key=lambda s: (s.points[0][1], s.points[0][0]))
+    expected = {"measZ": "Z<O", "UDrel": "UD", "Moto_": "MS", "Asmot": "MAS"}[symbol[:5]]
+    assert "".join(s.text for s in ordered) == expected
+
+
+def test_all_reference_diagrams_can_be_drawn() -> None:
+    files = sorted(CASES.glob("*.sld"))
+    assert files
+    for file in files:
+        diagram = read_sld(file)
+        for component in diagram.components:
+            left, top, right, bottom = bounds(drawing(component))
+            assert right > left and bottom > top, (file.name, component.label)
+
+
+def test_open_and_closed_breakers_differ() -> None:
+    from dataclasses import replace
+
+    for symbol, closed, opened in (
+        ("Switch_d_img", "wire", "Breaker"),
+        ("symbolv_a_img", "breaker-2", "open"),
+    ):
+        component = _component(symbol)
+        assert drawing(replace(component, status=closed)) != drawing(
+            replace(component, status=opened)
+        )
+
+
+def test_quantities_have_four_digits_and_a_prefix() -> None:
+    assert quantity(12345, "A") == "12.35 kA"
+    assert quantity(999.99, "A") == "1 kA"
+    assert quantity(-2.5e6, "W") == "-2.5 MW"
+    assert quantity(4.9e-6, "A") == "0 A"
+
+
+def _values(result, label: str, frame: int = 0) -> dict[str, str]:
+    return {name: value for who, name, value in result.frames[frame].rows if who == label}
+
+
+def test_dynamic_fault_shows_the_results_of_the_port() -> None:
+    diagram = read_sld(CASES / "relays_last_cases.sld")
+    result = run_study(diagram, Study("dynamic", "lle"), "relays_last_cases.sld")
+    fault = solve_sld_dynamic_fault(diagram, "double_line_to_ground_ab")
+    assert [frame.time for frame in result.frames] == list(fault.times)
+    for step in (0, 10):
+        shown = _values(result, "Fault", step)["Ia"]
+        assert shown.startswith(quantity(abs(fault.fault_currents[step][0]), "A") + " ∠")
+    notes = result.frames[0].notes
+    kinds = {diagram.components[index].kind for index in notes}
+    assert "Short Circuit" in kinds and "Current Transformer" in kinds
+    assert any(text.endswith(" s") for text in notes.values())
+
+
+def test_iec_fault_at_a_bus_shows_the_results_of_the_port() -> None:
+    diagram = read_sld(CASES / "relay_coordination.sld")
+    result = run_study(diagram, Study("iec", "3ph", "B2"))
+    solution = solve_sld_iec_fault(diagram, "three_phase", fault_at="B2").solution
+    values = _values(result, "Fault")
+    assert values["ip"] == quantity(solution.peak_current, "A")
+    assert values["Ib"] == quantity(solution.breaking_current, "A")
+    place = next(i for i, c in enumerate(diagram.components) if c.label == "B2")
+    current = max(abs(value) for value in solution.fault.phase_currents)
+    assert result.frames[0].notes[place] == f"I″ {quantity(current, 'A')}"
+
+
+def test_load_flow_shows_the_voltages_of_the_buses() -> None:
+    diagram = read_sld(CASES / "relay_coordination.sld")
+    result = run_study(diagram, Study("load-flow"))
+    flow = solve_sld_load_flow(diagram)
+    place = next(i for i, c in enumerate(diagram.components) if c.label == "B2")
+    voltage = 3**0.5 * abs(flow.load_flow.bus_voltages[flow.data.nodes[place][0]])
+    assert result.frames[0].notes[place] == quantity(voltage, "V")
+
+
+def test_a_sum_current_transformer_shows_the_sum() -> None:
+    for file in sorted(CASES.glob("relays*.sld")):
+        diagram = read_sld(file)
+        sums = [i for i, c in enumerate(diagram.components)
+                if c.kind == "Sum Current Transformer" and c.in_use and c.label]  # fmt: skip
+        if sums and any(c.kind == "Short Circuit" and c.in_use for c in diagram.components):
+            break
+    else:
+        pytest.fail("no diagram with a sum current transformer")
+    notes = run_study(diagram, Study("iec", "3ph")).frames[0].notes
+    assert notes[sums[0]] == "Σ 0 A"
+
+
+@pytest.mark.parametrize(
+    "study",
+    [
+        Study("dynamic", "le"),
+        Study("iec", "ll", "my bus"),
+        Study("load-flow", tap_changers=True),
+    ],
+)
+def test_the_equivalent_command_is_one_of_pyplek(study: Study) -> None:
+    import shlex
+
+    from elplek.gui.study import _command
+
+    words = shlex.split(_command(study, "my file.sld"))
+    assert words[0] == "pyplek"
+    arguments = _parser().parse_args(words[1:])
+    assert str(arguments.file) == "my file.sld"
+    if study.method == "load-flow":
+        assert arguments.tap_changers
+    else:
+        assert (arguments.type, arguments.at) == (study.fault, study.fault_at)
+
+
+def test_a_refused_study_gives_the_error_of_the_port() -> None:
+    with pytest.raises(SldError, match="no positive power P"):
+        run_study(read_sld(CASES / "relays_last_cases.sld"), Study("load-flow"))

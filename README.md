@@ -15,12 +15,14 @@ Read the preserved original description of the program in the Wiki: https://gith
 ![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green)
 
 pyplek is a Python port of Elplek 0.995's calculations. It reads Elplek's single-line
-diagrams (`.sld` files) and gives the results that Elplek gives, without its graphical
-interface: load flows, dynamic and IEC 60909 faults, faults at all buses, sequence
+diagrams (`.sld` files) and gives the results that Elplek gives: load flows, dynamic and IEC 60909 faults, faults at all buses, sequence
 impedances, open lines, overcurrent and distance relays, Elplek's calculators and its ATP
 and EMTP exports. It is checked calculation by calculation against Elplek itself; it is
-not a certified engineering tool. It is alpha: it has no graphical interface yet, so
-diagrams are drawn in Elplek or built in code.
+not a certified engineering tool. It is alpha: its graphical interface shows
+diagrams and results but does not edit them yet, so diagrams are drawn in Elplek or built
+in code.
+
+![A load flow in the window of pyplek](docs/images/gui-load-flow.png)
 
 ```powershell
 python -m pip install "git+https://github.com/sirlobardo/Elplek@python-port"
@@ -40,6 +42,7 @@ print(fault.solution.fault.phase_currents, fault.solution.peak_current)
 The documentation is in `docs/` and is built with MkDocs (`mkdocs serve`):
 
 - `docs/getting-started.md`, `docs/command-line.md` and `docs/python.md`: how to use it;
+- `docs/gui.md`: the graphical interface, `pyplek-gui`;
 - `docs/calculations.md`: the models and how each was compared with Elplek;
 - `python-port/VALIDATION.md`: what was compared with Elplek, the differences that remain,
   what follows the source only and what the port refuses;

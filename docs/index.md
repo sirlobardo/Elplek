@@ -2,8 +2,8 @@
 
 pyplek is a Python port of the calculations of **Elplek 0.995**, the freeware program for
 short circuits and load flows by Ilkka Leikkonen (Kokkola, Finland). It reads Elplek's
-single-line diagrams (`.sld` files) and gives the results that Elplek gives, without its
-graphical interface.
+single-line diagrams (`.sld` files) and gives the results that Elplek gives, on the command
+line, in Python and, for a part of them, in a [window](gui.md).
 
 ```powershell
 pyplek iec network.sld --type 3ph --at B2
@@ -31,15 +31,15 @@ pyplek is not yet a complete port of Elplek. What it does and does not do today:
 - **It does** every calculation listed above on a diagram saved by Elplek 0.995, from the
   [command line](command-line.md) or [from Python](python.md), and writes diagrams as
   Elplek saves them.
-- **It has no graphical interface.** Diagrams cannot be drawn or edited on a screen; they
-  are drawn in Elplek, or built in code and written with `write_sld`. Results are numbers
-  in the terminal, CSV or Python objects, not the boxes beside the drawing.
+- **Its [graphical interface](gui.md) is in its first stage.** It shows diagrams and the
+  results of faults and load flows, but diagrams cannot be edited in it yet; they are drawn
+  in Elplek, or built in code and written with `write_sld`.
 - **It refuses** some diagrams that Elplek calculates after a warning, see
   [Validation](validation.md#refused-on-purpose).
 - **It is still being compared** with Elplek: some rules follow Elplek's source without a
   reading of Elplek yet, see [Validation](validation.md#from-the-source-only).
 
-The interface is the last stage of the port. Until then the version stays below 1.0 and
+The interface is the last stage of the port. Until it is complete the version stays below 1.0 and
 the Python functions may still change.
 
 ## How far it can be trusted

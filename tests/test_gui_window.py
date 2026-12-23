@@ -1,0 +1,119 @@
+"""The window of the graphical interface, without a screen."""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("PySide6")
+
+from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
+
+from elplek.gui.window import MainWindow  # noqa: E402
+
+CASES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
+
+
+@pytest.fixture(scope="module")
+def application():
+    return QApplication.instance() or QApplication(["pyplek"])
+
+
+@pytest.fixture
+def window(application):
+    window = MainWindow()
+    window.show()
+    yield window
+    window.close()
+
+
+def test_a_new_window_cannot_calculate(window) -> None:
+    assert not window.calculate.isEnabled()
+    window.run_load_flow()
+    assert window.result is None
+
+
+def test_a_diagram_is_shown_and_calculated(window) -> None:
+    file = CASES / "relay_coordination.sld"
+    before = file.read_bytes()
+    assert window.open_file(file)
+    scene = window.view.scene()
+    assert len(scene.items_by_index) == len(window.diagram.components)
+    assert window.windowTitle().startswith("relay_coordination.sld")
+    assert not window.grab().isNull()
+
+    window.method.setCurrentText("IEC 60909")
+    window.place.setCurrentIndex(window.place.findData("B2"))
+    window.run_fault("le")
+    assert window.fault.currentText() == "Line-to-earth"
+    assert set(scene.notes) == set(window.result.frames[0].notes)
+    assert window.table.rowCount() == len(window.result.frames[0].rows)
+    assert window.command.text() == "pyplek iec relay_coordination.sld --type le --ct --at B2"
+    assert not window.time.isEnabled()
+
+    window.method.setCurrentText("Dynamic")
+    window.run_fault("3ph")
+    assert window.time.count() == len(window.result.frames) > 1
+    first = window.table.item(0, 2).text()
+    window.time.setCurrentIndex(window.time.count() - 1)
+    assert window.table.item(0, 2).text() == window.result.frames[-1].rows[0][2] != first
+
+    window.run_load_flow()
+    assert window.result.title == "Load flow"
+    window.clear_results()
+    assert not scene.notes and window.table.rowCount() == 0
+    assert not window.grab().isNull()
+    assert file.read_bytes() == before
+
+
+def test_a_selected_component_shows_its_parameters(window) -> None:
+    window.open_file(CASES / "relay_coordination.sld")
+    item = next(i for i in window.view.scene().items_by_index if i.component.label == "B2")
+    item.setSelected(True)
+    assert window.heading.text() == "bus B2"
+    assert window.properties.item(0, 0).text() == "Vn"
+    assert window.side.currentIndex() == 1
+
+
+def test_a_refused_study_is_explained(window) -> None:
+    window.open_file(CASES / "relays_last_cases.sld")
+    window.run_load_flow()
+    assert "no positive power P" in window.messages.toPlainText()
+    assert window.bottom.currentIndex() == 1
+    assert window.result is None
+
+
+def test_a_bad_file_leaves_the_diagram(window, tmp_path, monkeypatch) -> None:
+    shown = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *arguments: shown.append(arguments[-1]))
+    window.open_file(CASES / "relay_coordination.sld")
+    diagram = window.diagram
+    bad = tmp_path / "bad.sld"
+    bad.write_text("this is not a diagram")
+    assert not window.open_file(bad)
+    assert not window.open_file(tmp_path / "missing.sld")
+    assert len(shown) == 2 and window.diagram is diagram
+
+
+def test_every_reference_diagram_opens(window) -> None:
+    for file in sorted(CASES.glob("*.sld")):
+        assert window.open_file(file), file.name
+
+
+def test_without_pyside_the_command_says_what_to_install(monkeypatch, capsys) -> None:
+    from elplek.gui.__main__ import main
+
+    monkeypatch.setitem(sys.modules, "elplek.gui.window", None)
+    # `None` makes the import fail; it is not PySide6 that is missing, so it is not hidden
+    with pytest.raises(ModuleNotFoundError):
+        main()
+    monkeypatch.delitem(sys.modules, "elplek.gui.window")
+    monkeypatch.delitem(sys.modules, "elplek.gui.scene")
+    monkeypatch.setitem(sys.modules, "PySide6", None)
+    monkeypatch.setitem(sys.modules, "PySide6.QtCore", None)
+    assert main() == 1
+    assert 'pip install "pyplek[gui]"' in capsys.readouterr().err

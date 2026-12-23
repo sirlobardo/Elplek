@@ -9,6 +9,12 @@ repository:
 python -m pip install "git+https://github.com/sirlobardo/Elplek@python-port"
 ```
 
+With the [graphical interface](gui.md), which also installs PySide6:
+
+```powershell
+python -m pip install "pyplek[gui] @ git+https://github.com/sirlobardo/Elplek@python-port"
+```
+
 or from a checkout, to run the tests and the comparisons with Elplek as well:
 
 ```powershell

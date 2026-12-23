@@ -2973,7 +2973,10 @@ is 0.2470 from the rounded 0.1235, not 0.2469. All texts agree.
    runs the dynamic faults. `src/elplek/sld_relays.py` gives the activation times of the
    simple and combined overcurrent relays in both kinds, and
    `src/elplek/sld_distance_relays.py` what the distance relays measure.
-6. Rebuild the GUI after the numerical models and file format are stable.
+6. Continue the graphical interface (`src/elplek/gui/`). The first stage shows diagrams and
+   results. Next are editing the parameters and saving, then drawing, then the relay curves.
+   `symbols.py` redraws the icons of `Imagopas.dfm`, with their sizes and connection points;
+   `scene.py` puts a result where the file has the "additional image" of its component.
 
 ## Important engineering distinction
 

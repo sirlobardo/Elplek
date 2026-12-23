@@ -34,6 +34,7 @@ theme:
 nav:
   - Home: index.md
   - Getting started: getting-started.md
+  - Graphical interface: gui.md
   - Command line: command-line.md
   - Using it from Python: python.md
   - Calculations: calculations.md

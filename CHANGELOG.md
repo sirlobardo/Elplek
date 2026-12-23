@@ -7,6 +7,13 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- The first stage of the graphical interface, `pyplek-gui`: it opens a diagram, draws it,
+  calculates its faults and load flow and shows the results at the components. It does not
+  edit or save diagrams yet. It needs PySide6 (`pip install "pyplek[gui]"`); the
+  calculations still need numpy only.
+
 ## [0.2.0] - 2026-12-23
 
 Still alpha, without the graphical interface. Most of this version is comparisons with

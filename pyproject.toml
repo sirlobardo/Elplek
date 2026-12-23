@@ -28,7 +28,11 @@ Changelog = "https://github.com/sirlobardo/Elplek/blob/python-port/CHANGELOG.md"
 [project.scripts]
 pyplek = "elplek.cli:main"
 
+[project.gui-scripts]
+pyplek-gui = "elplek.gui.__main__:main"
+
 [project.optional-dependencies]
+gui = ["PySide6-Essentials>=6.8"]
 test = ["pytest>=8"]
 docs = ["mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 
