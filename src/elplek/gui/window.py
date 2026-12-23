@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QSize, Qt
@@ -24,7 +25,6 @@ from PySide6.QtWidgets import (
     QDockWidget,
     QFileDialog,
     QFormLayout,
-    QHeaderView,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QTabWidget,
     QToolBar,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -55,54 +56,78 @@ QToolButton { border: 0; border-radius: 4px; padding: 5px 8px; color: #1E293B; }
 QToolButton:hover { background: #DDE3EB; }
 QToolButton:checked { background: #DBE7FE; color: #1D4ED8; }
 QToolButton:disabled { color: #94A3B8; }
-QComboBox { background: white; color: #1E293B; border: 1px solid #CBD5E1;
-    border-radius: 4px; padding: 4px; }
-QComboBox QAbstractItemView { background: white; color: #1E293B; }
+QLabel#section { color: #64748B; font-size: 11px; font-weight: 600; }
+QLabel#heading { font-size: 15px; font-weight: 600; }
 QTabWidget::pane { border: 0; border-top: 1px solid #CBD5E1; }
 QTabBar::tab { background: transparent; color: #475569; padding: 6px 12px; border: 0;
     border-bottom: 2px solid transparent; }
 QTabBar::tab:selected { color: #1D4ED8; border-bottom-color: #2563EB; }
-QTableWidget { background: white; color: #1E293B; border: 0; gridline-color: #E2E8F0; }
-QHeaderView::section { background: #EEF1F5; color: #475569; border: 0;
-    border-bottom: 1px solid #CBD5E1; padding: 4px; }
+QTableWidget { background: white; alternate-background-color: #F5F7FA; color: #1E293B; border: 0;
+    selection-background-color: #DBE7FE; selection-color: #1E293B; }
+QTableWidget::item { padding: 0 10px; }
+QHeaderView { background: #EEF1F5; }
+QHeaderView::section { background: #EEF1F5; color: #64748B; border: 0; font-weight: 600;
+    border-bottom: 1px solid #CBD5E1; padding: 5px 10px; }
 QPlainTextEdit { background: white; color: #1E293B; border: 0; }
 """
 
 
-_RED = "#DC2626"
-_Line = tuple[tuple[float, float], ...]
+_INK, _RED, _BLUE, _AMBER, _GRAY = "#1E293B", "#DC2626", "#2563EB", "#EAB308", "#94A3B8"
+# points in a square of 24 x 24, color, and width or 0 to fill
+_Stroke = tuple[tuple[tuple[float, float], ...], str, float]
 
 
-def _icon(*lines: _Line, marks: tuple[_Line, ...] = (), color: str = _RED) -> QIcon:
-    """An icon of lines in a square of 24 x 24, with ``marks`` in another color."""
+def _icon(*strokes: _Stroke) -> QIcon:
     pixmap = QPixmap(96, 96)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.scale(4, 4)
-    for group, ink, width in ((lines, "#1E293B", 1.6), (marks, color, 2.0)):
-        pen = QPen(QColor(ink), width)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-        painter.setPen(pen)
-        for line in group:
-            painter.drawPolyline(QPolygonF([QPointF(x, y) for x, y in line]))
+    for points, color, width in strokes:
+        polygon = QPolygonF([QPointF(x, y) for x, y in points])
+        if width:
+            pen = QPen(QColor(color), width)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            painter.setPen(pen)
+            painter.drawPolyline(polygon)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(color))
+            painter.drawPolygon(polygon)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.end()
     return QIcon(pixmap)
 
 
-def _fault_icon(phases: int, earth: bool) -> QIcon:
-    """The three conductors: the faulted ones end where they are joined or earthed."""
-    places = (5, 12, 19)
-    joint = 12
-    lines = [((x, 2), (x, joint if i < phases else 22)) for i, x in enumerate(places)]
-    marks = [((places[0], joint), (places[phases - 1], joint))]
-    for x in places[:phases]:
-        marks.append(((x - 1, joint), (x, joint - 1), (x + 1, joint), (x, joint + 1),
-                      (x - 1, joint)))  # fmt: skip
-    if earth:
-        marks += [((5, joint), (5, 18)), ((1.5, 18), (8.5, 18)), ((3.5, 21.5), (6.5, 21.5))]
-    return _icon(*lines, marks=tuple(marks))
+def _fault_icon(fault: str) -> QIcon:
+    """The flash between conductors of Elplek's buttons, with an earth where there is one."""
+    flash = ((22, 3), (9.5, 7.6), (13, 10.6), (2, 20.5), (16.5, 13.6), (12.6, 10.4))
+    strokes = [(((1, 2.5), (23, 2.5)), _AMBER, 2.0), (((1, 21.5), (23, 21.5)), _GRAY, 2.0)]
+    if fault in ("ll", "lle"):
+        strokes += [(((1, y), (5.5, y)), _BLUE, 2.0) for y in (8.5, 14)]
+    if fault == "ll":
+        strokes += [(((18.5, y), (23, y)), _BLUE, 2.0) for y in (8.5, 14)]
+    strokes.append((flash, _RED, 0))
+    if fault in ("le", "lle"):
+        earth = (((20.2, 8), (20.2, 13.5)), ((17.6, 13.5), (22.8, 13.5)),
+                 ((18.6, 15.8), (21.8, 15.8)), ((19.6, 18.1), (20.8, 18.1)))  # fmt: skip
+        strokes += [(line, _INK, 1.4) for line in earth]
+    return _icon(*strokes)
+
+
+def _load_flow_icon() -> QIcon:
+    """A bus that supplies three loads, as on Elplek's button."""
+    strokes = [(((12, 2), (12, 8)), _INK, 1.8), (((8.5, 2), (15.5, 2)), _INK, 2.4),
+               (((2, 8.5), (22, 8.5)), _INK, 3.0)]  # fmt: skip
+    for x in (5, 12, 19):
+        strokes += [(((x, 11), (x, 20)), _RED, 1.5),
+                    (((x - 2.2, 17.5), (x, 20.5), (x + 2.2, 17.5)), _RED, 1.5)]  # fmt: skip
+    return _icon(*strokes)
+
+
+def _line_icon(*lines: tuple[tuple[float, float], ...]) -> QIcon:
+    return _icon(*((line, _INK, 1.6) for line in lines))
 
 
 class _Dock(QDockWidget):
@@ -119,18 +144,40 @@ def _table(*headers: str) -> QTableWidget:
     table = QTableWidget(0, len(headers))
     table.setHorizontalHeaderLabels(headers)
     table.verticalHeader().hide()
+    table.setShowGrid(False)
+    table.setAlternatingRowColors(True)
+    table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
     table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
     table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-    table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-    table.verticalHeader().setDefaultSectionSize(24)
+    table.horizontalHeader().setHighlightSections(False)
+    table.verticalHeader().setDefaultSectionSize(25)
     return table
 
 
-def _fill(table: QTableWidget, rows) -> None:
+_NAMES = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+_VALUES = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+
+
+def _fill(table: QTableWidget, columns: Sequence[str], rows: Sequence[Sequence[str]]) -> None:
+    """Names on the left and values on the right, in columns as wide as they need."""
+    table.setColumnCount(len(columns))
     table.setRowCount(len(rows))
+    for column, name in enumerate(columns):
+        header = QTableWidgetItem(name)
+        header.setTextAlignment(_VALUES if column else _NAMES)
+        table.setHorizontalHeaderItem(column, header)
     for number, row in enumerate(rows):
         for column, text in enumerate(row):
-            table.setItem(number, column, QTableWidgetItem(text))
+            item = QTableWidgetItem(text)
+            item.setTextAlignment(_VALUES if column else _NAMES)
+            table.setItem(number, column, item)
+    table.resizeColumnsToContents()
+    for column in range(len(columns)):
+        table.setColumnWidth(column, max(table.columnWidth(column) + 12, 120))
+
+
+def _section(text: str) -> QLabel:
+    return QLabel(text.upper(), objectName="section")
 
 
 class MainWindow(QMainWindow):
@@ -154,11 +201,16 @@ class MainWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.where)
         self.statusBar().showMessage("Open a diagram to begin")
         self._set_enabled(False)
+        self.form.setRowVisible(self.time, False)
 
     # -- the parts of the window
 
-    def _dock(self, title: str, widget: QWidget, area: Qt.DockWidgetArea) -> _Dock:
+    def _dock(self, title: str, widget: QTabWidget, area: Qt.DockWidgetArea) -> _Dock:
         dock = _Dock(title, self)
+        dock.setTitleBarWidget(QWidget())  # the tabs say what it has
+        close = QToolButton(text="✕", toolTip="Hide (see the View menu)")
+        close.clicked.connect(dock.close)
+        widget.setCornerWidget(close)
         dock.setObjectName(title)
         dock.setWidget(widget)
         self.addDockWidget(area, dock)
@@ -171,24 +223,31 @@ class MainWindow(QMainWindow):
         self.time.currentIndexChanged.connect(self._show_frame)
         self.tap_changers = QCheckBox("With tap changers")
         self.tap_changers.clicked.connect(lambda _: self._recalculate_load_flow())
-        form = QFormLayout()
+        self.form = form = QFormLayout()
+        form.setHorizontalSpacing(14)
+        form.setVerticalSpacing(8)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         form.addRow("Place", self.place)
         form.addRow("Time", self.time)
         study = QWidget(objectName="panel")
         layout = QVBoxLayout(study)
-        layout.addWidget(QLabel("<b>Short circuit</b>"))
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(8)
+        layout.addWidget(_section("Short circuit"))
         layout.addLayout(form)
-        layout.addSpacing(12)
-        layout.addWidget(QLabel("<b>Load flow</b>"))
+        layout.addSpacing(16)
+        layout.addWidget(_section("Load flow"))
         layout.addWidget(self.tap_changers)
         layout.addStretch()
 
         self.properties = _table("Parameter", "Value")
-        self.heading = QLabel("Select a component")
+        self.heading = QLabel("Select a component", objectName="heading")
         self.heading.setWordWrap(True)
         properties = QWidget(objectName="panel")
         layout = QVBoxLayout(properties)
+        layout.setContentsMargins(0, 14, 0, 0)
+        layout.setSpacing(12)
+        self.heading.setContentsMargins(16, 0, 16, 0)
         layout.addWidget(self.heading)
         layout.addWidget(self.properties)
         self.side = QTabWidget()
@@ -225,18 +284,16 @@ class MainWindow(QMainWindow):
         handle, minus = ((14.5, 14.5), (20, 20)), ((7, 10), (13, 10))
         corners = (((4, 9), (4, 4), (9, 4)), ((15, 4), (20, 4), (20, 9)),
                    ((20, 15), (20, 20), (15, 20)), ((9, 20), (4, 20), (4, 15)))  # fmt: skip
-        self.open_action = self._action("&Open...", self.choose_file, keys.Open, _icon(folder))
+        self.open_action = self._action("&Open...", self.choose_file, keys.Open,
+                                        _icon((folder, _AMBER, 0), (folder, _INK, 1.5)))
         quit_action = self._action("&Quit", self.close, keys.Quit)
         zoom_in = self._action("Zoom &in", lambda: self.view.zoom(1.25), keys.ZoomIn,
-                               _icon(lens, handle, minus, ((10, 7), (10, 13))))  # fmt: skip
+                               _line_icon(lens, handle, minus, ((10, 7), (10, 13))))  # fmt: skip
         zoom_out = self._action("Zoom &out", lambda: self.view.zoom(0.8), keys.ZoomOut,
-                                _icon(lens, handle, minus))  # fmt: skip
-        fit = self._action("&Fit to window", self.view.fit, "Ctrl+0", _icon(*corners))
+                                _line_icon(lens, handle, minus))  # fmt: skip
+        fit = self._action("&Fit to window", self.view.fit, "Ctrl+0", _line_icon(*corners))
         clear = self._action("&Clear results", self.clear_results, "Esc")
-        arrow = (((8, 6), (18, 6)), ((15, 3), (18, 6), (15, 9)),
-                 ((8, 17), (18, 17)), ((15, 14), (18, 17), (15, 20)))  # fmt: skip
-        flow = self._action("&Load flow", self.run_load_flow, "F9",
-                            _icon(((4, 2), (4, 22)), marks=arrow, color="#2563EB"))  # fmt: skip
+        flow = self._action("&Load flow", self.run_load_flow, "F9", _load_flow_icon())
         flow.setCheckable(True)
         flow.setToolTip("Load flow (F9)")
 
@@ -250,11 +307,9 @@ class MainWindow(QMainWindow):
             self.method_actions.addAction(action)
             methods.append(action)
         faults = []
-        for number, (key, mark) in enumerate(
-            (("3ph", (3, False)), ("ll", (2, False)), ("le", (1, True)), ("lle", (2, True)))
-        ):
+        for number, key in enumerate(FAULT_NAMES):
             action = self._action(f"{FAULT_NAMES[key]} fault", lambda k=key: self.run_fault(k),
-                                  f"F{number + 5}", _fault_icon(*mark))  # fmt: skip
+                                  f"F{number + 5}", _fault_icon(key))  # fmt: skip
             action.setCheckable(True)
             action.setData(key)
             action.setToolTip(f"{FAULT_NAMES[key]} fault (F{number + 5})")
@@ -274,7 +329,7 @@ class MainWindow(QMainWindow):
 
         bar = QToolBar("Tools", movable=False)
         bar.setObjectName("Tools")
-        bar.setIconSize(QSize(24, 24))
+        bar.setIconSize(QSize(26, 26))
         self.addToolBar(bar)
         for group in ([self.open_action], [zoom_in, zoom_out, fit], methods, faults, [flow]):
             bar.addActions(group)
@@ -354,6 +409,7 @@ class MainWindow(QMainWindow):
         names = SLD_PARAMETERS[component.kind][0]
         _fill(
             self.properties,
+            ("Parameter", "Value"),
             [
                 (name, value if isinstance(value, str) else f"{value:g}")
                 for name, value in zip(names, component.parameters)
@@ -404,7 +460,7 @@ class MainWindow(QMainWindow):
         self.time.blockSignals(True)
         self.time.addItems([f"{f.time:g} s" for f in result.frames if f.time is not None])
         self.time.blockSignals(False)
-        self.time.setEnabled(self.time.count() > 0)
+        self.form.setRowVisible(self.time, self.time.count() > 0)
         self.bottom.setCurrentIndex(0)
         if not self.bottom_dock.closed_by_user:
             self._show_output()
@@ -416,9 +472,7 @@ class MainWindow(QMainWindow):
         frame = self.result.frames[max(self.time.currentIndex(), 0)]
         self.view.scene().show_notes(frame.notes, self.result.place)
         self.table.blockSignals(True)
-        self.table.setColumnCount(len(frame.columns))
-        self.table.setHorizontalHeaderLabels(frame.columns)
-        _fill(self.table, frame.rows)
+        _fill(self.table, frame.columns, frame.rows)
         self.table.blockSignals(False)
         time = "" if frame.time is None else f", t = {frame.time:g} s"
         self.statusBar().showMessage(self.result.title + time)
@@ -454,7 +508,7 @@ class MainWindow(QMainWindow):
         self.time.blockSignals(True)
         self.time.clear()
         self.time.blockSignals(False)
-        self.time.setEnabled(False)
+        self.form.setRowVisible(self.time, False)
 
     def _select_from_table(self) -> None:
         """Show in the diagram the component of the selected result."""

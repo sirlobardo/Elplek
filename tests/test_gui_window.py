@@ -58,12 +58,13 @@ def test_a_diagram_is_shown_and_calculated(window) -> None:
     assert not window.bottom_dock.isHidden()
     assert set(scene.notes) == set(window.result.frames[0].notes)
     assert window.table.rowCount() == len(window.result.frames[0].rows)
-    assert not window.time.isEnabled()
+    assert not window.form.isRowVisible(window.time)
 
     dynamic.trigger()  # calculates the fault that is shown again
     assert window.result.title == "Line-to-earth fault, dynamic"
     window.run_fault("3ph")
     assert window.time.count() == len(window.result.frames) > 1
+    assert window.form.isRowVisible(window.time)
     first = window.table.item(0, 2).text()
     window.time.setCurrentIndex(window.time.count() - 1)
     assert window.table.item(0, 2).text() == window.result.frames[-1].rows[0][2] != first

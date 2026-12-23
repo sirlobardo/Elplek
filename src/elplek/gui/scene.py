@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from math import hypot
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QBrush,
     QColor,
@@ -17,6 +18,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QGraphicsItem,
+    QGraphicsLineItem,
     QGraphicsPathItem,
     QGraphicsScene,
     QGraphicsSimpleTextItem,
@@ -24,7 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..sld import SldComponent, SldDiagram
-from .layout import TEXT, Taken, free_place, obstacles
+from .layout import TEXT, Box, Taken, free_place, obstacles
 from .symbols import bounds, drawing
 
 BACKGROUND = QColor("#F8FAFC")
@@ -33,11 +35,12 @@ _INK = QColor("#1E293B")
 _NOT_IN_USE = QColor("#B8C0CC")
 _SELECTED = QColor("#2563EB")
 _ROLES = {
-    "winding": QColor("#7E22CE"),
+    "winding": QColor("#C026D3"),
     "measure": QColor("#1D4ED8"),
     "green": QColor("#15803D"),
     "electromechanical": QColor("#9F1239"),
     "tint": QColor("#BAE6FD"),
+    "highlight": QColor("#FDE047"),
     "fault": QColor("#DC2626"),
 }
 # Elplek's colors for wires and buses (`ColArr`, `Drawcomp.pas`), a little darker
@@ -46,6 +49,7 @@ _COLORS = {1: _INK, 2: QColor("#1D4ED8"), 3: QColor("#15803D"), 4: QColor("#DC26
 # text, tag and its border for a result; no component has these colors
 _RESULT = (QColor("#78350F"), QColor("#FEF3C7"), QColor("#F2C94C"))
 _FAULT_RESULT = (QColor("#991B1B"), QColor("#FEE2E2"), QColor("#F19A9A"))
+_APART = 4  # a result farther from its component gets a line to it
 _GRID = 16
 _ROOM = 2000  # around the diagram, so that it can be moved freely
 _LEGIBLE = 1.0  # the least scale at which a diagram is opened
@@ -83,7 +87,7 @@ class ComponentItem(QGraphicsItem):
         return path
 
     def _color(self, role: str) -> QColor:
-        if role == "tint":
+        if role in ("tint", "highlight"):
             return _ROLES[role] if self.component.in_use else _GRID_COLOR
         if self.isSelected():
             return _SELECTED
@@ -191,6 +195,21 @@ class DiagramScene(QGraphicsScene):
         text.setPos(place[0] + 2, place[1] - 2)
         return place, TEXT
 
+    def _add_leader(
+        self, note: QGraphicsSimpleTextItem, box: Box, area: QRectF, color: QColor
+    ) -> None:
+        """A thin line from a result that had to move away to its component."""
+        left, top, right, bottom = box
+        x = min(max((left + right) / 2, area.left()), area.right())
+        y = min(max((top + bottom) / 2, area.top()), area.bottom())
+        start = QPointF(min(max(x, left), right), min(max(y, top), bottom))
+        if hypot(start.x() - x, start.y() - y) < _APART:
+            return
+        x, y = (x + area.center().x()) / 2, (y + area.center().y()) / 2
+        line = QGraphicsLineItem(QLineF(note.mapFromScene(start), note.mapFromScene(x, y)), note)
+        line.setPen(QPen(color.darker(125), 0.9))
+        line.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent)
+
     def fault_item(self) -> ComponentItem | None:
         """The short circuit of the diagram."""
         for item in self.items_by_index:
@@ -214,6 +233,7 @@ class DiagramScene(QGraphicsScene):
             x, y = _note_place(component, item.boundingRect(), box)
             taken.append(self._place(note, x, y, taken))
             note.setZValue(4)  # above the labels, for a place without room
+            self._add_leader(note, taken[-1][0], item.boundingRect(), border)
             tag = QPainterPath()
             tag.addRoundedRect(box.adjusted(-2.5, 1, 2.5, -1), 2.5, 2.5)
             back = QGraphicsPathItem(tag, note)

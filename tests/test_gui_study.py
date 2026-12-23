@@ -106,6 +106,37 @@ def test_open_and_closed_breakers_differ() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("symbol", "contact", "blade"),
+    [("Switch_d_img", (16, 8), (8, 11)), ("Switch_u_img", (16, 24), (8, 21)),
+     ("Switch_r_img", (8, 16), (11, 8)), ("Switch_l_img", (24, 16), (21, 8))],
+)  # fmt: skip
+def test_the_contact_of_a_breaker_is_where_elplek_has_it(symbol, contact, blade) -> None:
+    lines = [s.points for s in drawing(_component(symbol)) if s.kind == "line"]
+    crossed = [((a[0] + b[0]) / 2 - 160, (a[1] + b[1]) / 2 - 160) for a, b in lines[2:4]]
+    assert crossed == [contact, contact]
+    assert (lines[4][-1][0] - 160, lines[4][-1][1] - 160) == blade
+
+
+def test_the_tertiary_winding_shows_its_connection() -> None:
+    from dataclasses import replace
+
+    from elplek.gui.symbols import _connections
+
+    place = SLD_PARAMETERS["Three-winding transformer"][0].index("type")
+    for symbol, kind, expected in (
+        ("Trafo3w_d_img", 1.0, "YYY"),
+        ("Trafo3w_d_img", 2.0, "YYD"),
+        ("Trafo3c_d_img", 2.0, "YDY"),
+    ):
+        component = _component(symbol)
+        values = list(component.parameters)
+        values[place] = kind
+        assert _connections(replace(component, parameters=tuple(values))) == expected
+    assert _connections(_component("TrafoDY_r_img")) == "DY"
+    assert _connections(_component("trafoyy_d_img")) == "YY"
+
+
 def test_quantities_have_four_digits_and_a_prefix() -> None:
     assert quantity(12345, "A") == "12.35 kA"
     assert quantity(999.99, "A") == "1 kA"
