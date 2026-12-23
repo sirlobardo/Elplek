@@ -49,7 +49,8 @@ Python functions may still change between minor versions.
   from a power station with two generators to its auxiliary transformers.
 - A comparison with Elplek of IEC 60909 faults, "Z012" and the faults at all buses with a load
   and a synchronous motor behind an open breaker.
-- A comparison with Elplek of distance relays beside open breakers.
+- A comparison with Elplek of distance relays beside open breakers, and of dynamic faults at a
+  bus without supply.
 
 ### Fixed
 
@@ -69,6 +70,8 @@ Python functions may still change between minor versions.
 - Distance relays after an IEC 60909 fault of a diagram with a relay behind an open breaker
   stopped with an error. Elplek's voltage before the fault also reaches across open breakers,
   which can change the impedance at relays with supply; the port now does the same.
+- A dynamic line-to-earth or line-line-earth fault at a bus without supply stopped with
+  "Singular zero-sequence network". It now has no current, as in Elplek.
 - A distance relay with neither voltage nor current showed zone 1. It now has no zone, as in
   Elplek.
 

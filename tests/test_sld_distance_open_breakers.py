@@ -7,7 +7,8 @@ the phase before an IEC 60909 fault at ZB1 from T3, through the open breaker.
 
 `exports/distance_open_breakers_reports.txt` has the reports of the four IEC 60909 faults and
 the four dynamic ones, at their first instant. The values that the port gives for the
-impedances shown on the screen were written down before Elplek was read.
+impedances shown on the screen were written down before Elplek was read. The last four reports
+are of dynamic faults at D2, the bus without supply, after moving the fault symbol there.
 """
 
 from __future__ import annotations
@@ -78,18 +79,39 @@ def _assert_shown(measured, words):
         assert measured.time_s == pytest.approx(float(words[7].rstrip("s")))
 
 
-@pytest.mark.parametrize("fault_type", FAULTS)
-@pytest.mark.parametrize("method", SOLVE)
-def test_the_relays_show_what_elplek_shows(diagram, method, fault_type):
-    relays = {
-        relay.relay: relay for relay in sld_distance_relays(SOLVE[method](diagram, fault_type))
-    }
-    ground, between = REPORTED[f"{method} {fault_type}"].split("impedance of distance relays")[1:]
+def _assert_relays_shown(result, report):
+    relays = {relay.relay: relay for relay in sld_distance_relays(result)}
+    ground, between = report.split("impedance of distance relays")[1:]
     for name, text in (("ground", ground), ("phase", between)):
         rows = [line.split() for line in text.splitlines() if line.startswith("Z")]
         assert [row[0] for row in rows] == list(relays) == ["ZB2", "ZM2", "ZB1"]
         for row in rows:
             _assert_shown(getattr(relays[row[0]], name), row[2:])  # row[1] is the direction
+
+
+@pytest.mark.parametrize("fault_type", FAULTS)
+@pytest.mark.parametrize("method", SOLVE)
+def test_the_relays_show_what_elplek_shows(diagram, method, fault_type):
+    result = SOLVE[method](diagram, fault_type)
+    _assert_relays_shown(result, REPORTED[f"{method} {fault_type}"])
+
+
+@pytest.mark.parametrize("fault_type", FAULTS)
+def test_a_dynamic_fault_at_a_bus_without_supply(diagram, fault_type):
+    """It has no current, and the rest of the network stays as it was before the fault."""
+    fault = next(c for c in diagram.components if c.kind == "Short Circuit")
+    moved = replace(fault, left=fault.left + 240, top=fault.top + 192)  # from B3 to D2
+    components = tuple(moved if c is fault else c for c in diagram.components)
+    result = solve_sld_dynamic_fault(replace(diagram, components=components), fault_type)
+    assert max(abs(i) for row in result.fault_currents for i in row) < 1e-6
+    report = REPORTED[f"dynamic D2 {fault_type}"]
+    rows = [line.split() for line in report.splitlines() if re.match(r"C[TBLM]", line)]
+    currents = {row[0]: row[1:] for row in rows if len(row) == 7}
+    assert list(currents) == ["CT", "CB1", "CL1", "CM1", "CB2", "CL2", "CM2"]
+    for label, words in currents.items():
+        shown = [complex(float(a), float(b)) for a, b in zip(words[::2], words[1::2], strict=True)]
+        assert list(result.currents(label)[0]) == pytest.approx(shown, rel=5e-4, abs=1e-6)
+    _assert_relays_shown(result, report)
 
 
 def test_the_order_of_the_file_chooses_the_transformer(diagram):

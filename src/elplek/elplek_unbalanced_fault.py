@@ -39,7 +39,7 @@ from .mixed_machine_fault import MixedFaultSample, MixedMachineFault
 from .model import Network, Shunt
 from .sequence import FaultType, SequenceFaultResult, solve_sequence_fault
 from .synchronous_machine import SynchronousMachineParameters
-from .ybus import build_sequence_ybus, build_ybus
+from .ybus import build_sequence_ybus, build_ybus, solve_nearly_unearthed
 
 ELPLEK_UNGROUNDED_NEUTRAL = complex(1e6, 1e6)
 """Neutral impedance Elplek gives a generator without one (``BigRes``), in ohms."""
@@ -225,7 +225,7 @@ def load_flow_sequence_fault(
         equivalent = z2 + zf
     else:
         try:
-            zero_transfer = np.linalg.solve(zero, unit)
+            zero_transfer = solve_nearly_unearthed(zero, unit, node)
         except np.linalg.LinAlgError as exc:
             raise ValueError("Singular zero-sequence network") from exc
         z0 = complex(zero_transfer[node])

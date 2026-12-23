@@ -1864,6 +1864,11 @@ unit of the last digit shown and 5e-5 of the largest current in the row, the imp
   at the faulted bus and gets about 1e10 ohm (`solve_nearly_unearthed`). The two sizes differ,
   since Elplek's follows from its rounding; the earth-fault current is 0 A in both.
 
+A dynamic fault at a bus without supply has no current, and the rest of the network keeps its
+state (`tests/test_sld_distance_open_breakers.py`: the four fault types at the first instant,
+Elplek 0.9945). The zero sequence there has no earth, so for the earth faults the port replaces
+the pivot of 0 by 1e-10 S, as `CLUdecomp` does and as after an IEC 60909 fault.
+
 ### Sequence impedances of a diagram
 
 `elplek.sld_sequence_impedances.solve_sld_sequence_impedances` ports Elplek's button
