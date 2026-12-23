@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyplek"
-version = "0.1.0"
+version = "0.2.0"
 description = "A Python port of Elplek 0.995: short circuits, load flows and relays"
 readme = "README.md"
 license = "Apache-2.0"

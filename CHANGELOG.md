@@ -7,6 +7,13 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
+Still alpha, without the graphical interface. Most of this version is comparisons with
+Elplek of cases that followed only its source before, and the corrections that came out of
+them. They were read in Elplek 0.9945, unless an entry says otherwise. What is left without a
+reference is in `python-port/VALIDATION.md` and `python-port/SOURCE_MAP.md`.
+
 ### Added
 
 - A comparison with Elplek of IEC 60909 faults beside a three-winding transformer whose
@@ -137,5 +144,6 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.1.0...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.2.0...python-port
+[0.2.0]: https://github.com/sirlobardo/Elplek/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sirlobardo/Elplek/releases/tag/v0.1.0
