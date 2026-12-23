@@ -19,6 +19,11 @@ from ..sld_symbols import SLD_PARAMETERS, SLD_SYMBOLS
 
 GRID = 16
 REACH = 20  # of the pointer to a connection
+
+# Elplek's window is as large as the screen and does not scroll: what it shows on one of
+# 1920 x 1080, below its buttons, and where the diagrams that are drawn in it often begin.
+_SHOWN = ((0, 1904), (32, 1016))
+_BEGIN = ((304, 48), (112, 48))  # the second when the diagram is too large for the first
 _LONGEST = {"h": 608, "v": 448}  # gMaxWidth and gMaxHeight
 _CONDITION = "]"  # RelGrup_g
 _WIRE_SYMBOLS = {("wire", "h"): "wireh_a_img", ("wire", "v"): "wirev_a_img",
@@ -112,6 +117,27 @@ def move(diagram: SldDiagram, places: Collection[int], dx: int, dy: int) -> SldD
             label_position=(0, 0) if (x, y) == (0, 0) else (x + dx, y + dy),
         )
     return replace(diagram, components=tuple(components))
+
+
+def shown_in_elplek(diagram: SldDiagram) -> SldDiagram:
+    """The diagram, moved as a whole if Elplek would open it partly or wholly out of sight.
+
+    One that is larger than the screen begins at its upper left corner. The diagram itself
+    is given when Elplek shows all of it, or no more of it at another place.
+    """
+    components = diagram.components
+    if not components:
+        return diagram
+    ranges = (
+        (min(c.left for c in components), max(c.left + c.width for c in components)),
+        (min(c.top for c in components), max(c.top + c.height for c in components)),
+    )
+    away = []
+    for (low, high), (first, last), begins in zip(ranges, _SHOWN, _BEGIN):
+        begin = next((b for b in begins if b + high - low <= last), begins[-1])
+        hidden = low < first or (high > last and low > begin)
+        away.append(nearest(begin - low) if hidden else 0)
+    return move(diagram, range(len(components)), *away) if any(away) else diagram
 
 
 def delete(diagram: SldDiagram, places: Collection[int]) -> SldDiagram:

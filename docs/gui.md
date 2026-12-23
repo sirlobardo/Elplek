@@ -86,9 +86,7 @@ on the left has what can be added:
 The rules are those of Elplek. Connection points are on a grid, and components are connected where
 their points meet, or on a wire or bus. **Two wires that cross are connected.** Wires and buses are
 horizontal or vertical. Near a connection the wire goes to it, and what it would be connected to
-is green. A diagram has no edge, but one that is far from where Elplek opens looks empty there
-until the arrow keys, which move it in Elplek, bring it back. Moving a component does
-not take its wires along: select them together. A new component has Elplek's default parameters,
+is green. Moving a component does not take its wires along: select them together. A new component has Elplek's default parameters,
 which are not those of a real network, so they must be set before a calculation. Those of a
 transmission line are all zero.
 
@@ -118,7 +116,10 @@ so it is also a change.
 | Save as | Ctrl+Shift+S | writes the diagram to another file |
 
 Nothing is written before that, and closing the window or opening another diagram asks about
-changes that were not saved. Files are written as Elplek 0.995 does. Before it saves over a file
+changes that were not saved. A diagram has no edge here, but Elplek does not scroll: what is
+outside its window is seen only after moving the diagram with the arrow keys. A diagram that would
+be out of sight there, wholly or in part, is moved as a whole in the file, not on the screen. This
+assumes a screen of 1920 x 1080 and does not change what is connected. Files are written as Elplek 0.995 does. Before it saves over a file
 the interface asks if that changes more than what you did: the file is of another version, has
 lines that Elplek does not read or numbers with more than six digits, or another program
 changed it meanwhile. The reference diagrams of the repository are the same when they are saved and

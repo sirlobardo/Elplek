@@ -201,3 +201,35 @@ def test_connections_attract_the_pointer() -> None:
     assert targets.end((96, 240), 385, 250) == (400, 240)
     assert targets.connects((112, 160)) and not targets.connects((112, 176))
     assert targets.of_path([(208, 96), (208, 304)]) == [(208, 160)]  # it crosses the bus
+
+
+def test_diagrams_that_elplek_shows_stay_where_they_are() -> None:
+    seen = 0
+    for file in _files():
+        try:
+            diagram = read_sld(file)
+        except ValueError:
+            continue
+        assert draw.shown_in_elplek(diagram) is diagram, file.name
+        seen += 1
+    assert seen > 50
+    assert draw.shown_in_elplek(draw.new_diagram()).components == ()
+
+
+@pytest.mark.parametrize("away", [(-3200, -1600), (-320, 0), (0, -96), (4800, 0), (1600, 3200)])
+def test_a_diagram_out_of_sight_is_moved_to_where_elplek_shows_it(diagram, away) -> None:
+    everything = range(len(diagram.components))
+    moved = draw.shown_in_elplek(draw.move(diagram, everything, *away))
+    for component in moved.components:
+        assert component.left >= 0 and component.top >= 32
+        assert component.left + component.width <= 1904
+        assert component.top + component.height <= 1016
+    assert connect_sld(moved) == connect_sld(diagram)
+    assert draw.shown_in_elplek(moved) is moved
+
+
+def test_a_diagram_larger_than_the_screen_begins_in_its_corner() -> None:
+    wire = draw.add_line(draw.new_diagram(), "wire", [(304, 160), (3504, 160)])
+    moved = draw.shown_in_elplek(wire)
+    assert min(c.left for c in moved.components) == 48
+    assert draw.shown_in_elplek(moved) is moved  # and is not moved each time

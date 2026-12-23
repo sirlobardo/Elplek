@@ -740,8 +740,9 @@ class MainWindow(QMainWindow):
         return bool(name) and self._write(Path(name))
 
     def _write(self, path: Path) -> bool:
+        diagram = draw.shown_in_elplek(self.diagram)
         try:
-            self._contents = save_diagram(self.diagram, path)
+            self._contents = save_diagram(diagram, path)
         except (OSError, ValueError, NotImplementedError) as error:
             QMessageBox.warning(self, "The diagram was not saved", f"{path.name}\n\n{error}")
             return False
@@ -749,7 +750,9 @@ class MainWindow(QMainWindow):
         self._losses = []
         self.changes.setClean()
         self.setWindowTitle(f"{path.name}[*] — pyplek")
-        self.statusBar().showMessage(f"Saved {path}")
+        moved = diagram is not self.diagram
+        where = ", moved in the file to where Elplek shows it" if moved else ""
+        self.statusBar().showMessage(f"Saved {path}{where}")
         return True
 
     # -- changes

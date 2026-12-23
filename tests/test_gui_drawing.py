@@ -412,3 +412,21 @@ def test_components_are_pasted_at_the_pointer(window) -> None:
         for new, old in zip(window.diagram.components[8:], window.diagram.components)
     ]
     assert moved == [(192, 128)] * 3
+
+
+def test_a_far_diagram_is_moved_in_the_file_only(window, tmp_path, monkeypatch) -> None:
+    _network(window)
+    window._select_all()
+    window._move(-3200, -1600)
+    here, corner = window.diagram, window.view.corner()
+    file = tmp_path / "far.sld"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(file), ""))
+    window.save_action.trigger()
+    assert "moved in the file" in window.statusBar().currentMessage()
+    assert window.diagram is here and window.view.corner() == corner
+    assert not window.isWindowModified()
+    saved = read_sld(file)
+    assert min(c.left for c in saved.components) >= 0
+    window._move(16, 0)  # it can be saved again, without a question about the file
+    window.save_action.trigger()
+    assert read_sld(file) == saved
