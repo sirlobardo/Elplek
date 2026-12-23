@@ -181,8 +181,10 @@ def test_components_out_of_use_do_not_connect() -> None:
     branch = wire(X, Y, X + 64, Y), auxiliary(X + 64, Y)
     along = replace(drawn("bush_a", "B1", X, Y), width=64)
     assert along.points == ((X, Y), (X + 64, Y))
-    assert not at_auxiliary(X + 64, Y, *STATION, *branch, along)
-    assert at_auxiliary(X + 64, Y, *STATION, *branch, replace(along, in_use=False))
+    # the bus and the wire make a ring; the generator is connected to the first of them
+    assert not at_auxiliary(X + 64, Y, along, *STATION, *branch)
+    assert at_auxiliary(X + 64, Y, *STATION, *branch, along)
+    assert at_auxiliary(X + 64, Y, replace(along, in_use=False), *STATION, *branch)
 
 
 def test_only_the_last_generator_counts() -> None:

@@ -57,9 +57,15 @@ Python functions may still change between minor versions.
   most Elplek has, with the current of each line.
 - A comparison with Elplek of the load flow with isolated generators and loads and with parallel
   tap changers at their limits.
+- A comparison with Elplek of IEC 60909 faults on a ring of wires and on crossing wires at a
+  power station with auxiliary transformers.
 
 ### Fixed
 
+- An IEC 60909 fault on a ring of wires at a power station with an auxiliary transformer could
+  get the wrong correction factor (76.6 instead of 81.2 kA in the reference case).
+- IEC 60909 faults at all buses were refused if one bus has no voltage level, such as one with
+  only a motor. That bus now has 0 A, as in Elplek, with a `NoVoltageLevelWarning`.
 - The load flow of a diagram with tap changers now has Elplek's 0.001j ohm behind the sources in
   the calculation of the tap derivatives. A tap that follows one at its limit moves by a few
   0.0001 %, and its currents are closer to Elplek's.

@@ -12,7 +12,8 @@ comes from the drawing here, with the rules of the Delphi source:
   Elplek takes the first one it meets, and so does this. It warns when
   transformers differ by more than 0.5 %; here that is an error. Elplek says nothing when
   feeders and generators of one level differ; here a `SourceVoltageWarning` comes when they
-  do by more than 1 %, and the result is still Elplek's.
+  do by more than 1 %, and the result is still Elplek's. A fault at a bus without any level
+  has no current, with a `NoVoltageLevelWarning`.
 * An autotransformer and the ideal 1:1 Y-D transformer do not separate levels.
 * A generator's neutral is isolated unless an earthing impedance is drawn exactly
   at its neutral point (``FindZg``).
@@ -149,6 +150,14 @@ class SourceVoltageWarning(UserWarning):
 
     Elplek takes all buses that are connected without a transformer for one level, the lines
     of a "Mutual impedance" included, and calculates a fault on any of them with one voltage.
+    """
+
+
+class NoVoltageLevelWarning(UserWarning):
+    """No transformer, feeder or generator gives the faulted bus a voltage level.
+
+    Elplek calculates with 0 V, so that a fault there has no current, whatever motors are at
+    the bus. That is not the current of a real fault.
     """
 
 
@@ -799,11 +808,19 @@ def sld_iec_network(
 
     levels = _with_open_breakers(components, nodes, buses)
     level = partial(_level, components=components, buses=levels)
+    system_voltage = level(fault_bus, unknown=0.0)
+    if system_voltage == 0:
+        warnings.warn(
+            "nothing gives the faulted bus a system voltage; like Elplek, the calculation "
+            "uses 0 V, which gives no current",
+            NoVoltageLevelWarning,
+            stacklevel=2,
+        )
     data = SldIecNetwork(
         diagram=diagram,
         places=places,
         fault_bus_id=fault_bus,
-        system_voltage=level(fault_bus),
+        system_voltage=system_voltage,
         feeders=build("feeders", _feeder, "Feeder"),
         generators=build(
             "generators",

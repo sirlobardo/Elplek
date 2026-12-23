@@ -1434,7 +1434,8 @@ def solve_elplek_iec_fault(
     """
     if fault_type not in _FAULT_TYPES:
         raise ValueError(f"fault_type must be one of {', '.join(_FAULT_TYPES)}")
-    _positive(system_voltage=system_voltage)
+    if not isfinite(system_voltage) or system_voltage < 0:
+        raise ValueError("system_voltage must be finite and not negative")
     if not (feeders or generators or motors or synchronous_motors):
         raise ValueError("At least one feeder, generator or motor is required")
     equipment = _equipment(
@@ -1587,7 +1588,7 @@ def solve_elplek_iec_fault(
     initial = abs(fault.phase_currents[0])
     breaking = initial
     if fault_type == "three_phase":
-        breaking = _breaking_current(equipment, fault_bus_id, voltage)
+        breaking = _breaking_current(equipment, fault_bus_id, voltage) if voltage else 0.0
 
     first_generator = len(equipment.feeders)
     first_motor = first_generator + len(equipment.generators)

@@ -1618,9 +1618,15 @@ The values agree within half a unit of the last digit shown and 5e-5 of the larg
 the row (at most 0.2 A, in 118 kA). The other answer would change the unit transformer's
 current by 9 to 13 %.
 
-Crossings of wires in such a station come from the source only. Elplek solves a
-spanning tree of the connections and the port all of them, so that rings of wires could give
-another answer.
+`NodesNearPowerStation` starts at the fault and connects each component once, to the one it is
+found from, in the order of the file. A ring of wires is therefore open somewhere, and the
+answer can depend on the order of the components. The port had connected all of a ring and could
+count a wire of it with a negative resistance; it now goes the same way as Elplek.
+`reference-cases/sld/iec_station_rings.sld` has such a ring and, below it, two crossing wires.
+Elplek 0.9945 calculated seven faults there (`exports/iec_station_rings_reports.txt`,
+`tests/test_sld_iec_station_rings.py`). At two points of one wire of the ring the fault is not on
+the branch (81.2 kA), where the port had said that it is (76.6 kA); at the other five both
+gave Elplek's answer. All currents agree within half a unit of the last digit shown and 1e-4.
 
 #### Impedances and capacitors
 
@@ -1893,7 +1899,12 @@ unit of the last digit shown and 5e-5 of the largest current in the row, the imp
   open breaker is none. An IEC fault at all buses therefore shows 11990 A at that bus (three
   phases) and 10158 A (line to line), from the synchronous motor there. The superposition
   shows 0, because the bus has no voltage before the fault.
-- `SMotmat` takes 1 V for a synchronous motor at a bus without any level. From the source only.
+- `SMotmat` takes 1 V for a synchronous motor at a bus without any level, and the fault itself
+  takes 0 V. Elplek 0.9945 shows no current, peak or breaking current for a fault at such a bus
+  (`iec_station_rings.sld`). The port gives the same with a `NoVoltageLevelWarning`, since a
+  real fault there would have a current. It had refused the fault, and with it the faults at
+  all the other buses. The 1 V changes nothing
+  in these faults, since nothing has a voltage there.
 - That part of the zero sequence has no earth. `CLUdecomp` (`cmatmul.pas`) replaces a pivot of
   0 by 1e-10 and goes on, and Elplek shows Z0 = 1E8 + j5.51E9 ohm there. The port puts 1e-10 S
   at the faulted bus and gets about 1e10 ohm (`solve_nearly_unearthed`). The two sizes differ,

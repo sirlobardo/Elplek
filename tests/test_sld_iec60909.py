@@ -15,7 +15,12 @@ from elplek.sld import (
     SldDiagram,
     SldError,
 )
-from elplek.sld_iec60909 import SourceVoltageWarning, sld_iec_network, solve_sld_iec_fault
+from elplek.sld_iec60909 import (
+    NoVoltageLevelWarning,
+    SourceVoltageWarning,
+    sld_iec_network,
+    solve_sld_iec_fault,
+)
 
 REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
 sys.path.insert(0, str(REFERENCE_CASES))
@@ -399,8 +404,8 @@ def test_first_source_gives_the_level_without_a_transformer() -> None:
     with pytest.warns(SourceVoltageWarning, match=r"G1 \(19000 V\) and F1 .* uses 19000 V"):
         assert sld_iec_network(diagram(generator, feeder, short)).system_voltage == 19000
     motor = drawn("Asmot_d", "M1", 160, 160, Vn=6000, Pn=1e6)
-    with pytest.raises(SldError, match="system voltage"):
-        sld_iec_network(diagram(motor, short))
+    with pytest.warns(NoVoltageLevelWarning, match="system voltage"):
+        assert sld_iec_network(diagram(motor, short)).system_voltage == 0
 
 
 def test_sources_of_one_level_may_differ_by_one_percent() -> None:

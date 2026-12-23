@@ -340,7 +340,8 @@ calculated with one voltage, that of the first transformer found or, without one
 feeder or generator. With coupled lines of 45, 110 and 20 kV, only the currents on one of the
 lines are then right. Elplek says nothing; the port gives the same currents and, when feeders
 and generators of the level differ by more than 1 %, a `SourceVoltageWarning` with the voltage
-used.
+used. A bus that nothing gives a voltage level, such as one with only a motor, has no fault
+current in Elplek; the port gives 0 A too, with a `NoVoltageLevelWarning`.
 
 `python-port/reference-cases/compare_sld_iec60909_fault.py` compares 181 faults with
 Elplek; most of the diagrams are the saved one with changes made in the script.

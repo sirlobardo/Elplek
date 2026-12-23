@@ -67,8 +67,6 @@ The port follows Elplek's source in these cases, but no Elplek reference was rea
 is not complete; each heading of `SOURCE_MAP.md` ends with its own.
 
 - Load flow: a regulating tap changer released from its limit (`RemoveConstraintsIf`).
-- IEC 60909: a synchronous motor at a bus without any voltage level; crossing wires
-  or rings of wires at a power station with an auxiliary transformer.
 - Dynamic faults: D-Y shifts that close a loop; the slip of a motor without supply in
   the limit of the time step.
 - Load flow from a diagram: a non-integer "+30?".
