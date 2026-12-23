@@ -43,6 +43,7 @@ _POWERS = (
     "Asynchronous Motor or Generator",
     "Transmission line/km",
 )
+Pieces = tuple[tuple[str, str], ...]
 _NOISE = 1e-4  # A, V, W or var: what the calculation leaves of a value that is zero
 
 
@@ -68,13 +69,16 @@ class Frame:
 
     ``notes`` has the text to show at a component, by its place in the diagram. ``rows``
     has a line of the table for each component, or for each of its terminals, with an
-    empty text where it has no value for one of the ``columns``.
+    empty text where it has no value for one of the ``columns``. ``pieces`` has the notes of
+    the relays in pieces with what each one is: "P", "G", "Q", "" for a simple relay, or
+    "first" for the module that acts before all the others.
     """
 
     time: float | None
     notes: dict[int, str] = field(default_factory=dict)
     columns: tuple[str, ...] = ()
     rows: tuple[tuple[str, ...], ...] = ()
+    pieces: dict[int, Pieces] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -122,10 +126,18 @@ def _fault_place(diagram: SldDiagram, study: Study) -> int | None:
     return None
 
 
-def _frame(time: float | None, notes: dict[int, str], lines: list[dict[str, str]]) -> Frame:
+def _frame(
+    time: float | None,
+    notes: dict[int, str],
+    lines: list[dict[str, str]],
+    relays: dict[int, Pieces] | None = None,
+) -> Frame:
     """A frame whose table has the columns of the lines, in the order of their appearance."""
     columns = tuple(dict.fromkeys(name for line in lines for name in line))
-    return Frame(time, notes, columns, tuple(tuple(x.get(c, "") for c in columns) for x in lines))
+    relays = relays or {}
+    notes = {i: "".join(text for text, _ in pieces) for i, pieces in relays.items()} | notes
+    rows = tuple(tuple(line.get(column, "") for column in columns) for line in lines)
+    return Frame(time, notes, columns, rows, relays)
 
 
 def _phases(label: str, values: Sequence[complex], letter: str) -> dict[str, str]:
@@ -158,7 +170,7 @@ def _measuring(diagram: SldDiagram) -> list[tuple[int, SldComponent]]:
 
 def _relay_times(
     diagram: SldDiagram, fault: SldDynamicFault | SldIecFault
-) -> tuple[dict[int, str], list[dict[str, str]]]:
+) -> tuple[dict[int, Pieces], list[dict[str, str]]]:
     """The time of each module of the relays that act, as a note and as a line.
 
     As in Elplek, tP, tG and tQ are the times of the phase, the earth and the negative
@@ -166,10 +178,13 @@ def _relay_times(
     unit of a recloser relay after the first one.
     """
     times: dict[str, dict[tuple[str, int], tuple[str, str]]] = {}
+    first, shortest = None, float("inf")
     for activation in sld_relay_activations(fault):
         if activation.time_s is not None and activation.relay is not None:
             label, time = activation.relay, activation.time_s
             texts = (f"{time:.2f}", f"{time:.4g} s")
+            if time < shortest:
+                first, shortest = (label, activation.quantity or "", activation.unit), time
         elif activation.reverse:
             label, texts = activation.relays[0], ("R", "R")
         else:
@@ -180,14 +195,20 @@ def _relay_times(
         if component.label not in times or "elay" not in component.kind:
             continue
         modules = times[component.label]
-        lines = []
+        pieces: list[tuple[str, str]] = []
         for name in dict.fromkeys(name for name, _ in modules):
             units = [modules.get((name, unit), ("–", ""))[0] for unit in (1, 2)]
             if units[1] == "–":
                 units.pop()
             unit = "" if set(units) <= {"R", "–"} else " s"
-            lines.append(f"t{name} {' · '.join(units)}{unit}")
-        notes[index] = "\n".join(lines)
+            pieces.append((f"\nt{name} " if pieces else f"t{name} ", name))
+            for number, text in enumerate(units, start=1):
+                if number == 2:
+                    pieces.append((" · ", name))
+                is_first = (component.label, name, number) == first
+                pieces.append((text, "first" if is_first else name))
+            pieces.append((unit, name))
+        notes[index] = tuple(pieces)
     columns = [
         (name, unit)
         for name in ("", "P", "G", "Q")
@@ -218,21 +239,22 @@ def _dynamic(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
     }
     frames = []
     for step, time in enumerate(fault.times):
-        notes = dict(relay_notes)
+        notes = {}
         lines = [_phases("Fault", fault.fault_currents[step], "I")]
         for index, (component, values) in currents.items():
             notes[index] = _measured(component, values[step])
             lines.append(_measured_line(component, values[step], "I"))
         if place is not None:
             notes[place] = quantity(_largest(fault.fault_currents[step]), "A")
-        frames.append(_frame(time, notes, lines + relay_lines))
+        frames.append(_frame(time, notes, lines + relay_lines, relay_notes))
     return tuple(frames)
 
 
 def _iec(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
     fault = solve_sld_iec_fault(diagram, _FAULT_TYPES[study.fault], fault_at=study.fault_at)
     solution = fault.solution
-    notes, relay_lines = _relay_times(diagram, fault)
+    relay_notes, relay_lines = _relay_times(diagram, fault)
+    notes = {}
     lines = [_phases("Fault", solution.fault.phase_currents, "I″")]
     lines[0]["Peak ip"] = quantity(solution.peak_current, "A")
     if study.fault == "3ph":  # Elplek calculates it for this fault only
@@ -245,7 +267,7 @@ def _iec(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
     place = _fault_place(diagram, study)
     if place is not None:
         notes[place] = f"I″ {quantity(_largest(solution.fault.phase_currents), 'A')}"
-    return (_frame(None, notes, lines + relay_lines),)
+    return (_frame(None, notes, lines + relay_lines, relay_notes),)
 
 
 def _load_flow(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:

@@ -213,6 +213,20 @@ def test_relays_show_the_time_of_each_module_as_elplek(triple: bool) -> None:
                     assert abs(float(value) - float(read)) < 0.0101, (label, module)
 
 
+def test_the_module_that_acts_first_is_marked() -> None:
+    diagram = read_sld(CASES / "relays_last_cases.sld")
+    frame = run_study(diagram, Study("dynamic", "ll", three_times_negative=False)).frames[0]
+    marked = [
+        (diagram.components[index].label, text)
+        for index, pieces in frame.pieces.items()
+        for text, module in pieces
+        if module == "first"
+    ]
+    assert marked == [("PG4", "1.06")]  # as on Elplek's screen
+    for index, pieces in frame.pieces.items():
+        assert "".join(text for text, _ in pieces) == frame.notes[index]
+
+
 def test_iec_fault_at_a_bus_shows_the_results_of_the_port() -> None:
     diagram = read_sld(CASES / "relay_coordination.sld")
     result = run_study(diagram, Study("iec", "3ph", "B2"))

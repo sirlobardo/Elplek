@@ -477,7 +477,7 @@ class MainWindow(QMainWindow):
         if self.result is None:
             return
         frame = self.result.frames[max(self.time.currentIndex(), 0)]
-        self.view.scene().show_notes(frame.notes, self.result.place)
+        self.view.scene().show_notes(frame.notes, self.result.place, frame.pieces)
         self.table.blockSignals(True)
         _fill(self.table, frame.columns, frame.rows)
         self.table.blockSignals(False)

@@ -10,6 +10,7 @@ from PySide6.QtGui import (
     QBrush,
     QColor,
     QFont,
+    QFontMetricsF,
     QPainter,
     QPainterPath,
     QPen,
@@ -27,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from ..sld import SldComponent, SldDiagram
 from .layout import TEXT, Box, Taken, free_place, label_places, obstacles
+from .study import Pieces
 from .symbols import bounds, drawing
 
 BACKGROUND = QColor("#F8FAFC")
@@ -49,6 +51,9 @@ _COLORS = {1: _INK, 2: QColor("#1D4ED8"), 3: QColor("#15803D"), 4: QColor("#DC26
 # text, tag and its border for a result; no component has these colors
 _RESULT = (QColor("#78350F"), QColor("#FEF3C7"), QColor("#F2C94C"))
 _FAULT_RESULT = (QColor("#991B1B"), QColor("#FEE2E2"), QColor("#F19A9A"))
+# as in Elplek, for the modules of a relay and the one that acts before all the others
+_MODULES = {"P": QColor("#A21CAF"), "G": QColor("#15803D"), "Q": QColor("#1D4ED8"),
+            "": QColor("#1D4ED8"), "first": QColor("#DC2626")}  # fmt: skip
 _APART = 4  # a result farther from its component gets a line to it
 _GRID = 16
 _ROOM = 2000  # around the diagram, so that it can be moved freely
@@ -237,8 +242,31 @@ class DiagramScene(QGraphicsScene):
                 return item
         return None
 
-    def show_notes(self, notes: Mapping[int, str], fault: int | None = None) -> None:
-        """Replace the results at the components; ``fault`` is the place of the faulted one."""
+    @staticmethod
+    def _add_pieces(note: QGraphicsSimpleTextItem, pieces: Pieces) -> None:
+        """Write the pieces of a note in their colors over its text, which gives the size."""
+        note.setBrush(Qt.GlobalColor.transparent)
+        metrics = QFontMetricsF(note.font())
+        x, y = 0.0, 0.0
+        for text, module in pieces:
+            if text.startswith("\n"):
+                x, y, text = 0.0, y + metrics.lineSpacing(), text[1:]
+            piece = QGraphicsSimpleTextItem(text, note)
+            piece.setFont(note.font())
+            piece.setBrush(_MODULES[module])
+            piece.setPos(x, y)
+            x += metrics.horizontalAdvance(text)
+
+    def show_notes(
+        self,
+        notes: Mapping[int, str],
+        fault: int | None = None,
+        pieces: Mapping[int, Pieces] | None = None,
+    ) -> None:
+        """Replace the results at the components.
+
+        ``fault`` is the place of the faulted one, and ``pieces`` those of `Frame`.
+        """
         for note in self.notes.values():
             self.removeItem(note)
         self.notes = {}
@@ -261,6 +289,8 @@ class DiagramScene(QGraphicsScene):
             back.setBrush(paper)
             back.setPen(QPen(border, 0.6))
             back.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent)
+            if pieces and index in pieces:
+                self._add_pieces(note, pieces[index])
             self.notes[index] = note
         self._update_extent()
 

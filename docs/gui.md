@@ -40,7 +40,8 @@ The diagram shows:
   sum of the three, marked with Σ;
 - at overcurrent relays, the time in which each module acts: tP, tG and tQ for the phase, the
   earth and the negative sequence current, or t for a simple relay. The second unit of a recloser
-  relay follows the first one, and R means that the fault is behind a directional relay;
+  relay follows the first one, and R means that the fault is behind a directional relay.
+  The colors are Elplek's: pink, green and blue, and red for the module that acts first of all;
 - after a load flow, the voltage between phases of the buses, the active and reactive power of
   feeders, generators, loads, motors and lines, and the current of current transformers.
 
