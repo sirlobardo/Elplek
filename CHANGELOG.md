@@ -53,6 +53,8 @@ Python functions may still change between minor versions.
   bus without supply.
 - A comparison with Elplek of dynamic faults with two synchronous motors, one of them behind a
   Y-D transformer.
+- A comparison with Elplek of dynamic and IEC 60909 faults on eight mutually coupled lines, the
+  most Elplek has, with the current of each line.
 
 ### Fixed
 

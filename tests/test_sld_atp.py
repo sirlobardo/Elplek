@@ -161,6 +161,7 @@ REFUSED = {
     "distance_open_breakers.sld": "Synch.Motor",
     "dynamic_two_synchronous_motors.sld": "Synch.Motor",
     "dynamic_unsupplied_loads.sld": "Synch.Motor",
+    "eight_coupled_lines.sld": "Mutual impedance",
     "gai_2021_fig6.sld": "Three-winding transformer",
     "iec_large_synchronous_motor.sld": "Synch.Motor",
     "iec_coupled_voltage_levels.sld": "Mutual impedance",

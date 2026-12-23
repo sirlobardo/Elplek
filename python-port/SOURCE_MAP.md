@@ -752,9 +752,17 @@ the sources have to be looked at first. With transformers of different voltages 
 Elplek warns and the port refuses the diagram, see "IEC 60909 faults from a diagram"; that
 was not read.
 
-Not compared: more than four lines, and the current of each of several lines on one bus
-at its upstream end (only their sum, the feeder's current). That coupled lines end a power
-station (`FindPowerStations`) comes from the source only.
+`reference-cases/sld/eight_coupled_lines.sld`, also written by the port, has eight lines, the
+most Elplek has, with 28 different mutual impedances and a current transformer at the upstream
+end of each line. They join a feeder to a bus with a generator, an induction motor and a load.
+Elplek 0.9945 calculated six IEC 60909 faults at the middle of lines 1, 5 and 8 and eight
+dynamic faults there and on the lower bus, see "Dynamic faults from a diagram"
+(`exports/eight_coupled_lines_reports.txt`, `tests/test_sld_eight_coupled_lines.py`). The
+fault currents, Ip and Ib agree within half a unit of the last digit, the current of each line
+within that and 5e-6 of the largest in its row. Without the couplings of lines 5 to 8 no earth
+fault agrees.
+
+That coupled lines end a power station (`FindPowerStations`) comes from the source only.
 
 ### Ideal transformers
 
@@ -1726,9 +1734,11 @@ are all within the display. The port was not changed after Elplek was read. Elpl
 no current of the lines themselves; those of line 1 follow from the two current
 transformers beside it. Undoing one rule at a time makes that comparison fail for eleven
 of fourteen changes, and the tests detect the other three: the side that a middle gives
-its current to, the order of the points and an earthed end. Not compared: the other
-directions of the symbol, more than three lines, and lines between different voltage
-levels or with an earthed end.
+its current to, the order of the points and an earthed end. With eight lines, eight faults of
+`eight_coupled_lines.sld`, from the nominal state and from a load flow, at 0 and 0.1 s, agree
+within half a unit of the last digit and 5e-6 of the largest current in the row; see "Mutually
+coupled lines". Not compared: the other directions of the symbol, and lines between different
+voltage levels or with an earthed end.
 
 In the comparisons of two-winding transformers the values with a Y-Y transformer agree
 within the display, but for 0.2 A in one current of 13 kA. With a delta winding currents
