@@ -8,7 +8,7 @@ from __future__ import annotations
 import warnings
 from collections.abc import Callable, Sequence
 from cmath import phase
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from math import degrees
 
 from ..sld import SldComponent, SldDiagram
@@ -51,13 +51,15 @@ class Study:
     """What to calculate. ``method`` is "dynamic", "iec" or "load-flow".
 
     ``fault_at`` is the label of a component at the faulted bus, or ``None`` for the short
-    circuit of the diagram.
+    circuit of the diagram. ``three_times_negative`` tells whether the relays use 3*I2 or I2,
+    and ``None`` leaves it to the file.
     """
 
     method: str
     fault: str = "3ph"
     fault_at: str | None = None
     tap_changers: bool = False
+    three_times_negative: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -157,18 +159,52 @@ def _measuring(diagram: SldDiagram) -> list[tuple[int, SldComponent]]:
 def _relay_times(
     diagram: SldDiagram, fault: SldDynamicFault | SldIecFault
 ) -> tuple[dict[int, str], list[dict[str, str]]]:
-    """The shortest time of each relay that acts, as a note and as a line."""
-    times: dict[str, float] = {}
+    """The time of each module of the relays that act, as a note and as a line.
+
+    As in Elplek, tP, tG and tQ are the times of the phase, the earth and the negative
+    sequence current, and R is a fault behind a directional relay. A note has the second
+    unit of a recloser relay after the first one.
+    """
+    times: dict[str, dict[tuple[str, int], tuple[str, str]]] = {}
     for activation in sld_relay_activations(fault):
         if activation.time_s is not None and activation.relay is not None:
-            known = times.get(activation.relay, activation.time_s)
-            times[activation.relay] = min(known, activation.time_s)
-    notes = {
-        index: f"{times[component.label]:.4g} s"
-        for index, component in enumerate(diagram.components)
-        if component.label in times and "elay" in component.kind
-    }
-    return notes, [{"Component": c, "Acts in": f"{time:.4g} s"} for c, time in times.items()]
+            label, time = activation.relay, activation.time_s
+            texts = (f"{time:.2f}", f"{time:.4g} s")
+        elif activation.reverse:
+            label, texts = activation.relays[0], ("R", "R")
+        else:
+            continue
+        times.setdefault(label, {})[activation.quantity or "", activation.unit] = texts
+    notes = {}
+    for index, component in enumerate(diagram.components):
+        if component.label not in times or "elay" not in component.kind:
+            continue
+        modules = times[component.label]
+        lines = []
+        for name in dict.fromkeys(name for name, _ in modules):
+            units = [modules.get((name, unit), ("–", ""))[0] for unit in (1, 2)]
+            if units[1] == "–":
+                units.pop()
+            unit = "" if set(units) <= {"R", "–"} else " s"
+            lines.append(f"t{name} {' · '.join(units)}{unit}")
+        notes[index] = "\n".join(lines)
+    columns = [
+        (name, unit)
+        for name in ("", "P", "G", "Q")
+        for unit in (1, 2)
+        if any((name, unit) in modules for modules in times.values())
+    ]
+    lines = [
+        {
+            "Component": label,
+            **{
+                f"t{name}" + (" (2)" if unit == 2 else ""): modules.get((name, unit), ("", ""))[1]
+                for name, unit in columns
+            },
+        }
+        for label, modules in times.items()
+    ]
+    return notes, lines
 
 
 def _dynamic(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
@@ -247,6 +283,8 @@ def _load_flow(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
 
 def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
     """Calculate a study. Its errors are those of the functions of the port."""
+    if study.three_times_negative is not None:
+        diagram = replace(diagram, three_times_negative=study.three_times_negative)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         calculate = {"dynamic": _dynamic, "iec": _iec, "load-flow": _load_flow}[study.method]

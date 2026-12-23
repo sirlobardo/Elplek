@@ -179,7 +179,38 @@ def test_dynamic_fault_shows_the_results_of_the_port() -> None:
     notes = result.frames[0].notes
     kinds = {diagram.components[index].kind for index in notes}
     assert "Short Circuit" in kinds and "Current Transformer" in kinds
-    assert any(text.endswith(" s") for text in notes.values())
+    assert any(text.startswith("tP ") and text.endswith(" s") for text in notes.values())
+
+
+def _elplek_times(name: str) -> dict[str, list[str]]:
+    text = (CASES.parent / "exports" / "relays_last_cases_times.txt").read_text(encoding="utf-8")
+    body = text.split(f"== {name}\n")[1].split("==")[0]
+    return {label: times for label, *times in map(str.split, filter(None, body.splitlines()))}
+
+
+@pytest.mark.parametrize("triple", [False, True])
+def test_relays_show_the_time_of_each_module_as_elplek(triple: bool) -> None:
+    diagram = read_sld(CASES / "relays_last_cases.sld")
+    study = Study("dynamic", "ll", three_times_negative=triple)
+    frame = run_study(diagram, study).frames[0]
+    name = f"dynamic, line_to_line_ab, {'3*I2' if triple else 'I2'}"
+    assert [c for c in frame.columns if c[0] == "t"][:2] == ["tP", "tP (2)"]
+    for label, times in _elplek_times(name).items():
+        place = next(i for i, c in enumerate(diagram.components) if c.label == label)
+        note = frame.notes.get(place, "")
+        shown = {}
+        for line in note.splitlines():
+            module, values = line.removesuffix(" s").split(" ", 1)
+            shown[module] = [value.replace("–", "-") for value in values.split(" · ")]
+        units = 2 if len(times) == 6 else 1
+        for number, module in enumerate(("tP", "tG", "tQ")):
+            expected = times[number * units : (number + 1) * units]
+            values = (shown.get(module, []) + ["-", "-"])[:units]
+            for read, value in zip(expected, values):
+                if read == "-" or value == "-":
+                    assert read in (value, "?"), (label, module)
+                elif read != "?":
+                    assert abs(float(value) - float(read)) < 0.0101, (label, module)
 
 
 def test_iec_fault_at_a_bus_shows_the_results_of_the_port() -> None:

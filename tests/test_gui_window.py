@@ -107,6 +107,17 @@ def test_a_diagram_is_shown_and_calculated(window) -> None:
     assert file.read_bytes() == before
 
 
+def test_the_relays_can_use_the_single_negative_sequence(window) -> None:
+    window.open_file(CASES / "relays_last_cases.sld")
+    place = next(i for i, c in enumerate(window.diagram.components) if c.label == "EM1")
+    assert window.single_negative.isChecked() == (window.diagram.three_times_negative is False)
+    window.single_negative.setChecked(False)
+    window.run_fault("ll")
+    assert window.result.frames[0].notes[place] == "tQ 1.04 s"
+    window.single_negative.click()  # calculates again
+    assert window.result.frames[0].notes[place] == "tQ 2.48 s"
+
+
 def test_a_selected_component_shows_its_parameters(window) -> None:
     window.open_file(CASES / "relay_coordination.sld")
     item = next(i for i in window.view.scene().items_by_index if i.component.label == "B2")

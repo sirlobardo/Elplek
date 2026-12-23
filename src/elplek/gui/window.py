@@ -223,6 +223,8 @@ class MainWindow(QMainWindow):
         self.time.currentIndexChanged.connect(self._show_frame)
         self.tap_changers = QCheckBox("With tap changers")
         self.tap_changers.clicked.connect(lambda _: self._recalculate_load_flow())
+        self.single_negative = QCheckBox("Use I2 (not 3·I2) in relays")  # as Elplek has it
+        self.single_negative.clicked.connect(lambda _: self._recalculate_fault())
         self.form = form = QFormLayout()
         form.setHorizontalSpacing(14)
         form.setVerticalSpacing(8)
@@ -235,6 +237,7 @@ class MainWindow(QMainWindow):
         layout.setSpacing(8)
         layout.addWidget(_section("Short circuit"))
         layout.addLayout(form)
+        layout.addWidget(self.single_negative)
         layout.addSpacing(16)
         layout.addWidget(_section("Load flow"))
         layout.addWidget(self.tap_changers)
@@ -343,7 +346,7 @@ class MainWindow(QMainWindow):
         )  # fmt: skip
 
     def _set_enabled(self, enabled: bool) -> None:
-        for widget in (self.place, self.tap_changers):
+        for widget in (self.place, self.single_negative, self.tap_changers):
             widget.setEnabled(enabled)
         for action in self.study_actions:
             action.setEnabled(enabled)
@@ -373,6 +376,7 @@ class MainWindow(QMainWindow):
         self.view.show_scene(scene)
         scene.selectionChanged.connect(self._show_selected)
         self._fill_places(diagram)
+        self.single_negative.setChecked(diagram.three_times_negative is False)
         self._show_component(None)
         self.clear_results()
         self._set_enabled(True)
@@ -423,7 +427,10 @@ class MainWindow(QMainWindow):
             self._show_error("The diagram has no short circuit in use and no bus with a label.")
             return
         method = self.method_actions.checkedAction().data()
-        self._run(Study(method, fault, self.place.currentData()))
+        triple = not self.single_negative.isChecked()
+        self._run(
+            Study(method, fault, self.place.currentData(), three_times_negative=triple)
+        )
 
     def run_load_flow(self) -> None:
         self._run(Study("load-flow", tap_changers=self.tap_changers.isChecked()))

@@ -29,15 +29,18 @@ macOS.
 
 The fault is at the short circuit of the diagram or at the bus that is chosen in the panel. A
 dynamic fault starts from the nominal state and has results at 28 times; the panel chooses the
-one that is shown. Another method, place or choice of tap changers calculates the study that is
-shown again.
+one that is shown. The panel also has Elplek's option to use I2 instead of 3·I2 in the relays, which
+starts as the file has it. Another method, place or option calculates the study that is shown
+again.
 
 The diagram shows:
 
 - at the fault, the largest phase current;
 - at current transformers, the largest phase current, and at a sum current transformer the
   sum of the three, marked with Σ;
-- at overcurrent relays, the shortest time in which one of their modules acts;
+- at overcurrent relays, the time in which each module acts: tP, tG and tQ for the phase, the
+  earth and the negative sequence current, or t for a simple relay. The second unit of a recloser
+  relay follows the first one, and R means that the fault is behind a directional relay;
 - after a load flow, the voltage between phases of the buses, the active and reactive power of
   feeders, generators, loads, motors and lines, and the current of current transformers.
 
@@ -58,8 +61,8 @@ after Elplek's, so they differ in style. Components that are not in use are gray
 
 Labels are placed where the file has them, and results where it has Elplek's own box for them.
 A text that would cover the drawing or another text there moves to the nearest free place; this
-does not change the file. The texts of the results were not compared with those on Elplek's
-screen.
+does not change the file. The times of the relays are the ones that Elplek shows; the texts of
+the other results were not compared with its screen.
 
 ## Not there yet
 
