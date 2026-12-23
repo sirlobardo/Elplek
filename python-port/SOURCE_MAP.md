@@ -2975,7 +2975,8 @@ is 0.2470 from the rounded 0.1235, not 0.2469. All texts agree.
    `src/elplek/sld_distance_relays.py` what the distance relays measure.
 6. Continue the graphical interface (`src/elplek/gui/`). It shows diagrams and
    results, changes parameters (`edit.py`, with the meanings of `imagodef.pas` in
-   `parameters.py`) and saves. Next are drawing, then the relay curves.
+   `parameters.py`), draws (`draw.py`, with the rules of `Skemadef.pas`) and saves. Next are
+   the relays that it cannot add yet and the relay curves.
    `symbols.py` redraws the icons of `Imagopas.dfm`, with their sizes and connection points;
    `scene.py` puts a result where the file has the "additional image" of its component.
 

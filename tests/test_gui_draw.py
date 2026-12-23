@@ -1,0 +1,157 @@
+"""Moving, deleting and adding components, without Qt."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from elplek.gui import draw, edit
+from elplek.gui.study import Study, run_study
+from elplek.sld import connect_sld, read_sld
+from elplek.sld_symbols import SLD_SYMBOLS
+
+CASES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
+
+
+@pytest.fixture
+def diagram():
+    return read_sld(CASES / "relay_coordination.sld")
+
+
+def _place(diagram, label: str) -> int:
+    return next(i for i, c in enumerate(diagram.components) if c.label == label)
+
+
+def test_a_component_moves_with_its_label_to_the_grid(diagram) -> None:
+    place = _place(diagram, "T3")
+    old = diagram.components[place]
+    moved = draw.move(diagram, [place], 30, -20).components[place]
+    assert [(b[0] - a[0], b[1] - a[1]) for a, b in zip(old.points, moved.points)] == [
+        (32, -16)
+    ] * len(old.points)
+    assert moved.label_position == (old.label_position[0] + 32, old.label_position[1] - 16)
+    assert draw.move(draw.move(diagram, [place], 32, 0), [place], -32, 0) == diagram
+    with pytest.raises(ValueError, match="left or up"):
+        draw.move(diagram, [place], -3200, 0)
+
+
+def test_the_whole_diagram_moves_without_changing_its_connections(diagram) -> None:
+    moved = draw.move(diagram, range(len(diagram.components)), 160, 48)
+    assert connect_sld(moved) == connect_sld(diagram)
+
+
+def test_a_component_is_deleted(diagram) -> None:
+    place = _place(diagram, "Ld1")
+    less = draw.delete(diagram, [place])
+    assert less.components == diagram.components[:place] + diagram.components[place + 1 :]
+
+
+def test_what_a_relay_needs_is_not_deleted() -> None:
+    diagram = read_sld(CASES / "relay_parameter_groups.sld")
+    relays = [
+        i for i, c in enumerate(diagram.components)
+        if any(line == "]0 " + c.identifier for line in diagram.other_lines)
+    ]  # fmt: skip
+    breaker = _place(diagram, "BR1")
+    assert relays
+    with pytest.raises(ValueError, match="BR1 is used by"):
+        draw.delete(diagram, [breaker])
+    less = draw.delete(diagram, [breaker, *relays])  # the conditions go with their relays
+    assert not any(line.startswith("]0") for line in less.other_lines)
+    one = draw.delete(diagram, relays[:1])
+    assert sum(line.startswith("]0") for line in one.other_lines) == len(relays) - 1
+
+
+def test_a_current_transformer_that_is_added_is_not_deleted() -> None:
+    for file in CASES.glob("*.sld"):
+        diagram = read_sld(file)
+        for summing in diagram.components:
+            if summing.kind != "Summing Current Transformer":
+                continue
+            text = ";".join(summing.descriptions)
+            place = next(i for i, c in enumerate(diagram.components) if c.identifier in text)
+            with pytest.raises(ValueError, match="is added by"):
+                draw.delete(diagram, [place])
+            return
+    raise AssertionError("no diagram with a summing current transformer")
+
+
+@pytest.mark.parametrize("symbol", [s for _, places in draw.PALETTE.values() for s in places])
+def test_every_symbol_is_added_on_the_grid_turned_and_saved(symbol: str, tmp_path) -> None:
+    diagram = draw.add(draw.new_diagram(), symbol, 330, 250)
+    component = diagram.components[0]
+    assert component.kind == SLD_SYMBOLS[symbol].kind
+    x, y = component.points[0]  # that of an earthing impedance is between two grid lines
+    assert abs(x - 330) <= 8 and abs(y - 250) <= 8
+    assert draw.move(diagram, [0], 0, 0) == diagram
+    name = draw.PALETTE[component.kind][0] + "1"
+    assert component.label == (name if SLD_SYMBOLS[symbol].has_label else "")
+    edit.save_diagram(diagram, tmp_path / "new.sld")
+    (back,) = read_sld(tmp_path / "new.sld").components
+    assert back == component
+    if draw.next_symbol(symbol) != symbol:
+        turned = draw.turn(diagram, 0).components[0]
+        assert turned.points[0] == component.points[0] and turned.symbol != symbol
+
+
+def test_the_palette_has_all_the_symbols_of_its_components_once() -> None:
+    symbols = [s for _, places in draw.PALETTE.values() for s in places]
+    assert len(symbols) == len(set(symbols)) and set(symbols) <= set(SLD_SYMBOLS)
+    for kind, (_, places) in draw.PALETTE.items():
+        assert {SLD_SYMBOLS[symbol].kind for symbol in places} == {kind}
+
+
+def test_names_and_identifiers_are_new(diagram) -> None:
+    for _ in range(3):
+        diagram = draw.add(diagram, "Load_d_img", 800, 800)
+    labels = [c.label for c in diagram.components if c.kind == "Load"]
+    assert labels == ["Ld1", "Ld2", "Ld3", "Ld4"]
+    identifiers = [c.identifier for c in diagram.components[-3:]]
+    assert len(set(identifiers)) == 3 and all(len(i) >= 15 for i in identifiers)
+
+
+@pytest.mark.parametrize("end", [(320, 160), (160, 320), (400, 240), (208, 400), (80, 96)])
+def test_a_wire_connects_its_ends(end) -> None:
+    diagram = draw.add(draw.new_diagram(), "feeder_d_img", 160, 160)
+    diagram = draw.add(diagram, "Load_d_img", *end)
+    diagram = draw.add_line(diagram, "wire", (160, 160), end)
+    wires = [c for c in diagram.components if c.kind == "wire"]
+    assert len(wires) == (1 if end[0] == 160 or end[1] == 160 else 2)
+    nodes = connect_sld(diagram)
+    assert nodes[0][0] == nodes[1][0] is not None
+
+
+def test_a_long_wire_has_several_parts() -> None:
+    diagram = draw.add_line(draw.new_diagram(), "wire", (16, 16), (1600, 16))
+    assert [c.width for c in diagram.components] == [608, 608, 368]
+    with pytest.raises(ValueError, match="not longer"):
+        draw.add_line(draw.new_diagram(), "bus", (16, 16), (1600, 16))
+    assert not draw.add_line(draw.new_diagram(), "wire", (16, 16), (18, 14)).components
+
+
+def test_a_bus_is_stretched_at_either_end() -> None:
+    diagram = draw.add_line(draw.new_diagram(), "bus", (160, 160), (320, 170))
+    (bus,) = diagram.components
+    assert (bus.label, bus.points) == ("B1", ((160, 160), (320, 160)))
+    longer = draw.stretch(diagram, 0, True, 405).components[0]
+    assert longer.points == ((160, 160), (400, 160))
+    assert draw.stretch(diagram, 0, False, 90).components[0].points == ((96, 160), (320, 160))
+    assert draw.stretch(diagram, 0, False, 900).components[0].width == 16
+    assert draw.stretch(diagram, 0, True, 9000).components[0].width == 608
+
+
+def test_a_network_drawn_from_nothing_is_calculated(tmp_path) -> None:
+    diagram = draw.add(draw.new_diagram(), "feeder_d_img", 160, 80)
+    diagram = draw.add_line(diagram, "wire", (160, 80), (160, 160))
+    diagram = draw.add_line(diagram, "bus", (96, 160), (320, 160))
+    diagram = draw.add_line(diagram, "wire", (240, 160), (240, 240))
+    diagram = draw.add(diagram, "Load_d_img", 240, 240)
+    for label, name, value in (("F1", "Vpp", "10000"), ("Ld1", "VA", "1e6"),
+                               ("Ld1", "Vn", "10000")):  # fmt: skip
+        diagram = edit.change_parameter(diagram, _place(diagram, label), name, value)
+    edit.save_diagram(diagram, tmp_path / "new.sld")
+    result = run_study(read_sld(tmp_path / "new.sld"), Study("load-flow"))
+    current = 1e6 / 3**0.5 / 10000
+    row = next(row for row in result.frames[0].rows if row[0] == "Ld1")
+    assert f"{current:.4g} A" in " ".join(row)

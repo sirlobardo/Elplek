@@ -123,8 +123,9 @@ comparators and saved Elplek `.sld`/text exports are under
 
 ## Limitations
 
-The graphical interface (`src/elplek/gui/`) shows diagrams and results, changes
-parameters and saves; it cannot add, move or connect components yet. Elplek 0.995 has no generator
+The graphical interface (`src/elplek/gui/`) shows diagrams and results, draws
+and saves; it cannot add combined and distance relays, summing current transformers or
+mutual impedances yet. Elplek 0.995 has no generator
 capability curves or reactive limits, so neither has the port. Current drains,
 which Elplek 0.995 has disabled, and an open line with an end at earth in IEC
 60909 faults are refused. A "Ground current trafo" has a current only in earth faults,

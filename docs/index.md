@@ -32,8 +32,9 @@ pyplek is not yet a complete port of Elplek. What it does and does not do today:
   [command line](command-line.md) or [from Python](python.md), and writes diagrams as
   Elplek saves them.
 - **Its [graphical interface](gui.md) is not complete.** It shows diagrams and the
-  results of faults and load flows, changes parameters and saves, but it cannot draw yet;
-  diagrams are drawn in Elplek, or built in code and written with `write_sld`.
+  results of faults and load flows, draws new diagrams and saves, but it does not have all
+  components and calculations yet; diagrams can also be drawn in Elplek, or built in code
+  and written with `write_sld`.
 - **It refuses** some diagrams that Elplek calculates after a warning, see
   [Validation](validation.md#refused-on-purpose).
 - **It is still being compared** with Elplek: some rules follow Elplek's source without a

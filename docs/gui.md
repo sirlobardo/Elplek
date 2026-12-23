@@ -1,7 +1,7 @@
 # Graphical interface
 
-`pyplek-gui` opens a diagram, calculates it and shows the results at the components. The
-parameters can be changed and the diagram saved; it cannot draw a new one yet.
+`pyplek-gui` draws diagrams or opens those of Elplek, calculates them and shows the results at
+the components.
 
 ![A load flow in the window](images/gui-load-flow.png)
 
@@ -52,7 +52,7 @@ calculation, or why the port refuses it.
 
 ## Diagram
 
-The wheel zooms at the pointer, dragging moves the diagram and Ctrl+0 fits it to the window. A
+The wheel zooms at the pointer, dragging the paper moves the diagram and Ctrl+0 fits it to the window. A
 diagram that is too large to be read as a whole opens at its short circuit. A click on a
 component shows it in the Properties panel.
 
@@ -64,6 +64,31 @@ Labels are placed where the file has them, and results where it has Elplek's own
 A text that would cover the drawing or another text there moves to the nearest free place; this
 does not change the file. The times of the relays are the ones that Elplek shows; the texts of
 the other results were not compared with its screen.
+
+## Drawing
+
+New (Ctrl+N) starts an empty diagram, whose frequency is in the Study panel. The Components panel
+on the left has what can be added:
+
+| To | Do |
+|---|---|
+| add a component | choose it and click on its place; with Shift the tool stays for the next one |
+| draw a wire or a bus | click where it begins and where it ends, or drag; Esc finishes |
+| turn a component | Ctrl+R, before or after adding it |
+| move components | drag them, or use the arrow keys |
+| make a wire or a bus longer | select it and drag its end |
+| select several | Ctrl+click, Shift+drag on the paper around them, or Ctrl+A |
+| delete | Del |
+
+The rules are those of Elplek. Connection points are on a grid, and components are connected where
+their points meet, or on a wire or bus. **Two wires that cross are connected.** Wires and buses are
+horizontal or vertical, so a wire between two other points has a corner. Moving a component does
+not take its wires along: select them together. A new component has Elplek's default parameters,
+which are not those of a real network, so they must be set before a calculation. Those of a
+transmission line are all zero.
+
+A breaker that chooses the parameter group of a relay, or a current transformer that is added by a
+summing one, cannot be deleted without it, because the file would then mean something else.
 
 ## Changes
 
@@ -92,11 +117,12 @@ changes that were not saved. Files are written as Elplek 0.995 does. Before it s
 the interface asks if that changes more than what you did: the file is of another version, has
 lines that Elplek does not read or numbers with more than six digits, or another program
 changed it meanwhile. The reference diagrams of the repository are the same when they are saved and
-read again, except for those digits. Files saved by the interface itself were not opened in
-Elplek.
+read again, except for those digits. A file with a changed parameter that the interface saved was
+opened in Elplek; one that was drawn here from the beginning was not.
 
 ## Not there yet
 
-New components, moving and connecting them, other calculations than those above (distance relays, open lines, all
+Combined and distance relays, summing current transformers, mutual impedances and texts among the
+new components, copying, other calculations than those above (distance relays, open lines, all
 buses, initial states and load scenarios, which the [command line](command-line.md) has), relay
 curves and phasors.

@@ -9,10 +9,10 @@ Python functions may still change between minor versions.
 
 ### Added
 
-- The first stages of the graphical interface, `pyplek-gui`: it opens a diagram, draws it,
+- The first stages of the graphical interface, `pyplek-gui`: it opens a diagram, shows it,
   calculates its faults and load flow and shows the results at the components. It changes
-  parameters, labels, breakers and what is in use, with undo, and saves the diagram. It
-  cannot draw new components yet. It needs PySide6 (`pip install "pyplek[gui]"`); the
+  parameters, labels, breakers and what is in use, draws new diagrams, moves, turns and
+  deletes components, all with undo, and saves the diagram. It needs PySide6 (`pip install "pyplek[gui]"`); the
   calculations still need numpy only.
 
 ## [0.2.0] - 2026-12-23
