@@ -93,6 +93,13 @@ def _colors(image: QImage) -> set[str]:
     return {image.pixelColor(x, y).name() for x in steps[0] for y in steps[1]}
 
 
+def _different(one: QImage, other: QImage) -> float:
+    """The part of the points with another color; the edges of letters are not always the same."""
+    points = [(x, y) for x in range(0, one.width(), 3) for y in range(0, one.height(), 3)]
+    pairs = ((one.pixelColor(*point), other.pixelColor(*point)) for point in points)
+    return sum(abs(a.lightness() - b.lightness()) > 60 for a, b in pairs) / len(points)
+
+
 def test_the_diagram_is_copied_light_and_without_the_selection(window) -> None:
     window.run_fault("3ph")
     window._select_all()
@@ -107,7 +114,8 @@ def test_the_diagram_is_copied_light_and_without_the_selection(window) -> None:
     window.image_action.trigger()
     dark = QGuiApplication.clipboard().image()
     window.set_theme("light")
-    assert dark == image
+    assert dark.size() == image.size() and _different(dark, image) < 0.002
+    assert not {"#3a2f14", "#151a23", "#161c26"} & _colors(dark)  # tags and paper of the theme
     window.clear_results()
     window.image_action.trigger()
     assert "#fef3c7" in _colors(image)  # the tags of the results
@@ -348,7 +356,7 @@ def test_a_fault_from_the_menu_of_a_bus(window) -> None:
 def test_the_menus_of_several_components_and_of_the_paper(window) -> None:
     window._select_all()
     menu = window.menu_for(0, QPointF())
-    assert _texts(menu) == ["Cut", "Copy", "Paste here", "Delete"]
+    assert _texts(menu) == ["Cut", "Copy", "Paste here", "Color", "Delete"]
     window.view.show_place(_place(window, "T1"))
     window._copy()
     before = len(window.diagram.components)

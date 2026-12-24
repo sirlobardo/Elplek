@@ -24,7 +24,8 @@ Python functions may still change between minor versions.
   need numpy only.
 - In the window, the diagram can be copied, exported and printed, the table of results copied and
   saved for a spreadsheet, and components found with Ctrl+F. A double click opens or closes a
-  breaker, and the right button has a menu.
+  breaker, and the right button has a menu. Components can have Elplek's six colors, chosen or by
+  their voltage.
 - Changes that were not saved can be recovered after the computer went off or the program was
   ended, and a file is on the disk before it takes the place of the old one.
 - Installers of the window for Windows, macOS and Linux, which need no Python.

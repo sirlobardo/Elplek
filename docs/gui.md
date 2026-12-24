@@ -240,6 +240,19 @@ the components are searched, so that `generator` finds the generators.
   paste, turn and delete. On the paper it has paste, find, and what is in
   [Documents](#documents). While something is drawn it ends that, as Esc does.
 
+## Colors
+
+A color marks a part of the network, as a rule one voltage, and changes no result. *Color*, in the
+menu of the right button and in the Edit menu, gives the selected components one of Elplek's six.
+The file keeps it, but Elplek cannot show another color at every kind of component.
+
+**Edit > Color by voltage** colors the whole diagram in place of the colors that it had: the highest
+voltage green, and then blue, violet, red and light blue. The status bar tells which is which. The
+voltage of a component is the nominal one of the transformer winding that it is connected to
+or, without a transformer, of its generator or feeder; voltages with steps of about 5 % or less
+between them, such as 5.2, 5.5 and 5.8 kV, are one level. Transformers, relays and parts without a voltage are black, and so are further levels.
+Undo brings the old colors back. What is drawn afterwards is black until it is chosen again.
+
 ## Documents
 
 | Tool | Key | What it does |

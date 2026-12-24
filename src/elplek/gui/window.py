@@ -70,6 +70,8 @@ from ..sld import SldDiagram, parse_sld
 from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import format_sld
 from . import draw, find, settings, sheet, theme
+from .colors import NAMES as COLOR_NAMES
+from .colors import change_color, color_by_voltage
 from .curves import CurvePanel
 from .document import DocumentWidget
 from .edit import (
@@ -85,8 +87,8 @@ from .edit import (
 from .paper import DiagramPaper
 from .phasor_chart import PhasorPanel
 from .phasors import Phasors, measuring_places
-from .scene import ComponentItem, DiagramScene
 from .recovery import Left, Recovery
+from .scene import COLORS, ComponentItem, DiagramScene
 from .study import FAULT_NAMES, Study, StudyResult, run_study
 from .symbols import drawings
 from .terminal import TerminalPanel
@@ -889,6 +891,11 @@ class MainWindow(QMainWindow):
         menu.addActions([undo, redo])
         menu.addSeparator()
         menu.addActions(self.edit_actions)
+        menu.addSeparator()
+        self.color_menu = menu.addMenu("C&olor")
+        menu.aboutToShow.connect(lambda: self._fill_colors(self.color_menu))
+        self.voltage_action = self._action("Color by &voltage", self._color_by_voltage)
+        menu.addAction(self.voltage_action)
         menu = self.menuBar().addMenu("&View")
         menu.addActions([zoom_in, zoom_out, fit])
         menu.addSeparator()
@@ -991,7 +998,8 @@ class MainWindow(QMainWindow):
             widget.setEnabled(enabled)
         for action in (*self.study_actions, *self.edit_actions, *self.key_actions,
                        self.save_as_action, self.close_action, self.curves_action,
-                       self.phasors_action, self.export_action, self.print_action):  # fmt: skip
+                       self.phasors_action, self.export_action, self.print_action,
+                       self.voltage_action):  # fmt: skip
             action.setEnabled(enabled)
         self.find_bar.hide()
         self._show_clean()
@@ -1515,6 +1523,7 @@ class MainWindow(QMainWindow):
         menu.addActions([cut, copy, paste])
         if self.selected is not None:
             menu.addAction(self.turn_action)
+        self._fill_colors(menu.addMenu("C&olor"))
         menu.addAction(self.delete_action)
         return menu
 
@@ -1541,6 +1550,38 @@ class MainWindow(QMainWindow):
         in_use.setChecked(component.in_use)
         in_use.triggered.connect(self._change_use)
         menu.addAction("P&roperties").triggered.connect(self._show_properties)
+
+    def _fill_colors(self, menu: QMenu) -> None:
+        """Elplek's six colors, for the selected components."""
+        menu.clear()
+        places = self.view.selected_places()
+        menu.setEnabled(bool(places))
+        now = {self.diagram.components[place].color for place in places}
+        for color, name in COLOR_NAMES.items():
+            spot = QPixmap(32, 32)
+            spot.fill(tone(COLORS[color]))
+            action = menu.addAction(QIcon(spot), name.capitalize())
+            action.setCheckable(True)
+            action.setChecked(now == {color})
+            action.triggered.connect(lambda _=False, color=color: self._color(color))
+
+    def _color(self, color: int) -> None:
+        places = self.view.selected_places()
+        self._change("color", lambda d: change_color(d, places, color))
+        self.view.select([])  # what is selected is blue, whatever its color
+
+    def _color_by_voltage(self) -> None:
+        told = []
+
+        def change(diagram: SldDiagram) -> SldDiagram:
+            colored, text = color_by_voltage(diagram)
+            told.append(text)
+            return colored
+
+        self._change("colors by voltage", change)
+        if told:
+            self.view.select([])
+            self.statusBar().showMessage(told[0])
 
     def _run_fault_at(self, number: int, fault: str) -> None:
         self.place.setCurrentIndex(number)

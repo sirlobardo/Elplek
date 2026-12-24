@@ -49,7 +49,7 @@ _ROLES = {
     "fault": "#DC2626",
 }
 # Elplek's colors for wires and buses (`ColArr`, `Drawcomp.pas`), a little darker
-_COLORS = {1: _INK, 2: "#1D4ED8", 3: "#15803D", 4: "#DC2626",
+COLORS = {1: _INK, 2: "#1D4ED8", 3: "#15803D", 4: "#DC2626",
            5: "#0891B2", 6: "#C026D3"}  # fmt: skip
 # text, tag and its border for a result; no component has these colors
 _RESULT = ("#78350F", "#FEF3C7", "#F2C94C")
@@ -111,7 +111,7 @@ class ComponentItem(QGraphicsItem):
             return SELECTED
         if not self.component.in_use:
             return _NOT_IN_USE
-        return _ROLES.get(role) or _COLORS.get(self.component.color, _INK)
+        return _ROLES.get(role) or COLORS.get(self.component.color, _INK)
 
     def _paint_selection(self, painter: QPainter) -> None:
         """A tinted frame and, at the ends of what can be stretched, two handles."""
