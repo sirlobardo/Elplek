@@ -12,9 +12,22 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
 from math import ceil, floor, log10
+from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QIcon, QPainter, QPen, QPixmap, QPolygonF
+from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSize, QSizeF, Qt, Signal
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetricsF,
+    QIcon,
+    QImage,
+    QPageSize,
+    QPainter,
+    QPdfWriter,
+    QPen,
+    QPixmap,
+    QPolygonF,
+)
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -40,6 +53,9 @@ _STYLES = {
 }
 _SHORTEST, _LONGEST = 0.01, 1000.0  # s, the usual ends of the time axis
 _LEFT, _TOP, _RIGHT, _BOTTOM = 52, 14, 16, 44
+_DETAIL = 3  # pixels of an image for one on the screen
+_FORMATS = (".png", ".svg", ".pdf")
+_EXACT = QPageSize.SizeMatchPolicy.ExactMatch
 
 
 def curve_name(curve: SldRelayCharacteristic, two_units: bool) -> str:
@@ -70,6 +86,33 @@ def _decades(least: float, largest: float) -> tuple[int, int]:
     return (first, last) if last - first >= 2 else (last - 2, last)
 
 
+def _inside(points: Sequence[QPointF], area: QRectF) -> list[list[QPointF]]:
+    """The parts of a line within a rectangle. Not every file format can clip a drawing."""
+    parts: list[list[QPointF]] = []
+    for start, end in zip(points, points[1:]):
+        dx, dy = end.x() - start.x(), end.y() - start.y()
+        first, last = 0.0, 1.0
+        for step, room in (
+            (-dx, start.x() - area.left()), (dx, area.right() - start.x()),
+            (-dy, start.y() - area.top()), (dy, area.bottom() - start.y()),
+        ):  # fmt: skip
+            if step < 0:
+                first = max(first, room / step)
+            elif step > 0:
+                last = min(last, room / step)
+            elif room < 0:
+                last = -1.0
+        if first > last:
+            continue
+        begin = QPointF(start.x() + first * dx, start.y() + first * dy)
+        if not parts or first > 0 or parts[-1][-1] != start:
+            parts.append([begin])
+        parts[-1].append(
+            end if last == 1 else QPointF(start.x() + last * dx, start.y() + last * dy)
+        )
+    return parts
+
+
 class CurveChart(QWidget):
     """Draws the curves. The pointer reads their times at a current."""
 
@@ -79,6 +122,7 @@ class CurveChart(QWidget):
         self.message = ""
         self.at_voltage = ""  # what is said about the voltage of the currents
         self.pointer: QPointF | None = None
+        self.legend = False  # beside the graph, where there is no list
         self.currents, self.times = (1, 4), (-2, 3)  # powers of ten at the ends of the axes
         self.setMouseTracking(True)
         self.setMinimumSize(260, 220)
@@ -116,8 +160,9 @@ class CurveChart(QWidget):
     # -- the places on the graph
 
     def area(self) -> QRectF:
+        right = _RIGHT + (self._legend_columns()[1] if self.legend else 0)
         return QRectF(
-            _LEFT, _TOP, max(self.width() - _LEFT - _RIGHT, 1),
+            _LEFT, _TOP, max(self.width() - _LEFT - right, 1),
             max(self.height() - _TOP - _BOTTOM, 1),
         )  # fmt: skip
 
@@ -158,7 +203,9 @@ class CurveChart(QWidget):
         return font
 
     def paintEvent(self, event) -> None:  # noqa: N802
-        painter = QPainter(self)
+        self.draw(QPainter(self))
+
+    def draw(self, painter: QPainter) -> None:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.fillRect(self.rect(), QColor("white"))
         if not self.curves:
@@ -169,8 +216,6 @@ class CurveChart(QWidget):
             return
         self._draw_axes(painter)
         area = self.area()
-        painter.save()
-        painter.setClipRect(area)
         for shown in self.curves:
             if shown.trace is not None:
                 color = QColor(shown.color)
@@ -179,14 +224,99 @@ class CurveChart(QWidget):
                 trace = [(i, t) for i, t in shown.trace.points if i > 0]
                 if len(trace) == 1:  # one current for all the time
                     trace = [(trace[0][0], 1e-9), (trace[0][0], 1e9)]
-                painter.drawPolyline(QPolygonF([self.place(i, t) for i, t in trace]))
+                self._draw_line(painter, trace, area)
         for shown in self.curves:
             painter.setPen(shown.pen())
-            painter.drawPolyline(QPolygonF([self.place(i, t) for i, t in shown.curve.points]))
-        painter.restore()
+            self._draw_line(painter, shown.curve.points, area)
         self._draw_names(painter)
         self._draw_actions(painter)
         self._draw_readings(painter)
+        if self.legend:
+            self._draw_legend(painter)
+
+    def _draw_line(
+        self, painter: QPainter, points: Sequence[tuple[float, float]], area: QRectF
+    ) -> None:
+        for part in _inside([self.place(i, t) for i, t in points], area):
+            painter.drawPolyline(QPolygonF(part))
+
+    def _legend_columns(self) -> tuple[int, float, float]:
+        """How many names there are in a column, and the widths of all and of one."""
+        rows = max(int((self.height() - _TOP - _BOTTOM) // 17), 1)
+        metrics = QFontMetricsF(self._font())
+        width = max((metrics.horizontalAdvance(s.name) for s in self.curves), default=0) + 44
+        return rows, width * ceil(len(self.curves) / rows), width
+
+    def _draw_legend(self, painter: QPainter) -> None:
+        rows, _, width = self._legend_columns()
+        left = self.area().right() + _RIGHT
+        painter.setFont(self._font())
+        for number, shown in enumerate(self.curves):
+            column, row = divmod(number, rows)
+            x, y = left + column * width, _TOP + 17 * row
+            painter.setPen(shown.pen())
+            painter.drawLine(QPointF(x, y + 8.5), QPointF(x + 22, y + 8.5))
+            painter.setPen(QColor(_INK))
+            box = QRectF(x + 28, y, width - 28, 17)
+            left_middle = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+            painter.drawText(box, left_middle, shown.name)
+
+    # -- the graph for a document
+
+    def for_document(self) -> CurveChart:
+        """The same graph in a fixed size, with a legend and without the pointer."""
+        chart = CurveChart()
+        chart.setFont(self.font())
+        chart.legend = True
+        chart.show_curves(self.curves, self.message, self.at_voltage)
+        chart.resize(640, 560)
+        chart.resize(ceil(640 + chart._legend_columns()[1]), 560)
+        return chart
+
+    def image(self) -> QImage:
+        chart = self.for_document()
+        image = QImage(chart.size() * _DETAIL, QImage.Format.Format_RGB32)
+        image.fill(QColor("white"))
+        painter = QPainter(image)
+        painter.scale(_DETAIL, _DETAIL)
+        chart.draw(painter)
+        painter.end()
+        return image
+
+    def write(self, path: Path) -> None:
+        """Save the graph as an image or, with lines instead of pixels, as SVG or PDF."""
+        kind = path.suffix.lower()
+        if kind not in _FORMATS:
+            raise ValueError(f"The graph can be saved as {', '.join(_FORMATS)}, not as {kind}.")
+        path.open("ab").close()  # the error of a place where nothing can be written
+        if kind == ".png":
+            if not self.image().save(str(path), "PNG"):
+                raise OSError("The image could not be written.")
+            return
+        chart = self.for_document()
+        size = chart.size()
+        if kind == ".svg":
+            from PySide6.QtSvg import QSvgGenerator
+
+            device, scale = QSvgGenerator(), 1.0
+            device.setFileName(str(path))
+            device.setSize(size)
+            device.setViewBox(chart.rect())
+            device.setTitle("Relay curves")
+        else:
+            device, scale = QPdfWriter(str(path)), 10.0
+            page = QSizeF(size) * 0.75  # points
+            device.setPageSize(QPageSize(page, QPageSize.Unit.Point, "", _EXACT))
+            device.setPageMargins(QMarginsF())
+            device.setResolution(960)
+            device.setTitle("Relay curves")
+        painter = QPainter()
+        if not painter.begin(device):
+            raise OSError("The file could not be written.")
+        painter.scale(scale, scale)
+        chart.draw(painter)
+        if not painter.end():
+            raise OSError("The file could not be written.")
 
     def _draw_axes(self, painter: QPainter) -> None:
         area = self.area()
@@ -228,8 +358,11 @@ class CurveChart(QWidget):
         painter.restore()
 
     def _draw_names(self, painter: QPainter) -> None:
-        """The names of up to four curves at their right ends; the list has the others."""
-        if len(self.curves) > 4:
+        """The names of up to four curves at their right ends, if these are well apart.
+
+        Otherwise they would hide where the curves meet. The list or the legend has them all.
+        """
+        if self.legend or len(self.curves) > 4:
             return
         area, font = self.area(), self._font()
         painter.setFont(font)
@@ -239,12 +372,13 @@ class CurveChart(QWidget):
             time = shown.curve.time(current * (1 - 1e-9))
             if time is not None:
                 ends.append((self.place(current, time), shown.name))
-        below = area.top()
-        for end, name in sorted(ends, key=lambda entry: entry[0].y()):
+        heights = sorted(end.y() for end, _ in ends)
+        if any(after - before < 18 for before, after in zip(heights, heights[1:])):
+            return
+        for end, name in ends:
             width = QFontMetricsF(font).horizontalAdvance(name) + 6
-            y = min(max(end.y() - 17, below), area.bottom() - 15)
+            y = min(max(end.y() - 17, area.top()), area.bottom() - 15)
             box = QRectF(min(end.x(), area.right()) - width - 2, y, width, 15)
-            below = box.bottom()
             painter.fillRect(box, QColor(255, 255, 255, 215))
             painter.setPen(QColor(_INK))
             painter.drawText(box, Qt.AlignmentFlag.AlignCenter, name)
@@ -378,6 +512,15 @@ class CurvePanel(QWidget):
         beside.addWidget(self.voltages)
         beside.addLayout(buttons)
         beside.addWidget(self.list)
+        self.copy_button = QToolButton(text="Copy")
+        self.copy_button.setToolTip("Copy the graph as an image, for a document or a message")
+        self.export_button = QToolButton(text="Export...")
+        self.export_button.setToolTip("Save the graph as PNG, SVG or PDF")
+        document = QHBoxLayout()
+        document.addWidget(self.copy_button)
+        document.addWidget(self.export_button)
+        document.addStretch()
+        beside.addLayout(document)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -500,6 +643,8 @@ class CurvePanel(QWidget):
                 shown.append(entry)
         self.list.blockSignals(False)
         self.chart.show_curves(shown, self._message, at_voltage)
+        self.copy_button.setEnabled(bool(shown))
+        self.export_button.setEnabled(bool(shown))
         self.changed.emit()
 
     def shown(self) -> tuple[str, ...]:

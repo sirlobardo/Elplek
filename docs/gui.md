@@ -66,6 +66,8 @@ selects several, and the list on the right shows or hides each one.
 - After a fault a thin line is the current that the relay measures as time goes on, and a dot is
   where it acts. The time there is the same as in the diagram.
 - A change of a setting moves the curve at once.
+- *Copy* puts the graph on the clipboard as an image, and *Export...* saves it as PNG, SVG or PDF.
+  It has a legend there, and always the same size.
 
 ### Relays at different voltages
 

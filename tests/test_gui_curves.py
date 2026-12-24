@@ -10,9 +10,11 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QPointF, Qt  # noqa: E402
+from PySide6.QtCore import QPointF, QRectF, Qt  # noqa: E402
+from PySide6.QtGui import QGuiApplication, QImage  # noqa: E402
+from PySide6.QtWidgets import QFileDialog, QMessageBox  # noqa: E402
 
-from elplek.gui.curves import COLORS, CurvePanel  # noqa: E402
+from elplek.gui.curves import COLORS, CurvePanel, _inside  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
 from elplek.sld import read_sld  # noqa: E402
 
@@ -172,6 +174,68 @@ def test_relays_at_different_voltages_are_referred_to_one(window, application) -
 
     assert window.open_file(DRAWN)
     assert panel.voltages.isHidden() and panel.chart.at_voltage == ""
+
+
+def test_the_graph_is_copied_as_an_image(window) -> None:
+    window.curves_action.trigger()
+    assert not window.curves.copy_button.isEnabled()
+    assert not window.curves.export_button.isEnabled()
+    window.curves.all_button.click()
+    window.curves.chart.pointer = QPointF(200, 200)  # which is not in the image
+    window.curves.copy_button.click()
+    image = QGuiApplication.clipboard().image()
+    assert image.width() > 1900 and image.height() == 3 * 560
+    colors = {
+        image.pixelColor(x, y).name().upper()
+        for x in range(image.width() - 420, image.width()) for y in range(0, 300, 3)
+    }  # fmt: skip
+    assert set(COLORS[:4]) <= colors  # the legend
+
+
+def test_the_graph_is_exported(window, tmp_path, monkeypatch) -> None:
+    window.curves_action.trigger()
+    window.run_fault("3ph")
+    window.curves.all_button.click()
+    asked = []
+
+    def save_as(name: str) -> Path:
+        path = tmp_path / name
+
+        def ask(parent, title, proposed, kinds):
+            asked.append(proposed)
+            return str(path), ""
+
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", ask)
+        window.curves.export_button.click()
+        return path
+
+    assert not QImage(str(save_as("graph.png"))).isNull()
+    assert Path(asked[0]).name == "drawn_new_components-curves.png"
+    drawing = save_as("graph.svg").read_text(encoding="utf-8")
+    assert "<svg" in drawing and "ud1 P1" in drawing and "Primary current (A)" in drawing
+    assert save_as("graph.pdf").read_bytes().startswith(b"%PDF")
+
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *texts: warnings.append(texts[-1]))
+    diagram = tmp_path / "diagram.sld"
+    diagram.write_text("kept")
+    save_as("diagram.sld")
+    assert diagram.read_text() == "kept" and "not as .sld" in warnings[0]
+    save_as("no folder/graph.png")
+    assert len(warnings) == 2
+
+
+def test_a_line_is_cut_at_the_edges() -> None:
+    area = QRectF(0, 0, 10, 10)
+
+    def cut(*points):
+        parts = _inside([QPointF(*point) for point in points], area)
+        return [[(p.x(), p.y()) for p in part] for part in parts]
+
+    assert cut((1, 1), (5, 5), (9, 1)) == [[(1, 1), (5, 5), (9, 1)]]
+    assert cut((-5, 5), (15, 5)) == [[(0, 5), (10, 5)]]
+    assert cut((5, 5), (5, 20), (8, 20), (8, 5)) == [[(5, 5), (5, 10)], [(8, 10), (8, 5)]]
+    assert cut((-5, 1), (-5, 9)) == []
 
 
 def test_the_reasons_for_an_empty_graph(window) -> None:

@@ -485,6 +485,8 @@ class MainWindow(QMainWindow):
 
     def _make_curves(self) -> None:
         self.curves = CurvePanel()
+        self.curves.copy_button.clicked.connect(self.copy_curves)
+        self.curves.export_button.clicked.connect(self.export_curves)
         tabs = QTabWidget()
         tabs.addTab(self.curves, "Relay curves")
         area = Qt.DockWidgetArea.RightDockWidgetArea
@@ -1100,6 +1102,29 @@ class MainWindow(QMainWindow):
             components = self.diagram.components
             places = self.view.selected_places()
             self.curves.show_labels({components[place].label for place in places})
+
+    def copy_curves(self) -> None:
+        """Put the graph on the clipboard as an image."""
+        QGuiApplication.clipboard().setImage(self.curves.chart.image())
+        self.statusBar().showMessage("The graph was copied as an image")
+
+    def export_curves(self) -> None:
+        name = f"{Path(self._file_name()).stem}-curves.png"
+        name, _ = QFileDialog.getSaveFileName(
+            self,
+            "Export the graph",
+            str(self.path.with_name(name) if self.path else name),
+            "Image (*.png);;Vector drawing (*.svg);;PDF document (*.pdf)",
+        )
+        if not name:
+            return
+        path = Path(name)
+        try:
+            self.curves.chart.write(path)
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, "The graph was not saved", f"{path.name}\n\n{error}")
+            return
+        self.statusBar().showMessage(f"Saved {path}")
 
     # -- the studies
 
