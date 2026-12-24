@@ -105,7 +105,7 @@ class _Connection:
     cut: _Part | None  # the wire of which it was the last part
     moved: list[_Part]
     net: _Part
-    color: int
+    like: SldComponent  # for the color and the symbol of new wires
 
 
 def _connecting(component: SldComponent) -> bool:
@@ -341,8 +341,8 @@ class _Router:
                 continue
             self.starts.add(way[0])
             line = next((part for part in stays if part.line), moved[0])
-            color = mover.components[line.place].color
-            found.append(_Connection(way, wires, cut, moved, net, color))
+            like = mover.components[line.place]
+            found.append(_Connection(way, wires, cut, moved, net, like))
         return found
 
     def _follow_wires(
@@ -617,7 +617,12 @@ def _wired(
             result[place] = _reshaped(components[place], shape)
         for place in olds[len(shapes) :]:
             result[place] = None
-        result += [replace(shape, color=connection.color) for shape in shapes[len(olds) :]]
+        like = connection.like
+        symbol = like.extra_parameter if like.kind == "wire" else 0
+        result += [
+            replace(shape, color=like.color, extra_parameter=symbol)
+            for shape in shapes[len(olds) :]
+        ]
         replaced.update(olds)
     for part, box in router.fixed:  # the wires of which only a part is left
         if part.place >= 0 and part.place not in mover.moving and box != part.box:

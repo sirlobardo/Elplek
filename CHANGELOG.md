@@ -36,6 +36,10 @@ Python functions may still change between minor versions.
 - The results in the diagram can be those of a phase or a sequence, the power or power factor at
   current transformers, and the voltage of the buses during a fault too, in V or per unit.
   The pointer shows the parameters and the results of a component.
+- Several selected components can be changed together in the window: a parameter, whether they are in
+  use, and whether breakers are closed. The parameters of a component can be copied to others.
+- Wires, transmission lines and breakers can have the other symbols of Elplek, which are also drawn
+  now for the diagrams that have them.
 - Changes that were not saved can be recovered after the computer went off or the program was
   ended, and a file is on the disk before it takes the place of the old one.
 - Installers of the window for Windows, macOS and Linux, which need no Python.

@@ -15,10 +15,13 @@ from math import cos, pi, sin
 from ..sld import SldComponent
 from ..sld_relays import _current_point
 from ..sld_symbols import SLD_SYMBOLS
+from .several import symbol_of
 
 Point = tuple[float, float]
 _WIRE = 1.7
 _BUS = 4.6
+_DASHED = (4.0, 3.0)
+_WIRE_DASHES = {0: (), 1: (4.0, 2.5), 2: (1.2, 1.8)}
 _SIDES = {(16, 0): "top", (0, 16): "left", (16, 32): "bottom", (32, 16): "right"}
 
 
@@ -39,15 +42,17 @@ class Shape:
     text: str = ""
     role: str = "main"
     width: float = 1.4
-    dashed: bool = False
+    dash: tuple[float, ...] = ()  # lengths of the dashes and the spaces, in widths
 
     def moved(self, change: Callable[[float, float], Point]) -> Shape:
         return replace(self, points=tuple(change(x, y) for x, y in self.points))
 
 
-def _line(*numbers: float, role: str = "main", width: float = 1.4, dashed: bool = False) -> Shape:
+def _line(
+    *numbers: float, role: str = "main", width: float = 1.4, dash: tuple[float, ...] = ()
+) -> Shape:
     points = tuple(zip(numbers[::2], numbers[1::2], strict=True))
-    return Shape("line", points, role=role, width=width, dashed=dashed)
+    return Shape("line", points, role=role, width=width, dash=dash)
 
 
 def _area(*numbers: float, role: str = "main") -> Shape:
@@ -226,22 +231,112 @@ def _is_open(component: SldComponent) -> bool:
 
 def _breaker(component: SldComponent) -> list[Shape]:
     """Closed as a line through its contacts; open on yellow, as in Elplek."""
+    number, is_open = symbol_of(component), _is_open(component)
+    if number in (1, 2):
+        return _square_breaker(is_open, withdrawable=number == 2)
     contact = [_line(12.5, 4.5, 19.5, 11.5), _line(12.5, 11.5, 19.5, 4.5)]
+    if number:
+        contact = []
     ends = [_line(16, 0, 16, 8, width=_WIRE), _line(16, 26, 16, 32, width=_WIRE)]
-    if _is_open(component):
+    if number == 4 and not is_open:
+        return _arc_breaker()
+    if is_open:
         ground = _area(6, 3, 22, 3, 22, 28, 6, 28, role="highlight")
         return [ground, *ends, *contact, _line(16, 26, 8, 11, width=_WIRE)]
     fixed = _area(13.8, 23, 18.2, 23, 18.2, 27.5, 13.8, 27.5)
     return [*ends, *contact, _line(16, 8, 16, 26, width=_WIRE), fixed]
 
 
+def _square_breaker(is_open: bool, withdrawable: bool) -> list[Shape]:
+    fill = _area(10, 10, 22, 10, 22, 22, 10, 22, role="highlight" if is_open else "main")
+    shapes = [*_ends(10, 22), fill, _box(10, 10, 12, 12)]
+    if withdrawable:
+        for y in (1, 4):
+            shapes += [
+                _line(11.5, y + 4, 16, y, 20.5, y + 4, width=1.2),
+                _line(11.5, 28 - y, 16, 32 - y, 20.5, 28 - y, width=1.2),
+            ]
+    return shapes
+
+
+def _arc_breaker() -> list[Shape]:
+    """A contact that is drawn as an arc, with three short lines across it."""
+    arc = _line(14.5, 7, 11.5, 11, 10.5, 16, 11.5, 21, 14.5, 25)
+    across = [_line(8, y, 13, y, width=1.1) for y in (14, 16, 18)]
+    return [*_ends(4, 28), _circle(16, 6, 2), _circle(16, 26, 2), arc, *across]
+
+
+def _ends(top: float, bottom: float) -> list[Shape]:
+    return [_line(16, 0, 16, top, width=_WIRE), _line(16, bottom, 16, 32, width=_WIRE)]
+
+
 def _breaker_box(component: SldComponent) -> list[Shape]:
-    fill = _area(11, 6, 21, 6, 21, 26, 11, 26, role="highlight" if _is_open(component) else "main")
-    ends = [_line(16, 0, 16, 6, width=_WIRE), _line(16, 26, 16, 32, width=_WIRE)]
-    return [*ends, fill, _box(11, 6, 10, 20)]
+    """The second breaker, whose symbol is one of 18 for equipment that opens a circuit.
+
+    What is open is yellow, as in Elplek.
+    """
+    number, is_open = symbol_of(component), _is_open(component)
+
+    def body(left: float, top: float, width: float, height: float) -> list[Shape]:
+        ground = _area(left, top, left + width, top, left + width, top + height, left, top + height,
+                       role="highlight")  # fmt: skip
+        return [ground] if is_open else []
+
+    if number == 1:
+        fill = body(11, 6, 10, 20) or [_area(11, 6, 21, 6, 21, 26, 11, 26)]
+        return [*_ends(6, 26), *fill, _box(11, 6, 10, 20)]
+    contacts = [Shape("disc", ((16, 7),), 2), Shape("disc", ((16, 25),), 2)]
+    if number in (2, 3):
+        switch = [_line(16, 7, 15.2, 13, 13, 19.5), Shape("disc", ((13, 20),), 1.7)]
+        motor = [_text(19.6, 17, "M", 6, "measure")] if number == 3 else []
+        return [*body(9, 3, 14, 26), *_ends(7, 25), *contacts, *switch, *motor, _box(9, 3, 14, 26)]
+    if number == 4:
+        bridge = _line(20.5, 7, 20.5, 25)
+        return [*body(9, 4, 14, 24), *_ends(7, 25), *contacts, bridge]
+    if number == 5:
+        wave = _line(16, 7, 12, 8.5, 10.8, 11.5, 12.5, 14, 19.5, 18, 21.2, 20.5, 20, 23.5, 16, 25)
+        return [*body(9, 4, 14, 24), *_ends(7, 25), *contacts, wave]
+    if number == 6:
+        ground = [Shape("disc", ((16, 16),), 9, role="highlight")] if is_open else []
+        cross = [_line(9.7, 9.7, 22.3, 22.3), _line(9.7, 22.3, 22.3, 9.7)]
+        return [*ground, *_ends(7, 25), _circle(16, 16, 9), *cross]
+    if number in (13, 14):
+        ground = [*body(12, 7, 8, 8), *body(12, 17, 8, 8)]
+        arms = [_line(20, 7, 23, 4, 23, 1), _line(20, 25, 23, 28, 23, 31)] if number == 14 else []
+        return [*ground, *_ends(7, 25), _box(12, 7, 8, 8), _box(12, 17, 8, 8), *arms]
+    if number == 15:
+        ground = [Shape("disc", ((16, y),), 4, role="highlight") for y in (11, 21)]
+        circles = [_circle(16, 11, 4), _circle(16, 21, 4)]
+        return [*(ground if is_open else []), *_ends(7, 25), *circles]
+    if number in (17, 18):
+        radius = 3 if number == 17 else 2
+        circles = [_circle(16, 10, radius), _circle(16, 22, radius)]
+        letter = [_text(21.5, 10, "R", 6, "fault")] if number == 18 else []
+        ends = _ends(10 - radius, 22 + radius)
+        return [*body(7, 5, 18, 22), *ends, *circles, *letter, _box(7, 5, 18, 22)]
+    inside = {
+        7: [_area(9, 9, 16, 9, 16, 16, 9, 16)],
+        8: [_area(9, 9, 16, 9, 16, 16, 9, 16), _area(16, 16, 23, 16, 23, 23, 16, 23)],
+        9: [_area(9, 9, 16, 9, 16, 16, 9, 16), _area(16, 16, 23, 16, 23, 23, 16, 23),
+            _area(18, 11, 21, 11, 21, 14, 18, 14)],
+        10: [_area(9, 9, 23, 23, 9, 23)],
+        11: [_area(13, 9, 19, 9, 19, 23, 13, 23)],
+        12: [_line(11, 15, 12.5, 12.5, 14.5, 12.5, 17.5, 15.5, 19.5, 15.5, 21, 13, width=1.2),
+             _line(11.5, 19.5, 20.5, 19.5, width=1.2)],
+        16: [_line(9, 9, 23, 23, width=1.2), _line(9, 23, 23, 9, width=1.2)],
+    }[number]  # fmt: skip
+    return [*body(9, 9, 14, 14), *_ends(9, 23), *inside, _box(9, 9, 14, 14)]
 
 
-def _transmission_line(_: SldComponent) -> list[Shape]:
+def _transmission_line(component: SldComponent) -> list[Shape]:
+    """An overhead line or, with the other symbol, a cable; its ends are filled if there are
+    several in parallel."""
+    if symbol_of(component):
+        ends = ((11.5, 0, 16, 0, 20.5, 0, 16, 5.5), (11.5, 32, 16, 32, 20.5, 32, 16, 26.5))
+        cones = [_line(*end, *end[:2], width=1.2) for end in ends]
+        if component["parall"] > 1:
+            cones += [_area(*end) for end in ends]
+        return [*cones, _line(16, 5.5, 16, 26.5, width=_WIRE, dash=(2.6, 1.9))]
     ticks = [_line(12, y + 3, 20, y - 3, width=1.2) for y in (11, 16, 21)]
     return [_line(16, 0, 16, 32, width=_WIRE), *ticks]
 
@@ -444,13 +539,14 @@ def _wire(component: SldComponent) -> list[Shape]:
     (x1, y1), (x2, y2) = component.points
     if component.kind == "bus":
         return [_line(x1, y1, x2, y2, width=_BUS)]
+    dash = _WIRE_DASHES[symbol_of(component)]
     if component.symbol == "wireb_a_img":  # it crosses another wire
         arc = _arc((x1 + x2) / 2, y1, 5, 180, 360)
     elif component.symbol == "wirevb_a_img":
         arc = _arc(x1, (y1 + y2) / 2, 5, -90, 90)
     else:
-        return [_line(x1, y1, x2, y2, width=_WIRE)]
-    return [Shape("line", ((x1, y1), *arc.points, (x2, y2)), width=_WIRE)]
+        return [_line(x1, y1, x2, y2, width=_WIRE, dash=dash)]
+    return [Shape("line", ((x1, y1), *arc.points, (x2, y2)), width=_WIRE, dash=dash)]
 
 
 def _words(component: SldComponent) -> list[Shape]:
@@ -479,7 +575,7 @@ def _mutual_impedance(component: SldComponent) -> list[Shape]:
                 shapes.append(_line(x - 4, y + part + 3, x + 4, y + part - 3, width=1.2))
         shapes.append(_text(x1 + (4 if y1 == y2 else 7), y1 + (7 if y1 == y2 else 4),
                             str(line + 1), 6.5, "winding"))  # fmt: skip
-    return [Shape("line", tuple(middles), role="winding", dashed=True), *shapes]
+    return [Shape("line", tuple(middles), role="winding", dash=_DASHED), *shapes]
 
 
 def _grounding_impedance() -> list[Shape]:

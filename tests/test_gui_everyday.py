@@ -356,7 +356,8 @@ def test_a_fault_from_the_menu_of_a_bus(window) -> None:
 def test_the_menus_of_several_components_and_of_the_paper(window) -> None:
     window._select_all()
     menu = window.menu_for(0, QPointF())
-    assert _texts(menu) == ["Cut", "Copy", "Paste here", "Color", "Delete"]
+    assert _texts(menu) == ["In use", "Properties", "Select only", "Cut", "Copy", "Paste here",
+                            "Symbol", "Color", "Delete"]  # fmt: skip
     window.view.show_place(_place(window, "T1"))
     window._copy()
     before = len(window.diagram.components)

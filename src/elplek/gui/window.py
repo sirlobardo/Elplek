@@ -56,7 +56,9 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
+    QProxyStyle,
     QScrollArea,
+    QStyle,
     QTabBar,
     QTableWidget,
     QTableWidgetItem,
@@ -71,7 +73,7 @@ from PySide6.QtWidgets import (
 from ..sld import SldDiagram, parse_sld
 from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import format_sld
-from . import draw, find, notes, problems, settings, sheet, theme
+from . import draw, find, notes, problems, settings, several, sheet, theme
 from .colors import NAMES as COLOR_NAMES
 from .colors import change_color, color_by_voltage
 from .curves import CurvePanel
@@ -80,7 +82,6 @@ from .edit import (
     BREAKERS,
     change_breaker,
     change_label,
-    change_parameter,
     change_use,
     is_closed,
     losses,
@@ -281,9 +282,21 @@ def _line_icon(*lines: tuple[tuple[float, float], ...]) -> QIcon:
     return _icon(*((line, _INK, 1.6) for line in lines))
 
 
-def _symbol_icon(symbol: str) -> QIcon:
-    """The drawing of a component, for its button."""
+class _LargeIcons(QProxyStyle):
+    """For a menu in which one chooses by the icons."""
+
+    def pixelMetric(self, metric, option=None, widget=None) -> int:  # noqa: N802
+        if metric == QStyle.PixelMetric.PM_SmallIconSize:
+            return 30
+        return super().pixelMetric(metric, option, widget)
+
+
+def _symbol_icon(symbol: str, number: int | None = None) -> QIcon:
+    """The drawing of a component, for its button, or with another of `several.SYMBOLS`."""
     component = draw.at_point(symbol, 160, 160)
+    if number is not None:
+        status = "wire" if component.kind == "Breaker" else component.status  # closed
+        component = replace(component, extra_parameter=number, status=status)
     (shapes,) = drawings([component])
     item = ComponentItem(-1, component, shapes)
     box: QRectF = item.boundingRect()
@@ -417,7 +430,12 @@ class MainWindow(QMainWindow):
         self._to_keep: list[_Open] = []  # with changes since their last copy
         self._keep_timer = QTimer(self, interval=_KEEP_AFTER, singleShot=True)
         self._keep_timer.timeout.connect(self._keep_copies)
-        self.selected: int | None = None
+        self.selected: int | None = None  # the only one
+        self._together: tuple[int, ...] = ()  # those whose parameters are shown
+        self._copied_parameters: SldComponent | None = None
+        self._large_icons = _LargeIcons("Fusion")
+        self._large_icons.setParent(self)
+        self._shown_places: tuple[int, ...] = ()
         self._pasted = 0  # how often what was copied was added at the same place
         self._pasted_at: QPointF | None = None
         self._contents = b""  # of the file, when it was read or saved
@@ -675,6 +693,10 @@ class MainWindow(QMainWindow):
         layout.setSpacing(12)
         self.heading.setContentsMargins(16, 0, 16, 0)
         layout.addWidget(self.heading)
+        self.kinds = QLabel(wordWrap=True)  # of several components, to select one of them
+        self.kinds.setContentsMargins(16, 0, 16, 0)
+        self.kinds.linkActivated.connect(self._select_only)
+        layout.addWidget(self.kinds)
         self.identity = QWidget()
         form = QFormLayout(self.identity)
         form.setContentsMargins(16, 0, 16, 0)
@@ -861,7 +883,12 @@ class MainWindow(QMainWindow):
         self.export_action = self._action("&Export diagram...", self._export_diagram, "Ctrl+E")
         self.print_action = self._action("&Print...", self._print, keys.Print)
         self.clipboard_actions = [cut, copy, paste]
-        self.edit_actions = [cut, copy, self.image_action, paste, self.delete_action,
+        self.parameter_actions = [
+            self._action("Copy para&meters", self._copy_parameters, "Ctrl+Alt+C"),
+            self._action("Paste pa&rameters", self._paste_parameters, "Ctrl+Alt+V"),
+        ]
+        self.edit_actions = [cut, copy, self.image_action, paste, *self.parameter_actions,
+                             self.delete_action,
                              self.turn_action, self.rename_action, self.all_action,
                              self.find_action]  # fmt: skip
         arrow = ((6, 3), (6, 19), (10.2, 15.4), (13, 21.2), (15.6, 20), (12.9, 14.4),
@@ -964,6 +991,8 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         self.color_menu = menu.addMenu("C&olor")
         menu.aboutToShow.connect(lambda: self._fill_colors(self.color_menu))
+        self.symbol_menu = menu.addMenu("&Symbol")
+        menu.aboutToShow.connect(lambda: self._fill_symbols(self.symbol_menu))
         self.voltage_action = self._action("Color by &voltage", self._color_by_voltage)
         menu.addAction(self.voltage_action)
         menu = self.menuBar().addMenu("&View")
@@ -1047,6 +1076,7 @@ class MainWindow(QMainWindow):
             ("Ctrl Tab, Ctrl W", "next diagram, close it"), ("Ctrl R", "turn"),
             ("Ctrl F", "find a component"), ("Ctrl E, Ctrl P", "export the diagram, print it"),
             ("Ctrl Shift C", "copy the diagram as an image"),
+            ("Ctrl Alt C, Ctrl Alt V", "copy the parameters, paste them into others"),
             ("Arrows", "move what is selected"),
             ("Double click", "open or close a breaker, change a label, or go to the properties"),
         ]  # fmt: skip
@@ -1613,10 +1643,14 @@ class MainWindow(QMainWindow):
             return menu
         if self.selected is not None:
             self._add_component_items(menu, self.selected)
-            menu.addSeparator()
+        else:
+            self._add_items_for_several(menu)
+        menu.addSeparator()
         menu.addActions([cut, copy, paste])
+        menu.addActions(self._possible_parameter_actions())
         if self.selected is not None:
             menu.addAction(self.turn_action)
+        self._fill_symbols(menu.addMenu("&Symbol"))
         self._fill_colors(menu.addMenu("C&olor"))
         menu.addAction(self.delete_action)
         return menu
@@ -1639,13 +1673,115 @@ class MainWindow(QMainWindow):
                 action.triggered.connect(
                     lambda _=False, fault=fault: self._run_fault_at(labels.index(label), fault)
                 )
-        in_use = menu.addAction("&In use")
-        in_use.setCheckable(True)
-        in_use.setChecked(component.in_use)
-        in_use.triggered.connect(self._change_use)
+        self._add_use(menu)
         if SLD_SYMBOLS[component.symbol].has_label:
             menu.addAction(self.rename_action)
         menu.addAction("P&roperties").triggered.connect(self._show_properties)
+        alike = several.of_kind(self.diagram, component.kind)
+        if len(alike) > 1:
+            action = menu.addAction(f"Select &all {len(alike)} of this kind")
+            action.triggered.connect(lambda: self.view.select(alike))
+
+    def _add_use(self, menu: QMenu) -> None:
+        components = [self.diagram.components[p] for p in self.view.selected_places()]
+        in_use = menu.addAction("&In use")
+        in_use.setCheckable(True)
+        in_use.setChecked(all(component.in_use for component in components))
+        in_use.triggered.connect(self._change_use)
+
+    def _add_items_for_several(self, menu: QMenu) -> None:
+        places = self.view.selected_places()
+        breakers = self._selected_breakers()
+        if breakers:
+            for text, closed in (("&Close the breakers", True), ("&Open the breakers", False)):
+                action = menu.addAction(text)
+                action.triggered.connect(lambda _=False, c=closed: self._change_breaker(c))
+        self._add_use(menu)
+        menu.addAction("P&roperties").triggered.connect(self._show_properties)
+        found = several.kinds(self.diagram, places)
+        if len(found) > 1:
+            only = menu.addMenu("Select &only")
+            for kind, number in found.items():
+                action = only.addAction(f"{kind} ({number})")
+                action.triggered.connect(lambda _=False, kind=kind: self._select_only(kind))
+
+    def _select_only(self, kind: str) -> None:
+        """Of the selected components those of a kind."""
+        self.view.select(several.of_kind(self.diagram, kind, self.view.selected_places()))
+
+    def _selected_breakers(self) -> list[int]:
+        components = self.diagram.components
+        return [p for p in self.view.selected_places() if components[p].kind in BREAKERS]
+
+    # -- symbols, and parameters for others
+
+    def _fill_symbols(self, menu: QMenu) -> None:
+        """The symbols that the selected components can have, if they are of one such kind."""
+        menu.clear()
+        menu.setStyle(self._large_icons)
+        places = self.view.selected_places()
+        found = [kind for kind in several.kinds(self.diagram, places) if kind in several.SYMBOLS]
+        others = [kind for kind in found if kind != "wire"]
+        found = others or found  # a wire is selected with what it connects
+        menu.setEnabled(len(found) == 1)
+        if len(found) != 1:
+            return
+        kind = found[0]
+        chosen = several.of_kind(self.diagram, kind, places)
+        now = {several.symbol_of(self.diagram.components[place]) for place in chosen}
+        drawn = "wireh_a_img" if kind == "wire" else next(iter(draw.PALETTE[kind][1]))
+        for number, name in several.SYMBOLS[kind].items():
+            action = menu.addAction(_symbol_icon(drawn, number), name)
+            action.setCheckable(True)
+            action.setChecked(now == {number})
+            action.triggered.connect(
+                lambda _=False, number=number: self._change(
+                    "symbol", lambda d: several.change_symbol(d, chosen, number)
+                )
+            )
+
+    def _possible_parameter_actions(self) -> list[QAction]:
+        """To copy, if there are parameters, and to paste into those of the kind of the copy."""
+        copy, paste = self.parameter_actions
+        copied, components = self._copied_parameters, self.diagram.components
+        found = []
+        if self.selected is not None and several.can_copy_parameters(components[self.selected]):
+            found.append(copy)
+        places = self.view.selected_places()
+        if copied is not None and any(components[p].kind == copied.kind for p in places):
+            found.append(paste)
+        return found
+
+    def _copy_parameters(self) -> None:
+        if self.selected is None:
+            self.statusBar().showMessage("Select the one component to copy the parameters of")
+            return
+        component = self.diagram.components[self.selected]
+        if not several.can_copy_parameters(component):
+            self.statusBar().showMessage(f"A {component.kind} has no parameters to copy")
+            return
+        self._copied_parameters = component
+        self.statusBar().showMessage(
+            f"Copied the parameters of {component.kind} {component.label}: select others of "
+            "this kind and paste them with Ctrl+Alt+V"
+        )
+
+    def _paste_parameters(self) -> None:
+        source, places = self._copied_parameters, self.view.selected_places()
+        if source is None:
+            self.statusBar().showMessage("Copy the parameters of a component first (Ctrl+Alt+C)")
+            return
+        number = 0
+
+        def change(diagram: SldDiagram) -> SldDiagram:
+            nonlocal number
+            diagram, number = several.paste_parameters(diagram, places, source)
+            return diagram
+
+        self._change(f"parameters of {source.kind}", change)
+        if number:
+            to = "1 component" if number == 1 else f"{number} components"
+            self.statusBar().showMessage(f"The parameters of {source.label} are now those of {to}")
 
     def _fill_colors(self, menu: QMenu) -> None:
         """Elplek's six colors, for the selected components."""
@@ -1783,6 +1919,8 @@ class MainWindow(QMainWindow):
         self.problem.setVisible(bool(problem))
 
     def _named(self, text: str) -> str:
+        if self.selected is None:
+            return f"{text} of {len(self.view.selected_places())} components"
         component = self.diagram.components[self.selected]
         return f"{text} of {component.kind} {component.label}"
 
@@ -1792,14 +1930,16 @@ class MainWindow(QMainWindow):
 
     def _change_parameter(self, item: QTableWidgetItem) -> None:
         key = item.data(Qt.ItemDataRole.UserRole)
-        if self.selected is None or key is None:
+        if not self._together or key is None:
             return
-        place, text = self.selected, item.text()
+        places, text = self._together, item.text()
         name = self._cells.rows[item.row()].name
-        if text == settings.value(self.diagram, place, key):  # not to round it
+        if text == several.shared_value(self.diagram, places, key):  # not to round it
             self._explain("")
         else:
-            self._change(self._named(name), lambda d: change_parameter(d, place, key, text))
+            self._change(
+                self._named(name), lambda d: several.change_parameters(d, places, key, text)
+            )
 
     def _change_label(self) -> None:
         if self.selected is None:
@@ -1826,12 +1966,24 @@ class MainWindow(QMainWindow):
             self.view.rename(self.selected)
 
     def _change_use(self, in_use: bool) -> None:
-        place = self.selected
-        self._change(self._named("use"), lambda d: change_use(d, place, in_use))
+        places = self.view.selected_places()
+
+        def change(diagram: SldDiagram) -> SldDiagram:
+            for place in places:
+                diagram = change_use(diagram, place, in_use)
+            return diagram
+
+        self._change(self._named("use"), change)
 
     def _change_breaker(self, closed: bool) -> None:
-        place = self.selected
-        self._change(self._named("position"), lambda d: change_breaker(d, place, closed))
+        places = self._selected_breakers()
+
+        def change(diagram: SldDiagram) -> SldDiagram:
+            for place in places:
+                diagram = change_breaker(diagram, place, closed)
+            return diagram
+
+        self._change(self._named("position"), change)
 
     def _change_negative(self, single: bool) -> None:
         """Elplek keeps this option in the file."""
@@ -1894,60 +2046,83 @@ class MainWindow(QMainWindow):
 
     def _show_selected(self) -> None:
         self._show_selection()
-        if self.selected is not None:
+        if self._shown_places:
             self.side.setCurrentIndex(1)
         self._show_selected_curves()
         self._show_phasors()
 
     def _show_selection(self) -> None:
         places = self.view.selected_places()
-        self._show_component(places[0] if len(places) == 1 else None)
-        if len(places) > 1:
-            self.heading.setText(f"{len(places)} components")
+        self._show_components(tuple(places))
 
     def _show_component(self, place: int | None) -> None:
-        if place != self.selected:
+        self._show_components(() if place is None else (place,))
+
+    def _show_components(self, places: tuple[int, ...]) -> None:
+        together = () if not places else several.with_parameters(self.diagram, places)
+        if places != self._shown_places:
             self._explain("")
-        same = place == self.selected and place is not None and self.properties.rowCount() > 0
-        self.selected = place
-        self.identity.setVisible(place is not None)
+        same = places == self._shown_places and self.properties.rowCount() > 0
+        self._shown_places, self._together = places, together
+        self.selected = places[0] if len(places) == 1 else None
+        self.identity.setVisible(bool(places))
+        self._show_identity(places)
         self.properties.blockSignals(True)
-        self._fill_properties(place, same)
+        self._fill_properties(together, same)
         self.properties.blockSignals(False)
         self.properties.setVisible(self.properties.rowCount() > 0)
         self._show_meaning()
 
-    def _fill_properties(self, place: int | None, same: bool) -> None:
-        if place is None:
+    def _show_identity(self, places: tuple[int, ...]) -> None:
+        """What the selected components are, and what all kinds have."""
+        components = [self.diagram.components[place] for place in places]
+        self.kinds.setVisible(len(components) > 1)
+        if not components:
             self.heading.setText("Select a component")
+            return
+        single = components[0] if len(components) == 1 else None
+        if single is None:
+            self.heading.setText(f"{len(components)} components")
+            found, color = several.kinds(self.diagram, places), tone("#1D4ED8").name()
+            texts = [f"{number} {escape(kind)}" for kind, number in found.items()]
+            if len(found) > 1:  # a click leaves only these
+                texts = [f"<a href='{escape(kind)}' style='color: {color}'>{text}</a>"
+                         for kind, text in zip(found, texts)]  # fmt: skip
+            self.kinds.setText(" · ".join(texts))
+        else:
+            self.heading.setText(single.kind)
+            self.name.setText(single.label)
+        labelled = single is not None and SLD_SYMBOLS[single.symbol].has_label
+        self.identity_form.setRowVisible(self.name, labelled)
+        _check(self.in_use, [component.in_use for component in components])
+        breakers = [is_closed(c) for c in components if c.kind in BREAKERS]
+        self.identity_form.setRowVisible(self.closed, bool(breakers))
+        self.closed.setText("Closed" if single is not None else "Breakers closed")
+        _check(self.closed, breakers)
+
+    def _fill_properties(self, places: tuple[int, ...], same: bool) -> None:
+        if not places:
+            self._cells = settings.Table((), ())
             self.properties.setRowCount(0)
             return
-        component = self.diagram.components[place]
-        self.heading.setText(component.kind)
-        self.name.setText(component.label)
-        self.identity_form.setRowVisible(self.name, SLD_SYMBOLS[component.symbol].has_label)
-        self.in_use.setChecked(component.in_use)
-        breaker = component.kind in BREAKERS
-        self.identity_form.setRowVisible(self.closed, breaker)
-        self.closed.setChecked(breaker and is_closed(component))
-        cells = settings.table(self.diagram, place)
+        cells = several.shared_table(self.diagram, places)
         if same and cells == self._cells:  # one of these cells may be what changed; it must stay
             for row, line in enumerate(cells.rows):
                 for column, key in enumerate(line.keys, 1):
-                    text = settings.value(self.diagram, place, key)
+                    text = several.shared_value(self.diagram, places, key)
                     self.properties.item(row, column).setText(text)
             return
         self._cells = cells
         self._set_columns(cells.columns)
         self.properties.setRowCount(len(cells.rows))
-        texts = component.kind == settings.TEXT
+        texts = self.diagram.components[places[0]].kind == settings.TEXT
         for row, line in enumerate(cells.rows):
             for column in range(len(cells.columns) + 2):
                 key = line.keys[column - 1] if 0 < column <= len(line.keys) else None
                 last = column == len(cells.columns) + 1
                 text = line.name if column == 0 else line.unit if last else ""
                 if key is not None:
-                    text = settings.value(self.diagram, place, key)
+                    text = several.shared_value(self.diagram, places, key)
                 item = QTableWidgetItem(text)
                 item.setTextAlignment(_NAMES if key is None or texts else _VALUES)
                 item.setToolTip(line.meaning)
@@ -1970,7 +2145,7 @@ class MainWindow(QMainWindow):
     def _show_meaning(self, *_: int) -> None:
         """What the current parameter is."""
         text = ""
-        if self.selected is not None:
+        if self._together:
             row = self.properties.currentRow()
             if 0 <= row < len(self._cells.rows):
                 line = self._cells.rows[row]
@@ -2351,6 +2526,14 @@ class MainWindow(QMainWindow):
                 self.view.ensureVisible(item)
                 self.view.viewport().update()
                 return
+
+
+def _check(box: QCheckBox, states: Sequence[bool]) -> None:
+    """Check a box, or fill it if only some of several components are so."""
+    mixed = len(set(states)) > 1
+    box.setTristate(mixed)
+    box.setCheckState(Qt.CheckState.PartiallyChecked if mixed
+                      else Qt.CheckState.Checked if any(states) else Qt.CheckState.Unchecked)
 
 
 def preferences() -> QSettings:

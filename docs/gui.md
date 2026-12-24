@@ -333,6 +333,32 @@ refused.
 A change calculates the study that is shown again. Ctrl+Z undoes changes and Ctrl+Y repeats
 them, without a limit, until another diagram is opened.
 
+### Several components
+
+When several components are selected, the panel says how many there are of each kind, and a click
+on a kind selects only those. *In use* is for all of them, and *Breakers closed* for the breakers.
+If a single kind has parameters, as wires have none, the table is there too: what is typed is given
+to all of them, and *varies* stands where they differ now. It is one change for Ctrl+Z.
+
+- **Select all of this kind**, in the menu of the right button, selects the others in the
+  diagram, and **Select only** leaves one kind of a mixed selection.
+- **Copy parameters** (Ctrl+Alt+C) and **Paste parameters** (Ctrl+Alt+V) give the parameters of a
+  component to others of its kind, also in another tab. They keep their label, color, symbol
+  and whether they are in use. Summing current transformers and texts do not have this.
+
+### Symbols
+
+*Symbol*, in the same menu and in the Edit menu, has the other drawings that Elplek has for some
+components. They change no result, and the file keeps them:
+
+- wires are solid, dashed or dotted;
+- a transmission line is an overhead line or a cable;
+- a breaker has five symbols, of which the arc is drawn only while it is closed, as in Elplek;
+- the second breaker, `breaker-2`, has eighteen, such as a switch, a fuse or a recloser. The names in
+  the menu are ours, because Elplek shows only the pictures.
+
+### Values in tables
+
 Some components have more than one value in a line, or values that belong together:
 
 - **Current transformers.** The ratio follows from the two currents and the connection, as in

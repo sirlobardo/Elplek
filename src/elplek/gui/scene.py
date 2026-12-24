@@ -133,8 +133,8 @@ class ComponentItem(QGraphicsItem):
             pen = QPen(color, shape.width)
             pen.setCapStyle(Qt.PenCapStyle.FlatCap)
             pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
-            if shape.dashed:
-                pen.setDashPattern([4, 3])
+            if shape.dash:
+                pen.setDashPattern(shape.dash)
             painter.setPen(pen)
             painter.setBrush(Qt.BrushStyle.NoBrush)
             points = [QPointF(x, y) for x, y in shape.points]
