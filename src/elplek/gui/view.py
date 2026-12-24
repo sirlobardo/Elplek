@@ -5,22 +5,22 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QTransform
+from PySide6.QtGui import QPainter, QPainterPath, QPen, QTransform
 from PySide6.QtWidgets import QGraphicsPathItem, QGraphicsView, QRubberBand
 
 from ..sld import SldComponent
 from . import draw
 from .scene import SELECTED, ComponentItem, DiagramScene
 from .symbols import drawings
+from .theme import tone
 
 LEGIBLE = 1.0  # the least scale at which a diagram is opened
 _END = 7  # a wire is stretched when it is taken this near its end
 _STILL = 4  # a shorter drag is a click
 _TURN = 8  # how far the pointer goes, on the screen, before a wire goes on to it
 _EDGE = 14  # the diagram moves while something is dragged this near the edge of the view
-_TERMINAL = QColor("#94A3B8")
-_CONTACT = QColor("#16A34A")
-_CONTACT_AREA = QColor(22, 163, 74, 70)
+_TERMINAL = "#94A3B8"
+_CONTACT = "#16A34A"
 
 
 class DiagramView(QGraphicsView):
@@ -216,7 +216,7 @@ class DiagramView(QGraphicsView):
             for point in points[1:]:
                 path.lineTo(*point)
             self._line = QGraphicsPathItem(path)
-            self._line.setPen(QPen(SELECTED, 4.6 if self.tool == "bus" else 1.7))
+            self._line.setPen(QPen(tone(SELECTED), 4.6 if self.tool == "bus" else 1.7))
             self._line.setZValue(0.2)  # below the buses, as wires are
             self._scene.addItem(self._line)
         elif self.tool:
@@ -234,15 +234,15 @@ class DiagramView(QGraphicsView):
         super().drawForeground(painter, rect)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         if self.tool in ("wire", "bus"):
-            painter.setPen(QPen(_TERMINAL, 0.9))
+            painter.setPen(QPen(tone(_TERMINAL), 0.9))
             for x, y in self._targets.terminals:
                 painter.drawEllipse(QPointF(x, y), 2.4, 2.4)
         for start, end in self._targets.lines_at(self._contacts):
-            painter.setPen(QPen(_CONTACT_AREA, 10))
+            painter.setPen(QPen(tone(_CONTACT, 70), 10))
             painter.drawLine(QPointF(*start), QPointF(*end))
         for x, y in self._contacts:
-            painter.setPen(QPen(_CONTACT, 1.6))
-            painter.setBrush(_CONTACT_AREA)
+            painter.setPen(QPen(tone(_CONTACT), 1.6))
+            painter.setBrush(tone(_CONTACT, 70))
             painter.drawEllipse(QPointF(x, y), 5, 5)
 
     def _component_at(self, position) -> ComponentItem | None:

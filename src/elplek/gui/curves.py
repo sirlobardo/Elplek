@@ -15,7 +15,7 @@ from math import ceil, floor, log10
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFontMetricsF, QIcon, QPainter, QPen, QPixmap, QPolygonF
+from PySide6.QtGui import QFontMetricsF, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -33,6 +33,7 @@ from ..sld_relay_characteristics import SldRelayCharacteristic, sld_relay_charac
 from .curves_page import curves_page
 from .document import DocumentWidget
 from .study import RelayTrace, quantity
+from .theme import tone
 
 # an order in which neighbors differ also for those who do not see all colors
 COLORS = ("#257DE0", "#F47230", "#00B894", "#F2A600", "#EE7FAC", "#008A17", "#6A4CE2", "#EC4647")
@@ -63,7 +64,7 @@ class ShownCurve:
 
     def pen(self, width: float = 2.0) -> QPen:
         style = _STYLES.get(self.curve.quantity or "", Qt.PenStyle.SolidLine)
-        pen = QPen(QColor(self.color), width, style)
+        pen = QPen(tone(self.color), width, style)
         pen.setCapStyle(Qt.PenCapStyle.FlatCap)
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         return pen
@@ -190,9 +191,9 @@ class CurveChart(DocumentWidget):
 
     def draw(self, painter: QPainter) -> None:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.fillRect(self.rect(), QColor("white"))
+        painter.fillRect(self.rect(), tone("white"))
         if not self.curves:
-            painter.setPen(QColor(_QUIET))
+            painter.setPen(tone(_QUIET))
             painter.setFont(self._font(13))
             flags = Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap
             painter.drawText(self.rect().adjusted(24, 24, -24, -24), int(flags), self.message)
@@ -201,7 +202,7 @@ class CurveChart(DocumentWidget):
         area = self.area()
         for shown in self.curves:
             if shown.trace is not None:
-                color = QColor(shown.color)
+                color = tone(shown.color)
                 color.setAlpha(130)
                 painter.setPen(QPen(color, 1.0))
                 trace = [(i, t) for i, t in shown.trace.points if i > 0]
@@ -239,7 +240,7 @@ class CurveChart(DocumentWidget):
             x, y = left + column * width, _TOP + 17 * row
             painter.setPen(shown.pen())
             painter.drawLine(QPointF(x, y + 8.5), QPointF(x + 22, y + 8.5))
-            painter.setPen(QColor(_INK))
+            painter.setPen(tone(_INK))
             box = QRectF(x + 28, y, width - 28, 17)
             left_middle = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
             painter.drawText(box, left_middle, shown.name)
@@ -292,7 +293,7 @@ class CurveChart(DocumentWidget):
         area = self.area()
         (i1, i2), (t1, t2) = self.currents, self.times
         for minor in (True, False):
-            painter.setPen(QPen(QColor(_MINOR if minor else _GRID), 1))
+            painter.setPen(QPen(tone(_MINOR if minor else _GRID), 1))
             for power in range(i1, i2 + 1):
                 for digit in range(2, 10) if minor else (1,):
                     x = self.place(digit * 10.0**power, 1).x()
@@ -303,7 +304,7 @@ class CurveChart(DocumentWidget):
                     y = self.place(1, digit * 10.0**power).y()
                     if y >= area.top() - 0.5:
                         painter.drawLine(QPointF(area.left(), y), QPointF(area.right(), y))
-        painter.setPen(QColor(_QUIET))
+        painter.setPen(tone(_QUIET))
         painter.setFont(self._font())
         for power in range(i1, i2 + 1):
             x = self.place(10.0**power, 1).x()
@@ -349,8 +350,8 @@ class CurveChart(DocumentWidget):
             width = QFontMetricsF(font).horizontalAdvance(name) + 6
             y = min(max(end.y() - 17, area.top()), area.bottom() - 15)
             box = QRectF(min(end.x(), area.right()) - width - 2, y, width, 15)
-            painter.fillRect(box, QColor(255, 255, 255, 215))
-            painter.setPen(QColor(_INK))
+            painter.fillRect(box, tone("white", 215))
+            painter.setPen(tone(_INK))
             painter.drawText(box, Qt.AlignmentFlag.AlignCenter, name)
 
     def _draw_actions(self, painter: QPainter) -> None:
@@ -366,8 +367,8 @@ class CurveChart(DocumentWidget):
             at = self.place(trace.current, trace.time)
             if not area.adjusted(-1, -1, 1, 1).contains(at):
                 continue
-            painter.setPen(QPen(QColor("white"), 2))
-            painter.setBrush(QColor(shown.color))
+            painter.setPen(QPen(tone("white"), 2))
+            painter.setBrush(tone(shown.color))
             painter.drawEllipse(at, 5.5, 5.5)
             painter.setBrush(Qt.BrushStyle.NoBrush)
             if many:
@@ -380,8 +381,8 @@ class CurveChart(DocumentWidget):
             while any(box.intersects(other) for other in taken):
                 box.translate(0, -16)
             taken.append(box)
-            painter.fillRect(box, QColor(255, 255, 255, 215))
-            painter.setPen(QColor(_INK))
+            painter.fillRect(box, tone("white", 215))
+            painter.setPen(tone(_INK))
             painter.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
 
     def _draw_readings(self, painter: QPainter) -> None:
@@ -390,13 +391,13 @@ class CurveChart(DocumentWidget):
             return
         current, times = found
         area, x = self.area(), self.pointer.x()
-        painter.setPen(QPen(QColor(_QUIET), 1))
+        painter.setPen(QPen(tone(_QUIET), 1))
         painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()))
         for shown, time in times:
             at = self.place(current, time)
             if area.contains(at):
-                painter.setPen(QPen(QColor("white"), 1.5))
-                painter.setBrush(QColor(shown.color))
+                painter.setPen(QPen(tone("white"), 1.5))
+                painter.setBrush(tone(shown.color))
                 painter.drawEllipse(at, 4, 4)
         lines = [(None, quantity(current, "A"), "", "")]
         room = max(int((area.height() - 30) // 17) - 2, 1)
@@ -417,8 +418,8 @@ class CurveChart(DocumentWidget):
         box = QRectF(x + 12, area.top() + 8, width, 17 * len(lines) + 10)
         if box.right() > area.right():
             box.moveRight(x - 12)
-        painter.setPen(QPen(QColor(_GRID), 1))
-        painter.setBrush(QColor(255, 255, 255, 240))
+        painter.setPen(QPen(tone(_GRID), 1))
+        painter.setBrush(tone("white", 240))
         painter.drawRoundedRect(box, 4, 4)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         middle = Qt.AlignmentFlag.AlignVCenter
@@ -430,11 +431,11 @@ class CurveChart(DocumentWidget):
                 y = line.center().y()
                 painter.drawLine(QPointF(line.left(), y), QPointF(line.left() + 16, y))
                 line.setLeft(line.left() + 22)
-            painter.setPen(QColor(_INK))
+            painter.setPen(tone(_INK))
             painter.drawText(line, middle | Qt.AlignmentFlag.AlignLeft, name)
             right = middle | Qt.AlignmentFlag.AlignRight
             painter.drawText(line.adjusted(0, 0, -third, 0), right, value)
-            painter.setPen(QColor(_QUIET))
+            painter.setPen(tone(_QUIET))
             painter.drawText(line, right, later)
 
 
@@ -618,6 +619,11 @@ class CurvePanel(QWidget):
         self.copy_button.setEnabled(bool(shown))
         self.export_button.setEnabled(bool(shown))
         self.changed.emit()
+
+    def change_colors(self) -> None:
+        """Draw the lines beside the names again, in the colors of the theme."""
+        self._update()
+        self.chart.update()
 
     def shown(self) -> tuple[str, ...]:
         return tuple(shown.name for shown in self.chart.curves)

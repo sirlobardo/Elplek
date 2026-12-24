@@ -18,6 +18,14 @@ pyplek-gui network.sld
 window was used on Windows; on Linux only its automatic tests run, and it was not tried on
 macOS.
 
+## Light and dark
+
+The window has the light or dark colors of the system, also when they change. **View > Theme**
+chooses one of them, and the choice is kept for the next time. What is copied or exported is
+always light, as for paper.
+
+![The dark colors](images/gui-dark.png)
+
 ## Studies
 
 | Tool | Key | What it does |

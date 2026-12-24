@@ -31,32 +31,32 @@ from ..sld_symbols import SLD_SYMBOLS
 from .layout import TEXT, Box, Taken, free_place, label_places, obstacles
 from .study import Pieces
 from .symbols import Shape, bounds, drawings
+from .theme import is_dark, tone
 
-BACKGROUND = QColor("#F8FAFC")
-_GRID_COLOR = QColor("#D5DCE6")
-_INK = QColor("#1E293B")
-_NOT_IN_USE = QColor("#B8C0CC")
-SELECTED = QColor("#2563EB")
-_SELECTED_AREA = QColor(37, 99, 235, 45)
+BACKGROUND = "#F8FAFC"
+_GRID_COLOR = "#D5DCE6"
+_INK = "#1E293B"
+_NOT_IN_USE = "#B8C0CC"
+SELECTED = "#2563EB"
 _ROLES = {
     "grid": _GRID_COLOR,
-    "winding": QColor("#C026D3"),
-    "measure": QColor("#1D4ED8"),
-    "green": QColor("#15803D"),
-    "electromechanical": QColor("#9F1239"),
-    "tint": QColor("#BAE6FD"),
-    "highlight": QColor("#FDE047"),
-    "fault": QColor("#DC2626"),
+    "winding": "#C026D3",
+    "measure": "#1D4ED8",
+    "green": "#15803D",
+    "electromechanical": "#9F1239",
+    "tint": "#BAE6FD",
+    "highlight": "#FDE047",
+    "fault": "#DC2626",
 }
 # Elplek's colors for wires and buses (`ColArr`, `Drawcomp.pas`), a little darker
-_COLORS = {1: _INK, 2: QColor("#1D4ED8"), 3: QColor("#15803D"), 4: QColor("#DC2626"),
-           5: QColor("#0891B2"), 6: QColor("#C026D3")}  # fmt: skip
+_COLORS = {1: _INK, 2: "#1D4ED8", 3: "#15803D", 4: "#DC2626",
+           5: "#0891B2", 6: "#C026D3"}  # fmt: skip
 # text, tag and its border for a result; no component has these colors
-_RESULT = (QColor("#78350F"), QColor("#FEF3C7"), QColor("#F2C94C"))
-_FAULT_RESULT = (QColor("#991B1B"), QColor("#FEE2E2"), QColor("#F19A9A"))
+_RESULT = ("#78350F", "#FEF3C7", "#F2C94C")
+_FAULT_RESULT = ("#991B1B", "#FEE2E2", "#F19A9A")
 # as in Elplek, for the modules of a relay and the one that acts before all the others
-_MODULES = {"P": QColor("#A21CAF"), "G": QColor("#15803D"), "Q": QColor("#1D4ED8"),
-            "": QColor("#1D4ED8"), "first": QColor("#DC2626")}  # fmt: skip
+_MODULES = {"P": "#A21CAF", "G": "#15803D", "Q": "#1D4ED8",
+            "": "#1D4ED8", "first": "#DC2626"}  # fmt: skip
 _APART = 4  # a result farther from its component gets a line to it
 _GRID = 16
 _ROOM = 20000  # around the diagram, so that it can be moved freely
@@ -104,7 +104,7 @@ class ComponentItem(QGraphicsItem):
         path.addRect(self._bounds)
         return path
 
-    def _color(self, role: str) -> QColor:
+    def _color(self, role: str) -> str:
         if role in ("tint", "highlight"):
             return _ROLES[role] if self.component.in_use else _GRID_COLOR
         if self.isSelected():
@@ -115,18 +115,18 @@ class ComponentItem(QGraphicsItem):
 
     def _paint_selection(self, painter: QPainter) -> None:
         """A tinted frame and, at the ends of what can be stretched, two handles."""
-        painter.setPen(QPen(SELECTED, 0.8))
-        painter.setBrush(_SELECTED_AREA)
+        painter.setPen(QPen(tone(SELECTED), 0.8))
+        painter.setBrush(tone(SELECTED, 45))
         painter.drawRoundedRect(self._bounds.adjusted(0.5, 0.5, -0.5, -0.5), 3, 3)
         shape = SLD_SYMBOLS[self.component.symbol]
         if shape.stretch_horizontal or shape.stretch_vertical:
-            painter.setBrush(BACKGROUND)
+            painter.setBrush(tone(BACKGROUND))
             for x, y in self.component.points[:2]:
                 painter.drawRect(QRectF(x - 2.5, y - 2.5, 5, 5))
 
     def paint(self, painter: QPainter, option, widget=None) -> None:
         for shape in self.shapes:
-            color = self._color(shape.role)
+            color = tone(self._color(shape.role))
             pen = QPen(color, shape.width)
             pen.setCapStyle(Qt.PenCapStyle.FlatCap)
             pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
@@ -193,7 +193,8 @@ class DiagramScene(QGraphicsScene):
         super().__init__()
         self.items_by_index: list[ComponentItem] = []
         self.notes: dict[int, QGraphicsSimpleTextItem] = {}
-        self.setBackgroundBrush(BACKGROUND)
+        self._shown: tuple = ({}, None, None)  # as `show_notes` got them
+        self.setBackgroundBrush(tone(BACKGROUND))
         self.components = components = diagram.components if diagram else ()
         for index, (component, shapes) in enumerate(zip(components, drawings(components))):
             item = ComponentItem(index, component, shapes)
@@ -216,7 +217,7 @@ class DiagramScene(QGraphicsScene):
 
     def _add_label(self, index: int, component: SldComponent, x: float, y: float) -> Box:
         label = self.addSimpleText(component.label, _font(11))
-        label.setBrush(_INK if component.in_use else _NOT_IN_USE)
+        label.setBrush(tone(_INK if component.in_use else _NOT_IN_USE))
         taken = self._place(label, x, y, self._taken)
         self._taken.append(taken)
         label.setZValue(2)
@@ -264,7 +265,7 @@ class DiagramScene(QGraphicsScene):
                 if hypot(start.x() - x, start.y() - y) < _APART:
                     return
         line = QGraphicsLineItem(QLineF(note.mapFromScene(start), note.mapFromScene(x, y)), note)
-        line.setPen(QPen(color.darker(125), 0.9))
+        line.setPen(QPen(color if is_dark() else color.darker(125), 0.9))
         line.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent)
 
     def fault_item(self) -> ComponentItem | None:
@@ -285,7 +286,7 @@ class DiagramScene(QGraphicsScene):
                 x, y, text = 0.0, y + metrics.lineSpacing(), text[1:]
             piece = QGraphicsSimpleTextItem(text, note)
             piece.setFont(note.font())
-            piece.setBrush(_MODULES[module])
+            piece.setBrush(tone(_MODULES[module]))
             piece.setPos(x, y)
             x += metrics.horizontalAdvance(text)
 
@@ -299,6 +300,7 @@ class DiagramScene(QGraphicsScene):
 
         ``fault`` is the place of the faulted one, and ``pieces`` those of `Frame`.
         """
+        self._shown = notes, fault, pieces
         for note in self.notes.values():
             self.removeItem(note)
         self.notes = {}
@@ -307,7 +309,7 @@ class DiagramScene(QGraphicsScene):
             item = self.items_by_index[index]
             component = item.component
             note = self.addSimpleText(text, _font(10, bold=True))
-            ink, paper, border = _FAULT_RESULT if index == fault else _RESULT
+            ink, paper, border = map(tone, _FAULT_RESULT if index == fault else _RESULT)
             note.setBrush(ink)
             box = note.boundingRect()
             x, y = _note_place(component, item.boundingRect(), box)
@@ -326,11 +328,19 @@ class DiagramScene(QGraphicsScene):
             self.notes[index] = note
         self._update_extent()
 
+    def change_colors(self) -> None:
+        """Take the colors of the theme, which has changed."""
+        self.setBackgroundBrush(tone(BACKGROUND))
+        for index, label in self.label_items.items():
+            label.setBrush(tone(_INK if self.components[index].in_use else _NOT_IN_USE))
+        self.show_notes(*self._shown)
+        self.update()
+
     def drawBackground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802
         super().drawBackground(painter, rect)
         if painter.worldTransform().m11() < 0.6:
             return
-        painter.setPen(QPen(_GRID_COLOR, 1.2))
+        painter.setPen(QPen(tone(_GRID_COLOR), 1.2))
         first_x = int(rect.left() // _GRID) * _GRID
         first_y = int(rect.top() // _GRID) * _GRID
         painter.drawPoints(

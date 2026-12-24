@@ -8,6 +8,8 @@ from PySide6.QtCore import QMarginsF, QSizeF
 from PySide6.QtGui import QColor, QFont, QImage, QPageSize, QPainter, QPdfWriter
 from PySide6.QtWidgets import QWidget
 
+from .theme import on_paper
+
 _DETAIL = 3  # pixels of an image for one on the screen
 _EXACT = QPageSize.SizeMatchPolicy.ExactMatch
 
@@ -40,7 +42,8 @@ class DocumentWidget(QWidget):
         image.fill(QColor("white"))
         painter = QPainter(image)
         painter.scale(_DETAIL, _DETAIL)
-        drawing.draw(painter)
+        with on_paper():
+            drawing.draw(painter)
         painter.end()
         return image
 
@@ -78,6 +81,7 @@ class DocumentWidget(QWidget):
         if not painter.begin(device):
             raise OSError("The file could not be written.")
         painter.scale(scale, scale)
-        drawing.draw(painter)
+        with on_paper():
+            drawing.draw(painter)
         if not painter.end():
             raise OSError("The file could not be written.")

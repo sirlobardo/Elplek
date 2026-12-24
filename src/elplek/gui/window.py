@@ -5,13 +5,13 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
-    QColor,
     QGuiApplication,
     QIcon,
     QKeySequence,
@@ -51,7 +51,7 @@ from PySide6.QtWidgets import (
 from ..sld import SldDiagram, parse_sld
 from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import format_sld
-from . import draw, settings
+from . import draw, settings, theme
 from .curves import CurvePanel
 from .document import DocumentWidget
 from .edit import (
@@ -69,6 +69,7 @@ from .phasors import Phasors, measuring_places
 from .scene import ComponentItem, DiagramScene
 from .study import FAULT_NAMES, Study, StudyResult, run_study
 from .symbols import drawings
+from .theme import tone
 from .view import DiagramView
 
 _AT_SYMBOL = "Short circuit of the diagram"
@@ -140,7 +141,8 @@ QLabel#heading { font-size: 15px; font-weight: 600; }
 QLabel#meaning { color: #475569; }
 QLabel#problem { color: #B91C1C; }
 QLineEdit { background: white; color: #1E293B; border: 1px solid #CBD5E1; border-radius: 4px;
-    padding: 4px 6px; selection-background-color: #2563EB; }
+    padding: 4px 6px; selection-background-color: #DBE7FE;
+    selection-color: #1E293B; }
 QLineEdit:focus { border-color: #2563EB; }
 QTableWidget QLineEdit { border-radius: 0; padding: 0 8px; }
 QTabWidget::pane { border: 0; border-top: 1px solid #CBD5E1; }
@@ -178,14 +180,14 @@ def _icon(*strokes: _Stroke) -> QIcon:
     for points, color, width in strokes:
         polygon = QPolygonF([QPointF(x, y) for x, y in points])
         if width:
-            pen = QPen(QColor(color), width)
+            pen = QPen(tone(color), width)
             pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             painter.setPen(pen)
             painter.drawPolyline(polygon)
         else:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(color))
+            painter.setBrush(tone(color))
             painter.drawPolygon(polygon)
             painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.end()
@@ -347,7 +349,8 @@ class MainWindow(QMainWindow):
         self._losses: list[str] = []  # what saving over the file would change besides
         self.setWindowTitle("pyplek")
         self.resize(1280, 800)
-        self.setStyleSheet(STYLE)
+        self.setStyleSheet(theme.style(STYLE))
+        self._icons: list[tuple[QAction | QToolButton, Callable[[], QIcon]]] = []
         self.view = DiagramView()
         self.setCentralWidget(self.view)
         self._make_palette()
@@ -404,7 +407,7 @@ class MainWindow(QMainWindow):
                 symbol = symbol or next(iter(draw.PALETTE[kind][1]))
                 button = QToolButton(checkable=True, objectName="tool")
                 button.setToolTip(f"{kind} ({keys[kind]})")
-                button.setIcon(_symbol_icon(symbol))
+                self._draw_icon(button, partial(_symbol_icon, symbol))
                 button.setIconSize(QSize(36, 36))
                 button.setFixedSize(44, 42)
                 tool = kind if line else symbol
@@ -565,7 +568,7 @@ class MainWindow(QMainWindow):
         self.curves_dock.hide()
         action = self.curves_action = self.curves_dock.toggleViewAction()
         action.setShortcut("F10")
-        action.setIcon(_curves_icon())
+        self._draw_icon(action, _curves_icon)
         action.setToolTip("Time-current curves of the relays")
         action.triggered.connect(self._curves_toggled)
 
@@ -583,18 +586,54 @@ class MainWindow(QMainWindow):
         self.phasors_dock.hide()
         action = self.phasors_action = self.phasors_dock.toggleViewAction()
         action.setShortcut("F11")
-        action.setIcon(_phasors_icon())
+        self._draw_icon(action, _phasors_icon)
         action.setToolTip("Phasors of the currents and voltages")
         action.triggered.connect(self._phasors_toggled)
 
-    def _action(self, text: str, slot, shortcut=None, icon: QIcon | None = None) -> QAction:
+    def _action(
+        self, text: str, slot, shortcut=None, icon: Callable[[], QIcon] | None = None
+    ) -> QAction:
         action = QAction(text, self)
         action.triggered.connect(lambda checked=False: slot())
         if shortcut is not None:
             action.setShortcut(shortcut)
         if icon is not None:
-            action.setIcon(icon)
+            self._draw_icon(action, icon)
         return action
+
+    def _draw_icon(self, target: QAction | QToolButton, icon: Callable[[], QIcon]) -> None:
+        """Give it an icon, which is drawn again when the theme changes."""
+        self._icons.append((target, icon))
+        target.setIcon(icon())
+
+    def set_theme(self, name: str) -> None:
+        """The colors of the system, or the light or dark ones."""
+        schemes = Qt.ColorScheme
+        hints = QApplication.styleHints()
+        wanted = {"light": schemes.Light, "dark": schemes.Dark}.get(name, schemes.Unknown)
+        self.theme = name
+        hints.setColorScheme(wanted)  # also for what the system draws, as the title bar
+        for action in self.theme_actions.actions():
+            action.setChecked(action.data() == name)
+        self._change_colors((hints.colorScheme() if name == "system" else wanted) == schemes.Dark)
+
+    def _follow_system(self, scheme: Qt.ColorScheme) -> None:
+        if self.theme == "system":
+            self._change_colors(scheme == Qt.ColorScheme.Dark)
+
+    def _change_colors(self, dark: bool) -> None:
+        if dark == theme.is_dark():
+            return
+        theme.use(dark)
+        QApplication.setPalette(theme.palette())
+        self.setStyleSheet(theme.style(STYLE))
+        for target, icon in self._icons:
+            target.setIcon(icon())
+        self.view.scene().change_colors()
+        self.view.viewport().update()
+        self.curves.change_colors()
+        self._show_phasors()
+        self.phasors.chart.update()
 
     def _make_actions(self) -> None:
         keys = QKeySequence.StandardKey
@@ -605,7 +644,7 @@ class MainWindow(QMainWindow):
                    ((20, 15), (20, 20), (15, 20)), ((9, 20), (4, 20), (4, 15)))  # fmt: skip
         page = ((6, 3), (14, 3), (19, 8), (19, 21), (6, 21), (6, 3))
         self.new_action = self._action("&New", self.new_diagram, keys.New,
-                                       _line_icon(page, ((14, 3), (14, 8), (19, 8))))
+                                       partial(_line_icon, page, ((14, 3), (14, 8), (19, 8))))
         self.delete_action = self._action("&Delete", self._delete, keys.Delete)
         self.turn_action = self._action("&Turn", self._turn, "Ctrl+R")
         self.all_action = self._action("Select &all", self._select_all, keys.SelectAll)
@@ -621,10 +660,10 @@ class MainWindow(QMainWindow):
                 (14.6, 4.6), (15.7, 3.9), (16.7, 4.8), (16.4, 11), (17.8, 7), (19, 6.6),
                 (19.9, 7.6), (18.8, 15.4), (17, 21), (8, 21))  # fmt: skip
         self.select_action = self._action("&Select", lambda: self.view.set_tool(""), "V",
-                                          _icon((arrow, "#FFFFFF", 0), (arrow, _INK, 1.5)))
+                                          partial(_icon, (arrow, "white", 0), (arrow, _INK, 1.5)))
         self.select_action.setToolTip("Select and move components; drag the paper around several")
         self.hand_action = self._action("&Hand", lambda: self.view.set_hand(), "H",
-                                        _icon((hand, "#FFFFFF", 0), (hand, _INK, 1.4)))
+                                        partial(_icon, (hand, "white", 0), (hand, _INK, 1.4)))
         self.hand_action.setToolTip("Move the diagram, as the middle button or the space bar do")
         self.edit_actions += [self.select_action, self.hand_action]
         for action in (self.select_action, self.hand_action):
@@ -638,34 +677,36 @@ class MainWindow(QMainWindow):
             action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             self.view.addAction(action)
         self.open_action = self._action("&Open...", self.choose_file, keys.Open,
-                                        _icon((folder, _AMBER, 0), (folder, _INK, 1.5)))
+                                        partial(_icon, (folder, _AMBER, 0), (folder, _INK, 1.5)))
         disk = ((4, 4), (17, 4), (20, 7), (20, 20), (4, 20), (4, 4))
         self.save_action = self._action(
             "&Save", self.save, keys.Save,
-            _icon((disk, "#DBE7FE", 0), (disk, _INK, 1.5),
+            partial(_icon, (disk, "#DBE7FE", 0), (disk, _INK, 1.5),
                   (((8, 4), (8, 9), (15, 9), (15, 4)), _INK, 1.5),
                   (((7, 20), (7, 13), (17, 13), (17, 20)), _INK, 1.5)))  # fmt: skip
         self.save_as_action = self._action("Save &as...", self.save_as, "Ctrl+Shift+S")
         undo = self.changes.createUndoAction(self, "&Undo")
         undo.setShortcut(keys.Undo)
-        undo.setIcon(_line_icon(((8, 4), (4, 8), (8, 12)),
+        self._draw_icon(undo, partial(_line_icon, ((8, 4), (4, 8), (8, 12)),
                                 ((4, 8), (14, 8), (19, 11), (19, 16), (14, 19), (8, 19))))
         redo = self.changes.createRedoAction(self, "&Redo")
         redo.setShortcuts([QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")])
-        redo.setIcon(_line_icon(((16, 4), (20, 8), (16, 12)),
+        self._draw_icon(redo, partial(_line_icon, ((16, 4), (20, 8), (16, 12)),
                                 ((20, 8), (10, 8), (5, 11), (5, 16), (10, 19), (16, 19))))
         self.changes.cleanChanged.connect(self._show_clean)
         quit_action = self._action("&Quit", self.close, keys.Quit)
         zoom_in = self._action("Zoom &in", lambda: self.view.zoom(1.25), keys.ZoomIn,
-                               _line_icon(lens, handle, minus, ((10, 7), (10, 13))))  # fmt: skip
+                               partial(_line_icon, lens, handle, minus,
+                                       ((10, 7), (10, 13))))  # fmt: skip
         zoom_out = self._action("Zoom &out", lambda: self.view.zoom(0.8), keys.ZoomOut,
-                                _line_icon(lens, handle, minus))  # fmt: skip
+                                partial(_line_icon, lens, handle, minus))  # fmt: skip
         # on many keyboards the plus is above another sign, which Ctrl gives without Shift
         plus = "Ctrl++", "Ctrl+Shift++", "Ctrl+=", "Ctrl+Shift+="
         zoom_in.setShortcuts([QKeySequence(keys) for keys in plus])
-        fit = self._action("&Fit to window", self.view.fit, "Ctrl+0", _line_icon(*corners))
+        fit = self._action("&Fit to window", self.view.fit, "Ctrl+0",
+                           partial(_line_icon, *corners))  # fmt: skip
         clear = self._action("&Clear results", self._escape, "Esc")
-        flow = self._action("&Load flow", self.run_load_flow, "F9", _load_flow_icon())
+        flow = self._action("&Load flow", self.run_load_flow, "F9", _load_flow_icon)
         flow.setCheckable(True)
         flow.setToolTip("Load flow")
 
@@ -682,7 +723,7 @@ class MainWindow(QMainWindow):
         faults = []
         for number, key in enumerate(FAULT_NAMES):
             action = self._action(f"{FAULT_NAMES[key]} fault", lambda k=key: self.run_fault(k),
-                                  f"F{number + 5}", _fault_icon(key))  # fmt: skip
+                                  f"F{number + 5}", partial(_fault_icon, key))  # fmt: skip
             action.setCheckable(True)
             action.setData(key)
             action.setToolTip(f"{FAULT_NAMES[key]} fault")
@@ -703,6 +744,18 @@ class MainWindow(QMainWindow):
         docks = (self.palette_dock, self.side_dock, self.bottom_dock, self.curves_dock,
                  self.phasors_dock)  # fmt: skip
         menu.addActions([dock.toggleViewAction() for dock in docks])
+        menu.addSeparator()
+        menu = menu.addMenu("&Theme")
+        self.theme = "light"
+        self.theme_actions = QActionGroup(self)
+        names = {"system": "As the &system", "light": "&Light", "dark": "&Dark"}
+        for name in theme.THEMES:
+            action = QAction(names[name], self, checkable=True, checked=name == self.theme)
+            action.setData(name)
+            action.triggered.connect(lambda _=False, name=name: self._choose_theme(name))
+            self.theme_actions.addAction(action)
+        menu.addActions(self.theme_actions.actions())
+        QApplication.styleHints().colorSchemeChanged.connect(self._follow_system)
         menu = self.menuBar().addMenu("&Study")
         menu.addActions([*methods, *faults, flow, clear])
         menu = self.menuBar().addMenu("&Help")
@@ -726,6 +779,10 @@ class MainWindow(QMainWindow):
                 action.setToolTip(f"{tip} ({key})")
             bar.addActions(group)
             bar.addSeparator()
+
+    def _choose_theme(self, name: str) -> None:
+        self.set_theme(name)
+        preferences().setValue("theme", name)
 
     def _show_keys(self) -> None:
         """What each key does, in two columns."""
@@ -1449,6 +1506,11 @@ class MainWindow(QMainWindow):
                 return
 
 
+def preferences() -> QSettings:
+    """What is kept from one time to the next."""
+    return QSettings("pyplek", "pyplek")
+
+
 def program_icon() -> QIcon:
     """The icon in the sizes that systems ask for, the small ones with fewer lines."""
     icon = QIcon()
@@ -1477,7 +1539,7 @@ def make_application(arguments: list[str]) -> QApplication:
     application.setApplicationName("pyplek")
     application.setStyle("Fusion")
     application.setWindowIcon(program_icon())
-    # the colors of the window are light; those that a dark system adds do not go with them
+    # until a window has a theme, whose colors must go with those that Qt itself uses
     application.styleHints().setColorScheme(Qt.ColorScheme.Light)
     return application
 
@@ -1487,6 +1549,8 @@ def run(arguments: list[str]) -> int:
     _own_taskbar_button()
     application = make_application(arguments)
     window = MainWindow()
+    kept = preferences().value("theme")
+    window.set_theme(kept if kept in theme.THEMES else "system")
     window.show()
     if arguments:
         window.open_file(arguments[0])

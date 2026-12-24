@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from math import cos, degrees, floor, log10, radians, sin
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFontMetricsF, QIcon, QPainter, QPen, QPixmap, QPolygonF
+from PySide6.QtGui import QFontMetricsF, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 from .document import DocumentWidget
 from .phasors import Phasors
 from .study import quantity
+from .theme import tone
 
 _INK, _QUIET, _GRID, _MINOR = "#191919", "#666666", "#D5DAE1", "#EEF0F4"
 _PHASES = ("#257DE0", "#F47230", "#00B894")
@@ -59,7 +60,7 @@ class Arrow:
     style: Qt.PenStyle
 
     def pen(self, width: float = 2.0) -> QPen:
-        pen = QPen(QColor(self.color), width, self.style)
+        pen = QPen(tone(self.color), width, self.style)
         pen.setCapStyle(Qt.PenCapStyle.FlatCap)
         return pen
 
@@ -147,15 +148,15 @@ class PhasorChart(DocumentWidget):
 
     def draw(self, painter: QPainter) -> None:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.fillRect(self.rect(), QColor("white"))
+        painter.fillRect(self.rect(), tone("white"))
         groups = self.groups()
         if not groups:
-            painter.setPen(QColor(_QUIET))
+            painter.setPen(tone(_QUIET))
             painter.setFont(self._font(13))
             flags = Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap
             painter.drawText(self.rect().adjusted(24, 24, -24, -24), int(flags), self.message)
             return
-        painter.setPen(QColor(_QUIET))
+        painter.setPen(tone(_QUIET))
         painter.setFont(self._font())
         middle = Qt.AlignmentFlag.AlignCenter
         painter.drawText(QRectF(0, 4, self.width(), 18), middle, self.heading)
@@ -178,7 +179,7 @@ class PhasorChart(DocumentWidget):
         self, painter: QPainter, box: QRectF, title: str, own: Sequence[Arrow]
     ) -> None:
         painter.setFont(self._font(12, True))
-        painter.setPen(QColor(_INK))
+        painter.setPen(tone(_INK))
         left = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         painter.drawText(QRectF(box.left() + 10, box.top(), box.width() - 10, 18), left, title)
         center = QPointF(box.center().x(), box.center().y() + 4)
@@ -193,14 +194,14 @@ class PhasorChart(DocumentWidget):
 
         for step in range(12):
             axis = step % 3 == 0
-            painter.setPen(QPen(QColor(_GRID if axis else _MINOR), 1))
+            painter.setPen(QPen(tone(_GRID if axis else _MINOR), 1))
             painter.drawLine(center, at(radians(30 * step), radius))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for part in (0.25, 0.5, 0.75, 1.0):
-            painter.setPen(QPen(QColor(_MINOR if part in (0.25, 0.75) else _GRID), 1))
+            painter.setPen(QPen(tone(_MINOR if part in (0.25, 0.75) else _GRID), 1))
             painter.drawEllipse(center, part * radius, part * radius)
         painter.setFont(self._font())
-        painter.setPen(QColor(_QUIET))
+        painter.setPen(tone(_QUIET))
         middle = Qt.AlignmentFlag.AlignCenter
         taken: list[QRectF] = []  # by texts
         for angle, text in ((0, "0°"), (90, "90°"), (180, "180°"), (270, "-90°")):
@@ -215,7 +216,7 @@ class PhasorChart(DocumentWidget):
             text = quantity(part * full, unit)
             width = QFontMetricsF(self._font()).horizontalAdvance(text) + 4
             label = QRectF(place.x() - width / 2, place.y() - 7, width, 14)
-            painter.fillRect(label, QColor(255, 255, 255, 215))
+            painter.fillRect(label, tone("white", 215))
             painter.drawText(label, middle, text)
             taken.append(label)
         for arrow in sorted(own, key=lambda arrow: -abs(arrow.value)):  # the short ones on top
@@ -239,7 +240,7 @@ class PhasorChart(DocumentWidget):
         painter.setPen(arrow.pen())
         painter.drawLine(center, at(length - head, 0))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(arrow.color))
+        painter.setBrush(tone(arrow.color))
         back, half = length - head, 0.45 * head
         painter.drawPolygon(QPolygonF([at(length, 0), at(back, half), at(back, -half)]))
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -274,8 +275,8 @@ class PhasorChart(DocumentWidget):
             else:
                 continue  # there is no room, but the table has it
             taken.append(label)
-            painter.fillRect(label, QColor(255, 255, 255, 215))
-            painter.setPen(QColor(_INK))
+            painter.fillRect(label, tone("white", 215))
+            painter.setPen(tone(_INK))
             painter.drawText(label, Qt.AlignmentFlag.AlignCenter, text)
 
     def _draw_values(self, painter: QPainter, box: QRectF, own: Sequence[Arrow]) -> None:
@@ -288,7 +289,7 @@ class PhasorChart(DocumentWidget):
             y = line.center().y()
             painter.drawLine(QPointF(line.left(), y), QPointF(line.left() + 22, y))
             size, angle = arrow.texts()
-            painter.setPen(QColor(_INK))
+            painter.setPen(tone(_INK))
             painter.drawText(line.adjusted(30, 0, -130, 0), left, arrow.name)
             painter.drawText(line.adjusted(0, 0, -60, 0), right, size)
             painter.drawText(line, right, angle)
