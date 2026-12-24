@@ -193,7 +193,8 @@ class DiagramScene(QGraphicsScene):
         super().__init__()
         self.items_by_index: list[ComponentItem] = []
         self.notes: dict[int, QGraphicsSimpleTextItem] = {}
-        self._shown: tuple = ({}, None, None)  # as `show_notes` got them
+        self.shown: tuple = ({}, None, None)  # as `show_notes` got them
+        self.plain = False  # without the grid, for a document
         self.setBackgroundBrush(tone(BACKGROUND))
         self.components = components = diagram.components if diagram else ()
         for index, (component, shapes) in enumerate(zip(components, drawings(components))):
@@ -300,7 +301,7 @@ class DiagramScene(QGraphicsScene):
 
         ``fault`` is the place of the faulted one, and ``pieces`` those of `Frame`.
         """
-        self._shown = notes, fault, pieces
+        self.shown = notes, fault, pieces
         for note in self.notes.values():
             self.removeItem(note)
         self.notes = {}
@@ -333,12 +334,12 @@ class DiagramScene(QGraphicsScene):
         self.setBackgroundBrush(tone(BACKGROUND))
         for index, label in self.label_items.items():
             label.setBrush(tone(_INK if self.components[index].in_use else _NOT_IN_USE))
-        self.show_notes(*self._shown)
+        self.show_notes(*self.shown)
         self.update()
 
     def drawBackground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802
         super().drawBackground(painter, rect)
-        if painter.worldTransform().m11() < 0.6:
+        if self.plain or painter.worldTransform().m11() < 0.6:
             return
         painter.setPen(QPen(tone(_GRID_COLOR), 1.2))
         first_x = int(rect.left() // _GRID) * _GRID

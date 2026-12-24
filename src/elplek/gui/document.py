@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from math import sqrt
 from pathlib import Path
 
 from PySide6.QtCore import QMarginsF, QSizeF
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import QWidget
 from .theme import on_paper
 
 _DETAIL = 3  # pixels of an image for one on the screen
+_PIXELS = 50e6  # a very large diagram gets fewer
 _EXACT = QPageSize.SizeMatchPolicy.ExactMatch
 
 
@@ -18,6 +20,7 @@ class DocumentWidget(QWidget):
     """A widget that paints itself with `draw`, on the screen or for a document."""
 
     TITLE = ""
+    NAME = "graph"  # for the messages
     FORMATS = (".png", ".svg", ".pdf")
 
     def draw(self, painter: QPainter) -> None:
@@ -38,10 +41,12 @@ class DocumentWidget(QWidget):
 
     def image(self) -> QImage:
         drawing = self.for_document()
-        image = QImage(drawing.size() * _DETAIL, QImage.Format.Format_RGB32)
+        size = drawing.size()
+        detail = min(_DETAIL, sqrt(_PIXELS / max(size.width() * size.height(), 1)))
+        image = QImage(size * detail, QImage.Format.Format_RGB32)
         image.fill(QColor("white"))
         painter = QPainter(image)
-        painter.scale(_DETAIL, _DETAIL)
+        painter.scale(detail, detail)
         with on_paper():
             drawing.draw(painter)
         painter.end()
@@ -52,7 +57,7 @@ class DocumentWidget(QWidget):
         kind = path.suffix.lower()
         if kind not in self.FORMATS:
             formats = ", ".join(self.FORMATS)
-            raise ValueError(f"The graph can be saved as {formats}, not as {kind}.")
+            raise ValueError(f"The {self.NAME} can be saved as {formats}, not as {kind}.")
         path.open("ab").close()  # the error of a place where nothing can be written
         self._write(path, kind)
 

@@ -10,13 +10,24 @@ from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
-from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTemporaryDir, QTimer
+from PySide6.QtCore import (
+    QLocale,
+    QPoint,
+    QPointF,
+    QRectF,
+    QSettings,
+    QSize,
+    Qt,
+    QTemporaryDir,
+    QTimer,
+)
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
     QGuiApplication,
     QIcon,
     QKeySequence,
+    QPageLayout,
     QPainter,
     QPen,
     QPixmap,
@@ -25,6 +36,7 @@ from PySide6.QtGui import (
     QUndoGroup,
     QUndoStack,
 )
+from PySide6.QtPrintSupport import QPrinter, QPrintPreviewDialog
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QAbstractItemDelegate,
@@ -35,6 +47,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QGridLayout,
+    QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
@@ -56,7 +69,7 @@ from PySide6.QtWidgets import (
 from ..sld import SldDiagram, parse_sld
 from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import format_sld
-from . import draw, settings, theme
+from . import draw, find, settings, sheet, theme
 from .curves import CurvePanel
 from .document import DocumentWidget
 from .edit import (
@@ -69,6 +82,7 @@ from .edit import (
     losses,
     save_diagram,
 )
+from .paper import DiagramPaper
 from .phasor_chart import PhasorPanel
 from .phasors import Phasors, measuring_places
 from .scene import ComponentItem, DiagramScene
@@ -145,6 +159,7 @@ QToolButton { border: 0; border-radius: 4px; padding: 5px 8px; color: #1E293B; }
 QToolButton:hover { background: #DDE3EB; }
 QToolButton:checked { background: #DBE7FE; color: #1D4ED8; }
 QToolButton:disabled { color: #94A3B8; }
+QFrame#find { background: white; border: 1px solid #CBD5E1; border-radius: 6px; }
 QToolButton#tool { padding: 2px; }
 QToolButton#close { padding: 1px 4px; font-size: 11px; color: #64748B; }
 QLabel#section { color: #64748B; font-size: 11px; font-weight: 600; }
@@ -429,6 +444,10 @@ class MainWindow(QMainWindow):
         self.view.placed.connect(self._add)
         self.view.lined.connect(self._add_line)
         self.view.tool_changed.connect(self._show_tool)
+        self.view.opened.connect(self._open_component)
+        self.view.menu_wanted.connect(self._show_menu)
+        self.find_bar = find.FindBar(self.view)
+        self.find_bar.wanted.connect(self._find)
         self._make_actions()
         self.where = QLabel()
         self.statusBar().addPermanentWidget(self.where)
@@ -618,6 +637,7 @@ class MainWindow(QMainWindow):
         self.bottom.addTab(self.messages, "Messages")
         self.bottom_dock = self._dock("Output", self.bottom, Qt.DockWidgetArea.BottomDockWidgetArea)
         self.bottom_dock.hide()
+        self._make_table_buttons()
         action = self.bottom_dock.toggleViewAction()
         action.triggered.connect(self._output_toggled)
         self._calculated: SldDiagram | None = None  # by the last command
@@ -632,6 +652,42 @@ class MainWindow(QMainWindow):
         action.setToolTip("Terminal for the commands of pyplek")
         self.bottom.currentChanged.connect(self._show_terminal_action)
         self.bottom_dock.visibilityChanged.connect(self._show_terminal_action)
+
+    def _make_table_buttons(self) -> None:
+        """Beside the button that hides the table; the same are in its own menu."""
+        close = self.bottom.cornerWidget()
+        self.table_copy = QToolButton(text="Copy")
+        self.table_copy.setToolTip("Copy the whole table, for a spreadsheet")
+        self.table_copy.clicked.connect(lambda: self._copy_table())
+        self.table_save = QToolButton(text="Save CSV...")
+        self.table_save.setToolTip("Save the table for a spreadsheet")
+        self.table_save.clicked.connect(self._save_table)
+        self.table_buttons = QWidget()
+        corner = QWidget()
+        for widget, parts in (
+            (self.table_buttons, (self.table_copy, self.table_save)),
+            (corner, (self.table_buttons, close)),
+        ):
+            layout = QHBoxLayout(widget)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(2)
+            for part in parts:
+                layout.addWidget(part)
+        self.bottom.setCornerWidget(corner)
+        corner.show()
+        close.show()  # Qt hides the corner that was there
+        self.bottom.currentChanged.connect(self._show_table_buttons)
+        self._show_table_buttons()
+        for text, slot in (("&Copy the selected lines", lambda: self._copy_table(True)),
+                           ("Copy the &whole table", self._copy_table),
+                           ("&Save as CSV...", self._save_table)):  # fmt: skip
+            self.table.addAction(self._action(text, slot))
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
+
+    def _show_table_buttons(self, *_) -> None:
+        self.table_buttons.setVisible(self.bottom.currentIndex() == 0)
+        for button in (self.table_copy, self.table_save):
+            button.setEnabled(self.table.rowCount() > 0)
 
     def _make_curves(self) -> None:
         self.curves = CurvePanel()
@@ -727,10 +783,15 @@ class MainWindow(QMainWindow):
         self.turn_action = self._action("&Turn", self._turn, "Ctrl+R")
         self.all_action = self._action("Select &all", self._select_all, keys.SelectAll)
         cut = self._action("Cu&t", self._cut, keys.Cut)
-        copy = self._action("&Copy", self._copy, keys.Copy)
+        copy = self._action("&Copy", self._copy_chosen, keys.Copy)
         paste = self._action("&Paste", self._paste, keys.Paste)
-        self.edit_actions = [cut, copy, paste, self.delete_action, self.turn_action,
-                             self.all_action]  # fmt: skip
+        self.find_action = self._action("&Find...", self._begin_find, keys.Find)
+        self.image_action = self._action("Copy as &image", self._copy_diagram, "Ctrl+Shift+C")
+        self.export_action = self._action("&Export diagram...", self._export_diagram, "Ctrl+E")
+        self.print_action = self._action("&Print...", self._print, keys.Print)
+        self.clipboard_actions = [cut, copy, paste]
+        self.edit_actions = [cut, copy, self.image_action, paste, self.delete_action,
+                             self.turn_action, self.all_action, self.find_action]  # fmt: skip
         arrow = ((6, 3), (6, 19), (10.2, 15.4), (13, 21.2), (15.6, 20), (12.9, 14.4),
                  (18.4, 14), (6, 3))  # fmt: skip
         hand = ((8, 21), (4.2, 14.6), (3.6, 12.2), (5.4, 11.6), (8, 14.4), (8, 5.4), (9.2, 4.4),
@@ -785,7 +846,7 @@ class MainWindow(QMainWindow):
         # on many keyboards the plus is above another sign, which Ctrl gives without Shift
         plus = "Ctrl++", "Ctrl+Shift++", "Ctrl+=", "Ctrl+Shift+="
         zoom_in.setShortcuts([QKeySequence(keys) for keys in plus])
-        fit = self._action("&Fit to window", self.view.fit, "Ctrl+0",
+        fit = self.fit_action = self._action("&Fit to window", self.view.fit, "Ctrl+0",
                            partial(_line_icon, *corners))  # fmt: skip
         clear = self._action("&Clear results", self._escape, "Esc")
         flow = self._action("&Load flow", self.run_load_flow, "F9", _load_flow_icon)
@@ -819,8 +880,11 @@ class MainWindow(QMainWindow):
         self.recent_menu.setToolTipsVisible(True)
         menu.aboutToShow.connect(self._fill_recent)  # another window may have opened some
         self._fill_recent()
-        menu.addActions([self.save_action,
-                         self.save_as_action, self.close_action, quit_action])  # fmt: skip
+        menu.addActions([self.save_action, self.save_as_action])
+        menu.addSeparator()
+        menu.addActions([self.export_action, self.print_action])
+        menu.addSeparator()
+        menu.addActions([self.close_action, quit_action])
         menu = self.menuBar().addMenu("&Edit")
         menu.addActions([undo, redo])
         menu.addSeparator()
@@ -884,7 +948,10 @@ class MainWindow(QMainWindow):
             ("Ctrl +, Ctrl −, Ctrl 0", "zoom in, zoom out, fit"),
             ("V, H", "select, hand"), ("Space", "hand while it is held"),
             ("Ctrl Tab, Ctrl W", "next diagram, close it"), ("Ctrl R", "turn"),
+            ("Ctrl F", "find a component"), ("Ctrl E, Ctrl P", "export the diagram, print it"),
+            ("Ctrl Shift C", "copy the diagram as an image"),
             ("Arrows", "move what is selected"),
+            ("Double click", "open or close a breaker, or go to the properties"),
         ]  # fmt: skip
         adds = [
             (key, f"{_KEY_NAMES[key]} ({len(kinds)})" if len(kinds) > 1 else kinds[0])
@@ -924,8 +991,9 @@ class MainWindow(QMainWindow):
             widget.setEnabled(enabled)
         for action in (*self.study_actions, *self.edit_actions, *self.key_actions,
                        self.save_as_action, self.close_action, self.curves_action,
-                       self.phasors_action):  # fmt: skip
+                       self.phasors_action, self.export_action, self.print_action):  # fmt: skip
             action.setEnabled(enabled)
+        self.find_bar.hide()
         self._show_clean()
 
     # -- the diagram
@@ -1373,13 +1441,117 @@ class MainWindow(QMainWindow):
         self._change("adding", lambda d: draw.add(d, symbol, x, y), added=True)
         if SLD_SYMBOLS[symbol].kind == settings.TEXT:  # the next thing is to write it
             self._show_selection()
-            self.side.setCurrentIndex(1)
-            self.properties.setCurrentCell(0, 1)
-            self.properties.setFocus()
-            self.properties.editItem(self.properties.item(0, 1))
+            self._type_text()
+
+    def _type_text(self) -> None:
+        self.side.setCurrentIndex(1)
+        self.properties.setCurrentCell(0, 1)
+        self.properties.setFocus()
+        self.properties.editItem(self.properties.item(0, 1))
 
     def _add_line(self, kind: str, points: list[draw.Point]) -> None:
         self._change(f"adding a {kind}", lambda d: draw.add_line(d, kind, points), added=True)
+
+    # -- finding, the double click and the menu of the right button
+
+    def _begin_find(self) -> None:
+        self.view.set_tool("")
+        self.find_bar.begin()
+
+    def _find(self, text: str, step: int) -> None:
+        """Select the first component with this text, the next one or the previous one."""
+        found = find.places(self.diagram.components, text)
+        if not found:
+            self.find_bar.show_count(0, 0)
+            return
+        number = 0
+        if step and self.selected in found:
+            number = (found.index(self.selected) + step) % len(found)
+        self.view.show_place(found[number])
+        self.find_bar.show_count(number + 1, len(found))
+
+    def _open_component(self, place: int) -> None:
+        """A double click opens or closes a breaker, and goes to the properties of others."""
+        component = self.diagram.components[place]
+        if component.kind in BREAKERS:
+            self._change_breaker(not is_closed(component))
+        elif component.kind == settings.TEXT:
+            self._type_text()
+        else:
+            self._show_properties()
+
+    def _show_properties(self) -> None:
+        self.side_dock.show()
+        self.side.setCurrentIndex(1)
+        if self.properties.rowCount():
+            self.properties.setCurrentCell(0, 1)
+            self.properties.setFocus()
+        elif self.name.isVisible():
+            self.name.setFocus()
+            self.name.selectAll()
+
+    def _show_menu(self, place: int | None, point: QPointF, at: QPoint) -> None:
+        menu = self.menu_for(place, point)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu.popup(at)
+
+    def menu_for(self, place: int | None, point: QPointF) -> QMenu:
+        """The menu of the selected components or, without any, of the paper there."""
+        menu = QMenu(self)
+        if self.diagram is None:
+            menu.addActions([self.new_action, self.open_action])
+            return menu
+        cut, copy, _ = self.clipboard_actions
+        paste = QAction("&Paste here", menu)
+        paste.triggered.connect(lambda: self._paste(point))
+        if place is None:
+            menu.addActions([paste, self.all_action, self.find_action, self.fit_action])
+            menu.addSeparator()
+            menu.addActions([self.image_action, self.export_action, self.print_action])
+            return menu
+        if self.selected is not None:
+            self._add_component_items(menu, self.selected)
+            menu.addSeparator()
+        menu.addActions([cut, copy, paste])
+        if self.selected is not None:
+            menu.addAction(self.turn_action)
+        menu.addAction(self.delete_action)
+        return menu
+
+    def _add_component_items(self, menu: QMenu, place: int) -> None:
+        component = self.diagram.components[place]
+        if component.kind in BREAKERS:
+            closed = is_closed(component)
+            action = menu.addAction("&Open the breaker" if closed else "&Close the breaker")
+            action.triggered.connect(lambda: self._change_breaker(not closed))
+        labels = [self.place.itemData(i) for i in range(self.place.count())]
+        symbol = component.kind == "Short Circuit"
+        label = None if symbol else component.label
+        if component.kind == "bus" and label not in labels:
+            menu.addAction("Fault here: the bus needs a label of its own").setEnabled(False)
+        elif component.kind == "bus" or symbol and None in labels and component.in_use:
+            faults = menu.addMenu(f"&Fault here ({self.method_actions.checkedAction().text()})")
+            for fault, name in FAULT_NAMES.items():
+                action = faults.addAction(_fault_icon(fault), name)
+                action.triggered.connect(
+                    lambda _=False, fault=fault: self._run_fault_at(labels.index(label), fault)
+                )
+        in_use = menu.addAction("&In use")
+        in_use.setCheckable(True)
+        in_use.setChecked(component.in_use)
+        in_use.triggered.connect(self._change_use)
+        menu.addAction("P&roperties").triggered.connect(self._show_properties)
+
+    def _run_fault_at(self, number: int, fault: str) -> None:
+        self.place.setCurrentIndex(number)
+        self.run_fault(fault)
+
+    def _copy_chosen(self) -> None:
+        """Ctrl+C: lines of the table when it has the focus, or else the components."""
+        if self.focusWidget() is self.table:
+            self._copy_table(True)
+        else:
+            self._copy()
 
     def _copy(self) -> bool:
         """Put the selected components on the clipboard, also for another window."""
@@ -1401,8 +1573,8 @@ class MainWindow(QMainWindow):
         if self._copy():
             self._delete()
 
-    def _paste(self) -> None:
-        """Add what was copied, with its middle at the pointer.
+    def _paste(self, place: QPointF | None = None) -> None:
+        """Add what was copied, with its middle at this place or at the pointer.
 
         It is put beside the original when the pointer is not in the view, as with the menu,
         and a little farther each time that it is pasted at the same place.
@@ -1414,7 +1586,7 @@ class MainWindow(QMainWindow):
         if copied is None or not copied.components:
             self.statusBar().showMessage("There are no copied components")
             return
-        place = self.view.pointed()
+        place = self.view.pointed() if place is None else place
         self._pasted = self._pasted + 1 if place == self._pasted_at else 0 if place else 1
         self._pasted_at = place
         dx = dy = 2 * draw.GRID * self._pasted
@@ -1451,7 +1623,11 @@ class MainWindow(QMainWindow):
         self.view.select(range(len(self.diagram.components)))
 
     def _escape(self) -> None:
-        if not self.view.escape():
+        if self.view.escape():
+            return
+        if self.find_bar.isVisible():
+            self.find_bar.leave()
+        else:
             self.clear_results()
 
     def _change_frequency(self) -> None:
@@ -1711,13 +1887,13 @@ class MainWindow(QMainWindow):
     def _copy_graph(self, graph: DocumentWidget) -> None:
         """Put it on the clipboard as an image."""
         QGuiApplication.clipboard().setImage(graph.image())
-        self.statusBar().showMessage("The graph was copied as an image")
+        self.statusBar().showMessage(f"The {graph.NAME} was copied as an image")
 
     def _export_graph(self, graph: DocumentWidget, kind: str) -> None:
         name = f"{Path(self._file_name()).stem}-{kind}.png"
         name, _ = QFileDialog.getSaveFileName(
             self,
-            "Export the graph",
+            f"Export the {graph.NAME}",
             str(self.path.with_name(name) if self.path else self._folder() / name),
             ";;".join(_GRAPH_FILES[ending] for ending in graph.FORMATS),
         )
@@ -1727,9 +1903,80 @@ class MainWindow(QMainWindow):
         try:
             graph.write(path)
         except (OSError, ValueError) as error:
-            QMessageBox.warning(self, "The graph was not saved", f"{path.name}\n\n{error}")
+            QMessageBox.warning(self, f"The {graph.NAME} was not saved", f"{path.name}\n\n{error}")
             return
         self.statusBar().showMessage(f"Saved {path}")
+
+    def _paper(self) -> DiagramPaper | None:
+        """The diagram for a document, with the results that are shown."""
+        if not self.diagram.components:
+            self.statusBar().showMessage("The diagram is empty")
+            return None
+        return DiagramPaper(self.diagram, self.view.scene().shown)
+
+    def _copy_diagram(self) -> None:
+        if paper := self._paper():
+            self._copy_graph(paper)
+
+    def _export_diagram(self) -> None:
+        if paper := self._paper():
+            self._export_graph(paper, "diagram")
+
+    def _print(self) -> None:
+        """Show the sheet as it will be, with the button that prints it."""
+        if (paper := self._paper()) is None:
+            return
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        printer.setDocName(self._file_name())
+        if paper.width() > paper.height():
+            printer.setPageOrientation(QPageLayout.Orientation.Landscape)
+        result = f" · {self.result.title}{self._moment()}" if self.result is not None else ""
+        note = f"{self._file_name()}{result} · {datetime.now():%Y-%m-%d %H:%M} · pyplek"
+        dialog = QPrintPreviewDialog(printer, self)
+        dialog.setWindowTitle("Print the diagram")
+        dialog.resize(1000, 750)
+        dialog.paintRequested.connect(lambda device: paper.print_on(device, note))
+        dialog.exec()
+        dialog.deleteLater()
+
+    def _table_text(self, separator: str, decimal: str, rows: Sequence[int]) -> str:
+        columns = range(self.table.columnCount())
+        return sheet.text(
+            [self.table.horizontalHeaderItem(column).text() for column in columns],
+            [[self.table.item(row, column).text() for column in columns] for row in rows],
+            separator, decimal,
+        )  # fmt: skip
+
+    def _copy_table(self, only_selected: bool = False) -> None:
+        """Copy it as spreadsheets take it: each value is a number in its own cell."""
+        rows = range(self.table.rowCount())
+        if only_selected:
+            chosen = self.table.selectionModel().selectedRows()
+            rows = sorted(index.row() for index in chosen)
+        if not rows:
+            self.statusBar().showMessage("No line of the table is selected")
+            return
+        text = self._table_text("\t", QLocale.system().decimalPoint(), rows)
+        QGuiApplication.clipboard().setText(text)
+        self.statusBar().showMessage(f"{len(rows)} lines of the table were copied")
+
+    def _save_table(self) -> None:
+        name = f"{Path(self._file_name()).stem}-results.csv"
+        folder = self.path.parent if self.path else self._folder()
+        name, _ = QFileDialog.getSaveFileName(
+            self, "Save the table", str(folder / name), "Table (*.csv)"
+        )
+        if not name:
+            return
+        decimal = QLocale.system().decimalPoint()
+        text = self._table_text(";" if decimal == "," else ",", decimal,
+                                range(self.table.rowCount()))  # fmt: skip
+        try:
+            Path(name).write_bytes(text.encode("utf-8-sig"))  # the mark is for Excel
+        except OSError as error:
+            QMessageBox.warning(self, "The table was not saved", f"{name}\n\n{error}")
+            return
+        self.statusBar().showMessage(f"Saved {name}")
 
     # -- the studies
 
@@ -1798,9 +2045,14 @@ class MainWindow(QMainWindow):
         self.table.blockSignals(True)
         _fill(self.table, frame.columns, frame.rows)
         self.table.blockSignals(False)
-        time = "" if frame.time is None else f", t = {frame.time:g} s"
-        self.statusBar().showMessage(self.result.title + time)
+        self._show_table_buttons()
+        self.statusBar().showMessage(self.result.title + self._moment())
         self._show_phasors()
+
+    def _moment(self) -> str:
+        """The time of the results that are shown, if they have one."""
+        time = self.result.frames[max(self.time.currentIndex(), 0)].time
+        return "" if time is None else f", t = {time:g} s"
 
     def _show_error(self, text: str, study: Study) -> None:
         """A study that was refused is tried again after the next change."""
@@ -1880,6 +2132,7 @@ class MainWindow(QMainWindow):
             action.setChecked(False)
         self.view.scene().show_notes({})
         self.table.setRowCount(0)
+        self._show_table_buttons()
         self.messages.clear()
         self.bottom.setTabText(1, "Messages")
         self.time.blockSignals(True)

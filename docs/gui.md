@@ -224,6 +224,39 @@ the lines cannot be calculated.
 A breaker that chooses the parameter group of a relay, or a current transformer that is added by a
 summing one, cannot be deleted without it, because the file would then mean something else.
 
+## Finding a component
+
+Ctrl+F opens a field at the corner of the diagram. While a label is typed there, the first
+component with that text is selected and brought into the view. Enter and Shift+Enter go to the next
+and to the previous one, and Esc closes the field. If no label has the text, the kinds of
+the components are searched, so that `generator` finds the generators.
+
+## The mouse at a component
+
+- **A double click** opens or closes a breaker, which calculates the study that is shown again. At
+  another component it goes to the properties, and at a text it begins to change it.
+- **The right button** has a menu: open or close a breaker, a fault at a bus or at the short circuit
+  with the method that is chosen, whether the component is in use, its properties, and cut, copy,
+  paste, turn and delete. On the paper it has paste, find, and what is in
+  [Documents](#documents). While something is drawn it ends that, as Esc does.
+
+## Documents
+
+| Tool | Key | What it does |
+|---|---|---|
+| Copy as image | Ctrl+Shift+C | copies the whole diagram for a document or a message |
+| Export diagram | Ctrl+E | saves it as PNG, SVG or PDF |
+| Print | Ctrl+P | shows the sheet, with a button to print it |
+
+They have the results that are shown, in light colors and without the grid and the selection. The
+diagram is fitted to one sheet, and below it are the name of the file, the study and the date.
+
+*Copy* and *Save CSV...*, beside the table of results, are for spreadsheets. Each value is a number
+in a cell of its own, in A, V, W or var, with the unit in the header and the angle in the next
+column; they have the four digits that are shown. The decimal sign is that of the system, and a CSV
+file has semicolons where that is a comma, as Excel expects. Ctrl+C in the table copies the
+selected lines.
+
 ## Changes
 
 The Properties panel has the label of the selected component, whether it is in use, whether a

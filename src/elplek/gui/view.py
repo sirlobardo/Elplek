@@ -18,6 +18,8 @@ LEGIBLE = 1.0  # the least scale at which a diagram is opened
 _END = 7  # a wire is stretched when it is taken this near its end
 _STILL = 4  # a shorter drag is a click
 _TURN = 8  # how far the pointer goes, on the screen, before a wire goes on to it
+_AROUND = 60  # what is found is not nearer to the edge, where the field to find is
+_NO_KEYS = Qt.KeyboardModifier.NoModifier
 _EDGE = 14  # the diagram moves while something is dragged this near the edge of the view
 _TERMINAL = "#94A3B8"
 _CONTACT = "#16A34A"
@@ -38,6 +40,8 @@ class DiagramView(QGraphicsView):
     placed = Signal(str, float, float)
     lined = Signal(str, list)
     tool_changed = Signal(str)
+    opened = Signal(int)  # with a double click
+    menu_wanted = Signal(object, QPointF, QPoint)  # component or None, its place, on the screen
 
     def __init__(self) -> None:
         super().__init__()
@@ -53,6 +57,8 @@ class DiagramView(QGraphicsView):
         self._targets = self._rest = draw.Targets(())
         self._contacts: list[draw.Point] = []
         self._grip: tuple[ComponentItem, QPointF, bool | None] | None = None
+        self._double = False  # the button is down for the second time
+        self._left_tool = False  # with the right button, which then has no menu
         self._band: QRubberBand | None = None
         self._band_start = QPointF()
         self._since = QPointF()  # where the pointer was at the last point of the wire
@@ -315,7 +321,7 @@ class DiagramView(QGraphicsView):
             self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
             return
         if event.button() == Qt.MouseButton.RightButton:
-            self.escape()
+            self._left_tool = self.escape()
             return
         if not left:
             return
@@ -347,6 +353,28 @@ class DiagramView(QGraphicsView):
 
     def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
         self.mousePressEvent(event)  # two quick clicks are two clicks
+        self._double = self._grip is not None and event.modifiers() == _NO_KEYS
+
+    def contextMenuEvent(self, event) -> None:  # noqa: N802
+        event.accept()
+        if event.reason() != event.Reason.Mouse:  # the key for the menu
+            chosen = self.selected_places()
+            place = chosen[0] if chosen else None
+            box = self._scene.items_by_index[place].boundingRect() if chosen else None
+            point = box.center() if box else self.mapToScene(self.viewport().rect().center())
+            at = self.viewport().mapToGlobal(self.mapFromScene(point))
+            self.menu_wanted.emit(place, point, at)
+            return
+        left_tool, self._left_tool = self._left_tool, False
+        if left_tool or self._grip is not None or self._band is not None:
+            return
+        item = self._component_at(event.pos())
+        if item is None:
+            self.select([])
+        elif not item.isSelected():
+            self.select([item.index])
+        place = None if item is None else item.index
+        self.menu_wanted.emit(place, self.mapToScene(event.pos()), event.globalPos())
 
     def select(self, places: Sequence[int]) -> None:
         """Select these components, with one signal of the scene."""
@@ -357,6 +385,20 @@ class DiagramView(QGraphicsView):
         self._scene.blockSignals(False)
         self._scene.selectionChanged.emit()
         self.viewport().update()
+
+    def show_place(self, place: int) -> None:
+        """Select a component and bring it into the view, at a scale where it can be read."""
+        self.select([place])
+        box = self._scene.items_by_index[place].boundingRect()
+        scale = self.transform().m11()
+        margin = _AROUND / scale
+        view = self.mapToScene(self.viewport().rect()).boundingRect()
+        if scale < LEGIBLE:
+            self.setTransform(QTransform.fromScale(LEGIBLE, LEGIBLE))
+        elif view.adjusted(margin, margin, -margin, -margin).contains(box):
+            return
+        self._fit = None
+        self.centerOn(box.center())
 
     def _show_grip(self, point: QPointF) -> tuple[int, int]:
         """Show the selected components, or the end of one, at the pointer."""
@@ -499,6 +541,12 @@ class DiagramView(QGraphicsView):
         self._grip = None
         self._contacts = []
         self.viewport().update()
+        double, self._double = self._double, False
+        still = (self.mapFromScene(point) - self._pressed).manhattanLength() < _STILL
+        if double and still:
+            self.select([item.index])
+            self.opened.emit(item.index)
+            return
         if last is not None:
             before, after = item.data(1), item.component
             item.change(before, drawings([before])[0])
