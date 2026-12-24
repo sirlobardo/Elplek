@@ -26,6 +26,7 @@ An installer has everything that is needed, also Python. The releases after 0.2.
 |---|---|---|
 | Windows 10 or later | `pyplek-*-windows-setup.exe` | for one user, without an administrator |
 | macOS, Apple silicon | `pyplek-*-macos-arm64.dmg` | drag pyplek to Applications |
+| macOS, Intel | `pyplek-*-macos-x86_64.dmg` | the same |
 | Debian, Ubuntu 22.04 or later | `pyplek-*-linux-x86_64.deb` | `sudo apt install ./pyplek-*.deb` |
 | other Linux with glibc 2.35 | `pyplek-*-linux-x86_64.tar.gz` | unpack it and start `pyplek/pyplek-gui` |
 

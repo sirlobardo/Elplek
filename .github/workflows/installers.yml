@@ -22,7 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         # an older Ubuntu, because the program needs at least the glibc of where it is built
-        os: [windows-latest, macos-latest, ubuntu-22.04]
+        os: [windows-latest, macos-latest, macos-15-intel, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -102,7 +102,7 @@ jobs:
       - name: Keep the installer
         uses: actions/upload-artifact@v7
         with:
-          name: pyplek-${{ runner.os }}
+          name: pyplek-${{ runner.os }}-${{ runner.arch }}
           path: |
             dist/*.exe
             dist/*.dmg
