@@ -9,6 +9,8 @@ copyright: >-
 
 theme:
   name: material
+  logo: images/icon.svg
+  favicon: images/icon.svg
   features:
     - content.code.copy
     - navigation.indexes

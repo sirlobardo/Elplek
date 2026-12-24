@@ -13,6 +13,7 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
+import elplek.gui.window as window_module  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
 
 CASES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
@@ -194,3 +195,15 @@ def test_without_pyside_the_command_says_what_to_install(monkeypatch, capsys) ->
     monkeypatch.setitem(sys.modules, "PySide6.QtCore", None)
     assert main() == 1
     assert 'pip install "pyplek[gui]"' in capsys.readouterr().err
+
+
+def test_the_program_has_its_icon(application) -> None:
+    icon = application.windowIcon()
+    assert {size.width() for size in icon.availableSizes()} >= {16, 32, 48, 256}
+    for size in (16, 256):
+        image = icon.pixmap(size, size).toImage()
+        assert image.pixelColor(size * 3 // 16, size * 3 // 16).name() == "#ffd43b"
+        assert image.pixelColor(0, 0).alpha() == 0
+    shown = Path(__file__).parents[1] / "docs" / "images" / "icon.svg"
+    used = Path(window_module.__file__).with_name("icon.svg")
+    assert shown.read_text() == used.read_text()

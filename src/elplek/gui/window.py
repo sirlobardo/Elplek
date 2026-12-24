@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -21,6 +22,7 @@ from PySide6.QtGui import (
     QUndoCommand,
     QUndoStack,
 )
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QAbstractItemDelegate,
     QApplication,
@@ -1253,10 +1255,34 @@ class MainWindow(QMainWindow):
                 return
 
 
+def program_icon() -> QIcon:
+    """The icon in the sizes that systems ask for, the small ones with fewer lines."""
+    icon = QIcon()
+    for name, sizes in (("icon-small", (16, 20, 24)), ("icon", (32, 40, 48, 64, 128, 256))):
+        drawing = QSvgRenderer(str(Path(__file__).with_name(f"{name}.svg")))
+        for size in sizes:
+            pixmap = QPixmap(size, size)
+            pixmap.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(pixmap)
+            drawing.render(painter)
+            painter.end()
+            icon.addPixmap(pixmap)
+    return icon
+
+
+def _own_taskbar_button() -> None:
+    """Without this Windows shows the icon of Python, which runs the program."""
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("pyplek.gui")
+
+
 def make_application(arguments: list[str]) -> QApplication:
     application = QApplication.instance() or QApplication(["pyplek", *arguments])
     application.setApplicationName("pyplek")
     application.setStyle("Fusion")
+    application.setWindowIcon(program_icon())
     # the colors of the window are light; those that a dark system adds do not go with them
     application.styleHints().setColorScheme(Qt.ColorScheme.Light)
     return application
@@ -1264,6 +1290,7 @@ def make_application(arguments: list[str]) -> QApplication:
 
 def run(arguments: list[str]) -> int:
     """Start the interface, with the diagram of the first argument if there is one."""
+    _own_taskbar_button()
     application = make_application(arguments)
     window = MainWindow()
     window.show()

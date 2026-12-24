@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- A bus with two transformers and a generator, after the icon of Elplek -->
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#FFD43B"/>
+  <g fill="none" stroke="#1E293B" stroke-linecap="round">
+    <path d="M42 126H214" stroke-width="22"/>
+    <path d="M128 30V38M128 112V126M78 126V150M178 126V144M178 218V226" stroke-width="15"/>
+    <g stroke-width="11">
+      <circle cx="128" cy="60" r="23"/>
+      <circle cx="128" cy="90" r="23"/>
+      <circle cx="178" cy="166" r="23"/>
+      <circle cx="178" cy="196" r="23"/>
+      <circle cx="78" cy="182" r="32" fill="#4B9BE8" stroke-width="14"/>
+    </g>
+  </g>
+</svg>
