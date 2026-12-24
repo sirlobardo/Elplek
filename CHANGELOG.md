@@ -22,6 +22,8 @@ Python functions may still change between minor versions.
   faults and load flows appear too. The colors are light or dark, as those of the system or as
   chosen in the View menu. It needs PySide6 (`pip install "pyplek[gui]"`); the calculations still
   need numpy only.
+- Changes that were not saved can be recovered after the computer went off or the program was
+  ended, and a file is on the disk before it takes the place of the old one.
 - Installers of the window for Windows, macOS and Linux, which need no Python.
 - An icon for the program, after that of Elplek.
 - `elplek.sld_load_flow_currents.sld_load_flow_current`, the current of a current transformer in

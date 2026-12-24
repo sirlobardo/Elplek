@@ -53,6 +53,8 @@ def save_diagram(diagram: SldDiagram, path: Path) -> bytes:
     try:
         with os.fdopen(handle, "wb") as file:
             file.write(contents)
+            file.flush()
+            os.fsync(file.fileno())  # or a computer that goes off could leave it empty
         if path.exists():
             os.chmod(name, path.stat().st_mode)
         elif os.name != "nt":  # a temporary file is private; a saved one is as any new file

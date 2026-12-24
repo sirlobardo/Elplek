@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
+from datetime import datetime
 from functools import partial
 from pathlib import Path
+from uuid import uuid4
 
-from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTemporaryDir
+from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTemporaryDir, QTimer
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -70,6 +72,7 @@ from .edit import (
 from .phasor_chart import PhasorPanel
 from .phasors import Phasors, measuring_places
 from .scene import ComponentItem, DiagramScene
+from .recovery import Left, Recovery
 from .study import FAULT_NAMES, Study, StudyResult, run_study
 from .symbols import drawings
 from .terminal import TerminalPanel
@@ -77,6 +80,7 @@ from .theme import tone
 from .view import DiagramView
 
 _AT_SYMBOL = "Short circuit of the diagram"
+_KEEP_AFTER = 2000  # ms from a change to its copy, which has those in between too
 _RECENT = 10  # diagrams in the menu
 _AT_COMPONENT = "At "  # one that the terminal has named
 # the components that can be added, as they are grouped in the panel
@@ -318,10 +322,11 @@ class _Open:
     moment: int = 0
     phasor_places: tuple[int, ...] = ()
     curves: tuple | None = None
+    name: str = field(default_factory=lambda: uuid4().hex)  # of its copy
 
     def is_blank(self) -> bool:
         """Whether nothing is lost without it."""
-        return self.path is None and not self.changes.count() and not self.diagram.components
+        return self.path is None and self.changes.isClean() and not self.diagram.components
 
 
 class _Dock(QDockWidget):
@@ -387,6 +392,10 @@ class MainWindow(QMainWindow):
         self.changes = self._no_changes = QUndoStack(self)  # of the diagram that is shown
         self.open: list[_Open] = []  # in the order of the tabs
         self.shown: _Open | None = None
+        self.recovery = Recovery()
+        self._to_keep: list[_Open] = []  # with changes since their last copy
+        self._keep_timer = QTimer(self, interval=_KEEP_AFTER, singleShot=True)
+        self._keep_timer.timeout.connect(self._keep_copies)
         self.selected: int | None = None
         self._pasted = 0  # how often what was copied was added at the same place
         self._pasted_at: QPointF | None = None
@@ -1132,6 +1141,9 @@ class MainWindow(QMainWindow):
             one.scene = self.view.scene()
             self._show_open(self.open[self.tabs.currentIndex()] if self.open else None)
         one.scene.blockSignals(True)  # it loses its selection when it is deleted
+        self.recovery.forget(one.name)
+        if one in self._to_keep:
+            self._to_keep.remove(one)
         self.stacks.removeStack(one.changes)
         one.changes.deleteLater()
 
@@ -1163,8 +1175,79 @@ class MainWindow(QMainWindow):
 
     def _show_clean(self, _: bool = True) -> None:
         self._show_name()
+        self._note_change()
         self.setWindowModified(not self.changes.isClean())
         self.save_action.setEnabled(not self.changes.isClean())
+
+    # -- the copies for when the program does not end well
+
+    def _note_change(self) -> None:
+        """Keep a copy of the shown diagram soon, or none if it is as in its file."""
+        one = self.shown
+        if one is None:
+            return
+        if self.changes.isClean():
+            self.recovery.forget(one.name)
+            if one in self._to_keep:
+                self._to_keep.remove(one)
+            return
+        if one not in self._to_keep:
+            self._to_keep.append(one)
+        if not self._keep_timer.isActive():
+            self._keep_timer.start()
+
+    def _keep_copies(self) -> None:
+        for one in self._to_keep:
+            shown = one is self.shown
+            state = (
+                (self.diagram, self.path, self._contents, self._losses) if shown
+                else (one.diagram, one.path, one.contents, one.losses)
+            )  # fmt: skip
+            try:
+                self.recovery.keep(one.name, *state)
+            except (OSError, ValueError, NotImplementedError) as error:
+                self.statusBar().showMessage(f"No copy of the changes could be kept: {error}")
+        self._to_keep = []
+
+    def recover(self) -> None:
+        """Offer the changes that a window had when it did not end well."""
+        left = Left()
+        if not left.copies:
+            return
+        lines = [
+            f"{copy.path or 'untitled.sld'}, {datetime.fromtimestamp(copy.time):%Y-%m-%d %H:%M}"
+            for copy in left.copies
+        ]
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle("Recover the changes?")
+        box.setText("pyplek did not end well. These diagrams had changes that were not saved:")
+        box.setInformativeText(
+            "\n".join(lines) + "\n\nRecovered ones open with their changes. "
+            "The files stay as they are until you save."
+        )
+        roles = QMessageBox.ButtonRole
+        yes = box.addButton("Recover", roles.AcceptRole)
+        no = box.addButton("Discard the changes", roles.DestructiveRole)
+        later = box.addButton("Ask next time", roles.RejectRole)
+        box.setDefaultButton(yes)
+        box.setEscapeButton(later)
+        box.exec()
+        answer = box.clickedButton()
+        if answer is yes:
+            for copy in left.copies:
+                self._begin(copy.diagram, copy.path, DiagramScene(copy.diagram), copy.contents)
+                self._losses = list(copy.losses)
+                self.changes.resetClean()  # so that it asks before it is closed
+                self.view.fit_legible()
+            self._keep_copies()
+            if len(self.recovery.written) >= len(left.copies):  # they have new copies
+                left.remove()
+                return
+        elif answer is no:
+            left.remove()
+            return
+        left.leave()
 
     def _finish_typing(self) -> None:
         """Take a value that is still being typed, as leaving its field does."""
@@ -1197,6 +1280,8 @@ class MainWindow(QMainWindow):
                     event.ignore()
                     return
         self._keep()
+        self._keep_timer.stop()
+        self.recovery.close()
         self.terminal.close_process()
         for one in self.open:
             one.scene.blockSignals(True)  # they lose their selection when they are deleted
@@ -1430,6 +1515,7 @@ class MainWindow(QMainWindow):
         if len(components) != len(diagram.components):
             self._phasor_places = ()  # the others have other places now
         self.diagram = diagram
+        self._note_change()
         self._show_scene(DiagramScene(diagram))
         self._fill_places(diagram)
         if named and label in [c.label for c in diagram.components]:
@@ -1879,6 +1965,7 @@ def run(arguments: list[str]) -> int:
     kept = preferences().value("theme")
     window.set_theme(kept if kept in theme.THEMES else "system")
     window.show()
+    window.recover()
     for name in arguments:
         window.open_file(name)
     return application.exec()

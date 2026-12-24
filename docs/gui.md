@@ -51,6 +51,17 @@ it has changes that are not saved.
 
 ![Three diagrams](images/gui-tabs.png)
 
+## When the program does not end well
+
+Two seconds after a change pyplek keeps a copy of the diagram, also of a new one without a file, in
+a folder of its own. When the computer goes off or the program is ended, the next start tells which
+diagrams had changes that were not saved and offers to recover them. They open with a `*`, and
+their files stay as they are until you save. *Undo* does not go back to before the recovery.
+
+The copy is removed when the diagram is saved or closed. The copies are in
+`%LOCALAPPDATA%\pyplek\recovery` in Windows, `~/.local/share/pyplek/recovery` in Linux and
+`~/Library/Application Support/pyplek/recovery` in macOS.
+
 ## Light and dark
 
 The window has the light or dark colors of the system, also when they change. **View > Theme**
