@@ -15,8 +15,24 @@ pyplek-gui network.sld
 ```
 
 `python -m elplek.gui` does the same. PySide6 has packages for Windows, Linux and macOS. The
-window was used on Windows; on Linux only its automatic tests run, and it was not tried on
-macOS.
+window was used on Windows. On Linux and macOS nobody has used it yet: its automatic tests run on
+Linux, and its installers are tried on all three.
+
+### Installers
+
+An installer has everything that is needed, also Python. The releases after 0.2.0 have them:
+
+| System | File | |
+|---|---|---|
+| Windows 10 or later | `pyplek-*-windows-setup.exe` | for one user, without an administrator |
+| macOS, Apple silicon | `pyplek-*-macos-arm64.dmg` | drag pyplek to Applications |
+| Debian, Ubuntu 22.04 or later | `pyplek-*-linux-x86_64.deb` | `sudo apt install ./pyplek-*.deb` |
+| other Linux with glibc 2.35 | `pyplek-*-linux-x86_64.tar.gz` | unpack it and start `pyplek/pyplek-gui` |
+
+They are not signed, so Windows and macOS warn before the first start. In Windows choose *More
+info* and *Run anyway*; in macOS open *System Settings > Privacy & Security* and choose *Open
+Anyway*. In Windows pyplek is then also in the *Open with* menu of `.sld` files, and the program
+that opens them does not change.
 
 ## Light and dark
 

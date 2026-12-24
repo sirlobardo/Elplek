@@ -41,3 +41,18 @@ mkdocs serve
 ```
 
 `mkdocs build --strict` checks the links and the generated reference.
+
+## Installers
+
+`packaging/build.py` packs the window and the command line with PyInstaller, checks that the
+packed programs calculate as this Python does and stay open, and makes the installer of the system
+where it runs. For Windows it also needs [Inno Setup](https://jrsoftware.org/isinfo.php):
+
+```powershell
+python -m pip install ".[gui]" pyinstaller pillow
+python packaging/build.py            # in dist; --folder stops before the installer
+```
+
+The *Installers* workflow does this for Windows, macOS and Linux when `packaging` or
+`pyproject.toml` changes and for the tag of a version. It installs each result, tries it, removes
+it and keeps the files with the run, from where they go to a release by hand.
