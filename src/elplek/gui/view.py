@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QPainter, QPainterPath, QPen, QTransform
-from PySide6.QtWidgets import QGraphicsItem, QGraphicsPathItem, QGraphicsView, QRubberBand
+from PySide6.QtWidgets import (
+    QGraphicsItem,
+    QGraphicsPathItem,
+    QGraphicsView,
+    QRubberBand,
+    QToolTip,
+)
 
 from ..sld import SldComponent
 from . import draw
@@ -57,6 +63,7 @@ class DiagramView(QGraphicsView):
         self._ghost: ComponentItem | None = None
         self._line: QGraphicsPathItem | None = None
         self.points: list[draw.Point] = []  # of the wire that is being drawn
+        self.tip: Callable[[int], str] = lambda place: ""  # what the pointer shows there
         self.hand = False
         self._space = False
         self._pan: QPoint | None = None
@@ -309,6 +316,20 @@ class DiagramView(QGraphicsView):
                 painter.setBrush(tone(self._mark_color, 28))
                 painter.drawRoundedRect(item.boundingRect(), 3, 3)
                 painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    def viewportEvent(self, event) -> bool:  # noqa: N802
+        if event.type() != QEvent.Type.ToolTip:
+            return super().viewportEvent(event)
+        item = None if self.tool or self._dragged else self._component_at(event.pos())
+        text = "" if item is None else self.tip(item.index)
+        if text:
+            box = self.mapFromScene(item.boundingRect()).boundingRect()
+            # it goes when the pointer leaves the component
+            around = box.united(QRect(event.pos(), QSize(1, 1)))
+            QToolTip.showText(event.globalPos(), text, self.viewport(), around, 60000)
+        else:
+            QToolTip.hideText()
+        return True
 
     def _component_at(self, position) -> ComponentItem | None:
         """The component there, or the one whose label is there."""

@@ -183,6 +183,18 @@ def _measured_line(component: SldComponent, values: Sequence[complex], letter: s
     return line
 
 
+def _bus_voltages(diagram: SldDiagram, source: PhasorSource, step: int) -> list[dict[str, str]]:
+    """The voltages to earth of the buses and voltmeters, as lines of the table."""
+    lines = []
+    for place, component in enumerate(diagram.components):
+        if component.kind not in ("bus", "Voltmeter") or not (component.in_use and component.label):
+            continue
+        for entry in source.at(place, step):
+            line = {f"U{name}": _polar(v, "V") for name, v in zip("abc", entry.phases)}
+            lines.append({"Component": component.label, **line})
+    return lines
+
+
 def _available(value: Callable[[], Sequence]) -> Sequence | None:
     """The values, or ``None`` where the component has none or its label is not unique."""
     try:
@@ -286,7 +298,7 @@ def _dynamic(diagram: SldDiagram, study: Study) -> _Results:
         for index, component in _measuring(diagram)
         if (values := _available(lambda c=component: fault.currents(c.label))) is not None
     }
-    frames = []
+    source, frames = dynamic_phasors(fault), []
     for step, time in enumerate(fault.times):
         notes = {}
         lines = [_phases("Fault", fault.fault_currents[step], "I")]
@@ -295,8 +307,9 @@ def _dynamic(diagram: SldDiagram, study: Study) -> _Results:
             lines.append(_measured_line(component, values[step], "I"))
         if place is not None:
             notes[place] = quantity(_largest(fault.fault_currents[step]), "A")
-        frames.append(_frame(time, notes, lines + relay_lines, relay_notes))
-    return tuple(frames), _traces(fault, activations), dynamic_phasors(fault)
+        lines += relay_lines + _bus_voltages(diagram, source, step)
+        frames.append(_frame(time, notes, lines, relay_notes))
+    return tuple(frames), _traces(fault, activations), source
 
 
 def _iec(diagram: SldDiagram, study: Study) -> _Results:
@@ -317,8 +330,10 @@ def _iec(diagram: SldDiagram, study: Study) -> _Results:
     place = _fault_place(diagram, study)
     if place is not None:
         notes[place] = f"I″ {quantity(_largest(solution.fault.phase_currents), 'A')}"
-    frame = _frame(None, notes, lines + relay_lines, relay_notes)
-    return (frame,), _traces(fault, activations), iec_phasors(fault)
+    source = iec_phasors(fault)
+    lines += relay_lines + _bus_voltages(diagram, source, 0)
+    frame = _frame(None, notes, lines, relay_notes)
+    return (frame,), _traces(fault, activations), source
 
 
 def _load_flow(diagram: SldDiagram, study: Study) -> _Results:

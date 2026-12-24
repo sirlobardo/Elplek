@@ -84,7 +84,6 @@ class ComponentItem(QGraphicsItem):
         self.index = index
         self.change(component, shapes)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
-        self.setToolTip(f"{component.kind} {component.label}".strip())
         # a wire ends at the middle of a bus, which covers that end
         self.setZValue({"wire": 0.0, "bus": 0.5}.get(component.kind, 1.0))
 

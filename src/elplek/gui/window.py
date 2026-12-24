@@ -71,7 +71,7 @@ from PySide6.QtWidgets import (
 from ..sld import SldDiagram, parse_sld
 from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import format_sld
-from . import draw, find, problems, settings, sheet, theme
+from . import draw, find, notes, problems, settings, sheet, theme
 from .colors import NAMES as COLOR_NAMES
 from .colors import change_color, color_by_voltage
 from .curves import CurvePanel
@@ -547,6 +547,63 @@ class MainWindow(QMainWindow):
                 text += f", {key} takes the next kind"
         self.statusBar().showMessage(texts.get(tool, text))
 
+    def _make_choices(self) -> QFormLayout:
+        """What the diagram shows: the quantities, and the phase or sequence."""
+        # the voltages of the buses are shown after a load flow, and in a fault when wanted
+        self._voltages = {True: "between", False: ""}
+        self.shown_phase, self.shown_current, self.shown_voltage = (
+            QComboBox(), QComboBox(), QComboBox()
+        )  # fmt: skip
+        form = QFormLayout()
+        form.setHorizontalSpacing(14)
+        form.setVerticalSpacing(8)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        for name, box, choices, keys, tip in (
+            ("Phase", self.shown_phase, notes.PHASES, "Ctrl+H",
+             "Of the currents and the voltages. The worst phase has the largest current "
+             "or the lowest voltage."),
+            ("CTs", self.shown_current, notes.CURRENTS, "Ctrl+I",
+             "At the current transformers. IEC 60909 has currents only."),
+            ("Buses", self.shown_voltage, notes.VOLTAGES, "Ctrl+U",
+             "The voltage, chosen for faults and for the load flow separately. Per unit is of "
+             "the nominal voltage Vn of the bus."),
+        ):  # fmt: skip
+            for key, text in choices.items():
+                box.addItem(text, key)
+            box.setToolTip(f"{tip} ({keys} takes the next one)")
+            box.activated.connect(lambda _: self._change_shown())
+            form.addRow(name, box)
+        return form
+
+    def _change_shown(self) -> None:
+        """Show other quantities of the same results."""
+        flow = self.study is not None and self.study.method == "load-flow"
+        self._voltages[flow] = self.shown_voltage.currentData()
+        if self.result is not None:
+            self._show_notes()
+
+    def _next_shown(self, box: QComboBox, what: str) -> None:
+        box.setCurrentIndex((box.currentIndex() + 1) % box.count())
+        self._change_shown()
+        self.statusBar().showMessage(f"{what}: {box.currentText().lower()}")
+
+    def _show_notes(self) -> None:
+        """Write the results at the components."""
+        step = max(self.time.currentIndex(), 0)
+        method = self.study.method
+        self.shown_voltage.setCurrentIndex(
+            self.shown_voltage.findData(self._voltages[method == "load-flow"])
+        )
+        shown = notes.Shown(
+            self.shown_phase.currentData(), self.shown_current.currentData(),
+            self.shown_voltage.currentData(),
+        )  # fmt: skip
+        texts, pieces = notes.notes(self.diagram, self.result, step, shown, method)
+        self.view.scene().show_notes(texts, self.result.place, pieces)
+
+    def _tip(self, place: int) -> str:
+        return notes.tip(self.diagram, place, self.result, max(self.time.currentIndex(), 0))
+
     def _make_study_panel(self) -> None:
         self.place = QComboBox()
         self.place.activated.connect(lambda _: self._recalculate_fault())
@@ -572,6 +629,9 @@ class MainWindow(QMainWindow):
         layout.addSpacing(16)
         layout.addWidget(_section("Load flow"))
         layout.addWidget(self.tap_changers)
+        layout.addSpacing(16)
+        layout.addWidget(_section("Results in the diagram"))
+        layout.addLayout(self._make_choices())
         layout.addSpacing(16)
         layout.addWidget(_section("Network"))
         self.frequency = QComboBox()
@@ -919,6 +979,7 @@ class MainWindow(QMainWindow):
         loose = self.loose_action = QAction("Mark &loose ends", self, checkable=True)
         loose.setChecked(preferences().value("loose ends") != "hidden")
         self.view.show_loose(loose.isChecked())
+        self.view.tip = self._tip
         loose.triggered.connect(self._show_loose)
         menu.addAction(loose)
         menu.addSeparator()
@@ -935,6 +996,14 @@ class MainWindow(QMainWindow):
         QApplication.styleHints().colorSchemeChanged.connect(self._follow_system)
         menu = self.menuBar().addMenu("&Study")
         menu.addActions([*methods, *faults, flow, clear])
+        menu.addSeparator()
+        for text, what, box, keys in (
+            ("Next &phase or sequence", "Phase", self.shown_phase, "Ctrl+H"),
+            ("Next &quantity at current transformers", "Current transformers",
+             self.shown_current, "Ctrl+I"),
+            ("Next &voltage at buses", "Buses", self.shown_voltage, "Ctrl+U"),
+        ):  # fmt: skip
+            menu.addAction(self._action(text, partial(self._next_shown, box, what), keys))
         menu = self.menuBar().addMenu("&Help")
         menu.addActions([self._action("&Keyboard shortcuts", self._show_keys, "F1"),
                          self._action("&About", self._about)])  # fmt: skip
@@ -971,6 +1040,7 @@ class MainWindow(QMainWindow):
             ("F2", "change the label"), ("F3, F4", "dynamic or IEC 60909 faults"),
             *((f"F{n}", f"{FAULT_NAMES[k].lower()} fault") for n, k in enumerate(FAULT_NAMES, 5)),
             ("F9", "load flow"), ("F10", "relay curves"), ("F11", "phasors"), ("F12", "terminal"),
+            ("Ctrl H, Ctrl I, Ctrl U", "next phase, next quantity, next bus voltage"),
             ("Esc", "leave the tool, clear the results"),
             ("Ctrl +, Ctrl −, Ctrl 0", "zoom in, zoom out, fit"),
             ("V, H", "select, hand"), ("Space", "hand while it is held"),
@@ -2133,7 +2203,7 @@ class MainWindow(QMainWindow):
         if self.result is None:
             return
         frame = self.result.frames[max(self.time.currentIndex(), 0)]
-        self.view.scene().show_notes(frame.notes, self.result.place, frame.pieces)
+        self._show_notes()
         self.table.blockSignals(True)
         _fill(self.table, frame.columns, frame.rows)
         self.table.blockSignals(False)

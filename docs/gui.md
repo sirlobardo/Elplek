@@ -100,8 +100,31 @@ The diagram shows:
 - after a load flow, the voltage between phases of the buses, the active and reactive power of
   feeders, generators, loads, motors and lines, and the current of current transformers.
 
+*Results in the diagram*, in the *Study* panel, chooses what is shown, as three buttons of Elplek
+do, without another calculation:
+
+- **Phase** (Ctrl+H takes the next one): the worst phase, which has the largest current or the
+  lowest voltage, phase a, b or c, or the positive, negative or zero sequence. The texts then begin
+  with what they are, such as Ia, I2 or Ubc.
+- **CTs** (Ctrl+I): the current, the power of the three phases or the power factor at the current
+  transformers, or nothing. A sum current transformer has no power, and IEC 60909 has only
+  currents.
+- **Buses** (Ctrl+U): the voltage of buses and voltmeters between phases, to earth or per unit, or
+  nothing. It is chosen for faults and for the load flow separately; a fault starts without it. Per
+  unit is of the nominal voltage Vn of the bus, which is 1000 V until it is changed, and a value
+  outside puVmin and puVmax is red. A sequence is always that of the voltages to earth; Elplek
+  can also show those between phases, whose zero sequence is always zero.
+
+After an IEC 60909 fault the voltages are those that Elplek gives to distance relays. The powers and
+per-unit voltages follow Elplek's source; they were not compared with its screen.
+
+When the pointer rests on a component, its parameters appear and, after a calculation, its
+currents, the voltages between phases and the times of a relay. Parameters that are zero are
+left out.
+
 The table with all the values and their angles opens with the first results. It has a line for
-each component or, after a load flow, for each of its terminals, such as `T1 (2)`. A click on
+each component or, after a load flow, for each of its terminals, such as `T1 (2)`. After a
+fault the buses with a label have their voltages to earth there. A click on
 a row finds its component in the diagram. The Messages tab has the warnings of the
 calculation, or why the port refuses it.
 

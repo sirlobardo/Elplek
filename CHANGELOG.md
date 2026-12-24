@@ -33,6 +33,9 @@ Python functions may still change between minor versions.
 - The window marks what is not connected: loose ends while drawing, and the components without a
   source, which a study leaves out. An error shows the components that it is about, and the
   labels in the messages lead to them.
+- The results in the diagram can be those of a phase or a sequence, the power or power factor at
+  current transformers, and the voltage of the buses during a fault too, in V or per unit.
+  The pointer shows the parameters and the results of a component.
 - Changes that were not saved can be recovered after the computer went off or the program was
   ended, and a file is on the disk before it takes the place of the old one.
 - Installers of the window for Windows, macOS and Linux, which need no Python.
