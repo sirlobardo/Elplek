@@ -213,10 +213,11 @@ def test_the_frequency_is_changed(window) -> None:
     assert window.frequency.currentData() == 50
 
 
-def test_a_new_diagram_asks_about_the_last_one(window, monkeypatch) -> None:
+def test_a_new_diagram_leaves_the_last_one_open(window) -> None:
     _network(window)
-    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Cancel)
     window.new_diagram()
+    assert not window.diagram.components
+    window.close_diagram()
     assert len(window.diagram.components) == 5
 
 

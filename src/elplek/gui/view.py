@@ -88,6 +88,18 @@ class DiagramView(QGraphicsView):
         """Bring the point of the diagram that was in the corner back to it."""
         self._scroll(self.mapFromScene(corner))
 
+    def look(self) -> tuple:
+        """The part of the diagram that is shown, for `look_again`."""
+        return self.transform(), self.corner(), self._fit
+
+    def look_again(self, look: tuple) -> None:
+        transform, corner, fit = look
+        self.setTransform(transform)
+        self.move_corner(corner)
+        self._fit = fit
+        if fit is not None:  # the view may have another size now
+            fit()
+
     def show_selected(self) -> None:
         """Bring the selected components into the window if they are outside."""
         box = QRectF()

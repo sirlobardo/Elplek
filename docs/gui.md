@@ -34,6 +34,20 @@ info* and *Run anyway*; in macOS open *System Settings > Privacy & Security* and
 Anyway*. In Windows pyplek is then also in the *Open with* menu of `.sld` files, and the program
 that opens them does not change.
 
+## Several diagrams
+
+Each diagram has a tab above the drawing, and *Open* takes several files at once. A tab keeps its
+own changes, results, selection, curves and part of the diagram that is shown, and a `*` tells that
+it has changes that are not saved.
+
+- Ctrl+Tab and Ctrl+Shift+Tab go to the next and the previous one, and tabs can be dragged.
+- Ctrl+W or the ✕ of a tab closes it. It asks first when there are changes to save, and so does
+  the window for each of its diagrams.
+- Components can be copied from one diagram and pasted in another.
+- The studies, *Undo* and the terminal work with the diagram that is shown.
+
+![Three diagrams](images/gui-tabs.png)
+
 ## Light and dark
 
 The window has the light or dark colors of the system, also when they change. **View > Theme**

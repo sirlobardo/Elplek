@@ -1,4 +1,4 @@
-"""``pyplek-gui [diagram.sld]`` or ``python -m elplek.gui``."""
+"""``pyplek-gui [diagram.sld ...]`` or ``python -m elplek.gui``."""
 
 from __future__ import annotations
 

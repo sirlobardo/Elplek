@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 
@@ -20,6 +20,7 @@ from PySide6.QtGui import (
     QPixmap,
     QPolygonF,
     QUndoCommand,
+    QUndoGroup,
     QUndoStack,
 )
 from PySide6.QtSvg import QSvgRenderer
@@ -39,6 +40,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QScrollArea,
+    QTabBar,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -138,6 +140,7 @@ QToolButton:hover { background: #DDE3EB; }
 QToolButton:checked { background: #DBE7FE; color: #1D4ED8; }
 QToolButton:disabled { color: #94A3B8; }
 QToolButton#tool { padding: 2px; }
+QToolButton#close { padding: 1px 4px; font-size: 11px; color: #64748B; }
 QLabel#section { color: #64748B; font-size: 11px; font-weight: 600; }
 QLabel#heading { font-size: 15px; font-weight: 600; }
 QLabel#meaning { color: #475569; }
@@ -151,6 +154,7 @@ QTabWidget::pane { border: 0; border-top: 1px solid #CBD5E1; }
 QListWidget { background: white; color: #1E293B; border: 0; font-size: 12px; }
 QTabBar::tab { background: transparent; color: #475569; padding: 6px 12px; border: 0;
     border-bottom: 2px solid transparent; }
+QTabBar#diagrams::tab { border-right: 1px solid #CBD5E1; }
 QTabBar::tab:selected { color: #1D4ED8; border-bottom-color: #2563EB; }
 QTableWidget { background: white; alternate-background-color: #F5F7FA; color: #1E293B; border: 0;
     selection-background-color: #DBE7FE; selection-color: #1E293B; }
@@ -291,6 +295,33 @@ class _Change(QUndoCommand):
         self.window.show_changed(*self.states[1])
 
 
+@dataclass(eq=False)
+class _Open:
+    """An open diagram, with what the window must know to show it again.
+
+    That of the tab which is shown is in the window itself, and here since it was left.
+    """
+
+    diagram: SldDiagram
+    path: Path | None
+    contents: bytes  # of the file, when it was read or saved
+    losses: list[str]  # what saving over the file would change besides
+    changes: QUndoStack
+    scene: DiagramScene
+    look: tuple | None = None
+    result: StudyResult | None = None
+    study: Study | None = None
+    problem: str = ""  # why the study was refused
+    place: tuple[int, str | None] = (0, None)  # of the fault, in the panel
+    moment: int = 0
+    phasor_places: tuple[int, ...] = ()
+    curves: tuple | None = None
+
+    def is_blank(self) -> bool:
+        """Whether nothing is lost without it."""
+        return self.path is None and not self.changes.count() and not self.diagram.components
+
+
 class _Dock(QDockWidget):
     """A dock that remembers that the user closed it."""
 
@@ -350,7 +381,10 @@ class MainWindow(QMainWindow):
         self.path: Path | None = None
         self.result: StudyResult | None = None
         self.study: Study | None = None
-        self.changes = QUndoStack(self)
+        self.stacks = QUndoGroup(self)
+        self.changes = self._no_changes = QUndoStack(self)  # of the diagram that is shown
+        self.open: list[_Open] = []  # in the order of the tabs
+        self.shown: _Open | None = None
         self.selected: int | None = None
         self._pasted = 0  # how often what was copied was added at the same place
         self._pasted_at: QPointF | None = None
@@ -361,7 +395,19 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(theme.style(STYLE))
         self._icons: list[tuple[QAction | QToolButton, Callable[[], QIcon]]] = []
         self.view = DiagramView()
-        self.setCentralWidget(self.view)
+        self.tabs = QTabBar(movable=True, expanding=False, drawBase=False)
+        self.tabs.setObjectName("diagrams")
+        self.tabs.setElideMode(Qt.TextElideMode.ElideMiddle)
+        self.tabs.currentChanged.connect(self._choose_tab)
+        self.tabs.tabMoved.connect(lambda old, new: self.open.insert(new, self.open.pop(old)))
+        self.tabs.hide()
+        middle = QWidget(objectName="panel")
+        layout = QVBoxLayout(middle)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self.tabs)
+        layout.addWidget(self.view)
+        self.setCentralWidget(middle)
         self._make_palette()
         self._make_study_panel()
         self._make_results()
@@ -706,15 +752,19 @@ class MainWindow(QMainWindow):
                   (((8, 4), (8, 9), (15, 9), (15, 4)), _INK, 1.5),
                   (((7, 20), (7, 13), (17, 13), (17, 20)), _INK, 1.5)))  # fmt: skip
         self.save_as_action = self._action("Save &as...", self.save_as, "Ctrl+Shift+S")
-        undo = self.changes.createUndoAction(self, "&Undo")
+        undo = self.stacks.createUndoAction(self, "&Undo")
         undo.setShortcut(keys.Undo)
         self._draw_icon(undo, partial(_line_icon, ((8, 4), (4, 8), (8, 12)),
                                 ((4, 8), (14, 8), (19, 11), (19, 16), (14, 19), (8, 19))))
-        redo = self.changes.createRedoAction(self, "&Redo")
+        redo = self.stacks.createRedoAction(self, "&Redo")
         redo.setShortcuts([QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")])
         self._draw_icon(redo, partial(_line_icon, ((16, 4), (20, 8), (16, 12)),
                                 ((20, 8), (10, 8), (5, 11), (5, 16), (10, 19), (16, 19))))
-        self.changes.cleanChanged.connect(self._show_clean)
+        self.stacks.cleanChanged.connect(self._show_clean)
+        self.close_action = self._action("&Close", self.close_diagram, "Ctrl+W")
+        following = self._action("Next diagram", lambda: self._step_tab(1), "Ctrl+Tab")
+        previous = self._action("Previous diagram", lambda: self._step_tab(-1), "Ctrl+Shift+Tab")
+        self.tab_actions = [following, previous]
         quit_action = self._action("&Quit", self.close, keys.Quit)
         zoom_in = self._action("Zoom &in", lambda: self.view.zoom(1.25), keys.ZoomIn,
                                partial(_line_icon, lens, handle, minus,
@@ -754,13 +804,15 @@ class MainWindow(QMainWindow):
 
         menu = self.menuBar().addMenu("&File")
         menu.addActions([self.new_action, self.open_action, self.save_action,
-                         self.save_as_action, quit_action])  # fmt: skip
+                         self.save_as_action, self.close_action, quit_action])  # fmt: skip
         menu = self.menuBar().addMenu("&Edit")
         menu.addActions([undo, redo])
         menu.addSeparator()
         menu.addActions(self.edit_actions)
         menu = self.menuBar().addMenu("&View")
         menu.addActions([zoom_in, zoom_out, fit])
+        menu.addSeparator()
+        menu.addActions(self.tab_actions)
         menu.addSeparator()
         docks = (self.palette_dock, self.side_dock, self.bottom_dock, self.curves_dock,
                  self.phasors_dock)  # fmt: skip
@@ -815,7 +867,8 @@ class MainWindow(QMainWindow):
             ("Esc", "leave the tool, clear the results"),
             ("Ctrl +, Ctrl −, Ctrl 0", "zoom in, zoom out, fit"),
             ("V, H", "select, hand"), ("Space", "hand while it is held"),
-            ("Ctrl R", "turn"), ("Arrows", "move what is selected"),
+            ("Ctrl Tab, Ctrl W", "next diagram, close it"), ("Ctrl R", "turn"),
+            ("Arrows", "move what is selected"),
         ]  # fmt: skip
         adds = [
             (key, f"{_KEY_NAMES[key]} ({len(kinds)})" if len(kinds) > 1 else kinds[0])
@@ -854,7 +907,8 @@ class MainWindow(QMainWindow):
                        *self.tools.values()):  # fmt: skip
             widget.setEnabled(enabled)
         for action in (*self.study_actions, *self.edit_actions, *self.key_actions,
-                       self.save_as_action, self.curves_action, self.phasors_action):  # fmt: skip
+                       self.save_as_action, self.close_action, self.curves_action,
+                       self.phasors_action):  # fmt: skip
             action.setEnabled(enabled)
         self._show_clean()
 
@@ -862,15 +916,21 @@ class MainWindow(QMainWindow):
 
     def choose_file(self) -> None:
         folder = str(self.path.parent) if self.path else ""
-        name, _ = QFileDialog.getOpenFileName(
-            self, "Open a diagram", folder, "Elplek diagrams (*.sld);;All files (*)"
+        names, _ = QFileDialog.getOpenFileNames(
+            self, "Open diagrams", folder, "Elplek diagrams (*.sld);;All files (*)"
         )
-        if name and self._may_leave():
+        for name in names:
             self.open_file(name)
 
     def open_file(self, name: str | Path) -> bool:
-        """Show the diagram of a file; the present one stays if it cannot be read."""
+        """Show the diagram of a file in a tab of its own, or in the one that it has."""
         path = Path(name)
+        for number, one in enumerate(self.open):
+            file = self.path if one is self.shown else one.path
+            if file is not None and file.resolve() == path.resolve():
+                self.tabs.setCurrentIndex(number)
+                self.statusBar().showMessage(f"{path.name} is open already")
+                return True
         try:
             contents = path.read_bytes()
             diagram = parse_sld(contents.decode("latin-1"))
@@ -880,39 +940,163 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError, NotImplementedError) as error:
             QMessageBox.warning(self, "The diagram cannot be opened", f"{path.name}\n\n{error}")
             return False
-        self._contents = contents
-        self._begin(diagram, path, scene)
+        self._begin(diagram, path, scene, contents)
         self.view.fit_legible()
         self.statusBar().showMessage(diagram.title or str(path))
         return True
 
     def new_diagram(self) -> None:
         """An empty diagram, which has no file until it is saved."""
-        if not self._may_leave():
-            return
-        self._contents = b""
         diagram = draw.new_diagram()
         self._begin(diagram, None, DiagramScene(diagram))
         self.view.resetTransform()
         self.view.move_corner(QPointF(-32, -32))
         self.statusBar().showMessage("Choose a component on the left and click where it goes")
 
-    def _begin(self, diagram: SldDiagram, path: Path | None, scene: DiagramScene) -> None:
-        self.diagram, self.path = diagram, path
-        self._phasor_places = ()
-        self._losses = losses(diagram)
+    def _begin(
+        self, diagram: SldDiagram, path: Path | None, scene: DiagramScene, contents: bytes = b""
+    ) -> None:
+        """Show a diagram in a new tab, or in that of a new diagram where nothing was drawn."""
+        self._finish_typing()
+        self._keep()
+        scene.selectionChanged.connect(self._show_selected)
+        one = _Open(diagram, path, contents, losses(diagram), QUndoStack(self), scene)
+        self.stacks.addStack(one.changes)
+        blank = self.shown if self.shown is not None and self.shown.is_blank() else None
+        self.open.append(one)
+        self.tabs.blockSignals(True)
+        number = self.tabs.addTab("")
+        close = QToolButton(text="✕", toolTip="Close (Ctrl+W)", objectName="close")
+        close.clicked.connect(lambda: self.close_diagram(self.open.index(one)))
+        self.tabs.setTabButton(number, QTabBar.ButtonPosition.RightSide, close)
+        self.tabs.setCurrentIndex(number)
+        self.tabs.blockSignals(False)
+        self._show_open(one)
+        if blank is not None:
+            self._remove(blank)
+
+    def _keep(self) -> None:
+        """Put what the window knows about the shown diagram with it."""
+        one = self.shown
+        if one is None:
+            return
         self.view.set_tool("")
-        self.changes.clear()
-        self._show_scene(scene)
-        self._fill_places(diagram)
-        self.single_negative.setChecked(diagram.three_times_negative is False)
-        self._show_component(None)
-        self.clear_results()
-        self._show_curves()
-        self._set_enabled(True)
+        one.diagram, one.path = self.diagram, self.path
+        one.contents, one.losses = self._contents, self._losses
+        one.scene, one.look = self.view.scene(), self.view.look()
+        one.result, one.study = self.result, self.study
+        one.problem = "" if self.result is not None else self.messages.toPlainText()
+        one.place = self.place.currentIndex(), self.place.currentData()
+        one.moment = self.time.currentIndex()
+        one.phasor_places, one.curves = self._phasor_places, self.curves.choice()
+
+    def _show_open(self, one: _Open | None) -> None:
+        """Show one of the open diagrams as it was left, or none."""
+        self.shown = one
+        empty = one is None
+        self.diagram, self.path = (None, None) if empty else (one.diagram, one.path)
+        self._contents, self._losses = (b"", []) if empty else (one.contents, one.losses)
+        self.changes = self._no_changes if empty else one.changes
+        self.stacks.setActiveStack(None if empty else one.changes)
+        self._phasor_places = () if empty else one.phasor_places
+        self._pasted_at = None
+        self.result = self.study = None
+        self.view.set_tool("")
+        self.view.show_scene(DiagramScene() if empty else one.scene)
+        self.view.scene().change_colors()  # the theme may be another one now
+        self.curves.choose(None if empty else one.curves)
+        self.place.clear()
+        self.tabs.setVisible(bool(self.open))
+        if empty:
+            self.clear_results()
+            self._show_component(None)
+            self.where.clear()
+            self.setWindowTitle("pyplek")
+        else:
+            self._fill_places(one.diagram)
+            if one.look is not None:
+                self.view.look_again(one.look)
+                self._choose_place(*one.place)
+            self.single_negative.setChecked(one.diagram.three_times_negative is False)
+            self._show_selection()
+            self._show_study_again(one)
+            self._show_size()
+        self._set_enabled(not empty)
+        self._show_name()
         self.view.setFocus()
+
+    def _show_study_again(self, one: _Open) -> None:
+        terminal = self.bottom.currentWidget() is self.terminal
+        if one.study is None:
+            self.clear_results()
+            return
+        self._reset()
+        if one.study.method == "load-flow":
+            self.tap_changers.setChecked(one.study.tap_changers)
+        else:
+            for action in self.method_actions.actions():
+                action.setChecked(action.data() == one.study.method)
+        if one.result is None:
+            self._show_error(one.problem, one.study)
+        else:
+            self._show_result(one.result, one.study)
+            self.time.setCurrentIndex(max(one.moment, 0) if self.time.count() else -1)
+        if terminal:
+            self.bottom.setCurrentWidget(self.terminal)
+
+    def _choose_place(self, index: int, label: str | None) -> None:
+        """The place of the fault, by its label, or none for an index below zero."""
+        places = [self.place.itemData(row) for row in range(self.place.count())]
+        if index >= 0 and label is not None and label not in places:  # not a bus
+            self.place.addItem(f"{_AT_COMPONENT}{label}", label)
+            places.append(label)
+        found = index >= 0 and label in places
+        self.place.setCurrentIndex(places.index(label) if found else -1)
+
+    def _choose_tab(self, number: int) -> None:
+        if 0 <= number < len(self.open) and self.open[number] is not self.shown:
+            self._finish_typing()
+            self._keep()
+            self._show_open(self.open[number])
+            self.statusBar().showMessage(self.diagram.title or str(self.path or ""))
+
+    def _step_tab(self, step: int) -> None:
+        if self.open:
+            self.tabs.setCurrentIndex((self.tabs.currentIndex() + step) % len(self.open))
+
+    def close_diagram(self, number: int | None = None) -> bool:
+        """Close a tab, the one that is shown if there is no number, unless the user stays."""
+        if not self.open:
+            return True
+        self.tabs.setCurrentIndex(self.tabs.currentIndex() if number is None else number)
+        if not self._may_leave():
+            return False
+        self._remove(self.shown)
+        return True
+
+    def _remove(self, one: _Open) -> None:
+        number = self.open.index(one)
+        del self.open[number]
+        self.tabs.blockSignals(True)
+        self.tabs.tabButton(number, QTabBar.ButtonPosition.RightSide).deleteLater()
+        self.tabs.removeTab(number)
+        self.tabs.blockSignals(False)
+        if one is self.shown:
+            one.scene = self.view.scene()
+            self._show_open(self.open[self.tabs.currentIndex()] if self.open else None)
+        one.scene.blockSignals(True)  # it loses its selection when it is deleted
+        self.stacks.removeStack(one.changes)
+        one.changes.deleteLater()
+
+    def _show_name(self) -> None:
+        """The name of the diagram in the title and on its tab, with a mark for changes."""
+        if self.shown is None:
+            return
+        clean = self.changes.isClean()
         self.setWindowTitle(f"{self._file_name()}[*] — pyplek")
-        self._show_size()
+        number = self.open.index(self.shown)
+        self.tabs.setTabText(number, self._file_name() + ("" if clean else " *"))
+        self.tabs.setTabToolTip(number, str(self.path or "Not saved yet"))
 
     def _file_name(self) -> str:
         return self.path.name if self.path else "untitled.sld"
@@ -931,6 +1115,7 @@ class MainWindow(QMainWindow):
     # -- saving
 
     def _show_clean(self, _: bool = True) -> None:
+        self._show_name()
         self.setWindowModified(not self.changes.isClean())
         self.save_action.setEnabled(not self.changes.isClean())
 
@@ -957,12 +1142,19 @@ class MainWindow(QMainWindow):
         return answer == buttons.Discard or answer == buttons.Save and self.save()
 
     def closeEvent(self, event) -> None:  # noqa: N802
-        if self._may_leave():
-            self.terminal.close_process()
-            self.view.scene().blockSignals(True)  # it loses its selection when it is deleted
-            event.accept()
-        else:
-            event.ignore()
+        for number in range(len(self.open)):
+            one = self.open[number]
+            if one is self.shown or not one.changes.isClean():
+                self.tabs.setCurrentIndex(number)
+                if not self._may_leave():
+                    event.ignore()
+                    return
+        self._keep()
+        self.terminal.close_process()
+        for one in self.open:
+            one.scene.blockSignals(True)  # they lose their selection when they are deleted
+        self.view.scene().blockSignals(True)
+        event.accept()
 
     def save(self) -> bool:
         """Write the diagram to its file, and ask before anything else in it is lost."""
@@ -1008,7 +1200,7 @@ class MainWindow(QMainWindow):
         self.path = path
         self._losses = []
         self.changes.setClean()
-        self.setWindowTitle(f"{path.name}[*] — pyplek")
+        self._show_name()
         moved = diagram is not self.diagram
         where = ", moved in the file to where Elplek shows it" if moved else ""
         self.statusBar().showMessage(f"Saved {path}{where}")
@@ -1443,6 +1635,9 @@ class MainWindow(QMainWindow):
             return
         finally:
             QGuiApplication.restoreOverrideCursor()
+        self._show_result(result, study)
+
+    def _show_result(self, result: StudyResult, study: Study) -> None:
         self.result, self.study = result, study
         for action in self.fault_actions:
             action.setChecked(study.method != "load-flow" and action.data() == study.fault)
@@ -1504,7 +1699,7 @@ class MainWindow(QMainWindow):
     def _show_study(self, study: Study) -> None:
         """What the terminal has calculated, as if it had been chosen in the window."""
         if self.diagram is not self._calculated:
-            self.terminal.add("The diagram has changed since then and does not show this.")
+            self.terminal.add("The diagram in the window has changed since then: no results there.")
             return
         if study.method == "load-flow":
             self.tap_changers.setChecked(study.tap_changers)
@@ -1512,11 +1707,7 @@ class MainWindow(QMainWindow):
         else:
             for action in self.method_actions.actions():
                 action.setChecked(action.data() == study.method)
-            places = [self.place.itemData(row) for row in range(self.place.count())]
-            if study.fault_at not in places:  # a component that is not a bus
-                self.place.addItem(f"{_AT_COMPONENT}{study.fault_at}", study.fault_at)
-                places.append(study.fault_at)
-            self.place.setCurrentIndex(places.index(study.fault_at))
+            self._choose_place(0, study.fault_at)
             self.run_fault(study.fault)
         typing = self.terminal.isAncestorOf(self.focusWidget())
         self.bottom.setCurrentWidget(self.terminal)
@@ -1626,13 +1817,13 @@ def make_application(arguments: list[str]) -> QApplication:
 
 
 def run(arguments: list[str]) -> int:
-    """Start the interface, with the diagram of the first argument if there is one."""
+    """Start the interface, with the diagrams that the arguments name."""
     _own_taskbar_button()
     application = make_application(arguments)
     window = MainWindow()
     kept = preferences().value("theme")
     window.set_theme(kept if kept in theme.THEMES else "system")
     window.show()
-    if arguments:
-        window.open_file(arguments[0])
+    for name in arguments:
+        window.open_file(name)
     return application.exec()

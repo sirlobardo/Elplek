@@ -507,6 +507,14 @@ class CurvePanel(QWidget):
         self._voltage: float | None = None  # that of the graph; None is each relay's own
         self._chosen = False  # in the box, so that it does not follow the relays
 
+    def choice(self) -> tuple:
+        """The curves and the voltage that are chosen, for `choose`."""
+        return set(self._visible), dict(self._slots), self._voltage, self._chosen
+
+    def choose(self, choice: tuple | None = None) -> None:
+        """What was chosen for a diagram, before it is shown; nothing for a new one."""
+        self._visible, self._slots, self._voltage, self._chosen = choice or (set(), {}, None, False)
+
     def show_diagram(self, diagram: SldDiagram | None, traces: Sequence[RelayTrace] = ()) -> None:
         """The curves of a diagram, and the currents of the fault if there are any."""
         self._all, self._traces, self._message = [], (), self.HINT

@@ -17,10 +17,10 @@ Python functions may still change between minor versions.
   time-current curves of the relays, at a common voltage, and where they act in a fault; the
   graph can be copied and exported, also as a web page that reads the times. F11 shows
   the currents and voltages of the selected components as phasors, by phase or by sequence. Letters
-  choose the component to add. A terminal runs the commands of `pyplek` for the open diagram,
-  which shows their faults and load flows too. The colors are light or dark, as those of
-  the system or as chosen in the View menu. It needs PySide6 (`pip install "pyplek[gui]"`); the
-  calculations still need numpy only.
+  choose the component to add. Several diagrams can be open, each in a tab. A terminal
+  runs the commands of `pyplek` for the diagram that is shown, where their faults and load flows
+  appear too. The colors are light or dark, as those of the system or as chosen in the View menu.
+  It needs PySide6 (`pip install "pyplek[gui]"`); the calculations still need numpy only.
 - Installers of the window for Windows, macOS and Linux, which need no Python.
 - An icon for the program, after that of Elplek.
 - `elplek.sld_load_flow_currents.sld_load_flow_current`, the current of a current transformer in
