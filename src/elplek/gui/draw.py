@@ -144,15 +144,18 @@ def move(diagram: SldDiagram, places: Collection[int], dx: int, dy: int) -> SldD
     dx, dy = nearest(dx), nearest(dy)
     components = list(diagram.components)
     for place in places:
-        old = components[place]
-        x, y = old.label_position
-        components[place] = replace(
-            old,
-            left=old.left + dx,
-            top=old.top + dy,
-            label_position=(0, 0) if (x, y) == (0, 0) else (x + dx, y + dy),
-        )
+        components[place] = _moved(components[place], dx, dy)
     return replace(diagram, components=tuple(components))
+
+
+def _moved(old: SldComponent, dx: int, dy: int) -> SldComponent:
+    x, y = old.label_position
+    return replace(
+        old,
+        left=old.left + dx,
+        top=old.top + dy,
+        label_position=(0, 0) if (x, y) == (0, 0) else (x + dx, y + dy),
+    )
 
 
 def shown_in_elplek(diagram: SldDiagram) -> SldDiagram:

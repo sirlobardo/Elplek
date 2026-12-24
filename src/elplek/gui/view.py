@@ -6,10 +6,11 @@ from collections.abc import Sequence
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QPainter, QPainterPath, QPen, QTransform
-from PySide6.QtWidgets import QGraphicsPathItem, QGraphicsView, QRubberBand
+from PySide6.QtWidgets import QGraphicsItem, QGraphicsPathItem, QGraphicsView, QRubberBand
 
 from ..sld import SldComponent
 from . import draw
+from .follow import Followed, follow, moved_alone
 from .scene import SELECTED, ComponentItem, DiagramScene
 from .symbols import drawings
 from .theme import tone
@@ -35,7 +36,7 @@ class DiagramView(QGraphicsView):
     click adds.
     """
 
-    moved = Signal(int, int)
+    moved = Signal(int, int, bool)  # the last: without the wires
     stretched = Signal(int, bool, float)
     placed = Signal(str, float, float)
     lined = Signal(str, list)
@@ -57,6 +58,9 @@ class DiagramView(QGraphicsView):
         self._targets = self._rest = draw.Targets(())
         self._contacts: list[draw.Point] = []
         self._grip: tuple[ComponentItem, QPointF, bool | None] | None = None
+        self._alone = False  # with Alt a component leaves its wires
+        self._dragged: tuple[tuple[int, int, bool], Followed] | None = None
+        self._new_wires: list[ComponentItem] = []  # as they would be
         self._double = False  # the button is down for the second time
         self._left_tool = False  # with the right button, which then has no menu
         self._band: QRubberBand | None = None
@@ -81,6 +85,7 @@ class DiagramView(QGraphicsView):
 
     def show_scene(self, scene: DiagramScene) -> None:
         self._ghost = self._line = self._grip = None  # they are of the old scene
+        self._dragged, self._new_wires = None, []
         self._targets = draw.Targets(scene.components)
         self._scene = scene  # the view of Qt does not keep it alive
         self._area = scene.itemsBoundingRect().adjusted(-24, -24, 24, 24)
@@ -410,25 +415,61 @@ class DiagramView(QGraphicsView):
             self._contacts = self._rest.of_components([component])
             self.viewport().update()
             return 0, 0
-        places = self.selected_places()
-        for place in places:
-            for part in (
-                self._scene.items_by_index[place],
-                self._scene.label_items.get(place),
-                self._scene.notes.get(place),
-            ):
-                if part is not None:
-                    home = part.data(0)
-                    if home is None:
-                        home = part.pos()
-                        part.setData(0, home)
-                    part.setPos(home + QPointF(dx, dy))
-        self._contacts = []
+        wanted = dx, dy, self._alone
+        if self._dragged is not None and self._dragged[0] == wanted:
+            return dx, dy
+        self._show_as_it_is()
         if dx or dy:
-            components = [self._scene.components[place] for place in places]
-            self._contacts = self._rest.of_components(components, dx, dy)
+            change = moved_alone if self._alone else follow
+            after = change(self._scene.diagram, self.selected_places(), dx, dy)
+            self._dragged = wanted, after
+            self._show_moved(after)
         self.viewport().update()
         return dx, dy
+
+    def _parts_of(self, place: int) -> list[QGraphicsItem]:
+        """A component with its label and its result."""
+        scene = self._scene
+        parts = [
+            scene.items_by_index[place], scene.label_items.get(place), scene.notes.get(place),
+        ]  # fmt: skip
+        return [part for part in parts if part is not None]
+
+    def _show_moved(self, after: Followed) -> None:
+        """Show how it would be after a move, with the wires that follow."""
+        components = self._scene.components
+        for place in after.moved:
+            for part in self._parts_of(place):
+                part.setData(0, part.pos())
+                part.setPos(part.pos() + QPointF(*after.shift))
+        for place in after.replaced:
+            for part in self._parts_of(place):
+                part.setVisible(False)
+        for wire in after.wires:
+            item = ComponentItem(-1, wire, drawings([wire])[0])
+            self._scene.addItem(item)
+            self._new_wires.append(item)
+        rest = [
+            component for place, component in enumerate(components)
+            if place not in after.moved and place not in after.replaced
+        ]  # fmt: skip
+        self._contacts = draw.Targets([*rest, *after.wires]).of_components(
+            [components[place] for place in after.moved], *after.shift
+        )
+
+    def _show_as_it_is(self) -> None:
+        for item in self._new_wires:
+            self._scene.removeItem(item)
+        self._new_wires = []
+        self._contacts = []
+        if self._dragged is not None:
+            after, self._dragged = self._dragged[1], None
+            for place in after.moved:
+                for part in self._parts_of(place):
+                    part.setPos(part.data(0))
+            for place in after.replaced:
+                for part in self._parts_of(place):
+                    part.setVisible(True)
 
     def _stretched(self, item: ComponentItem, last: bool, point: QPointF) -> SldComponent:
         if item.data(1) is None:
@@ -440,6 +481,7 @@ class DiagramView(QGraphicsView):
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
         self._last = event.position().toPoint()
         self._inside = self.viewport().rect().contains(self._last)
+        self._alone = bool(event.modifiers() & Qt.KeyboardModifier.AltModifier)
         self._follow(self._last)
         dragging = self._grip is not None or self._band is not None
         far = (self._last - self._pressed).manhattanLength() >= _STILL
@@ -507,6 +549,7 @@ class DiagramView(QGraphicsView):
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
         self._edge_timer.stop()
+        self._alone = bool(event.modifiers() & Qt.KeyboardModifier.AltModifier)
         position = event.position().toPoint()
         point = self._pointer = self.mapToScene(position)
         if self._pan is not None:
@@ -554,18 +597,16 @@ class DiagramView(QGraphicsView):
                 along = 0 if draw.direction(before) == "h" else 1
                 self.stretched.emit(item.index, last, after.points[int(last)][along])
         elif dx or dy:
-            for part in self._scene.items():  # the change may be refused
-                home = part.data(0)
-                if home is not None:
-                    part.setPos(home)
-            self.moved.emit(dx, dy)
+            self._show_as_it_is()  # the change may be refused
+            self.moved.emit(dx, dy, self._alone)
 
     def keyPressEvent(self, event) -> None:  # noqa: N802
         steps = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0),
                  Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}  # fmt: skip
         if event.key() in steps and self.selected_places():
             dx, dy = steps[event.key()]
-            self.moved.emit(dx * draw.GRID, dy * draw.GRID)
+            alone = bool(event.modifiers() & Qt.KeyboardModifier.AltModifier)
+            self.moved.emit(dx * draw.GRID, dy * draw.GRID, alone)
             self.show_selected()
         elif event.key() == Qt.Key.Key_Backspace and self.points:
             self.points.pop()  # one corner back

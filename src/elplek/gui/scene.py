@@ -196,6 +196,7 @@ class DiagramScene(QGraphicsScene):
         self.shown: tuple = ({}, None, None)  # as `show_notes` got them
         self.plain = False  # without the grid, for a document
         self.setBackgroundBrush(tone(BACKGROUND))
+        self.diagram = diagram
         self.components = components = diagram.components if diagram else ()
         for index, (component, shapes) in enumerate(zip(components, drawings(components))):
             item = ComponentItem(index, component, shapes)

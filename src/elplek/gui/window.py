@@ -84,6 +84,7 @@ from .edit import (
     losses,
     save_diagram,
 )
+from .follow import follow, moved_alone
 from .paper import DiagramPaper
 from .phasor_chart import PhasorPanel
 from .phasors import Phasors, measuring_places
@@ -1423,11 +1424,13 @@ class MainWindow(QMainWindow):
         text: str,
         change: Callable[[SldDiagram], SldDiagram],
         added: bool = False,
+        selected: Sequence[int] | None = None,
     ) -> None:
         """Make a change that can be undone, or tell why it cannot be made.
 
         The selection stays, unless there are other components after it: new ones are
-        selected, and of deleted ones nothing is left.
+        selected, and of deleted ones nothing is left. ``selected`` tells which, if their
+        places are other ones after the change.
         """
         self._explain("")
         before = self.view.selected_places()
@@ -1441,6 +1444,7 @@ class MainWindow(QMainWindow):
         if diagram != self.diagram:
             number, now = len(self.diagram.components), len(diagram.components)
             after = range(number, now) if added else before if number == now else ()
+            after = after if selected is None else selected
             self.changes.push(_Change(self, text, diagram, before, after))
         else:
             self._show_selection()
@@ -1640,9 +1644,16 @@ class MainWindow(QMainWindow):
         self._change("pasting", lambda d: draw.paste(d, copied, dx, dy), added=True)
         self.view.show_selected()
 
-    def _move(self, dx: int, dy: int) -> None:
-        places = self.view.selected_places()
-        self._change("moving", lambda d: draw.move(d, places, dx, dy))
+    def _move(self, dx: int, dy: int, alone: bool = False) -> None:
+        """Move the selected components, with their wires unless ``alone``."""
+        move = moved_alone if alone else follow
+        after = move(self.diagram, self.view.selected_places(), dx, dy)
+        self._change("moving", lambda _: after.diagram, selected=after.places)
+        if after.left:
+            what = "A connection" if after.left == 1 else f"{after.left} connections"
+            text = f"{what} could not follow: connect it again, or undo the move."
+            self._explain(text)
+            self.statusBar().showMessage(text)
 
     def _stretch(self, place: int, last: bool, to: float) -> None:
         self._change("stretching", lambda d: draw.stretch(d, place, last, to))

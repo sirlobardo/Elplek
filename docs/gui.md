@@ -181,7 +181,8 @@ on the left has what can be added:
 | draw a wire | click where it begins and at each corner; it ends when it reaches a connection, or with Esc or a double click; Backspace takes a corner back |
 | draw a bus | click where it begins and where it ends |
 | turn a component | Ctrl+R, before or after adding it |
-| move components | drag them, or use the arrow keys; the view follows at its edge |
+| move components | drag them, or use the arrow keys; their wires follow, and the view does at its edge |
+| move components without their wires | hold Alt |
 | make a wire or a bus longer | select it and drag its end |
 | select several | drag on the paper around them, Ctrl+click, or Ctrl+A |
 | cut, copy and paste | Ctrl+X, Ctrl+C and Ctrl+V, which pastes at the pointer, also in another window |
@@ -215,7 +216,17 @@ their points meet, or on a wire or bus. **Two wires that cross are connected.** 
 horizontal or vertical. Near a connection the wire goes to it, and what it would be connected to
 is green. A combined or distance relay gets its current where the arrow of a current transformer
 or the right side of a simple relay ends: click there to add it. Its other connection is for
-the voltage, which only distance and directional relays need. Moving a component does not take its wires along: select them together. A new component has Elplek's default parameters,
+the voltage, which only distance and directional relays need.
+
+The wires follow a component that is moved: they get longer, shorter or a corner, and a wire is
+added between components that touched each other. What was connected stays connected. A wire
+goes around what it is not connected to, because crossing it would connect it. The relays of a
+current transformer and the earthing at a neutral go along. A wire between two others moves
+to the side only. While dragging, the wires are shown as they will be. If there is no
+free way, the wire stays where it was and the window says so. With Alt held, only the
+component moves, as in Elplek.
+
+A new component has Elplek's default parameters,
 which are not those of a real network, so they must be set before a calculation. Those of a
 transmission line are all zero, and so are the settings of a relay, which then does not act. Only
 the coupling of a mutual impedance is another one than Elplek's, 0.5 and not 1 Ω/km, with which

@@ -22,7 +22,7 @@ from elplek.sld_write import format_sld  # noqa: E402
 CASES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
 LEFT, SHIFT, CONTROL = (Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier,
                         Qt.KeyboardModifier.ControlModifier)  # fmt: skip
-NONE = Qt.KeyboardModifier.NoModifier
+NONE, ALT = Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.AltModifier
 
 
 @pytest.fixture(scope="module")
@@ -147,6 +147,37 @@ def test_several_components_are_selected_moved_and_deleted(window) -> None:
     assert not window.diagram.components and window.selected is None
     window.changes.undo()
     assert len(window.view.selected_places()) == 5
+
+
+def test_wires_follow_a_dragged_component_unless_alt_is_held(window) -> None:
+    _network(window)
+    window.changes.setClean()
+    before = window.diagram
+    wires = [c.points for c in before.components if c.kind == "wire"]
+    place = next(i for i, c in enumerate(before.components) if c.kind == "Load")
+    port, item = window.view.viewport(), window.view.scene().items_by_index[place]
+    centre = item.boundingRect().center()
+    first, last = _at(window, centre.x(), centre.y()), _at(window, centre.x() + 48, centre.y())
+    QTest.mousePress(port, LEFT, NONE, first)
+    _hover(port, last)
+    shown = [wire.component.points for wire in window.view._new_wires]
+    assert shown and window.view._contacts  # the new wires are shown while it is dragged
+    _hover(port, first)
+    assert not window.view._new_wires
+    assert all(item.isVisible() for item in window.view.scene().items_by_index)
+    _hover(port, last)
+    QTest.mouseRelease(port, LEFT, NONE, last)
+    after = window.diagram.components
+    assert set(shown) <= {c.points for c in after}
+    assert [after[i].kind for i in window.view.selected_places()] == ["Load"]
+    window.run_load_flow()
+    assert window.result is not None
+    window.changes.undo()
+    assert window.diagram == before
+    _drag(window, centre.toTuple(), (centre.x() + 48, centre.y()), ALT)
+    moved = window.diagram.components
+    assert [c.points for c in moved if c.kind == "wire"] == wires
+    assert moved[place].points[0][0] == before.components[place].points[0][0] + 48
 
 
 def test_tools_are_turned_repeated_and_cancelled(window) -> None:

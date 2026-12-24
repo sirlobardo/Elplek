@@ -26,6 +26,9 @@ Python functions may still change between minor versions.
   saved for a spreadsheet, and components found with Ctrl+F. A double click opens or closes a
   breaker, and the right button has a menu. Components can have Elplek's six colors, chosen or by
   their voltage.
+- Wires follow a component that is moved in the window: they get longer, shorter or a corner,
+  go around what they are not connected to, and stay behind when Alt is held. Relays go along
+  with their current transformer.
 - Changes that were not saved can be recovered after the computer went off or the program was
   ended, and a file is on the disk before it takes the place of the old one.
 - Installers of the window for Windows, macOS and Linux, which need no Python.
