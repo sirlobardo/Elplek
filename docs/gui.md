@@ -35,6 +35,7 @@ always light, as for paper.
 | Load flow | F9 | calculates the load flow, with tap changers if they are chosen in the panel |
 | Relay curves | F10 | shows or hides the [curves of the relays](#relay-curves) |
 | Phasors | F11 | shows or hides the [phasors](#phasors) |
+| Terminal | F12 | shows or hides the [terminal](#terminal) |
 | Clear results | Esc | removes the results and hides the table |
 
 The fault is at the short circuit of the diagram or at the bus that is chosen in the panel. A
@@ -263,8 +264,30 @@ for the distance relays. The diagram itself comes from Elplek's source and was n
 its screen. Elplek also shows the secondary currents and the currents within delta windings,
 which are not there yet.
 
+## Terminal
+
+F12 shows a line for the commands of [`pyplek`](command-line.md), without the name of the
+program and without the diagram, which is the open one:
+
+```text
+info
+fault --type le --ct
+iec --type 3ph --at B2
+export --atp network.atp
+```
+
+![The terminal](images/gui-terminal.png)
+
+- Changes that are not saved count: the command gets a copy of the diagram with them.
+- A command that names an `.sld` file uses that one.
+- Files are read and written in the folder of the diagram, or in the home folder without one.
+- `help` lists the commands, and `fault --help` the options of one.
+- The up and down arrows bring back what was entered, and *Stop* ends a long command.
+
+It runs only these commands, not those of the system.
+
 ## Not there yet
 
 The conditions for the groups of settings of relays, user defined equations and other
 calculations than those above (distance relays, open lines, all buses, initial states and load
-scenarios, which the [command line](command-line.md) has).
+scenarios, which the [terminal](#terminal) has).

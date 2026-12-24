@@ -840,6 +840,15 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def commands() -> dict[str, tuple[str, bool]]:
+    """The commands with what they do and whether they take a diagram."""
+    (found,) = (a for a in _parser()._actions if isinstance(a, argparse._SubParsersAction))
+    return {
+        name: (sub.description or "", any(a.dest == "file" for a in sub._actions))
+        for name, sub in found.choices.items()
+    }
+
+
 def _negative_numbers(argv: Sequence[str]) -> list[str]:
     """For ``complex``: -4+1j in parentheses, which argparse of Python 3.10 to 3.12 would
     take for an option."""

@@ -8,7 +8,7 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt
+from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTemporaryDir
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -69,6 +69,7 @@ from .phasors import Phasors, measuring_places
 from .scene import ComponentItem, DiagramScene
 from .study import FAULT_NAMES, Study, StudyResult, run_study
 from .symbols import drawings
+from .terminal import TerminalPanel
 from .theme import tone
 from .view import DiagramView
 
@@ -225,6 +226,13 @@ def _curves_icon() -> QIcon:
     return _icon((((3, 3), (3, 21), (22, 21)), _INK, 1.7),
                  (((6, 3), (7.5, 9), (11, 13), (16, 15), (16, 18), (22, 18)), _BLUE, 1.8),
                  (((11, 3), (12.5, 7), (16, 10), (22, 11.5)), _RED, 1.8))  # fmt: skip
+
+
+def _terminal_icon() -> QIcon:
+    """The mark after which a command is written."""
+    frame = ((2, 4), (22, 4), (22, 20), (2, 20), (2, 4))
+    return _icon((frame, _INK, 1.6), (((6, 8.5), (10, 12), (6, 15.5)), _BLUE, 1.8),
+                 (((12, 16), (17.5, 16)), _BLUE, 1.8))  # fmt: skip
 
 
 def _phasors_icon() -> QIcon:
@@ -554,6 +562,16 @@ class MainWindow(QMainWindow):
         self.bottom_dock.hide()
         action = self.bottom_dock.toggleViewAction()
         action.triggered.connect(self._output_toggled)
+        self._copies = QTemporaryDir()  # of diagrams with changes, for the terminal
+        self.terminal = TerminalPanel(self._diagram_file)
+        self.bottom.addTab(self.terminal, "Terminal")
+        action = self.terminal_action = self._action(
+            "&Terminal", self._toggle_terminal, "F12", _terminal_icon
+        )
+        action.setCheckable(True)
+        action.setToolTip("Terminal for the commands of pyplek")
+        self.bottom.currentChanged.connect(self._show_terminal_action)
+        self.bottom_dock.visibilityChanged.connect(self._show_terminal_action)
 
     def _make_curves(self) -> None:
         self.curves = CurvePanel()
@@ -744,6 +762,7 @@ class MainWindow(QMainWindow):
         docks = (self.palette_dock, self.side_dock, self.bottom_dock, self.curves_dock,
                  self.phasors_dock)  # fmt: skip
         menu.addActions([dock.toggleViewAction() for dock in docks])
+        menu.addAction(self.terminal_action)
         menu.addSeparator()
         menu = menu.addMenu("&Theme")
         self.theme = "light"
@@ -770,7 +789,7 @@ class MainWindow(QMainWindow):
         view = [zoom_in, zoom_out, fit]
         pointers = [self.select_action, self.hand_action]
         for group in (files, [undo, redo], pointers, view, methods, faults, [flow],
-                      [self.curves_action, self.phasors_action]):
+                      [self.curves_action, self.phasors_action, self.terminal_action]):
             for action in group:
                 key = action.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
                 tip = action.toolTip()
@@ -789,7 +808,7 @@ class MainWindow(QMainWindow):
         studies = [
             ("F3, F4", "dynamic or IEC 60909 faults"),
             *((f"F{n}", f"{FAULT_NAMES[k].lower()} fault") for n, k in enumerate(FAULT_NAMES, 5)),
-            ("F9", "load flow"), ("F10", "relay curves"), ("F11", "phasors"),
+            ("F9", "load flow"), ("F10", "relay curves"), ("F11", "phasors"), ("F12", "terminal"),
             ("Esc", "leave the tool, clear the results"),
             ("Ctrl +, Ctrl −, Ctrl 0", "zoom in, zoom out, fit"),
             ("V, H", "select, hand"), ("Space", "hand while it is held"),
@@ -917,7 +936,8 @@ class MainWindow(QMainWindow):
         focus = self.focusWidget()
         if focus is self.name:
             self._change_label()
-        elif isinstance(focus, QLineEdit):  # the editor of a cell
+        elif isinstance(focus, QLineEdit) and self.properties.isAncestorOf(focus):
+            # the editor of a cell
             self.properties.commitData(focus)
             self.properties.closeEditor(focus, QAbstractItemDelegate.EndEditHint.NoHint)
 
@@ -935,6 +955,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:  # noqa: N802
         if self._may_leave():
+            self.terminal.close_process()
             self.view.scene().blockSignals(True)  # it loses its selection when it is deleted
             event.accept()
         else:
@@ -1456,7 +1477,38 @@ class MainWindow(QMainWindow):
 
     def clear_results(self) -> None:
         self._reset()
-        self.bottom_dock.hide()
+        if self.bottom.currentWidget() is not self.terminal:
+            self.bottom_dock.hide()
+
+    def _toggle_terminal(self) -> None:
+        if self.terminal.isVisible():
+            self.bottom_dock.hide()
+            self.view.setFocus()
+            return
+        self.bottom.setCurrentWidget(self.terminal)
+        if self.bottom_dock.isHidden():
+            self.bottom_dock.show()
+            self.resizeDocks([self.bottom_dock], [260], Qt.Orientation.Vertical)
+        self.terminal.line.setFocus()
+
+    def _show_terminal_action(self, *_) -> None:
+        shown = not self.bottom_dock.isHidden()
+        self.terminal_action.setChecked(shown and self.bottom.currentWidget() is self.terminal)
+
+    def _diagram_file(self) -> tuple[Path | None, Path]:
+        """A file with the diagram as it is now, and the folder where commands run."""
+        # the whole name, because the command does not run where the window was started
+        path = self.path.resolve() if self.path is not None else None
+        folder = path.parent if path is not None else Path.home()
+        if self.diagram is None:
+            return None, folder
+        self._finish_typing()
+        if path is not None and self.changes.isClean():
+            return path, folder
+        name = path.name if path is not None else "untitled.sld"
+        copy = Path(self._copies.filePath(name))
+        save_diagram(self.diagram, copy)
+        return copy, folder
 
     def _output_toggled(self, shown: bool) -> None:
         self.bottom_dock.closed_by_user = not shown

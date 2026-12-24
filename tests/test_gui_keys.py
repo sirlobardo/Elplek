@@ -59,7 +59,7 @@ def test_no_two_actions_have_one_key(window) -> None:
 def test_the_function_keys_have_the_order_of_the_buttons(window) -> None:
     actions = window.findChild(QToolBar, "Tools").actions()
     keys = [action.shortcut().toString() for action in actions]
-    assert [key for key in keys if key.startswith("F")] == [f"F{n}" for n in range(3, 12)]
+    assert [key for key in keys if key.startswith("F")] == [f"F{n}" for n in range(3, 13)]
     assert all(action.isSeparator() or key for action, key in zip(actions, keys))
     assert window.flow_action.toolTip() == "Load flow (F9)"
 

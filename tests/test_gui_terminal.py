@@ -1,0 +1,174 @@
+"""The terminal of the window."""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+from time import monotonic
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("PySide6")
+
+from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
+
+from elplek.cli import commands, main  # noqa: E402
+from elplek.gui import terminal as terminal_module  # noqa: E402
+from elplek.gui.terminal import needs_diagram, program, split  # noqa: E402
+from elplek.gui.window import MainWindow, make_application  # noqa: E402
+
+DIAGRAM = (
+    Path(__file__).parents[1] / "python-port/reference-cases/sld/relay_coordination.sld"
+)
+
+
+@pytest.fixture(scope="module")
+def application():
+    return make_application([])
+
+
+@pytest.fixture
+def window(application):
+    window = MainWindow()
+    window.resize(1500, 900)
+    window.show()
+    window.activateWindow()
+    assert QTest.qWaitForWindowActive(window)
+    yield window
+    window.changes.setClean()
+    window.close()
+
+
+def _wait(done, seconds: float = 30) -> bool:
+    end = monotonic() + seconds
+    while not done() and monotonic() < end:
+        QTest.qWait(10)
+    return done()
+
+
+def _enter(window, line: str) -> str:
+    """What a command wrote, without the line itself."""
+    panel = window.terminal
+    panel.output.clear()
+    panel.line.setText(line)
+    QTest.keyClick(panel.line, Qt.Key.Key_Return)
+    assert _wait(lambda: not panel.is_running())
+    first, _, rest = panel.output.toPlainText().partition("\n")
+    assert first == f"> {line}"
+    return rest
+
+
+def test_the_words_of_a_line() -> None:
+    assert split(r'info "C:\my files\a b.sld" --csv') == ["info", r"C:\my files\a b.sld", "--csv"]
+    assert split(r"export C:\a.sld --atp b#1.atp") == ["export", r"C:\a.sld", "--atp", "b#1.atp"]
+
+
+@pytest.mark.parametrize(
+    ("line", "needs"),
+    [
+        ("fault --type le", True),
+        ("fault other.sld --type le", False),
+        ("fault --help", False),
+        ("export --atp network.atp", True),
+        ("write copy.sld", True),
+        ("write a.sld copy.sld", False),
+        ("complex div 1 2", False),
+        ("check", False),
+        ("nothing", False),
+        ("", False),
+    ],
+)
+def test_the_commands_that_take_the_open_diagram(line, needs) -> None:
+    assert needs_diagram(line.split()) is needs
+
+
+def test_the_commands_know_their_diagrams() -> None:
+    assert commands()["load-flow"][1] and not commands()["per-unit"][1]
+
+
+def test_a_command_writes_what_it_does_outside(window, capsys) -> None:
+    assert window.open_file(DIAGRAM)
+    assert main(["fault", str(DIAGRAM), "--type", "le", "--ct"]) == 0
+    outside = capsys.readouterr()
+    assert _enter(window, "fault --type le --ct") == outside.out + outside.err
+    assert _enter(window, "pyplek info") == _enter(window, "info")
+
+
+def test_a_diagram_that_was_opened_from_its_folder(window, monkeypatch) -> None:
+    monkeypatch.chdir(DIAGRAM.parents[1])
+    assert window.open_file(Path("sld", DIAGRAM.name))
+    assert "No such file" not in _enter(window, "info")
+
+
+def test_changes_that_are_not_saved_count(window) -> None:
+    assert window.open_file(DIAGRAM)
+    before = _enter(window, "info")
+    contents = DIAGRAM.read_bytes()
+    window.view.scene().items_by_index[0].setSelected(True)
+    window.delete_action.trigger()
+    assert _enter(window, "info") != before
+    assert DIAGRAM.read_bytes() == contents
+
+
+def test_without_a_diagram(window) -> None:
+    assert "Open a diagram first" in _enter(window, "load-flow")
+    assert "load-flow" in _enter(window, "help")
+    assert _enter(window, "complex div 1 2").strip()
+    assert "invalid choice" in _enter(window, "nothing")
+    assert "quotation" in _enter(window, 'info "a')
+
+
+def test_what_was_entered_comes_back(window) -> None:
+    for line in ("help", "complex div 1 2"):
+        _enter(window, line)
+    line = window.terminal.line
+    for key, text in ((Qt.Key.Key_Up, "complex div 1 2"), (Qt.Key.Key_Up, "help"),
+                      (Qt.Key.Key_Up, "help"), (Qt.Key.Key_Down, "complex div 1 2"),
+                      (Qt.Key.Key_Down, "")):  # fmt: skip
+        QTest.keyClick(line, key)
+        assert line.text() == text
+
+
+def test_a_command_can_be_stopped(window, monkeypatch) -> None:
+    forever = "import time; print(1, flush=True); time.sleep(60)"
+    monkeypatch.setattr(terminal_module, "program", lambda: (sys.executable, ["-c", forever]))
+    panel = window.terminal
+    panel.run("bench")
+    assert _wait(lambda: "1" in panel.output.toPlainText())
+    assert panel.stop_button.isEnabled()
+    panel.stop()
+    assert _wait(lambda: not panel.is_running(), 5)
+    assert panel.output.toPlainText().endswith("Stopped.\n") and not panel.stop_button.isEnabled()
+    panel.run("bench")
+    window.close()  # and what still runs ends with it
+    assert not panel.is_running()
+
+
+def test_a_program_that_is_not_there(window, monkeypatch) -> None:
+    monkeypatch.setattr(terminal_module, "program", lambda: ("no-such-program", []))
+    assert "could not start" in _enter(window, "check")
+
+
+def test_an_installed_window_has_the_program_beside_it(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "pyplek-gui.exe"))
+    assert program() == (str(tmp_path / "pyplek.exe"), [])
+
+
+def test_the_key_shows_and_hides_it(window) -> None:
+    assert window.open_file(DIAGRAM)
+    QTest.keyClick(window.view, Qt.Key.Key_F12)
+    assert window.terminal.isVisible() and window.terminal_action.isChecked()
+    assert window.terminal.line.hasFocus()
+    QTest.keyClicks(window.terminal.line, "wb")
+    assert window.terminal.line.text() == "wb" and not window.view.tool
+    window.run_fault("le")
+    assert window.table.isVisible() and not window.terminal_action.isChecked()
+    window.terminal_action.trigger()
+    window.clear_results()
+    assert window.terminal.isVisible()  # only the results go
+    QTest.keyClick(window.terminal.line, Qt.Key.Key_F12)
+    assert window.bottom_dock.isHidden() and not window.terminal_action.isChecked()
