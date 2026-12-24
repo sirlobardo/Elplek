@@ -181,6 +181,36 @@ def test_the_last_folder_is_kept(window, tmp_path, monkeypatch) -> None:
     again.close()
 
 
+def _recent(window) -> list[str]:
+    return [action.toolTip() for action in window.recent_menu.actions()[:-2]]
+
+
+def test_the_last_diagrams_are_in_the_menu(window, tmp_path, monkeypatch) -> None:
+    first, second = (str((tmp_path / name).resolve()) for name in (FIRST, SECOND))
+    assert _recent(window) == [second, first]
+    window.open_file(first)  # it is open already
+    assert _recent(window) == [first, second]
+    again = MainWindow()  # as when the program is started the next time
+    assert _recent(again) == [first, second]
+    again.recent_menu.actions()[1].trigger()
+    assert again.path == Path(second) and _recent(again) == [second, first]
+    warned = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *arguments: warned.append(arguments[-1]))
+    Path(first).unlink()
+    again.recent_menu.actions()[1].trigger()
+    assert len(warned) == 1 and _recent(again) == [second]
+    window._fill_recent()  # as when the menu opens
+    assert _recent(window) == [second]
+    for number in range(12):
+        shutil.copy(second, tmp_path / f"a & {number}.sld")
+        assert again.open_file(tmp_path / f"a & {number}.sld")
+    assert len(_recent(again)) == 10 and _recent(again)[0].endswith("a & 11.sld")
+    assert "a && 11.sld" in again.recent_menu.actions()[0].text()
+    again.recent_menu.actions()[-1].trigger()
+    assert not again.recent_menu.isEnabled() and window_module.recent() == []
+    again.close()
+
+
 def test_a_new_diagram_without_anything_gives_its_tab(window, tmp_path) -> None:
     window.new_diagram()
     assert _names(window) == [FIRST, SECOND, "untitled.sld"]

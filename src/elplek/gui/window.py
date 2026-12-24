@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QScrollArea,
@@ -76,6 +77,7 @@ from .theme import tone
 from .view import DiagramView
 
 _AT_SYMBOL = "Short circuit of the diagram"
+_RECENT = 10  # diagrams in the menu
 _AT_COMPONENT = "At "  # one that the terminal has named
 # the components that can be added, as they are grouped in the panel
 _GROUPS = {
@@ -803,7 +805,12 @@ class MainWindow(QMainWindow):
         self.flow_action, self.fault_actions = flow, faults
 
         menu = self.menuBar().addMenu("&File")
-        menu.addActions([self.new_action, self.open_action, self.save_action,
+        menu.addActions([self.new_action, self.open_action])
+        self.recent_menu = menu.addMenu("Open &recent")
+        self.recent_menu.setToolTipsVisible(True)
+        menu.aboutToShow.connect(self._fill_recent)  # another window may have opened some
+        self._fill_recent()
+        menu.addActions([self.save_action,
                          self.save_as_action, self.close_action, quit_action])  # fmt: skip
         menu = self.menuBar().addMenu("&Edit")
         menu.addActions([undo, redo])
@@ -920,6 +927,39 @@ class MainWindow(QMainWindow):
         kept = preferences().value("folder")
         return Path(kept) if kept and Path(kept).is_dir() else Path.home()
 
+    def _remember(self, path: Path) -> None:
+        """This diagram is the last one that was used, and its folder the last folder."""
+        path = path.resolve()
+        kept = preferences()
+        kept.setValue("folder", str(path.parent))
+        others = [name for name in recent() if name != str(path)]
+        kept.setValue("recent", [str(path), *others][:_RECENT])
+        self._fill_recent()
+
+    def _fill_recent(self) -> None:
+        menu: QMenu = self.recent_menu
+        menu.clear()
+        names = recent()
+        for number, name in enumerate(names, start=1):
+            path = Path(name)
+            shown = f"{path.name}   ({path.parent.name})".replace("&", "&&")
+            action = menu.addAction(f"&{number % 10}  {shown}")
+            action.setToolTip(name)
+            action.triggered.connect(lambda _=False, name=name: self._open_recent(name))
+        if names:
+            menu.addSeparator()
+            menu.addAction("&Clear the list").triggered.connect(self._forget_recent)
+        menu.setEnabled(bool(names))
+
+    def _open_recent(self, name: str) -> None:
+        if not self.open_file(name) and not Path(name).exists():
+            preferences().setValue("recent", [other for other in recent() if other != name])
+            self._fill_recent()
+
+    def _forget_recent(self) -> None:
+        preferences().remove("recent")
+        self._fill_recent()
+
     def choose_file(self) -> None:
         names, _ = QFileDialog.getOpenFileNames(
             self, "Open diagrams", str(self._folder()), "Elplek diagrams (*.sld);;All files (*)"
@@ -934,6 +974,7 @@ class MainWindow(QMainWindow):
             file = self.path if one is self.shown else one.path
             if file is not None and file.resolve() == path.resolve():
                 self.tabs.setCurrentIndex(number)
+                self._remember(path)
                 self.statusBar().showMessage(f"{path.name} is open already")
                 return True
         try:
@@ -946,7 +987,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "The diagram cannot be opened", f"{path.name}\n\n{error}")
             return False
         self._begin(diagram, path, scene, contents)
-        preferences().setValue("folder", str(path.resolve().parent))
+        self._remember(path)
         self.view.fit_legible()
         self.statusBar().showMessage(diagram.title or str(path))
         return True
@@ -1205,7 +1246,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "The diagram was not saved", f"{path.name}\n\n{error}")
             return False
         self.path = path
-        preferences().setValue("folder", str(path.resolve().parent))
+        self._remember(path)
         self._losses = []
         self.changes.setClean()
         self._show_name()
@@ -1789,6 +1830,12 @@ class MainWindow(QMainWindow):
 def preferences() -> QSettings:
     """What is kept from one time to the next."""
     return QSettings("pyplek", "pyplek")
+
+
+def recent() -> list[str]:
+    """The files of the last diagrams, the newest first."""
+    names = preferences().value("recent") or []
+    return [names] if isinstance(names, str) else list(names)  # a list of one comes as a text
 
 
 def program_icon() -> QIcon:
