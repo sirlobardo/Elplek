@@ -13,10 +13,11 @@ Python functions may still change between minor versions.
   calculates its faults and load flow and shows the results at the components. It changes
   parameters, labels, breakers and what is in use, draws new diagrams, moves, turns, copies and
   deletes components, all with undo, and saves the diagram. Relays of all types, current
-  transformers, mutual impedances and texts can be added and changed too. F4 shows the time-current curves
-  of the relays, and where they act in a fault. It needs PySide6 (`pip install "pyplek[gui]"`); the
-  calculations still need numpy only.
-- `sld_relay_characteristics`, the time-current curves of the overcurrent relays of a diagram.
+  transformers, mutual impedances and texts can be added and changed too. F4 shows the
+  time-current curves of the relays, at a common voltage, and where they act in a fault. It
+  needs PySide6 (`pip install "pyplek[gui]"`); the calculations still need numpy only.
+- `sld_relay_characteristics`, the time-current curves of the overcurrent relays of a diagram,
+  and `sld_voltage_levels`, the nominal voltage of each component.
 
 ## [0.2.0] - 2026-12-23
 

@@ -7,12 +7,14 @@ Above the current of several definite times it is the one with the largest curre
 
 The currents are those of the primary side of the current transformer, whatever the relay is
 set in, so the ratio of the transformer is part of the characteristic (``GetRatioRel``).
+To compare relays at different voltages, `SldRelayCharacteristic.referred_to` changes the
+currents with the ratio of the voltage levels, as Elplek does (``TransformCurr``).
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import exp, log
 
 from .relay_curves import MAX_TIME
@@ -44,6 +46,7 @@ from .sld_relays import (
     _usable,
 )
 from .sld_summing import current_transformer_settings
+from .sld_voltage_levels import sld_voltage_levels
 
 LARGEST_CURRENT = 1e5  # A, the end of Elplek's scale
 _POINTS = 200  # of an inverse time; Elplek has 60
@@ -60,7 +63,8 @@ class SldRelayCharacteristic:
     one from `elplek.relay_curves.MAX_TIME` stands for a current below which nothing acts.
     There are none if the relays have no usable setting.
 
-    ``quantity`` and ``unit`` are those of `elplek.sld_relays.SldRelayActivation`.
+    ``quantity`` and ``unit`` are those of `elplek.sld_relays.SldRelayActivation`. ``voltage``
+    is the nominal voltage in V that the currents are at, or ``None`` if it is not known.
     """
 
     current_transformer: str
@@ -68,6 +72,24 @@ class SldRelayCharacteristic:
     points: Points
     quantity: str | None = None
     unit: int = 1
+    voltage: float | None = None
+
+    def share_at(self, voltage: float | None) -> float:
+        """What a current of the relay is multiplied by at another voltage; 1 if one of the
+        voltages is not known, as in Elplek."""
+        return self.voltage / voltage if self.voltage and voltage else 1.0
+
+    def referred_to(self, voltage: float | None) -> SldRelayCharacteristic:
+        """The characteristic with the currents at another voltage.
+
+        This is the ratio of the voltages alone. An unsymmetrical fault has other currents at
+        the other side of a delta-star transformer.
+        """
+        share = self.share_at(voltage)
+        if share == 1:
+            return self
+        points = tuple((current * share, time) for current, time in self.points)
+        return replace(self, points=points, voltage=voltage)
 
     def time(self, current: float) -> float | None:
         """The time at a primary current, ``None`` where nothing acts."""
@@ -189,6 +211,7 @@ def sld_relay_characteristics(
     grouped = dict(
         zip(map(id, diagram.components), sld_relay_parameter_groups(diagram).components)
     )
+    voltages = sld_voltage_levels(diagram)
     found = []
     for place, relays in _relay_groups(diagram):
         transformer = diagram.components[place]
@@ -196,10 +219,12 @@ def sld_relay_characteristics(
         end = LARGEST_CURRENT / ratio
         labels = tuple(relay.label for relay in relays)
 
-        def add(points, quantity=None, unit=1):
+        def add(points, quantity=None, unit=1, voltage=voltages[place]):
             primary = tuple((current * ratio, time) for current, time in points)
             found.append(
-                SldRelayCharacteristic(transformer.label, labels, primary, quantity, unit)
+                SldRelayCharacteristic(
+                    transformer.label, labels, primary, quantity, unit, voltage
+                )
             )
 
         if relays[0].kind in _SIMPLE:

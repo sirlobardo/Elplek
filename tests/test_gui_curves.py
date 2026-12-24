@@ -39,9 +39,10 @@ def window(application):
 def _select(window, *labels: str) -> None:
     scene = window.view.scene()
     scene.clearSelection()
-    for item in scene.items_by_index:
-        if item.component.label in labels:
-            item.setSelected(True)
+    for label in labels:  # one after another, as with Ctrl
+        for item in scene.items_by_index:
+            if item.component.label == label:
+                item.setSelected(True)
 
 
 def _check(panel: CurvePanel, name: str, checked: bool) -> None:
@@ -130,7 +131,47 @@ def test_small_currents_do_not_stretch_the_axis(window) -> None:
     window.curves_action.trigger()
     window.run_fault("3ph")
     window.curves.all_button.click()
-    assert window.curves.chart.currents == (1, 5)
+    assert window.curves.chart.currents == (2, 5)
+
+
+def test_relays_at_different_voltages_are_referred_to_one(window, application) -> None:
+    window.curves_action.trigger()
+    panel = window.curves
+    assert panel.voltages.isHidden()  # all at 10 kV
+    assert window.open_file(CASES / "relay_coordination.sld")
+    window.run_fault("3ph")
+    _select(window, "ud1")
+    assert not panel.voltages.isHidden()
+    assert panel.voltages.currentText() == "5.5 kV"
+    (own,) = panel.chart.curves
+    assert panel.chart.at_voltage == " at 5.5 kV"
+    _select(window, "ud1", "q3")  # the voltage stays with a relay that is still shown
+    assert panel.voltages.currentText() == "5.5 kV"
+    _select(window, "q3")
+    assert panel.voltages.currentText() == "65 kV"
+
+    panel.voltages.setCurrentText("65 kV")
+    panel.voltages.activated.emit(panel.voltages.currentIndex())
+    _select(window, "ud1")  # a voltage that was chosen stays
+    assert panel.voltages.currentText() == "65 kV"
+    (referred,) = panel.chart.curves
+    share = 5.5 / 65
+    assert referred.curve.points[0][0] == pytest.approx(share * own.curve.points[0][0])
+    assert referred.trace.points[0][0] == pytest.approx(share * own.trace.points[0][0])
+
+    panel.all_button.click()
+    q3 = next(shown for shown in panel.chart.curves if shown.name == "q3 P")
+    assert q3.curve.time(q3.trace.current) == pytest.approx(q3.trace.time, rel=0.01)
+    panel.voltages.setCurrentIndex(panel.voltages.count() - 1)
+    panel.voltages.activated.emit(panel.voltages.currentIndex())
+    assert panel.chart.at_voltage == ", each at its own voltage"
+    assert next(s for s in panel.chart.curves if s.name == "ud1 P1").curve == own.curve
+    application.processEvents()
+    panel.chart.pointer = panel.chart.area().center()
+    assert not panel.chart.grab().isNull()
+
+    assert window.open_file(DRAWN)
+    assert panel.voltages.isHidden() and panel.chart.at_voltage == ""
 
 
 def test_the_reasons_for_an_empty_graph(window) -> None:

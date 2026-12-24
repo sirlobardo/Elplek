@@ -60,12 +60,31 @@ selects several, and the list on the right shows or hides each one.
 
 - Each relay has a color. The line is solid for the phase, dashed for the earth and dotted for the
   negative sequence current.
-- The currents are primary ones, whatever the relay is set in. Those of relays at different
-  voltages are **not** referred to a common one yet, so such curves cannot be compared.
-- The pointer reads the times of all the curves at a current.
+- The currents are primary ones, whatever the relay is set in.
+- The pointer reads the times of all the curves at a current, the shortest first, and how much
+  later each one is than the one before it.
 - After a fault a thin line is the current that the relay measures as time goes on, and a dot is
   where it acts. The time there is the same as in the diagram.
 - A change of a setting moves the curve at once.
+
+### Relays at different voltages
+
+![Two relays at both sides of a transformer, at 65 kV](images/gui-relay-coordination.png)
+
+To compare relays at both sides of a transformer, the currents of all curves are referred to one
+voltage, with the ratio of the voltages. If the relays of the diagram are at several voltages, the
+box *Currents at* has them. It follows the first relay that is shown until another voltage is
+chosen there. *Own voltage* leaves each curve at the voltage of its relay, and then the curves
+cannot be compared.
+
+The voltage of a relay is that of the transformer winding that it is connected to or, without a
+transformer, that of a feeder or generator. This is what Elplek does with *Transform Current Param
+with Voltage*, but this part comes from its source and was not compared with its screen. The ratio
+is right for a three-phase fault. In an unsymmetrical fault the phase currents at the two sides of
+a delta-star transformer have another ratio, so read the times there from the dots, which use the
+current that each relay measures.
+
+### What the curves are
 
 A definite time with a larger current goes before the others and before the inverse time, as in
 Elplek. The curve ends at the relay's *Drawn up to*, if it is not 0. Elplek's settings that hide a
@@ -182,6 +201,6 @@ relays. The current of the summing current transformer was not read there.
 
 ## Not there yet
 
-The conditions for the groups of settings of relays, user defined equations, other calculations than those above (distance relays, open lines, all
-buses, initial states and load scenarios, which the [command line](command-line.md) has), the
-coordination of relays at different voltages and phasors.
+The conditions for the groups of settings of relays, user defined equations, phasors and other
+calculations than those above (distance relays, open lines, all buses, initial states and load
+scenarios, which the [command line](command-line.md) has).

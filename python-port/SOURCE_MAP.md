@@ -2978,8 +2978,9 @@ is 0.2470 from the rounded 0.1235, not 0.2469. All texts agree.
    `parameters.py`, and those of relays, current transformers and coupled lines in
    `settings.py`), draws (`draw.py`, with the rules of `Skemadef.pas`) and saves.
    `curves.py` shows the relay curves of `src/elplek/sld_relay_characteristics.py`
-   (``DrawCombinedChar``, ``relcurr.pas``). Next are their coordination at a common voltage and
-   the phasors.
+   (``DrawCombinedChar``, ``relcurr.pas``), referred to a common voltage
+   (``TransformCurr``) with the levels of `sld_voltage_levels.py` (``TVoltComp``, ``nodes.pas``).
+   Next are the phasors.
    `symbols.py` redraws the icons of `Imagopas.dfm`, with their sizes and connection points;
    `scene.py` puts a result where the file has the "additional image" of its component.
 

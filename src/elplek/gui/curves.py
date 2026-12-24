@@ -3,18 +3,22 @@
 Each relay has a color, which it keeps while it is shown. The line is solid for the phase,
 dashed for the earth and dotted for the negative sequence current. After a fault a thin line
 is the current of the relay as time goes on, and a dot is where the relay acts.
+
+To compare relays at different voltages their currents are referred to one of them.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import ceil, floor, log10
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
+    QComboBox,
     QHBoxLayout,
+    QLabel,
     QListWidget,
     QListWidgetItem,
     QToolButton,
@@ -73,6 +77,7 @@ class CurveChart(QWidget):
         super().__init__()
         self.curves: tuple[ShownCurve, ...] = ()
         self.message = ""
+        self.at_voltage = ""  # what is said about the voltage of the currents
         self.pointer: QPointF | None = None
         self.currents, self.times = (1, 4), (-2, 3)  # powers of ten at the ends of the axes
         self.setMouseTracking(True)
@@ -81,8 +86,10 @@ class CurveChart(QWidget):
     def sizeHint(self) -> QSize:  # noqa: N802
         return QSize(460, 480)
 
-    def show_curves(self, curves: Sequence[ShownCurve], message: str = "") -> None:
-        self.curves, self.message = tuple(curves), message
+    def show_curves(
+        self, curves: Sequence[ShownCurve], message: str = "", at_voltage: str = ""
+    ) -> None:
+        self.curves, self.message, self.at_voltage = tuple(curves), message, at_voltage
         if curves:
             self._scale()
         self.update()
@@ -213,7 +220,7 @@ class CurveChart(QWidget):
             right = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             painter.drawText(box, right, f"{10.0**power:g}")
         box = QRectF(area.left(), area.bottom() + 22, area.width(), 18)
-        painter.drawText(box, Qt.AlignmentFlag.AlignCenter, "Primary current (A)")
+        painter.drawText(box, Qt.AlignmentFlag.AlignCenter, f"Primary current (A){self.at_voltage}")
         painter.save()
         painter.translate(10, area.center().y())
         painter.rotate(-90)
@@ -287,16 +294,23 @@ class CurveChart(QWidget):
                 painter.setPen(QPen(QColor("white"), 1.5))
                 painter.setBrush(QColor(shown.color))
                 painter.drawEllipse(at, 4, 4)
-        lines = [(None, quantity(current, "A"), "")]
+        lines = [(None, quantity(current, "A"), "", "")]
         room = max(int((area.height() - 30) // 17) - 2, 1)
-        lines += [(shown, shown.name, f"{time:.3g} s") for shown, time in times[:room]]
+        before = None
+        for shown, time in times[:room]:  # with the time after the relay before it
+            later = "" if before is None else f"+{time - before:.2f}"
+            lines.append((shown, shown.name, f"{time:.3g} s", later))
+            before = time
         if len(times) > room:
-            lines.append((None, f"and {len(times) - room} more", ""))
+            lines.append((None, f"and {len(times) - room} more", "", ""))
         font = self._font()
         metrics = QFontMetricsF(font)
-        first = max(metrics.horizontalAdvance(name) for _, name, _ in lines)
-        second = max(metrics.horizontalAdvance(value) for _, _, value in lines)
-        box = QRectF(x + 12, area.top() + 8, first + second + 48, 17 * len(lines) + 10)
+        first = max(metrics.horizontalAdvance(name) for _, name, _, _ in lines)
+        second = max(metrics.horizontalAdvance(value) for _, _, value, _ in lines)
+        third = max(metrics.horizontalAdvance(later) for _, _, _, later in lines)
+        third += 12 if third else 0
+        width = first + second + third + 48
+        box = QRectF(x + 12, area.top() + 8, width, 17 * len(lines) + 10)
         if box.right() > area.right():
             box.moveRight(x - 12)
         painter.setPen(QPen(QColor(_GRID), 1))
@@ -304,7 +318,7 @@ class CurveChart(QWidget):
         painter.drawRoundedRect(box, 4, 4)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         middle = Qt.AlignmentFlag.AlignVCenter
-        for number, (shown, name, value) in enumerate(lines):
+        for number, (shown, name, value, later) in enumerate(lines):
             line = QRectF(box.left() + 8, box.top() + 5 + 17 * number, box.width() - 16, 17)
             painter.setFont(self._font(bold=shown is None))
             if shown is not None:
@@ -314,7 +328,10 @@ class CurveChart(QWidget):
                 line.setLeft(line.left() + 22)
             painter.setPen(QColor(_INK))
             painter.drawText(line, middle | Qt.AlignmentFlag.AlignLeft, name)
-            painter.drawText(line, middle | Qt.AlignmentFlag.AlignRight, value)
+            right = middle | Qt.AlignmentFlag.AlignRight
+            painter.drawText(line.adjusted(0, 0, -third, 0), right, value)
+            painter.setPen(QColor(_QUIET))
+            painter.drawText(line, right, later)
 
 
 def _sample(shown: ShownCurve) -> QIcon:
@@ -345,12 +362,20 @@ class CurvePanel(QWidget):
         self.all_button.clicked.connect(lambda: self._check_all(True))
         self.none_button = QToolButton(text="None")
         self.none_button.clicked.connect(lambda: self._check_all(False))
+        self.voltages = QComboBox()
+        self.voltages.setToolTip(
+            "The voltage that the currents are referred to, to compare relays at different ones"
+        )
+        self.voltages.activated.connect(self._voltage_chosen)
+        self.voltages_label = QLabel("Currents at")
         buttons = QHBoxLayout()
         buttons.addWidget(self.all_button)
         buttons.addWidget(self.none_button)
         buttons.addStretch()
         beside = QVBoxLayout()
         beside.setSpacing(2)
+        beside.addWidget(self.voltages_label)
+        beside.addWidget(self.voltages)
         beside.addLayout(buttons)
         beside.addWidget(self.list)
         layout = QHBoxLayout(self)
@@ -363,6 +388,8 @@ class CurvePanel(QWidget):
         self._visible: set[str] = set()  # the names of the curves that are shown
         self._slots: dict[tuple[str, ...], int] = {}  # the relays shown and their colors
         self._message = self.HINT
+        self._voltage: float | None = None  # that of the graph; None is each relay's own
+        self._chosen = False  # in the box, so that it does not follow the relays
 
     def show_diagram(self, diagram: SldDiagram | None, traces: Sequence[RelayTrace] = ()) -> None:
         """The curves of a diagram, and the currents of the fault if there are any."""
@@ -398,6 +425,36 @@ class CurvePanel(QWidget):
         self._message = f"No curve is set in {', '.join(relays)}."
         self._update()
 
+    def _voltage_chosen(self, place: int) -> None:
+        self._voltage, self._chosen = self.voltages.itemData(place), True
+        self._update()
+
+    def _update_voltages(self) -> str:
+        """Refer the currents to the voltage of the first relay shown, unless one was chosen.
+
+        Returns what the graph says about it, which is nothing if there is only one voltage.
+        """
+        curves = [(name in self._visible, curve) for name, curve in self._all if curve.points]
+        levels = sorted({c.voltage for _, c in curves if c.voltage}, reverse=True)
+        shown = [curve.voltage for visible, curve in curves if visible and curve.voltage]
+        if self._chosen and self._voltage is not None and self._voltage not in levels:
+            self._chosen = False  # in another diagram
+        if not self._chosen and self._voltage not in shown:
+            self._voltage = shown[0] if shown else None
+        several = len(levels) > 1
+        self.voltages.setVisible(several)
+        self.voltages_label.setVisible(several)
+        items = [(quantity(level, "V"), level) for level in levels] + [("Own voltage", None)]
+        self.voltages.clear()
+        for text, level in items:
+            self.voltages.addItem(text, level)
+        self.voltages.setCurrentIndex([level for _, level in items].index(self._voltage))
+        if not several:
+            return ""
+        if self._voltage is not None:
+            return f" at {quantity(self._voltage, 'V')}"
+        return ", each at its own voltage" if len(set(shown)) > 1 else ""
+
     def _color(self, curve: SldRelayCharacteristic) -> str:
         slot = self._slots.get((curve.current_transformer, *curve.relays), len(COLORS))
         return COLORS[slot] if slot < len(COLORS) else _OTHERS
@@ -413,6 +470,7 @@ class CurvePanel(QWidget):
             if key not in self._slots:
                 free = (n for n in range(len(COLORS)) if n not in self._slots.values())
                 self._slots[key] = next(free, len(COLORS))
+        at_voltage = self._update_voltages()
         shown = []
         self.list.blockSignals(True)
         names = [name for name, curve in self._all if curve.points]
@@ -426,15 +484,22 @@ class CurvePanel(QWidget):
             item = self.list.item(row)
             row += 1
             trace = self._traces[number] if self._traces else None
-            entry = ShownCurve(name, curve, self._color(curve), trace)
+            share = curve.share_at(self._voltage)
+            if trace is not None and share != 1:
+                points = tuple((current * share, time) for current, time in trace.points)
+                trace = replace(trace, points=points, current=trace.current * share)
+            entry = ShownCurve(
+                name, curve.referred_to(self._voltage), self._color(curve), trace
+            )
             visible = name in self._visible
             item.setCheckState(Qt.CheckState.Checked if visible else Qt.CheckState.Unchecked)
-            item.setToolTip(f"{name}, at {curve.current_transformer}")
+            voltage = f", {quantity(curve.voltage, 'V')}" if curve.voltage else ""
+            item.setToolTip(f"{name}, at {curve.current_transformer}{voltage}")
             item.setIcon(_sample(entry) if visible else QIcon())
             if visible:
                 shown.append(entry)
         self.list.blockSignals(False)
-        self.chart.show_curves(shown, self._message)
+        self.chart.show_curves(shown, self._message, at_voltage)
         self.changed.emit()
 
     def shown(self) -> tuple[str, ...]:
