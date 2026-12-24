@@ -180,6 +180,63 @@ def test_wires_follow_a_dragged_component_unless_alt_is_held(window) -> None:
     assert moved[place].points[0][0] == before.components[place].points[0][0] + 48
 
 
+def _label(window, place: int) -> tuple[float, float]:
+    return window.view.scene().label_items[place].sceneBoundingRect().center().toTuple()
+
+
+def test_a_label_is_dragged_by_itself(window, tmp_path) -> None:
+    _network(window)
+    before = window.diagram
+    load = next(i for i, c in enumerate(before.components) if c.label == "Ld1")
+    x, y = _label(window, load)
+    _drag(window, (x, y), (x + 80, y + 40))
+    component = window.diagram.components[load]
+    assert component.points == before.components[load].points
+    place = component.label_position
+    old = before.components[load].label_position
+    assert abs(place[0] - old[0] - 80) < 6 and abs(place[1] - old[1] - 40) < 6
+    assert window.view.scene().label_items[load].pos().toTuple() == place  # as it was shown
+    file = tmp_path / "label.sld"
+    file.write_text(format_sld(window.diagram), encoding="latin-1", newline="")
+    assert read_sld(file).components[load].label_position == place
+    window.changes.undo()
+    assert window.diagram == before
+    bus = next(c for c in before.components if c.kind == "bus")
+    _drag(window, (x, y), (sum(p[0] for p in bus.points) / 2, bus.points[0][1]))
+    box = window.view.scene().label_items[load].sceneBoundingRect().adjusted(0, 3, 0, -3)
+    assert not box.contains(box.center().x(), bus.points[0][1])  # it does not cover the bus
+
+
+def test_a_label_is_changed_in_the_diagram(window) -> None:
+    _network(window)
+    load = next(i for i, c in enumerate(window.diagram.components) if c.label == "Ld1")
+    field, place = window.view.field, _at(window, *_label(window, load))
+    QTest.mouseClick(window.view.viewport(), LEFT, NONE, place)
+    QTest.mouseDClick(window.view.viewport(), LEFT, NONE, place)
+    QTest.mouseRelease(window.view.viewport(), LEFT, NONE, place)
+    assert field.isVisible() and field.text() == "Ld1"
+    assert not window.view.scene().label_items[load].isVisible()
+    QTest.keyClicks(field, "Fan")
+    QTest.keyClick(field, Qt.Key.Key_Escape)
+    assert not field.isVisible() and window.view.scene().label_items[load].isVisible()
+    assert window.diagram.components[load].label == "Ld1"
+    window.rename_action.trigger()
+    QTest.keyClicks(field, "Fan")
+    QTest.keyClick(field, Qt.Key.Key_Return)
+    assert window.diagram.components[load].label == "Fan" and window.name.text() == "Fan"
+    window.rename_action.trigger()
+    field.clear()
+    window._finish_typing()  # as saving does
+    assert window.diagram.components[load].label == "."
+    window.rename_action.trigger()  # one without a label gets one
+    assert field.isVisible() and field.text() == ""
+    QTest.keyClicks(field, "Ld7")
+    QTest.keyClick(field, Qt.Key.Key_Return)
+    assert window.diagram.components[load].label == "Ld7"
+    window.changes.undo()
+    assert window.diagram.components[load].label == "."
+
+
 def test_tools_are_turned_repeated_and_cancelled(window) -> None:
     window.tools["Load"].click()
     window.turn_action.trigger()

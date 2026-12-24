@@ -163,6 +163,7 @@ QToolButton:hover { background: #DDE3EB; }
 QToolButton:checked { background: #DBE7FE; color: #1D4ED8; }
 QToolButton:disabled { color: #94A3B8; }
 QFrame#find { background: white; border: 1px solid #CBD5E1; border-radius: 6px; }
+QLineEdit#rename { padding: 1px 4px; border: 1px solid #2563EB; }
 QToolButton#tool { padding: 2px; }
 QToolButton#close { padding: 1px 4px; font-size: 11px; color: #64748B; }
 QLabel#section { color: #64748B; font-size: 11px; font-weight: 600; }
@@ -448,6 +449,8 @@ class MainWindow(QMainWindow):
         self.view.lined.connect(self._add_line)
         self.view.tool_changed.connect(self._show_tool)
         self.view.opened.connect(self._open_component)
+        self.view.label_moved.connect(self._move_label)
+        self.view.renamed.connect(self._rename)
         self.view.menu_wanted.connect(self._show_menu)
         self.find_bar = find.FindBar(self.view)
         self.find_bar.wanted.connect(self._find)
@@ -789,12 +792,14 @@ class MainWindow(QMainWindow):
         copy = self._action("&Copy", self._copy_chosen, keys.Copy)
         paste = self._action("&Paste", self._paste, keys.Paste)
         self.find_action = self._action("&Find...", self._begin_find, keys.Find)
+        self.rename_action = self._action("Re&name", self._rename_selected, "F2")
         self.image_action = self._action("Copy as &image", self._copy_diagram, "Ctrl+Shift+C")
         self.export_action = self._action("&Export diagram...", self._export_diagram, "Ctrl+E")
         self.print_action = self._action("&Print...", self._print, keys.Print)
         self.clipboard_actions = [cut, copy, paste]
         self.edit_actions = [cut, copy, self.image_action, paste, self.delete_action,
-                             self.turn_action, self.all_action, self.find_action]  # fmt: skip
+                             self.turn_action, self.rename_action, self.all_action,
+                             self.find_action]  # fmt: skip
         arrow = ((6, 3), (6, 19), (10.2, 15.4), (13, 21.2), (15.6, 20), (12.9, 14.4),
                  (18.4, 14), (6, 3))  # fmt: skip
         hand = ((8, 21), (4.2, 14.6), (3.6, 12.2), (5.4, 11.6), (8, 14.4), (8, 5.4), (9.2, 4.4),
@@ -949,7 +954,7 @@ class MainWindow(QMainWindow):
     def _show_keys(self) -> None:
         """What each key does, in two columns."""
         studies = [
-            ("F3, F4", "dynamic or IEC 60909 faults"),
+            ("F2", "change the label"), ("F3, F4", "dynamic or IEC 60909 faults"),
             *((f"F{n}", f"{FAULT_NAMES[k].lower()} fault") for n, k in enumerate(FAULT_NAMES, 5)),
             ("F9", "load flow"), ("F10", "relay curves"), ("F11", "phasors"), ("F12", "terminal"),
             ("Esc", "leave the tool, clear the results"),
@@ -959,7 +964,7 @@ class MainWindow(QMainWindow):
             ("Ctrl F", "find a component"), ("Ctrl E, Ctrl P", "export the diagram, print it"),
             ("Ctrl Shift C", "copy the diagram as an image"),
             ("Arrows", "move what is selected"),
-            ("Double click", "open or close a breaker, or go to the properties"),
+            ("Double click", "open or close a breaker, change a label, or go to the properties"),
         ]  # fmt: skip
         adds = [
             (key, f"{_KEY_NAMES[key]} ({len(kinds)})" if len(kinds) > 1 else kinds[0])
@@ -1328,6 +1333,7 @@ class MainWindow(QMainWindow):
 
     def _finish_typing(self) -> None:
         """Take a value that is still being typed, as leaving its field does."""
+        self.view.field.finish()
         focus = self.focusWidget()
         if focus is self.name:
             self._change_label()
@@ -1553,6 +1559,8 @@ class MainWindow(QMainWindow):
         in_use.setCheckable(True)
         in_use.setChecked(component.in_use)
         in_use.triggered.connect(self._change_use)
+        if SLD_SYMBOLS[component.symbol].has_label:
+            menu.addAction(self.rename_action)
         menu.addAction("P&roperties").triggered.connect(self._show_properties)
 
     def _fill_colors(self, menu: QMenu) -> None:
@@ -1712,9 +1720,26 @@ class MainWindow(QMainWindow):
     def _change_label(self) -> None:
         if self.selected is None:
             return
-        place, label = self.selected, self.name.text()
-        if label != self.diagram.components[place].label:
-            self._change(self._named("label"), lambda d: change_label(d, place, label))
+        self._rename(self.selected, self.name.text())
+
+    def _rename(self, place: int, label: str) -> None:
+        old = self.diagram.components[place]
+        if (label.strip() or ".") != (old.label or "."):
+            text = f"label of {old.kind} {old.label}"
+            self._change(text, lambda d: change_label(d, place, label))
+
+    def _move_label(self, place: int, x: float, y: float) -> None:
+        self._change("moving a label", lambda d: draw.move_label(d, place, x, y))
+
+    def _rename_selected(self) -> None:
+        """Begin to change the label of the selected component in the diagram."""
+        if self.selected is None:
+            return
+        component = self.diagram.components[self.selected]
+        if component.kind == settings.TEXT:
+            self._type_text()
+        elif SLD_SYMBOLS[component.symbol].has_label:
+            self.view.rename(self.selected)
 
     def _change_use(self, in_use: bool) -> None:
         place = self.selected

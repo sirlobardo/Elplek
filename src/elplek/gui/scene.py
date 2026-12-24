@@ -72,6 +72,10 @@ def _font(height: float, bold: bool = False) -> QFont:
     return font
 
 
+def label_font() -> QFont:
+    return _font(11)
+
+
 class ComponentItem(QGraphicsItem):
     """A component, painted from the shapes of `drawings`."""
 
@@ -218,13 +222,19 @@ class DiagramScene(QGraphicsScene):
         self.setSceneRect(area.adjusted(-_ROOM, -_ROOM, _ROOM, _ROOM))
 
     def _add_label(self, index: int, component: SldComponent, x: float, y: float) -> Box:
-        label = self.addSimpleText(component.label, _font(11))
+        label = self.addSimpleText(component.label, label_font())
         label.setBrush(tone(_INK if component.in_use else _NOT_IN_USE))
         taken = self._place(label, x, y, self._taken)
         self._taken.append(taken)
         label.setZValue(2)
         self.label_items[index] = label
         return taken[0]
+
+    def put_label(self, index: int, x: float, y: float) -> None:
+        """Put a label there or, if it would cover something, at the nearest free place."""
+        own = self._labels[index]
+        taken = [entry for entry in self._taken if entry[0] is not own]
+        self._place(self.label_items[index], round(x), round(y), taken)
 
     @staticmethod
     def _place(text: QGraphicsSimpleTextItem, x: float, y: float, taken: list[Taken]) -> Taken:

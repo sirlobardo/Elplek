@@ -183,6 +183,8 @@ on the left has what can be added:
 | turn a component | Ctrl+R, before or after adding it |
 | move components | drag them, or use the arrow keys; their wires follow, and the view does at its edge |
 | move components without their wires | hold Alt |
+| move a label | click on its component, or on the label, and drag the label; a text that would cover something goes to the nearest free place, which is shown while dragging |
+| change a label | double click on it, or F2; Enter takes the new one, Esc leaves the old one |
 | make a wire or a bus longer | select it and drag its end |
 | select several | drag on the paper around them, Ctrl+click, or Ctrl+A |
 | cut, copy and paste | Ctrl+X, Ctrl+C and Ctrl+V, which pastes at the pointer, also in another window |
@@ -245,7 +247,7 @@ the components are searched, so that `generator` finds the generators.
 ## The mouse at a component
 
 - **A double click** opens or closes a breaker, which calculates the study that is shown again. At
-  another component it goes to the properties, and at a text it begins to change it.
+  another component it goes to the properties, and at a label or a text it begins to change it.
 - **The right button** has a menu: open or close a breaker, a fault at a bus or at the short circuit
   with the method that is chosen, whether the component is in use, its properties, and cut, copy,
   paste, turn and delete. On the paper it has paste, find, and what is in

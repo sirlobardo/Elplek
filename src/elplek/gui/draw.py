@@ -158,6 +158,16 @@ def _moved(old: SldComponent, dx: int, dy: int) -> SldComponent:
     )
 
 
+def move_label(diagram: SldDiagram, place: int, x: float, y: float) -> SldDiagram:
+    """Put a label at another place, which the file keeps and Elplek uses too."""
+    position = round(x), round(y)
+    if position == (0, 0):  # that stands for its usual place
+        position = 1, 0
+    components = list(diagram.components)
+    components[place] = replace(components[place], label_position=position)
+    return replace(diagram, components=tuple(components))
+
+
 def shown_in_elplek(diagram: SldDiagram) -> SldDiagram:
     """The diagram, moved as a whole if Elplek would open it partly or wholly out of sight.
 

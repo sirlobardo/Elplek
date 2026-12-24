@@ -11,7 +11,9 @@ from PySide6.QtWidgets import QGraphicsItem, QGraphicsPathItem, QGraphicsView, Q
 from ..sld import SldComponent
 from . import draw
 from .follow import Followed, follow, moved_alone
-from .scene import SELECTED, ComponentItem, DiagramScene
+from .layout import label_places
+from .rename import LabelField
+from .scene import SELECTED, ComponentItem, DiagramScene, label_font
 from .symbols import drawings
 from .theme import tone
 
@@ -42,6 +44,8 @@ class DiagramView(QGraphicsView):
     lined = Signal(str, list)
     tool_changed = Signal(str)
     opened = Signal(int)  # with a double click
+    label_moved = Signal(int, float, float)
+    renamed = Signal(int, str)
     menu_wanted = Signal(object, QPointF, QPoint)  # component or None, its place, on the screen
 
     def __init__(self) -> None:
@@ -58,6 +62,7 @@ class DiagramView(QGraphicsView):
         self._targets = self._rest = draw.Targets(())
         self._contacts: list[draw.Point] = []
         self._grip: tuple[ComponentItem, QPointF, bool | None] | None = None
+        self._held_label: tuple[int, QPointF] | None = None  # with where it was
         self._alone = False  # with Alt a component leaves its wires
         self._dragged: tuple[tuple[int, int, bool], Followed] | None = None
         self._new_wires: list[ComponentItem] = []  # as they would be
@@ -73,6 +78,9 @@ class DiagramView(QGraphicsView):
         self._edge_timer.timeout.connect(self._move_at_edge)
         self._fit = self.fit
         self._area = QRectF()
+        self.field = LabelField(self.viewport())
+        self.field.left.connect(self._show_label)
+        self.field.entered.connect(self.renamed)
         self.show_scene(DiagramScene())
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
@@ -85,7 +93,8 @@ class DiagramView(QGraphicsView):
 
     def show_scene(self, scene: DiagramScene) -> None:
         self._ghost = self._line = self._grip = None  # they are of the old scene
-        self._dragged, self._new_wires = None, []
+        self._dragged, self._new_wires, self._held_label = None, [], None
+        self.field.finish(take=False)
         self._targets = draw.Targets(scene.components)
         self._scene = scene  # the view of Qt does not keep it alive
         self._area = scene.itemsBoundingRect().adjusted(-24, -24, 24, 24)
@@ -132,6 +141,7 @@ class DiagramView(QGraphicsView):
             self._scroll(self.mapFromScene(place) - at)
 
     def _scroll(self, distance: QPoint) -> None:
+        self.field.finish()
         for bar, part in (
             (self.horizontalScrollBar(), distance.x()),
             (self.verticalScrollBar(), distance.y()),
@@ -260,6 +270,11 @@ class DiagramView(QGraphicsView):
             painter.setPen(QPen(tone(_TERMINAL), 0.9))
             for x, y in self._targets.terminals:
                 painter.drawEllipse(QPointF(x, y), 2.4, 2.4)
+        if self._held_label is not None:  # whose label it is
+            place = self._held_label[0]
+            label = self._scene.label_items[place].sceneBoundingRect().center()
+            painter.setPen(QPen(tone(SELECTED), 0.9, Qt.PenStyle.DashLine))
+            painter.drawLine(label, self._scene.items_by_index[place].boundingRect().center())
         for start, end in self._targets.lines_at(self._contacts):
             painter.setPen(QPen(tone(_CONTACT, 70), 10))
             painter.drawLine(QPointF(*start), QPointF(*end))
@@ -270,15 +285,41 @@ class DiagramView(QGraphicsView):
 
     def _component_at(self, position) -> ComponentItem | None:
         """The component there, or the one whose label is there."""
-        found = self.items(position)
-        labels = {id(label): place for place, label in self._scene.label_items.items()}
-        for item in found:
+        place = self._label_at(position)
+        if place is not None:
+            return self._scene.items_by_index[place]
+        for item in self.items(position):
             if isinstance(item, ComponentItem) and item.index >= 0:
                 return item
-        for item in found:
-            if id(item) in labels:
-                return self._scene.items_by_index[labels[id(item)]]
         return None
+
+    def _label_at(self, position) -> int | None:
+        """The place of the component whose label is there."""
+        point = self.mapToScene(position)
+        for place, label in self._scene.label_items.items():
+            # a font has some room above and below its letters
+            if label.sceneBoundingRect().adjusted(0, 2, 0, -2).contains(point):
+                return place
+        return None
+
+    def rename(self, place: int) -> None:
+        """Let the label of a component be changed where it is."""
+        self.show_place(place)
+        label = self._scene.label_items.get(place)
+        component = self._scene.components[place]
+        if label is None:
+            at = QPointF(*label_places(self._scene.components)[place])
+        else:
+            at = label.pos()
+            label.setVisible(False)
+        text = "" if component.label == "." else component.label
+        scale = self.transform().m11()
+        self.field.begin(place, text, self.mapFromScene(at), label_font(), scale)
+
+    def _show_label(self, place: int) -> None:
+        label = self._scene.label_items.get(place)
+        if label is not None:
+            label.setVisible(True)
 
     @staticmethod
     def _end_at(item: ComponentItem, point: QPointF) -> bool | None:
@@ -352,7 +393,12 @@ class DiagramView(QGraphicsView):
         if not item.isSelected():
             self.select([item.index])
         places = self.selected_places()
-        end = self._end_at(item, point) if len(places) == 1 else None
+        held = self._label_at(position)
+        self._held_label = None
+        if held is not None and len(places) == 1:  # the label goes alone
+            self._held_label = held, self._scene.label_items[held].pos()
+        alone = len(places) == 1 and self._held_label is None
+        end = self._end_at(item, point) if alone else None
         self._grip = item, point, end
         self._rest = draw.Targets(self._scene.components, places)  # what stays
 
@@ -408,6 +454,13 @@ class DiagramView(QGraphicsView):
     def _show_grip(self, point: QPointF) -> tuple[int, int]:
         """Show the selected components, or the end of one, at the pointer."""
         item, start, last = self._grip
+        if self._held_label is not None:
+            place, home = self._held_label
+            if not self._still(point):
+                to = home + point - start
+                self._scene.put_label(place, to.x(), to.y())
+            self.viewport().update()
+            return 0, 0
         dx, dy = draw.nearest(point.x() - start.x()), draw.nearest(point.y() - start.y())
         if last is not None:
             component = self._stretched(item, last, point)
@@ -578,6 +631,10 @@ class DiagramView(QGraphicsView):
                 places += self.selected_places()
             self.select(places)
 
+    def _still(self, point: QPointF) -> bool:
+        """Whether the pointer is still where the button was pressed."""
+        return (self.mapFromScene(point) - self._pressed).manhattanLength() < _STILL
+
     def _release_grip(self, point: QPointF) -> None:
         item, _, last = self._grip
         dx, dy = self._show_grip(point)
@@ -585,10 +642,19 @@ class DiagramView(QGraphicsView):
         self._contacts = []
         self.viewport().update()
         double, self._double = self._double, False
-        still = (self.mapFromScene(point) - self._pressed).manhattanLength() < _STILL
+        still = self._still(point)
+        held, self._held_label = self._held_label, None
         if double and still:
             self.select([item.index])
-            self.opened.emit(item.index)
+            if held is not None:
+                self.rename(item.index)
+            else:
+                self.opened.emit(item.index)
+            return
+        if held is not None:
+            to = self._scene.label_items[held[0]].pos()
+            if to != held[1]:
+                self.label_moved.emit(held[0], to.x(), to.y())
             return
         if last is not None:
             before, after = item.data(1), item.component
