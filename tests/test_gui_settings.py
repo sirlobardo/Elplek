@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from cmath import phase
 from dataclasses import replace
-from math import sqrt
+from math import degrees, sqrt
 from pathlib import Path
 
 import pytest
@@ -269,3 +270,18 @@ def test_a_relay_at_the_arrow_of_a_transformer_gets_its_current(symbol: str) -> 
         around = draw.Targets(diagram.components, without=[0])
         assert (arrow in around.of_components([alone.components[0]])) >= connected
     assert _current_point(draw.turn(draw.add(alone, symbol, *arrow), 1).components[1]) == arrow
+
+
+def test_a_diagram_drawn_here_has_the_results_that_elplek_shows() -> None:
+    """Read on the screen of Elplek 0.9945: a three-phase dynamic fault."""
+    fault = solve_sld_dynamic_fault(read_sld(CASES / "drawn_new_components.sld"), "three_phase")
+    times = {a.relays[0]: a.time_s for a in sld_relay_activations(fault) if a.time_s}
+    assert {k: f"{v:.2f}" for k, v in times.items()} == {
+        "q1": "0.93", "em1": "0.20", "rc1": "0.02", "ud1": "0.58"
+    }  # fmt: skip
+    distances = sld_distance_relays(fault)
+    assert [d.relay for d in distances] == ["zm1", "pd1"]
+    for relay in distances:
+        impedance = relay.phase.impedances[0]
+        assert abs(impedance) == pytest.approx(3.01, abs=0.0051)
+        assert degrees(phase(impedance)) == pytest.approx(84.3, abs=0.051)

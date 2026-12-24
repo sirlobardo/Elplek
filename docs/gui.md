@@ -126,7 +126,7 @@ Some components have more than one value in a line, or values that belong togeth
   begin with its number, and those between two lines with both, such as `1-2 Xm`.
 - **Texts.** They have three lines.
 
-These changes follow Elplek's source. Files with them were not opened in Elplek yet. Not shown are
+These changes follow Elplek's source. Not shown are
 the load and out-of-step zones of distance relays and the colors of curves, which are only for
 Elplek's graphs. The breakers that choose the group of a relay in automatic mode, and user
 defined equations, are kept but cannot be changed.
@@ -149,7 +149,11 @@ lines that Elplek does not read or numbers with more than six digits, or another
 changed it meanwhile. The reference diagrams of the repository are the same when they are saved and
 read again, except for those digits. Two files that the interface saved were opened in Elplek: one
 with a changed parameter, and one with a diagram that had been dragged far away, which appeared
-there the same. A diagram drawn here from the beginning has no recorded check in Elplek.
+there the same. A
+diagram drawn here from the beginning, with a relay of each combined and distance type, a summing
+current transformer, a mutual impedance and a text, was also opened. For a three-phase dynamic
+fault Elplek 0.9945 shows the same four activation times and the same impedances at the distance
+relays. The current of the summing current transformer was not read there.
 
 ## Not there yet
 
