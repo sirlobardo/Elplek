@@ -204,8 +204,34 @@ current transformer, a mutual impedance and a text, was also opened. For a three
 fault Elplek 0.9945 shows the same four activation times and the same impedances at the distance
 relays. The current of the summing current transformer was not read there.
 
+## Phasors
+
+![The phasors of a current transformer in a line-to-earth fault](images/gui-phasors.png)
+
+F3 shows the currents and the voltages of a component as phasors, after a fault or a load flow.
+
+- Click a component in the diagram: a bus has its voltages, a current transformer its currents and
+  the voltages there, and a relay those of its current transformer. Transformers, lines,
+  machines and loads have theirs too, with a number for each terminal, such as T1 (2).
+- With Ctrl and a click more components are added, up to five in each circle. The colors are the
+  phases and the kinds of line the components.
+- Without a selection it is the current into the fault, and the voltages at its place.
+- The box has the phases or the positive, negative and zero sequences (1, 2 and 0). I2 and I0 are
+  shown as they are, not three times.
+- *Voltages between phases* has Uab, Ubc and Uca in place of the voltages to earth.
+- In a dynamic fault the phasors are those of the time that is chosen in the panel.
+- *Copy* and *Export...* give the diagram with its values, as PNG, SVG or PDF.
+
+The values are rms and of the primary side. Feeders and generators give out current, loads
+and motors take it, and components with several terminals take it at the first and give it out at
+the others. The currents of current transformers in a load flow were compared with 83 that
+Elplek exported from four of its diagrams. The voltages of an IEC 60909 fault are calculated as
+for the distance relays. The diagram itself comes from Elplek's source and was not compared with
+its screen. Elplek also shows the secondary currents and the currents within delta windings,
+which are not there yet.
+
 ## Not there yet
 
-The conditions for the groups of settings of relays, user defined equations, phasors and other
+The conditions for the groups of settings of relays, user defined equations and other
 calculations than those above (distance relays, open lines, all buses, initial states and load
 scenarios, which the [command line](command-line.md) has).

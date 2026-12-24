@@ -14,20 +14,8 @@ from dataclasses import dataclass, replace
 from math import ceil, floor, log10
 from pathlib import Path
 
-from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSize, QSizeF, Qt, Signal
-from PySide6.QtGui import (
-    QColor,
-    QFont,
-    QFontMetricsF,
-    QIcon,
-    QImage,
-    QPageSize,
-    QPainter,
-    QPdfWriter,
-    QPen,
-    QPixmap,
-    QPolygonF,
-)
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFontMetricsF, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -43,6 +31,7 @@ from ..relay_curves import MAX_TIME
 from ..sld import SldDiagram
 from ..sld_relay_characteristics import SldRelayCharacteristic, sld_relay_characteristics
 from .curves_page import curves_page
+from .document import DocumentWidget
 from .study import RelayTrace, quantity
 
 # an order in which neighbors differ also for those who do not see all colors
@@ -56,9 +45,6 @@ _STYLES = {
 _DASHES = {"G": "8 4", "Q": "2 4"}  # the same on a page
 _SHORTEST, _LONGEST = 0.01, 1000.0  # s, the usual ends of the time axis
 _LEFT, _TOP, _RIGHT, _BOTTOM = 52, 14, 16, 44
-_DETAIL = 3  # pixels of an image for one on the screen
-_FORMATS = (".png", ".svg", ".pdf", ".html")
-_EXACT = QPageSize.SizeMatchPolicy.ExactMatch
 
 
 def curve_name(curve: SldRelayCharacteristic, two_units: bool) -> str:
@@ -116,8 +102,11 @@ def _inside(points: Sequence[QPointF], area: QRectF) -> list[list[QPointF]]:
     return parts
 
 
-class CurveChart(QWidget):
+class CurveChart(DocumentWidget):
     """Draws the curves. The pointer reads their times at a current."""
+
+    TITLE = "Relay curves"
+    FORMATS = (*DocumentWidget.FORMATS, ".html")
 
     def __init__(self) -> None:
         super().__init__()
@@ -198,15 +187,6 @@ class CurveChart(QWidget):
         self.update()
 
     # -- drawing
-
-    def _font(self, size: int = 11, bold: bool = False) -> QFont:
-        font = QFont(self.font())
-        font.setPixelSize(size)
-        font.setBold(bold)
-        return font
-
-    def paintEvent(self, event) -> None:  # noqa: N802
-        self.draw(QPainter(self))
 
     def draw(self, painter: QPainter) -> None:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -301,54 +281,12 @@ class CurveChart(QWidget):
             "curves": curves,
         })  # fmt: skip
 
-    def image(self) -> QImage:
-        chart = self.for_document()
-        image = QImage(chart.size() * _DETAIL, QImage.Format.Format_RGB32)
-        image.fill(QColor("white"))
-        painter = QPainter(image)
-        painter.scale(_DETAIL, _DETAIL)
-        chart.draw(painter)
-        painter.end()
-        return image
-
-    def write(self, path: Path) -> None:
-        """Save the graph as an image, with lines instead of pixels as SVG or PDF, or as a web
-        page where the pointer reads the times."""
-        kind = path.suffix.lower()
-        if kind not in _FORMATS:
-            raise ValueError(f"The graph can be saved as {', '.join(_FORMATS)}, not as {kind}.")
-        path.open("ab").close()  # the error of a place where nothing can be written
+    def _write(self, path: Path, kind: str) -> None:
+        """Also as a web page where the pointer reads the times."""
         if kind == ".html":
             path.write_text(self.page(path.stem), encoding="utf-8")
-            return
-        if kind == ".png":
-            if not self.image().save(str(path), "PNG"):
-                raise OSError("The image could not be written.")
-            return
-        chart = self.for_document()
-        size = chart.size()
-        if kind == ".svg":
-            from PySide6.QtSvg import QSvgGenerator
-
-            device, scale = QSvgGenerator(), 1.0
-            device.setFileName(str(path))
-            device.setSize(size)
-            device.setViewBox(chart.rect())
-            device.setTitle("Relay curves")
         else:
-            device, scale = QPdfWriter(str(path)), 10.0
-            page = QSizeF(size) * 0.75  # points
-            device.setPageSize(QPageSize(page, QPageSize.Unit.Point, "", _EXACT))
-            device.setPageMargins(QMarginsF())
-            device.setResolution(960)
-            device.setTitle("Relay curves")
-        painter = QPainter()
-        if not painter.begin(device):
-            raise OSError("The file could not be written.")
-        painter.scale(scale, scale)
-        chart.draw(painter)
-        if not painter.end():
-            raise OSError("The file could not be written.")
+            super()._write(path, kind)
 
     def _draw_axes(self, painter: QPainter) -> None:
         area = self.area()

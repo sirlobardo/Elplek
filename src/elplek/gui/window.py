@@ -53,6 +53,7 @@ from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import format_sld
 from . import draw, settings
 from .curves import CurvePanel
+from .document import DocumentWidget
 from .edit import (
     BREAKERS,
     change_breaker,
@@ -63,6 +64,8 @@ from .edit import (
     losses,
     save_diagram,
 )
+from .phasor_chart import PhasorPanel
+from .phasors import Phasors, measuring_places
 from .scene import ComponentItem, DiagramScene
 from .study import FAULT_NAMES, Study, StudyResult, run_study
 from .symbols import drawings
@@ -127,6 +130,12 @@ QPlainTextEdit { background: white; color: #1E293B; border: 0; }
 
 _INK, _RED, _BLUE, _AMBER, _GRAY = "#1E293B", "#DC2626", "#2563EB", "#EAB308", "#94A3B8"
 # points in a square of 24 x 24, color, and width or 0 to fill
+_GRAPH_FILES = {
+    ".png": "Image (*.png)",
+    ".svg": "Vector drawing (*.svg)",
+    ".pdf": "PDF document (*.pdf)",
+    ".html": "Interactive web page (*.html)",
+}
 _Stroke = tuple[tuple[tuple[float, float], ...], str, float]
 
 
@@ -184,6 +193,16 @@ def _curves_icon() -> QIcon:
     return _icon((((3, 3), (3, 21), (22, 21)), _INK, 1.7),
                  (((6, 3), (7.5, 9), (11, 13), (16, 15), (16, 18), (22, 18)), _BLUE, 1.8),
                  (((11, 3), (12.5, 7), (16, 10), (22, 11.5)), _RED, 1.8))  # fmt: skip
+
+
+def _phasors_icon() -> QIcon:
+    """Three phasors from one point."""
+    def arrow(x: float, y: float, left: tuple, right: tuple, color: str) -> list[_Stroke]:
+        return [(((12, 13), (x, y)), color, 1.8), ((left, (x, y), right), color, 1.8)]
+
+    return _icon(*arrow(12, 2, (9, 5.5), (15, 5.5), _BLUE),
+                 *arrow(21.5, 19, (17, 19.4), (20.2, 14.8), _RED),
+                 *arrow(2.5, 19, (3.8, 14.8), (7, 19.4), _INK))  # fmt: skip
 
 
 def _line_icon(*lines: tuple[tuple[float, float], ...]) -> QIcon:
@@ -305,6 +324,7 @@ class MainWindow(QMainWindow):
         self._make_study_panel()
         self._make_results()
         self._make_curves()
+        self._make_phasors()
         self.view.moved.connect(self._move)
         self.view.stretched.connect(self._stretch)
         self.view.placed.connect(self._add)
@@ -487,8 +507,9 @@ class MainWindow(QMainWindow):
 
     def _make_curves(self) -> None:
         self.curves = CurvePanel()
-        self.curves.copy_button.clicked.connect(self.copy_curves)
-        self.curves.export_button.clicked.connect(self.export_curves)
+        chart = self.curves.chart
+        self.curves.copy_button.clicked.connect(lambda: self._copy_graph(chart))
+        self.curves.export_button.clicked.connect(lambda: self._export_graph(chart, "curves"))
         tabs = QTabWidget()
         tabs.addTab(self.curves, "Relay curves")
         area = Qt.DockWidgetArea.RightDockWidgetArea
@@ -500,6 +521,24 @@ class MainWindow(QMainWindow):
         action.setIcon(_curves_icon())
         action.setToolTip("Time-current curves of the relays (F4)")
         action.triggered.connect(self._curves_toggled)
+
+    def _make_phasors(self) -> None:
+        self.phasors = PhasorPanel()
+        self._phasor_places: tuple[int, ...] = ()  # the last ones selected that had any
+        chart = self.phasors.chart
+        self.phasors.copy_button.clicked.connect(lambda: self._copy_graph(chart))
+        self.phasors.export_button.clicked.connect(lambda: self._export_graph(chart, "phasors"))
+        tabs = QTabWidget()
+        tabs.addTab(self.phasors, "Phasors")
+        area = Qt.DockWidgetArea.RightDockWidgetArea
+        self.phasors_dock = self._dock("Phasors", tabs, area)
+        self.splitDockWidget(self.curves_dock, self.phasors_dock, Qt.Orientation.Vertical)
+        self.phasors_dock.hide()
+        action = self.phasors_action = self.phasors_dock.toggleViewAction()
+        action.setShortcut("F3")
+        action.setIcon(_phasors_icon())
+        action.setToolTip("Phasors of the currents and voltages (F3)")
+        action.triggered.connect(self._phasors_toggled)
 
     def _action(self, text: str, slot, shortcut=None, icon: QIcon | None = None) -> QAction:
         action = QAction(text, self)
@@ -602,7 +641,8 @@ class MainWindow(QMainWindow):
         menu = self.menuBar().addMenu("&View")
         menu.addActions([zoom_in, zoom_out, fit])
         menu.addSeparator()
-        docks = self.palette_dock, self.side_dock, self.bottom_dock, self.curves_dock
+        docks = (self.palette_dock, self.side_dock, self.bottom_dock, self.curves_dock,
+                 self.phasors_dock)  # fmt: skip
         menu.addActions([dock.toggleViewAction() for dock in docks])
         menu = self.menuBar().addMenu("&Study")
         menu.addActions([*methods, *faults, flow, clear])
@@ -616,7 +656,7 @@ class MainWindow(QMainWindow):
         view = [zoom_in, zoom_out, fit]
         pointers = [self.select_action, self.hand_action]
         for group in (files, [undo, redo], pointers, view, methods, faults, [flow],
-                      [self.curves_action]):
+                      [self.curves_action, self.phasors_action]):
             bar.addActions(group)
             bar.addSeparator()
 
@@ -633,7 +673,7 @@ class MainWindow(QMainWindow):
                        *self.tools.values()):  # fmt: skip
             widget.setEnabled(enabled)
         for action in (*self.study_actions, *self.edit_actions, self.save_as_action,
-                       self.curves_action):  # fmt: skip
+                       self.curves_action, self.phasors_action):  # fmt: skip
             action.setEnabled(enabled)
         self._show_clean()
 
@@ -678,6 +718,7 @@ class MainWindow(QMainWindow):
 
     def _begin(self, diagram: SldDiagram, path: Path | None, scene: DiagramScene) -> None:
         self.diagram, self.path = diagram, path
+        self._phasor_places = ()
         self._losses = losses(diagram)
         self.view.set_tool("")
         self.changes.clear()
@@ -960,6 +1001,8 @@ class MainWindow(QMainWindow):
             number = next(i for i, c in enumerate(components) if c.label == label)
             label = diagram.components[number].label
         had_places, had_symbol = self.place.count() > 0, self.place.findText(_AT_SYMBOL) >= 0
+        if len(components) != len(diagram.components):
+            self._phasor_places = ()  # the others have other places now
         self.diagram = diagram
         self._show_scene(DiagramScene(diagram))
         self._fill_places(diagram)
@@ -1003,6 +1046,7 @@ class MainWindow(QMainWindow):
         if self.selected is not None:
             self.side.setCurrentIndex(1)
         self._show_selected_curves()
+        self._show_phasors()
 
     def _show_selection(self) -> None:
         places = self.view.selected_places()
@@ -1105,25 +1149,69 @@ class MainWindow(QMainWindow):
             places = self.view.selected_places()
             self.curves.show_labels({components[place].label for place in places})
 
-    def copy_curves(self) -> None:
-        """Put the graph on the clipboard as an image."""
-        QGuiApplication.clipboard().setImage(self.curves.chart.image())
+    # -- the phasors
+
+    def _phasors_toggled(self, shown: bool) -> None:
+        if shown:
+            if self.curves_dock.isHidden():
+                width = min(max(self.width() * 2 // 5, 420), 620)
+                self.resizeDocks([self.phasors_dock], [width], Qt.Orientation.Horizontal)
+            self._show_phasors()
+
+    def _show_phasors(self) -> None:
+        """Those of the selected components, else of the ones before, else of the fault.
+
+        A relay has the phasors of its current transformer.
+        """
+        if self.phasors_dock.isHidden():
+            return
+        if self.result is None or self.result.phasors is None:
+            self.phasors.show_phasors((), "Calculate a fault (F5 to F8) or the load flow (F9).")
+            return
+        step = max(self.time.currentIndex(), 0)
+        time = self.result.frames[step].time
+        heading = self.result.title + ("" if time is None else f", t = {time:g} s")
+        source = self.result.phasors
+        fault = self.result.place
+
+        def read(places: Sequence[int]) -> list[Phasors]:
+            found = [p for place in places for p in source.at(place, step)]
+            if fault in places and self.diagram.components[fault].kind == "Short Circuit":
+                found += source.at(None, step)
+            return found
+
+        relays = measuring_places(self.diagram)
+        selected = [relays.get(place, place) for place in sorted(self.view.selected_places())]
+        entries = read(tuple(dict.fromkeys(selected)))
+        if entries:
+            self._phasor_places = tuple(selected)
+        else:
+            entries = read(self._phasor_places) or source.at(None, step)
+        self.phasors.show_phasors(
+            entries, "Click a bus, a current transformer or another component in the diagram.",
+            heading,
+        )  # fmt: skip
+
+    # -- the graphs for documents
+
+    def _copy_graph(self, graph: DocumentWidget) -> None:
+        """Put it on the clipboard as an image."""
+        QGuiApplication.clipboard().setImage(graph.image())
         self.statusBar().showMessage("The graph was copied as an image")
 
-    def export_curves(self) -> None:
-        name = f"{Path(self._file_name()).stem}-curves.png"
+    def _export_graph(self, graph: DocumentWidget, kind: str) -> None:
+        name = f"{Path(self._file_name()).stem}-{kind}.png"
         name, _ = QFileDialog.getSaveFileName(
             self,
             "Export the graph",
             str(self.path.with_name(name) if self.path else name),
-            "Image (*.png);;Interactive web page (*.html);;Vector drawing (*.svg);;"
-            "PDF document (*.pdf)",
+            ";;".join(_GRAPH_FILES[ending] for ending in graph.FORMATS),
         )
         if not name:
             return
         path = Path(name)
         try:
-            self.curves.chart.write(path)
+            graph.write(path)
         except (OSError, ValueError) as error:
             QMessageBox.warning(self, "The graph was not saved", f"{path.name}\n\n{error}")
             return
@@ -1195,6 +1283,7 @@ class MainWindow(QMainWindow):
         self.table.blockSignals(False)
         time = "" if frame.time is None else f", t = {frame.time:g} s"
         self.statusBar().showMessage(self.result.title + time)
+        self._show_phasors()
 
     def _show_error(self, text: str, study: Study) -> None:
         """A study that was refused is tried again after the next change."""
@@ -1231,6 +1320,7 @@ class MainWindow(QMainWindow):
         self.time.blockSignals(False)
         self.form.setRowVisible(self.time, False)
         self._show_curves()
+        self._show_phasors()
 
     def _select_from_table(self) -> None:
         """Show in the diagram the component of the selected result."""
@@ -1250,6 +1340,7 @@ class MainWindow(QMainWindow):
                 scene.blockSignals(False)
                 self._show_component(item.index)
                 self._show_selected_curves()
+                self._show_phasors()
                 self.view.ensureVisible(item)
                 self.view.viewport().update()
                 return

@@ -17,9 +17,17 @@ from ..sld import SldComponent, SldDiagram
 from ..sld_dynamic_fault import SldDynamicFault, solve_sld_dynamic_fault
 from ..sld_iec60909 import SldIecFault, solve_sld_iec_fault
 from ..sld_load_flow import _LINE, solve_sld_load_flow
+from ..sld_load_flow_currents import sld_load_flow_current
 from ..sld_relay_characteristics import sld_relay_fault_currents
 from ..sld_relays import SldRelayActivation, sld_relay_activations
 from ..sld_warnings import sld_warning_kinds
+from .phasors import (
+    PhasorSource,
+    balanced,
+    dynamic_phasors,
+    iec_phasors,
+    load_flow_phasors,
+)
 
 FAULT_NAMES = {
     "3ph": "Three-phase",
@@ -108,6 +116,7 @@ class StudyResult:
     messages: tuple[str, ...] = ()
     place: int | None = None
     traces: tuple[RelayTrace, ...] = ()
+    phasors: PhasorSource | None = None
 
 
 def quantity(value: float, unit: str) -> str:
@@ -261,7 +270,7 @@ def _traces(
     return tuple(traces)
 
 
-_Results = tuple[tuple[Frame, ...], tuple[RelayTrace, ...]]
+_Results = tuple[tuple[Frame, ...], tuple[RelayTrace, ...], PhasorSource]
 
 
 def _dynamic(diagram: SldDiagram, study: Study) -> _Results:
@@ -284,7 +293,7 @@ def _dynamic(diagram: SldDiagram, study: Study) -> _Results:
         if place is not None:
             notes[place] = quantity(_largest(fault.fault_currents[step]), "A")
         frames.append(_frame(time, notes, lines + relay_lines, relay_notes))
-    return tuple(frames), _traces(fault, activations)
+    return tuple(frames), _traces(fault, activations), dynamic_phasors(fault)
 
 
 def _iec(diagram: SldDiagram, study: Study) -> _Results:
@@ -306,7 +315,7 @@ def _iec(diagram: SldDiagram, study: Study) -> _Results:
     if place is not None:
         notes[place] = f"I″ {quantity(_largest(solution.fault.phase_currents), 'A')}"
     frame = _frame(None, notes, lines + relay_lines, relay_notes)
-    return (frame,), _traces(fault, activations)
+    return (frame,), _traces(fault, activations), iec_phasors(fault)
 
 
 def _load_flow(diagram: SldDiagram, study: Study) -> _Results:
@@ -321,6 +330,14 @@ def _load_flow(diagram: SldDiagram, study: Study) -> _Results:
                 notes[index] = quantity(abs(voltage * _LINE), "V")
                 lines.append({"Component": label, "U": _polar(voltage * _LINE, "V")})
             continue
+        if component.kind in _CURRENT_TRANSFORMERS and component.in_use and label:
+            try:
+                current = sld_load_flow_current(result, label)
+            except (KeyError, ValueError):  # the label is not unique, or it is bridged
+                continue
+            notes[index] = _measured(component, balanced(current))
+            lines.append({"Component": label, "I": _polar(current, "A")})
+            continue
         if state is None or not label:
             continue
         values = zip(state.voltages, state.currents, state.powers)
@@ -334,12 +351,10 @@ def _load_flow(diagram: SldDiagram, study: Study) -> _Results:
                     "Q": quantity(power.imag, "var"),
                 }
             )
-        if component.kind in _CURRENT_TRANSFORMERS and state.currents:
-            notes[index] = quantity(abs(state.currents[0]), "A")
-        elif component.kind in _POWERS and state.powers:
+        if component.kind in _POWERS and state.powers:
             power = state.powers[0]
             notes[index] = f"{quantity(power.real, 'W')}\n{quantity(power.imag, 'var')}"
-    return (_frame(None, notes, lines),), ()
+    return (_frame(None, notes, lines),), (), load_flow_phasors(result)
 
 
 def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
@@ -349,7 +364,7 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         calculate = {"dynamic": _dynamic, "iec": _iec, "load-flow": _load_flow}[study.method]
-        frames, traces = calculate(diagram, study)
+        frames, traces, phasors = calculate(diagram, study)
     messages = [line for _, line in sld_warning_kinds(diagram)]
     messages += [str(warning.message) for warning in caught]
     if study.method == "load-flow":
@@ -359,4 +374,4 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
         place = _fault_place(diagram, study)
         method = "IEC 60909" if study.method == "iec" else "dynamic"
         title = f"{FAULT_NAMES[study.fault]} fault, {method}"
-    return StudyResult(title, frames, tuple(dict.fromkeys(messages)), place, traces)
+    return StudyResult(title, frames, tuple(dict.fromkeys(messages)), place, traces, phasors)

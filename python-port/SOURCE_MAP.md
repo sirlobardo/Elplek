@@ -2980,7 +2980,13 @@ is 0.2470 from the rounded 0.1235, not 0.2469. All texts agree.
    `curves.py` shows the relay curves of `src/elplek/sld_relay_characteristics.py`
    (``DrawCombinedChar``, ``relcurr.pas``), referred to a common voltage
    (``TransformCurr``) with the levels of `sld_voltage_levels.py` (``TVoltComp``, ``nodes.pas``).
-   Next are the phasors.
+   `phasors.py` has the phase currents and voltages that ``GetCurrents``, ``GetVoltages`` and
+   ``GetCompCurrents`` (``currphas.pas``) read for the forms of ``phasor.pas``, ``voltphas.pas``
+   and ``CompPhas.pas``, and `phasor_chart.py` draws them. The winding currents
+   (``GetWindingCurrents``) and the secondary ones (``DeltaCurrentsIf``) are not ported.
+   `src/elplek/sld_load_flow_currents.py` gives the currents of current transformers in a load
+   flow, compared with the 83 of `exports/dynamic_*_output_voltages.txt`
+   (`tests/test_sld_load_flow_currents.py`).
    `symbols.py` redraws the icons of `Imagopas.dfm`, with their sizes and connection points;
    `scene.py` puts a result where the file has the "additional image" of its component.
 

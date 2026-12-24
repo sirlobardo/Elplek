@@ -56,6 +56,7 @@ volts. Without `fault_at` a fault is at the diagram's short circuit in use.
 | Overcurrent relays | `elplek.sld_relays.sld_relay_activations` |
 | Their time-current curves | `elplek.sld_relay_characteristics.sld_relay_characteristics` |
 | Nominal voltage levels | `elplek.sld_voltage_levels.sld_voltage_levels` |
+| Current of a current transformer in a load flow | `elplek.sld_load_flow_currents.sld_load_flow_current` |
 | Distance relays | `elplek.sld_distance_relays.sld_distance_relays` |
 | Relay coordination | `elplek.sld_relay_coordination.solve_sld_relay_coordination`, `elplek.sld_relay_between_buses.solve_sld_relay_coordination_between_buses` |
 | Parameter groups of relays | `elplek.sld_relay_groups.sld_relay_parameter_groups` |

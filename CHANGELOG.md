@@ -15,9 +15,12 @@ Python functions may still change between minor versions.
   deletes components, all with undo, and saves the diagram. Relays of all types, current
   transformers, mutual impedances and texts can be added and changed too. F4 shows the
   time-current curves of the relays, at a common voltage, and where they act in a fault; the
-  graph can be copied and exported, also as a web page that reads the times. It needs PySide6
-  (`pip install "pyplek[gui]"`); the calculations still need numpy only.
+  graph can be copied and exported, also as a web page that reads the times. F3 shows
+  the currents and voltages of the selected components as phasors, by phase or by sequence. It
+  needs PySide6 (`pip install "pyplek[gui]"`); the calculations still need numpy only.
 - An icon for the program, after that of Elplek.
+- `elplek.sld_load_flow_currents.sld_load_flow_current`, the current of a current transformer in
+  a load flow.
 - `sld_relay_characteristics`, the time-current curves of the overcurrent relays of a diagram,
   and `sld_voltage_levels`, the nominal voltage of each component.
 
