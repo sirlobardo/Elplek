@@ -22,9 +22,11 @@ macOS.
 
 | Tool | Key | What it does |
 |---|---|---|
-| DYN, IEC | | the method for the faults: dynamic or IEC 60909 |
+| DYN, IEC | F3, F4 | the method for the faults: dynamic or IEC 60909 |
 | three-phase, line-to-line, line-to-earth, double line-to-earth | F5 to F8 | calculates that fault |
 | Load flow | F9 | calculates the load flow, with tap changers if they are chosen in the panel |
+| Relay curves | F10 | shows or hides the [curves of the relays](#relay-curves) |
+| Phasors | F11 | shows or hides the [phasors](#phasors) |
 | Clear results | Esc | removes the results and hides the table |
 
 The fault is at the short circuit of the diagram or at the bus that is chosen in the panel. A
@@ -52,7 +54,7 @@ calculation, or why the port refuses it.
 
 ## Relay curves
 
-F4 shows the time-current characteristics of the overcurrent relays, on logarithmic axes, beside
+F10 shows the time-current characteristics of the overcurrent relays, on logarithmic axes, beside
 the diagram. They are those of the relays or current transformers that are selected; Ctrl+click
 selects several, and the list on the right shows or hides each one.
 
@@ -101,7 +103,7 @@ From Python, `elplek.sld_relay_characteristics.sld_relay_characteristics` gives 
 
 ## Diagram
 
-The wheel zooms at the pointer and Ctrl+0 fits the diagram to the window. The hand moves it, as
+The wheel zooms at the pointer, Ctrl++ and Ctrl+- zoom too, and Ctrl+0 fits the diagram to the window. The hand moves it, as
 do the middle button and a drag with the space bar held. A diagram that is too large to be read
 as a whole opens at its short circuit. A click on a component selects it and shows it in the
 Properties panel.
@@ -131,6 +133,29 @@ on the left has what can be added:
 | select several | drag on the paper around them, Ctrl+click, or Ctrl+A |
 | cut, copy and paste | Ctrl+X, Ctrl+C and Ctrl+V, which pastes at the pointer, also in another window |
 | delete | Del |
+
+With the diagram in focus, which a click on it gives, letters choose what to add. One that has
+several kinds goes to the next each time it is pressed. F1 shows all the keys.
+
+| Key | Adds |
+|---|---|
+| W, B, L | wire, bus, transmission line |
+| I | impedances: impedance, sequence, isolating, mutual |
+| K | capacitor |
+| E | earthing: ground, grounding impedance, terminating star |
+| F, G | feeder, generator |
+| M | motors: asynchronous, synchronous |
+| D | loads: load, unsymmetrical load |
+| T | transformers: Y Y, Y D, D Y, D D, three-winding, autotransformer, ideal |
+| S | breakers |
+| C | current transformers: one for the phases, for the sum, summing, ground |
+| R | simple overcurrent relays: definite time, normal, very, extremely, long time inverse |
+| P | combined relays: PGQ, electromechanical, recloser, user defined |
+| Z | distance relays: mho, polygonal |
+| U | voltmeter |
+| X | faults: short circuit, open line |
+| N | text |
+| V, H | nothing: they select and take the hand |
 
 The rules are those of Elplek. Connection points are on a grid, and components are connected where
 their points meet, or on a wire or bus. **Two wires that cross are connected.** Wires and buses are
@@ -208,7 +233,7 @@ relays. The current of the summing current transformer was not read there.
 
 ![The phasors of a current transformer in a line-to-earth fault](images/gui-phasors.png)
 
-F3 shows the currents and the voltages of a component as phasors, after a fault or a load flow.
+F11 shows the currents and the voltages of a component as phasors, after a fault or a load flow.
 
 - Click a component in the diagram: a bus has its voltages, a current transformer its currents and
   the voltages there, and a relay those of its current transformer. Transformers, lines,

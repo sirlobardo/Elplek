@@ -92,6 +92,36 @@ _GROUPS = {
     "Faults": ("Short Circuit", "Open line fault"),
     "Notes": ("Text",),
 }  # fmt: skip
+# the keys that take them; one with several components goes to the next each time it is pressed
+_KEYS = {
+    "W": ("wire",),
+    "B": ("bus",),
+    "L": ("Transmission line/km",),
+    "I": ("Impedance", "Sequence Impedance", "Isolating impedance", "Mutual impedance"),
+    "K": ("Capacitor",),
+    "E": ("Ground", "Grounding Impedance", "Terminating Star"),
+    "F": ("Feeder",),
+    "G": ("Generator",),
+    "M": ("Asynchronous Motor or Generator", "Synch.Motor"),
+    "D": ("Load", "Unsymmetrical load"),
+    "T": _GROUPS["Transformers"],
+    "S": ("Breaker", "breaker-2"),
+    "C": ("Current Transformer", "Sum Current Transformer", "Summing Current Transformer",
+          "Ground current trafo"),
+    "R": ("relay", "relay (normal inverse)", "relay (very inverse)",
+          "relay (extremely inverse)", "relay (long time inverse)"),
+    "P": ("PGQ Overcurrent relay", "Electromechanical relay", "Recloser relay",
+          "User defined relay"),
+    "Z": ("Mho distance relay", "Polygonal distance relay"),
+    "U": ("Voltmeter",),
+    "X": ("Short Circuit", "Open line fault"),
+    "N": ("Text",),
+}  # fmt: skip
+_KEY_NAMES = {  # of the families
+    "I": "impedances", "E": "earthing", "M": "motors", "D": "loads", "T": "transformers",
+    "S": "breakers", "C": "current transformers", "R": "overcurrent relays",
+    "P": "combined relays", "Z": "distance relays", "X": "faults",
+}  # fmt: skip
 _METHODS = {"Dynamic": "dynamic", "IEC 60909": "iec"}
 STYLE = """
 * { font-family: "Segoe UI", "Inter", "Noto Sans", sans-serif; font-size: 13px; }
@@ -353,6 +383,11 @@ class MainWindow(QMainWindow):
     def _make_palette(self) -> None:
         """The components that can be added, by group."""
         self.tools: dict[str, QToolButton] = {}
+        keys = {
+            kind: key + (f", pressed {turn} times" if turn > 1 else "")
+            for key, kinds in _KEYS.items()
+            for turn, kind in enumerate(kinds, start=1)
+        }
         panel = QWidget(objectName="panel")
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(10, 10, 6, 10)
@@ -367,7 +402,8 @@ class MainWindow(QMainWindow):
                 line = kind in ("wire", "bus")
                 symbol = f"{kind}h_a_img" if line else ""
                 symbol = symbol or next(iter(draw.PALETTE[kind][1]))
-                button = QToolButton(checkable=True, toolTip=kind, objectName="tool")
+                button = QToolButton(checkable=True, objectName="tool")
+                button.setToolTip(f"{kind} ({keys[kind]})")
                 button.setIcon(_symbol_icon(symbol))
                 button.setIconSize(QSize(36, 36))
                 button.setFixedSize(44, 42)
@@ -389,6 +425,14 @@ class MainWindow(QMainWindow):
             "Components", self.palette_tabs, Qt.DockWidgetArea.LeftDockWidgetArea
         )
 
+    def _take(self, key: str) -> None:
+        """The first component of a key, or the one after that which is taken already."""
+        kinds = _KEYS[key]
+        taken = [n for n, kind in enumerate(kinds) if self.tools[kind].isChecked()]
+        kind = kinds[(taken[0] + 1) % len(kinds)] if taken else kinds[0]
+        if not self.tools[kind].isChecked():
+            self.tools[kind].click()
+
     def _show_tool(self, tool: str) -> None:
         kind = SLD_SYMBOLS[tool].kind if tool in SLD_SYMBOLS else tool
         for name, button in self.tools.items():
@@ -402,6 +446,9 @@ class MainWindow(QMainWindow):
             "bus": "Click where the bus begins and where it ends; Esc leaves",
         }
         text = f"Click to add {kind}; Ctrl+R turns it, Shift adds several, Esc cancels"
+        for key, kinds in _KEYS.items():
+            if kind in kinds and len(kinds) > 1:
+                text += f", {key} takes the next kind"
         self.statusBar().showMessage(texts.get(tool, text))
 
     def _make_study_panel(self) -> None:
@@ -517,9 +564,9 @@ class MainWindow(QMainWindow):
         self.splitDockWidget(self.curves_dock, self.side_dock, Qt.Orientation.Horizontal)
         self.curves_dock.hide()
         action = self.curves_action = self.curves_dock.toggleViewAction()
-        action.setShortcut("F4")
+        action.setShortcut("F10")
         action.setIcon(_curves_icon())
-        action.setToolTip("Time-current curves of the relays (F4)")
+        action.setToolTip("Time-current curves of the relays")
         action.triggered.connect(self._curves_toggled)
 
     def _make_phasors(self) -> None:
@@ -535,9 +582,9 @@ class MainWindow(QMainWindow):
         self.splitDockWidget(self.curves_dock, self.phasors_dock, Qt.Orientation.Vertical)
         self.phasors_dock.hide()
         action = self.phasors_action = self.phasors_dock.toggleViewAction()
-        action.setShortcut("F3")
+        action.setShortcut("F11")
         action.setIcon(_phasors_icon())
-        action.setToolTip("Phasors of the currents and voltages (F3)")
+        action.setToolTip("Phasors of the currents and voltages")
         action.triggered.connect(self._phasors_toggled)
 
     def _action(self, text: str, slot, shortcut=None, icon: QIcon | None = None) -> QAction:
@@ -573,15 +620,23 @@ class MainWindow(QMainWindow):
                 (10.4, 5.4), (10.7, 10.4), (11.3, 3.6), (12.5, 2.7), (13.6, 3.6), (13.6, 10.4),
                 (14.6, 4.6), (15.7, 3.9), (16.7, 4.8), (16.4, 11), (17.8, 7), (19, 6.6),
                 (19.9, 7.6), (18.8, 15.4), (17, 21), (8, 21))  # fmt: skip
-        self.select_action = self._action("&Select", lambda: self.view.set_tool(""), None,
+        self.select_action = self._action("&Select", lambda: self.view.set_tool(""), "V",
                                           _icon((arrow, "#FFFFFF", 0), (arrow, _INK, 1.5)))
         self.select_action.setToolTip("Select and move components; drag the paper around several")
-        self.hand_action = self._action("&Hand", lambda: self.view.set_hand(), None,
+        self.hand_action = self._action("&Hand", lambda: self.view.set_hand(), "H",
                                         _icon((hand, "#FFFFFF", 0), (hand, _INK, 1.4)))
         self.hand_action.setToolTip("Move the diagram, as the middle button or the space bar do")
         self.edit_actions += [self.select_action, self.hand_action]
         for action in (self.select_action, self.hand_action):
             action.setCheckable(True)
+        self.key_actions = [
+            self._action(f"Add {kinds[0]}", lambda key=key: self._take(key), key)
+            for key, kinds in _KEYS.items()
+        ]
+        for action in (self.select_action, self.hand_action, *self.key_actions):
+            # letters are for the diagram only: elsewhere they are typed
+            action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            self.view.addAction(action)
         self.open_action = self._action("&Open...", self.choose_file, keys.Open,
                                         _icon((folder, _AMBER, 0), (folder, _INK, 1.5)))
         disk = ((4, 4), (17, 4), (20, 7), (20, 20), (4, 20), (4, 4))
@@ -605,11 +660,14 @@ class MainWindow(QMainWindow):
                                _line_icon(lens, handle, minus, ((10, 7), (10, 13))))  # fmt: skip
         zoom_out = self._action("Zoom &out", lambda: self.view.zoom(0.8), keys.ZoomOut,
                                 _line_icon(lens, handle, minus))  # fmt: skip
+        # on many keyboards the plus is above another sign, which Ctrl gives without Shift
+        plus = "Ctrl++", "Ctrl+Shift++", "Ctrl+=", "Ctrl+Shift+="
+        zoom_in.setShortcuts([QKeySequence(keys) for keys in plus])
         fit = self._action("&Fit to window", self.view.fit, "Ctrl+0", _line_icon(*corners))
         clear = self._action("&Clear results", self._escape, "Esc")
         flow = self._action("&Load flow", self.run_load_flow, "F9", _load_flow_icon())
         flow.setCheckable(True)
-        flow.setToolTip("Load flow (F9)")
+        flow.setToolTip("Load flow")
 
         self.method_actions = QActionGroup(self)
         methods = []
@@ -617,6 +675,7 @@ class MainWindow(QMainWindow):
             action = QAction(short, self, checkable=True, checked=name == "Dynamic")
             action.setData(_METHODS[name])
             action.setToolTip(f"{name} short circuits")
+            action.setShortcut("F3" if name == "Dynamic" else "F4")
             action.triggered.connect(lambda _=False: self._recalculate_fault())
             self.method_actions.addAction(action)
             methods.append(action)
@@ -626,7 +685,7 @@ class MainWindow(QMainWindow):
                                   f"F{number + 5}", _fault_icon(key))  # fmt: skip
             action.setCheckable(True)
             action.setData(key)
-            action.setToolTip(f"{FAULT_NAMES[key]} fault (F{number + 5})")
+            action.setToolTip(f"{FAULT_NAMES[key]} fault")
             faults.append(action)
         self.study_actions = [flow, clear, *faults]
         self.flow_action, self.fault_actions = flow, faults
@@ -646,7 +705,9 @@ class MainWindow(QMainWindow):
         menu.addActions([dock.toggleViewAction() for dock in docks])
         menu = self.menuBar().addMenu("&Study")
         menu.addActions([*methods, *faults, flow, clear])
-        self.menuBar().addMenu("&Help").addAction(self._action("&About", self._about))
+        menu = self.menuBar().addMenu("&Help")
+        menu.addActions([self._action("&Keyboard shortcuts", self._show_keys, "F1"),
+                         self._action("&About", self._about)])  # fmt: skip
 
         bar = QToolBar("Tools", movable=False)
         bar.setObjectName("Tools")
@@ -657,8 +718,49 @@ class MainWindow(QMainWindow):
         pointers = [self.select_action, self.hand_action]
         for group in (files, [undo, redo], pointers, view, methods, faults, [flow],
                       [self.curves_action, self.phasors_action]):
+            for action in group:
+                key = action.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
+                tip = action.toolTip()
+                if action in (undo, redo):  # their texts change
+                    tip = "Undo" if action is undo else "Redo"
+                action.setToolTip(f"{tip} ({key})")
             bar.addActions(group)
             bar.addSeparator()
+
+    def _show_keys(self) -> None:
+        """What each key does, in two columns."""
+        studies = [
+            ("F3, F4", "dynamic or IEC 60909 faults"),
+            *((f"F{n}", f"{FAULT_NAMES[k].lower()} fault") for n, k in enumerate(FAULT_NAMES, 5)),
+            ("F9", "load flow"), ("F10", "relay curves"), ("F11", "phasors"),
+            ("Esc", "leave the tool, clear the results"),
+            ("Ctrl +, Ctrl −, Ctrl 0", "zoom in, zoom out, fit"),
+            ("V, H", "select, hand"), ("Space", "hand while it is held"),
+            ("Ctrl R", "turn"), ("Arrows", "move what is selected"),
+        ]  # fmt: skip
+        adds = [
+            (key, f"{_KEY_NAMES[key]} ({len(kinds)})" if len(kinds) > 1 else kinds[0])
+            for key, kinds in _KEYS.items()
+        ]
+
+        def table(title: str, rows: list[tuple[str, str]]) -> str:
+            lines = "".join(
+                f"<tr><td style='white-space: nowrap'><b>{key}</b></td>"
+                f"<td style='padding-left: 12px; white-space: nowrap'>{text}</td></tr>"
+                for key, text in rows
+            )
+            title = f"<p><b>{title}</b></p>"
+            return f"<td style='padding-right: 28px'>{title}<table>{lines}</table></td>"
+
+        box = QMessageBox(self)
+        box.setWindowTitle("Keyboard shortcuts")
+        box.setTextFormat(Qt.TextFormat.RichText)
+        box.setText(
+            f"<table><tr>{table('Studies and view', studies)}{table('Add to the diagram', adds)}"
+            "</tr></table><p>A number tells how many kinds a letter has: press it again for the "
+            "next one.<br>The letters work when the diagram has the focus.</p>"
+        )
+        box.open()
 
     def _about(self) -> None:
         QMessageBox.about(
@@ -672,8 +774,8 @@ class MainWindow(QMainWindow):
         for widget in (self.place, self.single_negative, self.tap_changers, self.frequency,
                        *self.tools.values()):  # fmt: skip
             widget.setEnabled(enabled)
-        for action in (*self.study_actions, *self.edit_actions, self.save_as_action,
-                       self.curves_action, self.phasors_action):  # fmt: skip
+        for action in (*self.study_actions, *self.edit_actions, *self.key_actions,
+                       self.save_as_action, self.curves_action, self.phasors_action):  # fmt: skip
             action.setEnabled(enabled)
         self._show_clean()
 
@@ -729,6 +831,7 @@ class MainWindow(QMainWindow):
         self.clear_results()
         self._show_curves()
         self._set_enabled(True)
+        self.view.setFocus()
         self.setWindowTitle(f"{self._file_name()}[*] — pyplek")
         self._show_size()
 

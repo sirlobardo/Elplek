@@ -13,11 +13,12 @@ Python functions may still change between minor versions.
   calculates its faults and load flow and shows the results at the components. It changes
   parameters, labels, breakers and what is in use, draws new diagrams, moves, turns, copies and
   deletes components, all with undo, and saves the diagram. Relays of all types, current
-  transformers, mutual impedances and texts can be added and changed too. F4 shows the
+  transformers, mutual impedances and texts can be added and changed too. F10 shows the
   time-current curves of the relays, at a common voltage, and where they act in a fault; the
-  graph can be copied and exported, also as a web page that reads the times. F3 shows
-  the currents and voltages of the selected components as phasors, by phase or by sequence. It
-  needs PySide6 (`pip install "pyplek[gui]"`); the calculations still need numpy only.
+  graph can be copied and exported, also as a web page that reads the times. F11 shows
+  the currents and voltages of the selected components as phasors, by phase or by sequence. Letters
+  choose the component to add. It needs PySide6 (`pip install "pyplek[gui]"`); the
+  calculations still need numpy only.
 - An icon for the program, after that of Elplek.
 - `elplek.sld_load_flow_currents.sld_load_flow_current`, the current of a current transformer in
   a load flow.
