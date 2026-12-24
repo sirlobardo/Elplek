@@ -849,6 +849,11 @@ def commands() -> dict[str, tuple[str, bool]]:
     }
 
 
+def parse(argv: Sequence[str]) -> argparse.Namespace:
+    """The options of a command, which ends the program when they are wrong."""
+    return _parser().parse_args(_negative_numbers(argv))
+
+
 def _negative_numbers(argv: Sequence[str]) -> list[str]:
     """For ``complex``: -4+1j in parentheses, which argparse of Python 3.10 to 3.12 would
     take for an option."""
@@ -861,7 +866,7 @@ def _negative_numbers(argv: Sequence[str]) -> list[str]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    arguments = _parser().parse_args(_negative_numbers(argv))
+    arguments = parse(argv)
     out = _Output(arguments.csv)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")

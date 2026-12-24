@@ -74,6 +74,7 @@ from .theme import tone
 from .view import DiagramView
 
 _AT_SYMBOL = "Short circuit of the diagram"
+_AT_COMPONENT = "At "  # one that the terminal has named
 # the components that can be added, as they are grouped in the panel
 _GROUPS = {
     "Connections": ("wire", "bus", "Transmission line/km", "Impedance", "Sequence Impedance",
@@ -562,8 +563,10 @@ class MainWindow(QMainWindow):
         self.bottom_dock.hide()
         action = self.bottom_dock.toggleViewAction()
         action.triggered.connect(self._output_toggled)
+        self._calculated: SldDiagram | None = None  # by the last command
         self._copies = QTemporaryDir()  # of diagrams with changes, for the terminal
         self.terminal = TerminalPanel(self._diagram_file)
+        self.terminal.calculated.connect(self._show_study)
         self.bottom.addTab(self.terminal, "Terminal")
         action = self.terminal_action = self._action(
             "&Terminal", self._toggle_terminal, "F12", _terminal_icon
@@ -1176,6 +1179,7 @@ class MainWindow(QMainWindow):
         """Show the diagram after a change, or before it, and calculate again."""
         corner, moment = self.view.corner(), self.time.currentIndex()
         chosen = self.place.currentIndex(), self.place.currentData()
+        named = self.place.currentText().startswith(_AT_COMPONENT)
         label, components = chosen[1], self.diagram.components
         if label is not None and len(components) == len(diagram.components):
             # by its number, because the label may be what changed
@@ -1187,6 +1191,8 @@ class MainWindow(QMainWindow):
         self.diagram = diagram
         self._show_scene(DiagramScene(diagram))
         self._fill_places(diagram)
+        if named and label in [c.label for c in diagram.components]:
+            self.place.addItem(f"{_AT_COMPONENT}{label}", label)
         places = [self.place.itemData(i) for i in range(self.place.count())]
         if None in places and not had_symbol:  # a new short circuit is where the fault is
             self.place.setCurrentIndex(0)
@@ -1495,6 +1501,28 @@ class MainWindow(QMainWindow):
         shown = not self.bottom_dock.isHidden()
         self.terminal_action.setChecked(shown and self.bottom.currentWidget() is self.terminal)
 
+    def _show_study(self, study: Study) -> None:
+        """What the terminal has calculated, as if it had been chosen in the window."""
+        if self.diagram is not self._calculated:
+            self.terminal.add("The diagram has changed since then and does not show this.")
+            return
+        if study.method == "load-flow":
+            self.tap_changers.setChecked(study.tap_changers)
+            self.run_load_flow()
+        else:
+            for action in self.method_actions.actions():
+                action.setChecked(action.data() == study.method)
+            places = [self.place.itemData(row) for row in range(self.place.count())]
+            if study.fault_at not in places:  # a component that is not a bus
+                self.place.addItem(f"{_AT_COMPONENT}{study.fault_at}", study.fault_at)
+                places.append(study.fault_at)
+            self.place.setCurrentIndex(places.index(study.fault_at))
+            self.run_fault(study.fault)
+        typing = self.terminal.isAncestorOf(self.focusWidget())
+        self.bottom.setCurrentWidget(self.terminal)
+        if typing:
+            self.terminal.line.setFocus()
+
     def _diagram_file(self) -> tuple[Path | None, Path]:
         """A file with the diagram as it is now, and the folder where commands run."""
         # the whole name, because the command does not run where the window was started
@@ -1503,6 +1531,7 @@ class MainWindow(QMainWindow):
         if self.diagram is None:
             return None, folder
         self._finish_typing()
+        self._calculated = self.diagram
         if path is not None and self.changes.isClean():
             return path, folder
         name = path.name if path is not None else "untitled.sld"

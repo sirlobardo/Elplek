@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
 from time import monotonic
 
@@ -17,6 +18,7 @@ from PySide6.QtTest import QTest  # noqa: E402
 
 from elplek.cli import commands, main  # noqa: E402
 from elplek.gui import terminal as terminal_module  # noqa: E402
+from elplek.gui.study import Study, quantity  # noqa: E402
 from elplek.gui.terminal import needs_diagram, program, split  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
 
@@ -119,6 +121,81 @@ def test_without_a_diagram(window) -> None:
     assert _enter(window, "complex div 1 2").strip()
     assert "invalid choice" in _enter(window, "nothing")
     assert "quotation" in _enter(window, 'info "a')
+
+
+def _notes(window) -> dict[str, str]:
+    components = window.diagram.components
+    return {components[i].label: n.text() for i, n in window.view.scene().notes.items()}
+
+
+@pytest.mark.parametrize(
+    ("line", "study"),
+    [
+        ("fault --type le --at B8", Study("dynamic", "le", "B8")),
+        ("iec --type ll --ct", Study("iec", "ll")),
+        ("relays --type lle --at B2 --iec", Study("iec", "lle", "B2")),
+        ("fault --at CT8", Study("dynamic", "3ph", "CT8")),
+    ],
+)
+def test_the_window_shows_the_fault_of_a_command(window, line, study) -> None:
+    assert window.open_file(DIAGRAM)
+    window.terminal_action.trigger()
+    _enter(window, line)
+    assert replace(window.study, three_times_negative=None) == study
+    assert window.method_actions.checkedAction().data() == study.method
+    assert window.place.currentData() == study.fault_at
+    assert [a.data() for a in window.fault_actions if a.isChecked()] == [study.fault]
+    assert window.terminal.isVisible() and window.terminal.line.hasFocus()
+    shown = _notes(window)
+    window.clear_results()
+    window.run_fault(study.fault)  # the button gives the same
+    assert _notes(window) == shown
+
+
+@pytest.mark.parametrize("line", ["fault --type le --at B8 --csv", "iec --type ll --at B8 --csv"])
+def test_the_text_and_the_diagram_have_the_same_current(window, line) -> None:
+    assert window.open_file(DIAGRAM)
+    lines = _enter(window, line).splitlines()
+    first = dict(zip(lines[0].split(","), lines[1].split(",")))
+    currents = [
+        abs(complex(*(float(value) for name, value in first.items() if name.startswith(phase))))
+        for phase in ("Ia", "Ib", "Ic")
+    ]
+    assert _notes(window)["B8"].removeprefix("I″ ") == quantity(max(currents), "A")
+
+
+def test_the_window_shows_the_load_flow_of_a_command(window) -> None:
+    assert window.open_file(DIAGRAM)
+    _enter(window, "load-flow --tap-changers")
+    assert window.study == Study("load-flow", tap_changers=True)
+    assert window.flow_action.isChecked() and window.tap_changers.isChecked()
+    _enter(window, "load-flow")
+    assert not window.tap_changers.isChecked() and _notes(window)
+
+
+def test_the_window_shows_no_other_calculation_than_the_text(window) -> None:
+    assert window.open_file(DIAGRAM)
+    assert "because of --times" in _enter(window, "fault --times 0,0.1")
+    assert "because of --output-voltages" in _enter(window, "load-flow --output-voltages")
+    for line in ("info", f'fault "{DIAGRAM}"', "fault --help", "fault --at nowhere"):
+        assert "does not show" not in _enter(window, line)
+    assert window.study is None and not _notes(window)
+
+
+def test_a_change_during_a_command(window) -> None:
+    assert window.open_file(DIAGRAM)
+    window.terminal.run("fault")
+    window.show_changed(replace(window.diagram, frequency=60.0), ())
+    assert _wait(lambda: not window.terminal.is_running())
+    assert "has changed since" in window.terminal.output.toPlainText()
+    assert window.study is None
+
+
+def test_a_place_of_the_terminal_stays_after_a_change(window) -> None:
+    assert window.open_file(DIAGRAM)
+    _enter(window, "fault --at CT8")
+    window.show_changed(replace(window.diagram, frequency=60.0), ())
+    assert window.place.currentData() == "CT8" and _notes(window)
 
 
 def test_what_was_entered_comes_back(window) -> None:

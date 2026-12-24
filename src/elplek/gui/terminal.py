@@ -7,7 +7,7 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QProcess, QProcessEnvironment, Qt
+from PySide6.QtCore import QEvent, QProcess, QProcessEnvironment, Qt, Signal
 from PySide6.QtGui import QFontDatabase, QTextCursor
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -19,13 +19,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..cli import commands
+from ..cli import commands, parse
+from .study import Study
 
 _WELCOME = """\
 Commands of pyplek for the open diagram, with the changes that are not saved. For example:
   info                    what the diagram has
   fault --type le --ct    a line-to-earth fault with the current transformers
   load-flow --csv
+The window shows the faults and the load flow too.
 help lists all of them, and fault --help the options of one.
 """
 
@@ -55,8 +57,36 @@ def needs_diagram(words: Sequence[str]) -> bool:
     return named < (2 if words[0] == "write" else 1)  # that one names the copy too
 
 
+# what the window shows too, the options that it has and those that change only the text
+_METHODS = {"fault": "dynamic", "relays": "dynamic", "iec": "iec", "load-flow": "load-flow"}
+_SHOWN = {"type", "at", "tap_changers", "iec"}
+_TEXT = {"file", "csv", "ct", "save_currents", "save_impedances", "button"}
+
+
+def study_of(words: Sequence[str]) -> tuple[Study | None, list[str]]:
+    """The study of a command that has ended well, and the options that a study has not.
+
+    With any of them the window would show another calculation than the text.
+    """
+    if words[0] not in _METHODS:
+        return None, []
+    options, usual = vars(parse(words)), vars(parse([words[0], "any.sld"]))
+    others = [
+        "--" + name.replace("_", "-")
+        for name, value in options.items()
+        if name not in _SHOWN | _TEXT and value != usual[name]
+    ]
+    method = "iec" if options.get("iec") else _METHODS[words[0]]
+    study = Study(
+        method, options.get("type", "3ph"), options.get("at"), options.get("tap_changers", False)
+    )
+    return study, others
+
+
 class TerminalPanel(QWidget):
     """A line for a command and what the commands wrote."""
+
+    calculated = Signal(object)  # the study of a command for the open diagram
 
     def __init__(self, diagram: Callable[[], tuple[Path | None, Path]]) -> None:
         """``diagram`` gives the file of the open diagram, if there is one, and the folder."""
@@ -65,6 +95,7 @@ class TerminalPanel(QWidget):
         self._lines: list[str] = []  # that were entered
         self._at = 0
         self._process: QProcess | None = None
+        self._words: list[str] | None = None  # of a command for the open diagram
         self._broken = b""  # a character of which only the first bytes came
         self.output = QPlainTextEdit(readOnly=True, lineWrapMode=QPlainTextEdit.LineWrapMode.NoWrap)
         self.output.setMaximumBlockCount(20000)
@@ -138,11 +169,13 @@ class TerminalPanel(QWidget):
         except (OSError, ValueError, NotImplementedError) as error:
             self._write(f"{error}\n")
             return
+        self._words = None
         if needs_diagram(words):
             if diagram is None:
                 self._write("Open a diagram first, or name a file after the command.\n")
                 return
             words.insert(1, str(diagram))
+            self._words = list(words)
         environment = QProcessEnvironment.systemEnvironment()
         environment.insert("PYTHONUTF8", "1")
         environment.insert("PYTHONUNBUFFERED", "1")
@@ -177,6 +210,17 @@ class TerminalPanel(QWidget):
         if how == QProcess.ExitStatus.CrashExit:
             self._write("Stopped.\n")
         self._end()
+        if self._words and status == 0 and how == QProcess.ExitStatus.NormalExit:
+            self._show(self._words)
+
+    def _show(self, words: list[str]) -> None:
+        if {"-h", "--help"} & set(words):
+            return
+        study, others = study_of(words)
+        if others:
+            self._write(f"The diagram does not show this one, because of {', '.join(others)}.\n")
+        elif study is not None:
+            self.calculated.emit(study)
 
     def _failed(self, error: QProcess.ProcessError) -> None:
         if error == QProcess.ProcessError.FailedToStart:  # the others also finish
@@ -196,6 +240,9 @@ class TerminalPanel(QWidget):
             process.kill()
             process.waitForFinished(2000)
             self._end()
+
+    def add(self, line: str) -> None:
+        self._write(line + "\n")
 
     def _write(self, text: str) -> None:
         bar = self.output.verticalScrollBar()

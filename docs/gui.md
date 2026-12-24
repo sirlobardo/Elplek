@@ -294,6 +294,10 @@ export --atp network.atp
 
 ![The terminal](images/gui-terminal.png)
 
+- `fault`, `relays`, `iec` and `load-flow` also show their study in the window, as its buttons
+  do: at the components, in the table and in the curves and phasors. `--at` can name a component
+  that is not a bus. With an option that the window has not, such as `--scenario`, only the
+  terminal has the results, and it says so.
 - Changes that are not saved count: the command gets a copy of the diagram with them.
 - A command that names an `.sld` file uses that one.
 - Files are read and written in the folder of the diagram, or in the home folder without one.
