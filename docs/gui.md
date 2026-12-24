@@ -123,8 +123,9 @@ assumes a screen of 1920 x 1080 and does not change what is connected. Files are
 the interface asks if that changes more than what you did: the file is of another version, has
 lines that Elplek does not read or numbers with more than six digits, or another program
 changed it meanwhile. The reference diagrams of the repository are the same when they are saved and
-read again, except for those digits. A file with a changed parameter that the interface saved was
-opened in Elplek; one that was drawn here from the beginning was not.
+read again, except for those digits. Two files that the interface saved were opened in Elplek: one
+with a changed parameter, and one with a diagram that had been dragged far away, which appeared
+there the same. A diagram drawn here from the beginning has no recorded check in Elplek.
 
 ## Not there yet
 
