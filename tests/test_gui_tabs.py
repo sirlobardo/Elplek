@@ -14,9 +14,9 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
-from PySide6.QtWidgets import QMessageBox, QTabBar  # noqa: E402
+from PySide6.QtWidgets import QFileDialog, QMessageBox, QTabBar  # noqa: E402
 
-from elplek.gui import theme  # noqa: E402
+from elplek.gui import theme, window as window_module  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
 
 CASES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
@@ -150,6 +150,35 @@ def test_undo_is_of_the_diagram_that_is_shown(window) -> None:
 def test_a_file_has_one_tab(window) -> None:
     assert window.open_file(window.open[0].path)
     assert len(window.open) == 2 and window.path.name == FIRST
+
+
+def test_the_last_folder_is_kept(window, tmp_path, monkeypatch) -> None:
+    asked_in = []
+
+    def choose(*arguments):
+        asked_in.append(Path(arguments[2]))
+        return [], ""
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames", choose)
+    other = tmp_path / "other folder"
+    other.mkdir()
+    shutil.copy(CASES / FIRST, other / "third.sld")
+    assert window.open_file(other / "third.sld")
+    window.tabs.setCurrentIndex(0)
+    window.choose_file()
+    again = MainWindow()  # as when the program is started the next time
+    again.choose_file()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", choose)
+    again.new_diagram()
+    again.save_as()
+    assert asked_in == [other.resolve()] * 2 + [other.resolve() / "untitled.sld"]
+    window._write(tmp_path / "copy.sld")
+    again.choose_file()
+    assert asked_in[-1] == tmp_path.resolve()
+    window_module.preferences().setValue("folder", str(tmp_path / "gone"))
+    again.choose_file()
+    assert asked_in[-1] == Path.home()
+    again.close()
 
 
 def test_a_new_diagram_without_anything_gives_its_tab(window, tmp_path) -> None:

@@ -37,7 +37,8 @@ that opens them does not change.
 
 ## Several diagrams
 
-Each diagram has a tab above the drawing, and *Open* takes several files at once. A tab keeps its
+Each diagram has a tab above the drawing, and *Open* takes several files at once. It begins in the
+folder that was used last, also after the program was closed. A tab keeps its
 own changes, results, selection, curves and part of the diagram that is shown, and a `*` tells that
 it has changes that are not saved.
 

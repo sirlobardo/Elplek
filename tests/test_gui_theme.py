@@ -11,7 +11,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QSettings, Qt  # noqa: E402
+from PySide6.QtCore import Qt  # noqa: E402
 
 from elplek.gui import theme, window as window_module  # noqa: E402
 from elplek.gui.scene import BACKGROUND  # noqa: E402
@@ -27,11 +27,7 @@ def application():
 
 
 @pytest.fixture
-def window(application, tmp_path, monkeypatch):
-    kept = str(tmp_path / "kept.ini")
-    monkeypatch.setattr(
-        window_module, "preferences", lambda: QSettings(kept, QSettings.Format.IniFormat)
-    )
+def window(application):
     window = MainWindow()
     window.resize(1500, 900)
     window.show()

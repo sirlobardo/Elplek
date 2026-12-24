@@ -914,10 +914,15 @@ class MainWindow(QMainWindow):
 
     # -- the diagram
 
+    @staticmethod
+    def _folder() -> Path:
+        """Where the last diagram was opened or saved, also before the window was started."""
+        kept = preferences().value("folder")
+        return Path(kept) if kept and Path(kept).is_dir() else Path.home()
+
     def choose_file(self) -> None:
-        folder = str(self.path.parent) if self.path else ""
         names, _ = QFileDialog.getOpenFileNames(
-            self, "Open diagrams", folder, "Elplek diagrams (*.sld);;All files (*)"
+            self, "Open diagrams", str(self._folder()), "Elplek diagrams (*.sld);;All files (*)"
         )
         for name in names:
             self.open_file(name)
@@ -941,6 +946,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "The diagram cannot be opened", f"{path.name}\n\n{error}")
             return False
         self._begin(diagram, path, scene, contents)
+        preferences().setValue("folder", str(path.resolve().parent))
         self.view.fit_legible()
         self.statusBar().showMessage(diagram.title or str(path))
         return True
@@ -1186,8 +1192,9 @@ class MainWindow(QMainWindow):
             return False
         self._finish_typing()
         name, _ = QFileDialog.getSaveFileName(
-            self, "Save the diagram as", str(self.path or "untitled.sld"), "Elplek diagrams (*.sld)"
-        )
+            self, "Save the diagram as", str(self.path or self._folder() / "untitled.sld"),
+            "Elplek diagrams (*.sld)",
+        )  # fmt: skip
         return bool(name) and self._write(Path(name))
 
     def _write(self, path: Path) -> bool:
@@ -1198,6 +1205,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "The diagram was not saved", f"{path.name}\n\n{error}")
             return False
         self.path = path
+        preferences().setValue("folder", str(path.resolve().parent))
         self._losses = []
         self.changes.setClean()
         self._show_name()
@@ -1583,7 +1591,7 @@ class MainWindow(QMainWindow):
         name, _ = QFileDialog.getSaveFileName(
             self,
             "Export the graph",
-            str(self.path.with_name(name) if self.path else name),
+            str(self.path.with_name(name) if self.path else self._folder() / name),
             ";;".join(_GRAPH_FILES[ending] for ending in graph.FORMATS),
         )
         if not name:
