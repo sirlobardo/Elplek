@@ -92,6 +92,8 @@ _MODULE_ROWS = (
     (13, "Delay 3", "s", "third definite time"),
     (14, "Pickup 4", "", "current of the fourth definite time, 0 for none"),
     (15, "Delay 4", "s", "fourth definite time"),
+    (17, "Drawn up to", "A", "primary current where the curve ends on the graph; Elplek draws "
+     "no curve for 0, and here it is not limited then"),
     (18, "Directional", "", "whether the direction counts: 0 is no, any other yes"),
     (19, "|Z line|", "Ω", "impedance of the line, for the direction"),
     (20, "φ line", "°", "angle of the impedance of the line, for the direction"),

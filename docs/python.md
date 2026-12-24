@@ -54,6 +54,7 @@ volts. Without `fault_at` a fault is at the diagram's short circuit in use.
 | Short circuit at all buses | `elplek.sld_iec_all_buses.solve_sld_iec_all_buses`, `elplek.sld_all_buses.solve_sld_superposition_all_buses`, `elplek.sld_all_buses.solve_sld_sequence_impedances_all_buses` |
 | Open lines | `elplek.sld_open_line.solve_sld_open_line_fault` |
 | Overcurrent relays | `elplek.sld_relays.sld_relay_activations` |
+| Their time-current curves | `elplek.sld_relay_characteristics.sld_relay_characteristics` |
 | Distance relays | `elplek.sld_distance_relays.sld_distance_relays` |
 | Relay coordination | `elplek.sld_relay_coordination.solve_sld_relay_coordination`, `elplek.sld_relay_between_buses.solve_sld_relay_coordination_between_buses` |
 | Parameter groups of relays | `elplek.sld_relay_groups.sld_relay_parameter_groups` |

@@ -517,6 +517,66 @@ def _simple_activation(
     )
 
 
+def _module_setting(relay: SldComponent, module: int, row: int) -> float:
+    """A setting of a module of a combined relay (``imagodef.pas``).
+
+    The rows are counted from the curve, which is 0. The electromechanical and "PGQ" relays
+    also have the group of the curve before it, as row -1.
+    """
+    if relay.kind in _TWO_UNITS:
+        return _setting(relay, f"p{6 * row + module + 1}")
+    return _setting(relay, f"p{3 * (row + 1) + module + 1}")
+
+
+def _definite_settings(
+    relay: SldComponent, module: int
+) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
+    """All the (I0, t) of a module, and those with a current, the largest one first."""
+    settings = [
+        (_module_setting(relay, module, row), _module_setting(relay, module, row + 1))
+        for row in (8, 10, 12, 14)
+    ]
+    used = sorted((entry for entry in settings if entry[0] > 0), key=lambda entry: -entry[0])
+    return settings, used
+
+
+InverseCurve = (
+    PgqCurve | EquationCurve | ElectromechanicalCurve | RecloserCurve | UserDefinedCurve
+)
+
+
+def _module_curve(
+    relay: SldComponent,
+    module: int,
+    equations: Sequence[RelayEquation],
+    folder: Sequence[RelayEquation],
+) -> InverseCurve | None:
+    """The inverse time of a module of a combined relay, ``None`` if it has none."""
+
+    def value(row: int) -> float:
+        return _module_setting(relay, module, row)
+
+    start, multiplier, adder = value(1), value(4), value(5)
+    if start <= 0 or multiplier <= 0:
+        return None
+    numbers = (start, max(value(2), 1.0), multiplier, adder)
+    if relay.kind == _USER_DEFINED:
+        return UserDefinedCurve(*numbers, *_user_points(relay, module))
+    number = round(value(0))
+    if relay.kind == _RECLOSER:
+        return RecloserCurve(*numbers, number)
+    group = round(value(-1))
+    if relay.kind == _ELECTROMECHANICAL:
+        return ElectromechanicalCurve(*numbers, group, number)
+    if group > USER_EQUATIONS:
+        raise SldError(f"{relay.label} has an unknown group of curves")
+    if group < USER_EQUATIONS:
+        return PgqCurve(*numbers, group, number)
+    equation = _relay_equation(relay, module, number, equations, folder)
+    # without any equation Elplek gives no time (``PQTimeOrCurr``)
+    return None if equation is None else EquationCurve(*numbers, equation)
+
+
 def _combined_activation(
     transformer: SldComponent,
     relay: SldComponent,
@@ -533,19 +593,13 @@ def _combined_activation(
     ``measured`` the direction is not examined.
     """
     two_units = relay.kind in _TWO_UNITS
-    modules = 6 if two_units else 3
 
     def value(row: int) -> float:
-        """A setting by its place among those that every module has (``imagodef.pas``)."""
-        return _setting(relay, f"p{modules * row + module + 1}")
+        return _module_setting(relay, module, row)
 
-    # the electromechanical and "PGQ" relays also have a group of curves
-    shift = 0 if two_units else 1
-    start, factor = value(1 + shift), value(2 + shift)
-    multiplier, adder, least_time = (value(row + shift) for row in (4, 5, 6))
-    settings = [(value(row + shift), value(row + shift + 1)) for row in (8, 10, 12, 14)]
+    factor, least_time = value(2), value(6)
+    settings, definite = _definite_settings(relay, module)
     quantity = _QUANTITIES[module // 2 if two_units else module]
-    definite = sorted((entry for entry in settings if entry[0] > 0), key=lambda entry: -entry[0])
     crossing = quantity
     if two_units and module > 0:
         # ``GetTime`` takes the module for the quantity: 2 is G and the others are Q,
@@ -558,25 +612,8 @@ def _combined_activation(
     else:
         _check_definite_times(relay.label, settings, times[-1])
         time, _ = _definite_time(times, currents[quantity], definite, currents[crossing])
-    equation = None
-    with_equation = relay.kind == _PGQ and round(value(0)) == USER_EQUATIONS
-    if with_equation:
-        equation = _relay_equation(relay, module, round(value(1)), equations, folder)
-    # without any equation Elplek gives no time (``PQTimeOrCurr``)
-    if time is None and start > 0 and multiplier > 0 and (equation or not with_equation):
-        numbers = (start, max(factor, 1.0), multiplier, adder)
-        if relay.kind == _USER_DEFINED:
-            curve = UserDefinedCurve(*numbers, *_user_points(relay, module))
-        elif relay.kind == _RECLOSER:
-            curve = RecloserCurve(*numbers, round(value(0)))
-        else:
-            kind = PgqCurve if relay.kind == _PGQ else ElectromechanicalCurve
-            if equation is not None:
-                curve = EquationCurve(*numbers, equation)
-            elif kind is PgqCurve and round(value(0)) > USER_EQUATIONS:
-                raise SldError(f"{relay.label} has an unknown group of curves")
-            else:
-                curve = kind(*numbers, round(value(0)), round(value(1)))
+    curve = _module_curve(relay, module, equations, folder) if time is None else None
+    if curve is not None:
         if times is None:
             time = curve.time(currents[quantity][0])
             time = max(time, least_time) if time > 0 else None
@@ -589,8 +626,8 @@ def _combined_activation(
         if time is not None and factor >= 1 and 0 < curve.current(time) < curve.least:
             time = None
     reverse = False
-    if measured is not None and time is not None and value(18 + shift) != 0:
-        line_impedance, line_angle = value(19 + shift), radians(value(20 + shift))
+    if measured is not None and time is not None and value(18) != 0:
+        line_impedance, line_angle = value(19), radians(value(20))
         if not _is_in_direction(measured(), True, line_impedance, line_angle):
             time, reverse = None, True
     return SldRelayActivation(

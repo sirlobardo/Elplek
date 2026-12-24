@@ -50,6 +50,7 @@ from ..sld import SldDiagram, parse_sld
 from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import format_sld
 from . import draw, settings
+from .curves import CurvePanel
 from .edit import (
     BREAKERS,
     change_breaker,
@@ -108,6 +109,7 @@ QLineEdit { background: white; color: #1E293B; border: 1px solid #CBD5E1; border
 QLineEdit:focus { border-color: #2563EB; }
 QTableWidget QLineEdit { border-radius: 0; padding: 0 8px; }
 QTabWidget::pane { border: 0; border-top: 1px solid #CBD5E1; }
+QListWidget { background: white; color: #1E293B; border: 0; font-size: 12px; }
 QTabBar::tab { background: transparent; color: #475569; padding: 6px 12px; border: 0;
     border-bottom: 2px solid transparent; }
 QTabBar::tab:selected { color: #1D4ED8; border-bottom-color: #2563EB; }
@@ -173,6 +175,13 @@ def _load_flow_icon() -> QIcon:
         strokes += [(((x, 11), (x, 20)), _RED, 1.5),
                     (((x - 2.2, 17.5), (x, 20.5), (x + 2.2, 17.5)), _RED, 1.5)]  # fmt: skip
     return _icon(*strokes)
+
+
+def _curves_icon() -> QIcon:
+    """Two characteristics between the axes of time and current."""
+    return _icon((((3, 3), (3, 21), (22, 21)), _INK, 1.7),
+                 (((6, 3), (7.5, 9), (11, 13), (16, 15), (16, 18), (22, 18)), _BLUE, 1.8),
+                 (((11, 3), (12.5, 7), (16, 10), (22, 11.5)), _RED, 1.8))  # fmt: skip
 
 
 def _line_icon(*lines: tuple[tuple[float, float], ...]) -> QIcon:
@@ -293,6 +302,7 @@ class MainWindow(QMainWindow):
         self._make_palette()
         self._make_study_panel()
         self._make_results()
+        self._make_curves()
         self.view.moved.connect(self._move)
         self.view.stretched.connect(self._stretch)
         self.view.placed.connect(self._add)
@@ -473,6 +483,20 @@ class MainWindow(QMainWindow):
         action = self.bottom_dock.toggleViewAction()
         action.triggered.connect(self._output_toggled)
 
+    def _make_curves(self) -> None:
+        self.curves = CurvePanel()
+        tabs = QTabWidget()
+        tabs.addTab(self.curves, "Relay curves")
+        area = Qt.DockWidgetArea.RightDockWidgetArea
+        self.curves_dock = self._dock("Relay curves", tabs, area)
+        self.splitDockWidget(self.curves_dock, self.side_dock, Qt.Orientation.Horizontal)
+        self.curves_dock.hide()
+        action = self.curves_action = self.curves_dock.toggleViewAction()
+        action.setShortcut("F4")
+        action.setIcon(_curves_icon())
+        action.setToolTip("Time-current curves of the relays (F4)")
+        action.triggered.connect(self._curves_toggled)
+
     def _action(self, text: str, slot, shortcut=None, icon: QIcon | None = None) -> QAction:
         action = QAction(text, self)
         action.triggered.connect(lambda checked=False: slot())
@@ -574,7 +598,7 @@ class MainWindow(QMainWindow):
         menu = self.menuBar().addMenu("&View")
         menu.addActions([zoom_in, zoom_out, fit])
         menu.addSeparator()
-        docks = self.palette_dock, self.side_dock, self.bottom_dock
+        docks = self.palette_dock, self.side_dock, self.bottom_dock, self.curves_dock
         menu.addActions([dock.toggleViewAction() for dock in docks])
         menu = self.menuBar().addMenu("&Study")
         menu.addActions([*methods, *faults, flow, clear])
@@ -587,7 +611,8 @@ class MainWindow(QMainWindow):
         files = [self.new_action, self.open_action, self.save_action]
         view = [zoom_in, zoom_out, fit]
         pointers = [self.select_action, self.hand_action]
-        for group in (files, [undo, redo], pointers, view, methods, faults, [flow]):
+        for group in (files, [undo, redo], pointers, view, methods, faults, [flow],
+                      [self.curves_action]):
             bar.addActions(group)
             bar.addSeparator()
 
@@ -603,7 +628,8 @@ class MainWindow(QMainWindow):
         for widget in (self.place, self.single_negative, self.tap_changers, self.frequency,
                        *self.tools.values()):  # fmt: skip
             widget.setEnabled(enabled)
-        for action in (*self.study_actions, *self.edit_actions, self.save_as_action):
+        for action in (*self.study_actions, *self.edit_actions, self.save_as_action,
+                       self.curves_action):  # fmt: skip
             action.setEnabled(enabled)
         self._show_clean()
 
@@ -656,6 +682,7 @@ class MainWindow(QMainWindow):
         self.single_negative.setChecked(diagram.three_times_negative is False)
         self._show_component(None)
         self.clear_results()
+        self._show_curves()
         self._set_enabled(True)
         self.setWindowTitle(f"{self._file_name()}[*] — pyplek")
         self._show_size()
@@ -953,6 +980,7 @@ class MainWindow(QMainWindow):
                 self.run_fault(self.study.fault)
             if 0 <= moment < self.time.count():
                 self.time.setCurrentIndex(moment)
+        self._show_curves()
         self.view.move_corner(corner)
 
     def _fill_places(self, diagram: SldDiagram) -> None:
@@ -970,6 +998,7 @@ class MainWindow(QMainWindow):
         self._show_selection()
         if self.selected is not None:
             self.side.setCurrentIndex(1)
+        self._show_selected_curves()
 
     def _show_selection(self) -> None:
         places = self.view.selected_places()
@@ -1051,6 +1080,27 @@ class MainWindow(QMainWindow):
         self.meaning.setText(text)
         self.meaning.setVisible(bool(text))
 
+    # -- the curves of the relays
+
+    def _curves_toggled(self, shown: bool) -> None:
+        if shown:
+            width = min(max(self.width() * 2 // 5, 420), 620)
+            self.resizeDocks([self.curves_dock], [width], Qt.Orientation.Horizontal)
+            self._show_curves()
+            self._show_selected_curves()
+
+    def _show_curves(self) -> None:
+        """Those of the diagram as it is now, with the currents of the fault that is shown."""
+        if not self.curves_dock.isHidden():
+            traces = self.result.traces if self.result is not None else ()
+            self.curves.show_diagram(self.diagram, traces)
+
+    def _show_selected_curves(self) -> None:
+        if not self.curves_dock.isHidden():
+            components = self.diagram.components
+            places = self.view.selected_places()
+            self.curves.show_labels({components[place].label for place in places})
+
     # -- the studies
 
     def run_fault(self, fault: str = "3ph") -> None:
@@ -1105,6 +1155,7 @@ class MainWindow(QMainWindow):
         if not self.bottom_dock.closed_by_user:
             self._show_output()
         self._show_frame()
+        self._show_curves()
 
     def _show_frame(self) -> None:
         if self.result is None:
@@ -1151,6 +1202,7 @@ class MainWindow(QMainWindow):
         self.time.clear()
         self.time.blockSignals(False)
         self.form.setRowVisible(self.time, False)
+        self._show_curves()
 
     def _select_from_table(self) -> None:
         """Show in the diagram the component of the selected result."""
@@ -1169,6 +1221,7 @@ class MainWindow(QMainWindow):
                 item.setSelected(True)
                 scene.blockSignals(False)
                 self._show_component(item.index)
+                self._show_selected_curves()
                 self.view.ensureVisible(item)
                 self.view.viewport().update()
                 return

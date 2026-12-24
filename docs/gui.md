@@ -50,6 +50,31 @@ each component or, after a load flow, for each of its terminals, such as `T1 (2)
 a row finds its component in the diagram. The Messages tab has the warnings of the
 calculation, or why the port refuses it.
 
+## Relay curves
+
+F4 shows the time-current characteristics of the overcurrent relays, on logarithmic axes, beside
+the diagram. They are those of the relays or current transformers that are selected; Ctrl+click
+selects several, and the list on the right shows or hides each one.
+
+![The curves of four relays after a fault](images/gui-relay-curves.png)
+
+- Each relay has a color. The line is solid for the phase, dashed for the earth and dotted for the
+  negative sequence current.
+- The currents are primary ones, whatever the relay is set in. Those of relays at different
+  voltages are **not** referred to a common one yet, so such curves cannot be compared.
+- The pointer reads the times of all the curves at a current.
+- After a fault a thin line is the current that the relay measures as time goes on, and a dot is
+  where it acts. The time there is the same as in the diagram.
+- A change of a setting moves the curve at once.
+
+A definite time with a larger current goes before the others and before the inverse time, as in
+Elplek. The curve ends at the relay's *Drawn up to*, if it is not 0. Elplek's settings that hide a
+curve or give its color and thickness are not used. The curves are calculated with the functions that
+give the times of the relays, which were compared with Elplek; the graph itself was not. The curves
+of distance relays, and those for the damage of lines and transformers, are not there yet.
+
+From Python, `elplek.sld_relay_characteristics.sld_relay_characteristics` gives the points.
+
 ## Diagram
 
 The wheel zooms at the pointer and Ctrl+0 fits the diagram to the window. The hand moves it, as
@@ -158,5 +183,5 @@ relays. The current of the summing current transformer was not read there.
 ## Not there yet
 
 The conditions for the groups of settings of relays, user defined equations, other calculations than those above (distance relays, open lines, all
-buses, initial states and load scenarios, which the [command line](command-line.md) has), relay
-curves and phasors.
+buses, initial states and load scenarios, which the [command line](command-line.md) has), the
+coordination of relays at different voltages and phasors.

@@ -11,11 +11,14 @@ from cmath import phase
 from dataclasses import dataclass, field, replace
 from math import degrees
 
+import numpy as np
+
 from ..sld import SldComponent, SldDiagram
 from ..sld_dynamic_fault import SldDynamicFault, solve_sld_dynamic_fault
 from ..sld_iec60909 import SldIecFault, solve_sld_iec_fault
 from ..sld_load_flow import _LINE, solve_sld_load_flow
-from ..sld_relays import sld_relay_activations
+from ..sld_relay_characteristics import sld_relay_fault_currents
+from ..sld_relays import SldRelayActivation, sld_relay_activations
 from ..sld_warnings import sld_warning_kinds
 
 FAULT_NAMES = {
@@ -82,13 +85,29 @@ class Frame:
 
 
 @dataclass(frozen=True)
+class RelayTrace:
+    """The current of a relay during a fault, as (primary current in A, time in s).
+
+    ``time`` is when the relay acts, or ``None``, and ``current`` the current then.
+    """
+
+    points: tuple[tuple[float, float], ...]
+    time: float | None = None
+    current: float = 0.0
+
+
+@dataclass(frozen=True)
 class StudyResult:
-    """``place`` is that of the component where the fault is shown."""
+    """``place`` is that of the component where the fault is shown.
+
+    ``traces`` are in the order of `elplek.sld_relay_characteristics.sld_relay_characteristics`.
+    """
 
     title: str
     frames: tuple[Frame, ...]
     messages: tuple[str, ...] = ()
     place: int | None = None
+    traces: tuple[RelayTrace, ...] = ()
 
 
 def quantity(value: float, unit: str) -> str:
@@ -169,7 +188,7 @@ def _measuring(diagram: SldDiagram) -> list[tuple[int, SldComponent]]:
 
 
 def _relay_times(
-    diagram: SldDiagram, fault: SldDynamicFault | SldIecFault
+    diagram: SldDiagram, activations: Sequence[SldRelayActivation]
 ) -> tuple[dict[int, Pieces], list[dict[str, str]]]:
     """The time of each module of the relays that act, as a note and as a line.
 
@@ -179,7 +198,7 @@ def _relay_times(
     """
     times: dict[str, dict[tuple[str, int], tuple[str, str]]] = {}
     first, shortest = None, float("inf")
-    for activation in sld_relay_activations(fault):
+    for activation in activations:
         if activation.time_s is not None and activation.relay is not None:
             label, time = activation.relay, activation.time_s
             texts = (f"{time:.2f}", f"{time:.4g} s")
@@ -228,10 +247,28 @@ def _relay_times(
     return notes, lines
 
 
-def _dynamic(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
+def _traces(
+    fault: SldDynamicFault | SldIecFault, activations: Sequence[SldRelayActivation]
+) -> tuple[RelayTrace, ...]:
+    traces = []
+    for points, activation in zip(sld_relay_fault_currents(fault), activations):
+        if activation.time_s is None:
+            traces.append(RelayTrace(points))
+            continue
+        currents, times = zip(*points)
+        current = float(np.interp(activation.time_s, times, currents))
+        traces.append(RelayTrace(points, activation.time_s, current))
+    return tuple(traces)
+
+
+_Results = tuple[tuple[Frame, ...], tuple[RelayTrace, ...]]
+
+
+def _dynamic(diagram: SldDiagram, study: Study) -> _Results:
     fault = solve_sld_dynamic_fault(diagram, _FAULT_TYPES[study.fault], fault_at=study.fault_at)
     place = _fault_place(diagram, study)
-    relay_notes, relay_lines = _relay_times(diagram, fault)
+    activations = sld_relay_activations(fault)
+    relay_notes, relay_lines = _relay_times(diagram, activations)
     currents = {
         index: (component, values)
         for index, component in _measuring(diagram)
@@ -247,13 +284,14 @@ def _dynamic(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
         if place is not None:
             notes[place] = quantity(_largest(fault.fault_currents[step]), "A")
         frames.append(_frame(time, notes, lines + relay_lines, relay_notes))
-    return tuple(frames)
+    return tuple(frames), _traces(fault, activations)
 
 
-def _iec(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
+def _iec(diagram: SldDiagram, study: Study) -> _Results:
     fault = solve_sld_iec_fault(diagram, _FAULT_TYPES[study.fault], fault_at=study.fault_at)
     solution = fault.solution
-    relay_notes, relay_lines = _relay_times(diagram, fault)
+    activations = sld_relay_activations(fault)
+    relay_notes, relay_lines = _relay_times(diagram, activations)
     notes = {}
     lines = [_phases("Fault", solution.fault.phase_currents, "I″")]
     lines[0]["Peak ip"] = quantity(solution.peak_current, "A")
@@ -267,10 +305,11 @@ def _iec(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
     place = _fault_place(diagram, study)
     if place is not None:
         notes[place] = f"I″ {quantity(_largest(solution.fault.phase_currents), 'A')}"
-    return (_frame(None, notes, lines + relay_lines, relay_notes),)
+    frame = _frame(None, notes, lines + relay_lines, relay_notes)
+    return (frame,), _traces(fault, activations)
 
 
-def _load_flow(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
+def _load_flow(diagram: SldDiagram, study: Study) -> _Results:
     result = solve_sld_load_flow(diagram, tap_changers=study.tap_changers)
     notes: dict[int, str] = {}
     lines = []
@@ -300,7 +339,7 @@ def _load_flow(diagram: SldDiagram, study: Study) -> tuple[Frame, ...]:
         elif component.kind in _POWERS and state.powers:
             power = state.powers[0]
             notes[index] = f"{quantity(power.real, 'W')}\n{quantity(power.imag, 'var')}"
-    return (_frame(None, notes, lines),)
+    return (_frame(None, notes, lines),), ()
 
 
 def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
@@ -310,7 +349,7 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         calculate = {"dynamic": _dynamic, "iec": _iec, "load-flow": _load_flow}[study.method]
-        frames = calculate(diagram, study)
+        frames, traces = calculate(diagram, study)
     messages = [line for _, line in sld_warning_kinds(diagram)]
     messages += [str(warning.message) for warning in caught]
     if study.method == "load-flow":
@@ -320,4 +359,4 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
         place = _fault_place(diagram, study)
         method = "IEC 60909" if study.method == "iec" else "dynamic"
         title = f"{FAULT_NAMES[study.fault]} fault, {method}"
-    return StudyResult(title, frames, tuple(dict.fromkeys(messages)), place)
+    return StudyResult(title, frames, tuple(dict.fromkeys(messages)), place, traces)
