@@ -10,17 +10,14 @@ from __future__ import annotations
 import os
 import tempfile
 from dataclasses import replace
-from math import isfinite
 from pathlib import Path
 
 from ..delphi_format import remove_spaces
 from ..sld import SldComponent, SldDiagram, parse_sld
-from ..sld_symbols import SLD_PARAMETERS
 from ..sld_write import VERSION, format_sld
-from .parameters import MEANINGS
+from .settings import changed
 
 BREAKERS = ("Breaker", "breaker-2")
-_LARGEST = 3.4e38  # of the single precision numbers of Elplek
 
 
 def losses(diagram: SldDiagram) -> list[str]:
@@ -69,31 +66,10 @@ def save_diagram(diagram: SldDiagram, path: Path) -> bytes:
     return contents
 
 
-def can_edit(component: SldComponent) -> bool:
-    """Whether the parameters can be changed.
-
-    Those of current transformers, of combined and distance relays and of mutual
-    impedances cannot. They depend on each other or are repeated in the parameter groups of
-    the relay, and the change of only one would not agree with the rest of the file.
-    """
-    return component.kind in MEANINGS
-
-
 def is_closed(component: SldComponent) -> bool:
     if component.kind == "Breaker":
         return component.status in ("wire", "nowire")
     return component.status != "open"
-
-
-def _number(text: str) -> float:
-    """A number as Elplek keeps it in the file, with six digits."""
-    try:
-        value = float(text.strip().replace(",", "."))
-    except ValueError:
-        raise ValueError(f"{text.strip()!r} is not a number") from None
-    if not isfinite(value) or abs(value) > _LARGEST:
-        raise ValueError(f"{text.strip()!r} is not a number that Elplek can keep")
-    return float(remove_spaces(value))
 
 
 def _changed(diagram: SldDiagram, place: int, component: SldComponent) -> SldDiagram:
@@ -103,6 +79,7 @@ def _changed(diagram: SldDiagram, place: int, component: SldComponent) -> SldDia
         (back,) = parse_sld(text.encode("latin-1").decode("latin-1")).components
         same = (
             back.label == component.label
+            and back.descriptions == component.descriptions
             and back.status == component.status
             and back.in_use == component.in_use
             and len(back.parameters) == len(component.parameters)
@@ -118,15 +95,10 @@ def _changed(diagram: SldDiagram, place: int, component: SldComponent) -> SldDia
     return replace(diagram, components=tuple(components))
 
 
-def change_parameter(diagram: SldDiagram, place: int, name: str, text: str) -> SldDiagram:
-    """Give a parameter the value of ``text``, with a decimal point or comma."""
-    component = diagram.components[place]
-    if not can_edit(component):
-        raise ValueError(f"The parameters of a {component.kind} cannot be changed yet")
-    number = SLD_PARAMETERS[component.kind][0].index(name)
-    values = list(component.parameters)
-    values[number] = text if isinstance(values[number], str) else _number(text)
-    return _changed(diagram, place, replace(component, parameters=tuple(values)))
+def change_parameter(diagram: SldDiagram, place: int, key: str, text: str) -> SldDiagram:
+    """Give a parameter, or another cell of `settings.table`, the value of ``text``."""
+    result = changed(diagram, place, key, text)
+    return _changed(result, place, result.components[place])
 
 
 def change_label(diagram: SldDiagram, place: int, label: str) -> SldDiagram:

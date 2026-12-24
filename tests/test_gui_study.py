@@ -52,7 +52,7 @@ def test_drawings_reach_their_connection_points(symbol: str) -> None:
     component = _component(symbol)
     shapes = drawing(component)
     if component.kind == "Text":
-        assert shapes == ()
+        assert shapes  # it can be seen and selected, also without a text
         return
     if component.kind == "Mutual impedance":
         points = [p for i, p in enumerate(component.points) if i % 5 < 2]

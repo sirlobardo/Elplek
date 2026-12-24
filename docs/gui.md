@@ -86,9 +86,13 @@ on the left has what can be added:
 The rules are those of Elplek. Connection points are on a grid, and components are connected where
 their points meet, or on a wire or bus. **Two wires that cross are connected.** Wires and buses are
 horizontal or vertical. Near a connection the wire goes to it, and what it would be connected to
-is green. Moving a component does not take its wires along: select them together. A new component has Elplek's default parameters,
+is green. A combined or distance relay gets its current where the arrow of a current transformer
+or the right side of a simple relay ends: click there to add it. Its other connection is for
+the voltage, which only distance and directional relays need. Moving a component does not take its wires along: select them together. A new component has Elplek's default parameters,
 which are not those of a real network, so they must be set before a calculation. Those of a
-transmission line are all zero.
+transmission line are all zero, and so are the settings of a relay, which then does not act. Only
+the coupling of a mutual impedance is another one than Elplek's, 0.5 and not 1 Ω/km, with which
+the lines cannot be calculated.
 
 A breaker that chooses the parameter group of a relay, or a current transformer that is added by a
 summing one, cannot be deleted without it, because the file would then mean something else.
@@ -105,10 +109,30 @@ refused.
 A change calculates the study that is shown again. Ctrl+Z undoes changes and Ctrl+Y repeats
 them, without a limit, until another diagram is opened.
 
-The parameters of current transformers, of combined and distance relays and of mutual impedances
-are shown but cannot be changed. Many of them depend on each other or are repeated in the relay's
-parameter groups. Elplek's option to use I2 in the relays is kept in the file, as Elplek does,
-so it is also a change.
+Some components have more than one value in a line, or values that belong together:
+
+- **Current transformers.** The ratio follows from the two currents and the connection, as in
+  Elplek, and cannot be typed.
+- **Summing current transformers.** *Adds* has the labels of the current transformers that it
+  adds, with commas between them. Each one then has lines for the size and the angle of its
+  coefficient.
+- **Combined relays.** There is a column for each module: P, G and Q, or two of each for recloser
+  and user defined relays. A user defined relay has the points of its curve in one cell: a multiple
+  of the set current, a time, the next multiple and so on, with spaces between them.
+- **Groups of settings.** What is typed goes to the group in use. Another number in *Settings
+  group* brings the settings of that group, and those of the old one are kept in it. The
+  groups of a new relay are empty.
+- **Mutual impedances.** *Lines* is the number of lines, from 2 to 8. The parameters of each line
+  begin with its number, and those between two lines with both, such as `1-2 Xm`.
+- **Texts.** They have three lines.
+
+These changes follow Elplek's source. Files with them were not opened in Elplek yet. Not shown are
+the load and out-of-step zones of distance relays and the colors of curves, which are only for
+Elplek's graphs. The breakers that choose the group of a relay in automatic mode, and user
+defined equations, are kept but cannot be changed.
+
+Elplek's option to use I2 in the relays is kept in the file, as Elplek does, so it is also a
+change.
 
 | Tool | Key | What it does |
 |---|---|---|
@@ -129,7 +153,6 @@ there the same. A diagram drawn here from the beginning has no recorded check in
 
 ## Not there yet
 
-Combined and distance relays, summing current transformers, mutual impedances and texts among the
-new components, other calculations than those above (distance relays, open lines, all
+The conditions for the groups of settings of relays, user defined equations, other calculations than those above (distance relays, open lines, all
 buses, initial states and load scenarios, which the [command line](command-line.md) has), relay
 curves and phasors.

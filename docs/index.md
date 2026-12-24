@@ -33,7 +33,7 @@ pyplek is not yet a complete port of Elplek. What it does and does not do today:
   Elplek saves them.
 - **Its [graphical interface](gui.md) is not complete.** It shows diagrams and the
   results of faults and load flows, draws new diagrams and saves, but it does not have all
-  components and calculations yet; diagrams can also be drawn in Elplek, or built in code
+  calculations and no relay curves yet; diagrams can also be drawn in Elplek, or built in code
   and written with `write_sld`.
 - **It refuses** some diagrams that Elplek calculates after a warning, see
   [Validation](validation.md#refused-on-purpose).

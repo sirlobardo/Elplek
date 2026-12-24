@@ -26,11 +26,14 @@ _SIDES = {(16, 0): "top", (0, 16): "left", (16, 32): "bottom", (32, 16): "right"
 class Shape:
     """A line through ``points``, a circle around the only one or a text centred on it.
 
+    The two points of "words" are the left end of their base line and, by an estimate of
+    their length, the upper right corner.
+
     ``role`` names the color: "main" is that of the component, and the others, such as
     "winding" and "fault", are the same for all of them.
     """
 
-    kind: str  # "line", "area", "circle", "disc" or "text"
+    kind: str  # "line", "area", "circle", "disc", "text" or "words"
     points: tuple[Point, ...]
     size: float = 0.0  # radius of a circle, height of a text
     text: str = ""
@@ -450,6 +453,17 @@ def _wire(component: SldComponent) -> list[Shape]:
     return [Shape("line", ((x1, y1), *arc.points, (x2, y2)), width=_WIRE)]
 
 
+def _words(component: SldComponent) -> list[Shape]:
+    """The lines of a "Text", where Elplek has the image with them."""
+    x, y = component.left + 8, component.top
+    return [
+        Shape("words", ((x, base := y + 11 + 14 * number), (x + 6.5 * len(text), base - 10)),
+              11, text)
+        for number, text in enumerate(component.descriptions[:3])
+        if text.strip()
+    ]  # fmt: skip
+
+
 def _mutual_impedance(component: SldComponent) -> list[Shape]:
     points = component.points
     shapes: list[Shape] = []
@@ -515,8 +529,10 @@ def _square(component: SldComponent) -> list[Shape]:
 
 def drawing(component: SldComponent) -> tuple[Shape, ...]:
     """The shapes of a component, in the coordinates of the diagram."""
-    if component.kind == "Text":
-        return ()
+    if component.kind == "Text":  # one without any text can still be seen and selected
+        x, y = component.left, component.top
+        empty = _line(x + 8, y, x + 8, y + 14, role="grid")
+        return tuple(_words(component)) or (empty,)
     if component.kind in ("wire", "bus"):
         return tuple(_wire(component))
     if component.kind == "Mutual impedance":
@@ -560,7 +576,7 @@ def bounds(shapes: Iterable[Shape]) -> tuple[float, float, float, float]:
     """Left, top, right and bottom of what the shapes cover."""
     boxes = []
     for shape in shapes:
-        margin = shape.size if shape.kind != "line" else shape.width / 2
+        margin = shape.size if shape.kind not in ("line", "words") else shape.width / 2
         for x, y in shape.points:
             boxes.append((x - margin, y - margin, x + margin, y + margin))
     if not boxes:

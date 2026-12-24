@@ -47,12 +47,11 @@ from PySide6.QtWidgets import (
 )
 
 from ..sld import SldDiagram, parse_sld
-from ..sld_symbols import SLD_PARAMETERS, SLD_SYMBOLS
+from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import format_sld
-from . import draw
+from . import draw, settings
 from .edit import (
     BREAKERS,
-    can_edit,
     change_breaker,
     change_label,
     change_parameter,
@@ -61,7 +60,6 @@ from .edit import (
     losses,
     save_diagram,
 )
-from .parameters import MEANINGS
 from .scene import ComponentItem, DiagramScene
 from .study import FAULT_NAMES, Study, StudyResult, run_study
 from .symbols import drawings
@@ -71,18 +69,22 @@ _AT_SYMBOL = "Short circuit of the diagram"
 # the components that can be added, as they are grouped in the panel
 _GROUPS = {
     "Connections": ("wire", "bus", "Transmission line/km", "Impedance", "Sequence Impedance",
-                    "Isolating impedance", "Capacitor", "Ground", "Grounding Impedance",
-                    "Terminating Star"),
+                    "Isolating impedance", "Mutual impedance", "Capacitor", "Ground",
+                    "Grounding Impedance", "Terminating Star"),
     "Sources and loads": ("Feeder", "Generator", "Synch.Motor",
                           "Asynchronous Motor or Generator", "Load", "Unsymmetrical load"),
     "Transformers": ("Transformator", "Transformator Y D", "Transformator D Y",
                      "Transformator D D", "Three-winding transformer", "Autotrafo",
                      "Ideal 1:1 YD transformer"),
     "Switching and protection": (
-        "Breaker", "breaker-2", "Current Transformer", "Sum Current Transformer", "relay",
+        "Breaker", "breaker-2", "Current Transformer", "Sum Current Transformer",
+        "Summing Current Transformer", "Ground current trafo", "relay",
         "relay (normal inverse)", "relay (very inverse)", "relay (extremely inverse)",
-        "relay (long time inverse)", "Voltmeter"),
+        "relay (long time inverse)", "PGQ Overcurrent relay", "Electromechanical relay",
+        "Recloser relay", "User defined relay", "Mho distance relay",
+        "Polygonal distance relay", "Voltmeter"),
     "Faults": ("Short Circuit", "Open line fault"),
+    "Notes": ("Text",),
 }  # fmt: skip
 _METHODS = {"Dynamic": "dynamic", "IEC 60909": "iec"}
 STYLE = """
@@ -407,6 +409,7 @@ class MainWindow(QMainWindow):
         layout.addLayout(network)
         layout.addStretch()
 
+        self._cells = settings.Table((), ())
         self.properties = _table("Parameter", "Value", "Unit")
         header = self.properties.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
@@ -420,7 +423,7 @@ class MainWindow(QMainWindow):
         self.properties.itemChanged.connect(self._change_parameter)
         self.properties.currentCellChanged.connect(self._show_meaning)
         # typing changes the value, whatever part of the line was clicked
-        self.properties.cellClicked.connect(lambda row, _: self.properties.setCurrentCell(row, 1))
+        self.properties.cellClicked.connect(self._choose_cell)
         self.name = QLineEdit()
         self.name.editingFinished.connect(self._change_label)
         self.in_use = QCheckBox("In use")
@@ -786,6 +789,12 @@ class MainWindow(QMainWindow):
 
     def _add(self, symbol: str, x: float, y: float) -> None:
         self._change("adding", lambda d: draw.add(d, symbol, x, y), added=True)
+        if SLD_SYMBOLS[symbol].kind == settings.TEXT:  # the next thing is to write it
+            self._show_selection()
+            self.side.setCurrentIndex(1)
+            self.properties.setCurrentCell(0, 1)
+            self.properties.setFocus()
+            self.properties.editItem(self.properties.item(0, 1))
 
     def _add_line(self, kind: str, points: list[draw.Point]) -> None:
         self._change(f"adding a {kind}", lambda d: draw.add_line(d, kind, points), added=True)
@@ -875,12 +884,20 @@ class MainWindow(QMainWindow):
         component = self.diagram.components[self.selected]
         return f"{text} of {component.kind} {component.label}"
 
+    def _choose_cell(self, row: int, column: int) -> None:
+        last = self._cells.rows[row].keys
+        self.properties.setCurrentCell(row, min(max(column, 1), len(last)))
+
     def _change_parameter(self, item: QTableWidgetItem) -> None:
-        if self.selected is None or item.column() != 1:
+        key = item.data(Qt.ItemDataRole.UserRole)
+        if self.selected is None or key is None:
             return
-        place, name = self.selected, self.properties.item(item.row(), 0).text()
-        text = item.text()
-        self._change(self._named(name), lambda d: change_parameter(d, place, name, text))
+        place, text = self.selected, item.text()
+        name = self._cells.rows[item.row()].name
+        if text == settings.value(self.diagram, place, key):  # not to round it
+            self._explain("")
+        else:
+            self._change(self._named(name), lambda d: change_parameter(d, place, key, text))
 
     def _change_label(self) -> None:
         if self.selected is None:
@@ -985,37 +1002,52 @@ class MainWindow(QMainWindow):
         breaker = component.kind in BREAKERS
         self.identity_form.setRowVisible(self.closed, breaker)
         self.closed.setChecked(breaker and is_closed(component))
-        values = [v if isinstance(v, str) else f"{v:g}" for v in component.parameters]
-        if same:  # this may be the change of one of these cells, which must stay
-            for row, value in enumerate(values):
-                self.properties.item(row, 1).setText(value)
+        cells = settings.table(self.diagram, place)
+        if same and cells == self._cells:  # one of these cells may be what changed; it must stay
+            for row, line in enumerate(cells.rows):
+                for column, key in enumerate(line.keys, 1):
+                    text = settings.value(self.diagram, place, key)
+                    self.properties.item(row, column).setText(text)
             return
-        self.properties.clearContents()
-        self.properties.setRowCount(len(values))
-        meanings = MEANINGS.get(component.kind, {})
-        names = SLD_PARAMETERS[component.kind][0]
-        for row, (name, value) in enumerate(zip(names, values)):
-            meaning, unit = meanings.get(name, ("", ""))
-            for column, text in enumerate((name, value, unit)):
+        self._cells = cells
+        self._set_columns(cells.columns)
+        self.properties.setRowCount(len(cells.rows))
+        texts = component.kind == settings.TEXT
+        for row, line in enumerate(cells.rows):
+            for column in range(len(cells.columns) + 2):
+                key = line.keys[column - 1] if 0 < column <= len(line.keys) else None
+                last = column == len(cells.columns) + 1
+                text = line.name if column == 0 else line.unit if last else ""
+                if key is not None:
+                    text = settings.value(self.diagram, place, key)
                 item = QTableWidgetItem(text)
-                item.setTextAlignment(_VALUES if column == 1 else _NAMES)
-                item.setToolTip(meaning)
-                if column != 1 or not can_edit(component):
+                item.setTextAlignment(_NAMES if key is None or texts else _VALUES)
+                item.setToolTip(line.meaning)
+                item.setData(Qt.ItemDataRole.UserRole, key)
+                if key is None or line.fixed:
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.properties.setItem(row, column, item)
+
+    def _set_columns(self, columns: tuple[str, ...]) -> None:
+        self.properties.clearContents()
+        self.properties.setColumnCount(len(columns) + 2)
+        self.properties.setHorizontalHeaderLabels(["Parameter", *columns, "Unit"])
+        header = self.properties.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        # the points of a curve may be long, and several columns wider than the panel
+        header.setMaximumSectionSize(-1 if len(columns) == 1 else 130)
+        if len(columns) == 1:
+            header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
 
     def _show_meaning(self, *_: int) -> None:
         """What the current parameter is."""
         text = ""
         if self.selected is not None:
-            component = self.diagram.components[self.selected]
             row = self.properties.currentRow()
-            if component.parameters and not can_edit(component):
-                text = "These parameters cannot be changed here yet."
-            elif row >= 0:
-                name = self.properties.item(row, 0).text()
-                text = MEANINGS[component.kind].get(name, ("", ""))[0]
-                text = f"{name}: {text}" if text else f"{name} is not used by pyplek."
+            if 0 <= row < len(self._cells.rows):
+                line = self._cells.rows[row]
+                text = f"{line.name}: {line.meaning}" if line.meaning else ""
+                text = text or f"{line.name} is not used by pyplek."
         self.meaning.setText(text)
         self.meaning.setVisible(bool(text))
 

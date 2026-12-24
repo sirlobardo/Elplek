@@ -11,6 +11,7 @@ from PySide6.QtGui import (
     QColor,
     QFont,
     QFontMetricsF,
+    QFontMetricsF,
     QPainter,
     QPainterPath,
     QPen,
@@ -38,6 +39,7 @@ _NOT_IN_USE = QColor("#B8C0CC")
 SELECTED = QColor("#2563EB")
 _SELECTED_AREA = QColor(37, 99, 235, 45)
 _ROLES = {
+    "grid": _GRID_COLOR,
     "winding": QColor("#C026D3"),
     "measure": QColor("#1D4ED8"),
     "green": QColor("#15803D"),
@@ -87,6 +89,11 @@ class ComponentItem(QGraphicsItem):
         self.component = component
         self.shapes = shapes
         left, top, right, bottom = bounds(shapes)
+        for shape in shapes:
+            if shape.kind == "words":
+                x, y = shape.points[0]
+                width = QFontMetricsF(_font(shape.size)).horizontalAdvance(shape.text)
+                right, bottom = max(right, x + width), max(bottom, y + 3)
         self._bounds = QRectF(left, top, right - left, bottom - top).adjusted(-3, -3, 3, 3)
 
     def boundingRect(self) -> QRectF:  # noqa: N802
@@ -132,6 +139,9 @@ class ComponentItem(QGraphicsItem):
                 painter.drawPolyline(QPolygonF(points))
             elif shape.kind == "text":
                 self._paint_text(painter, points[0], shape.text, shape.size)
+            elif shape.kind == "words":
+                painter.setFont(_font(shape.size))
+                painter.drawText(points[0], shape.text)
             else:
                 if shape.kind in ("area", "disc"):
                     painter.setPen(Qt.PenStyle.NoPen)
@@ -196,7 +206,7 @@ class DiagramScene(QGraphicsScene):
         self._labels: dict[int, Box] = {}
         self.label_items: dict[int, QGraphicsSimpleTextItem] = {}
         for index, place in enumerate(label_places(components)):
-            if components[index].label:
+            if components[index].label not in ("", "."):  # a period stands for none
                 self._labels[index] = self._add_label(index, components[index], *place)
         self._update_extent()
 

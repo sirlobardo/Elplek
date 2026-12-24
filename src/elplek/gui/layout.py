@@ -65,7 +65,7 @@ def obstacles(shapes: Iterable[Shape]) -> list[Box]:
                 boxes.append((min(x1, x2) - margin, min(y1, y2) - margin,
                               max(x1, x2) + margin, max(y1, y2) + margin))  # fmt: skip
         else:
-            margin = 0 if shape.kind == "area" else shape.size
+            margin = 0 if shape.kind in ("area", "words") else shape.size
             if shape.kind == "text":
                 margin /= 2
             xs, ys = zip(*points)

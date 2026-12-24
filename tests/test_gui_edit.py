@@ -60,13 +60,6 @@ def test_labels_that_the_file_cannot_hold_are_refused(diagram) -> None:
             edit.change_label(diagram, place, label)
 
 
-def test_parameters_that_depend_on_others_are_not_changed() -> None:
-    diagram = read_sld(CASES / "relays_last_cases.sld")
-    place = _place(diagram, "EM1")
-    with pytest.raises(ValueError, match="cannot be changed yet"):
-        edit.change_parameter(diagram, place, "p1", "1")
-
-
 def test_a_wire_out_of_use_does_not_connect(diagram) -> None:
     place = next(i for i, c in enumerate(diagram.components) if c.status == "wire")
     out = edit.change_use(diagram, place, False)

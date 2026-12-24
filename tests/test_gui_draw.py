@@ -85,17 +85,18 @@ def test_every_symbol_is_added_on_the_grid_turned_and_saved(symbol: str, tmp_pat
     diagram = draw.add(draw.new_diagram(), symbol, 330, 250)
     component = diagram.components[0]
     assert component.kind == SLD_SYMBOLS[symbol].kind
-    x, y = component.points[0]  # that of an earthing impedance is between two grid lines
+    x, y = draw._anchor(component)  # that of an earthing impedance is between two grid lines
     assert abs(x - 330) <= 8 and abs(y - 250) <= 8
     assert draw.move(diagram, [0], 0, 0) == diagram
-    name = draw.PALETTE[component.kind][0] + "1"
-    assert component.label == (name if SLD_SYMBOLS[symbol].has_label else "")
+    letters = draw.PALETTE[component.kind][0]
+    named = SLD_SYMBOLS[symbol].has_label and letters
+    assert component.label == (letters + "1" if named else "." if not letters else "")
     edit.save_diagram(diagram, tmp_path / "new.sld")
     (back,) = read_sld(tmp_path / "new.sld").components
     assert back == component
     if draw.next_symbol(symbol) != symbol:
         turned = draw.turn(diagram, 0).components[0]
-        assert turned.points[0] == component.points[0] and turned.symbol != symbol
+        assert draw._anchor(turned) == (x, y) and turned.symbol != symbol
 
 
 def test_the_palette_has_all_the_symbols_of_its_components_once() -> None:

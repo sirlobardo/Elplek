@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -165,11 +166,51 @@ def test_a_value_is_typed_with_the_keyboard(application, window) -> None:
     assert "nominal voltage" in window.meaning.text()
 
 
-def test_combined_relays_are_shown_but_not_changed(window) -> None:
+def test_a_combined_relay_has_a_column_for_each_module(window) -> None:
     window.open_file(CASES / "relays_last_cases.sld")
     _select(window, "EM1")
-    assert not window.properties.item(0, 1).flags() & Qt.ItemFlag.ItemIsEditable
-    assert "cannot be changed" in window.meaning.text()
+    table = window.properties
+    headers = [table.horizontalHeaderItem(i).text() for i in range(table.columnCount())]
+    assert headers == ["Parameter", "P", "G", "Q", "Unit"]
+    row = table.findItems("Set current", Qt.MatchFlag.MatchExactly)[0].row()
+    assert [table.item(row, i).text() for i in (1, 2, 3)] == ["2736", "2566", "280"]
+    table.item(row, 2).setText("2500")
+    assert window.diagram.find("EM1").parameters[6:9] == (2736, 2500, 280)
+    assert table.currentRow() < 0 or window.meaning.text()
+    window.changes.undo()
+    assert table.item(row, 2).text() == "2566"
+    transformer = next(
+        i.component.label for i in window.view.scene().items_by_index
+        if i.component.kind == "Current Transformer"
+    )  # fmt: skip
+    _select(window, transformer)
+    assert table.columnCount() == 3
+    ratio = table.findItems("Ratio", Qt.MatchFlag.MatchExactly)[0].row()
+    assert not table.item(ratio, 1).flags() & Qt.ItemFlag.ItemIsEditable
+
+
+def test_a_cell_that_was_only_visited_does_not_round_its_value(window) -> None:
+    _select(window, "B2")
+    place = window.selected
+    b2 = window.diagram.components[place]
+    exact = replace(b2, parameters=(10500.123, *b2.parameters[1:]))
+    components = list(window.diagram.components)
+    components[place] = exact
+    window.show_changed(replace(window.diagram, components=tuple(components)), [place])
+    cell = _cell(window, "Vn")
+    cell.setText(cell.text())
+    assert window.diagram.components[place] == exact
+
+
+def test_a_new_text_is_written_at_once(window, application) -> None:
+    window._add("text_a_img", 700, 700)
+    editor = window.properties.findChild(QLineEdit)
+    assert editor is not None
+    editor.selectAll()
+    QTest.keyClicks(editor, "Substation")
+    QTest.keyClick(editor, Qt.Key.Key_Return)
+    application.processEvents()
+    assert window.diagram.components[-1].descriptions[0] == "Substation"
 
 
 def test_saving_writes_the_change(window, asked) -> None:

@@ -15,7 +15,17 @@ from math import hypot
 
 from ..sld import SldComponent, SldDiagram
 from ..sld_load_flow import _NEW_LOAD_SCENARIO
+from ..sld_relays import _current_point
 from ..sld_symbols import SLD_PARAMETERS, SLD_SYMBOLS
+from .settings import (
+    COMBINED,
+    CURRENT_TRANSFORMERS,
+    DISTANCE,
+    MUTUAL,
+    _mutual_count,
+    initial,
+    mutual_size,
+)
 
 GRID = 16
 REACH = 20  # of the pointer to a connection
@@ -31,7 +41,8 @@ _WIRE_SYMBOLS = {("wire", "h"): "wireh_a_img", ("wire", "v"): "wirev_a_img",
 Point = tuple[int, int]
 
 # The components that can be added: the letters of their names and, for each symbol, the
-# place of the label from the corner, both from the hints of ``Imagopas.dfm``. The symbols
+# place of the label from the corner, both from the hints of ``Imagopas.dfm``; a
+# text has no name here. The symbols
 # of a component follow each other when it is turned.
 PALETTE: dict[str, tuple[str, dict[str, Point]]] = {
     "Feeder": ("F", {"feeder_d_img": (0, 0), "feeder_l_img": (22, 0),
@@ -78,11 +89,36 @@ PALETTE: dict[str, tuple[str, dict[str, Point]]] = {
     "Sum Current Transformer": ("ST", {
         "sumtrafo_d_img": (-16, 26), "sumtrafo_l_img": (-22, 20),
         "sumtrafo_u_img": (-16, 26), "sumtrafo_r_img": (-22, 20)}),
+    "Summing Current Transformer": ("SCT", {
+        "CTspec_d_img": (-16, 26), "CTspec_l_img": (-22, 20),
+        "CTspec_u_img": (-16, 26), "CTspec_r_img": (-22, 20)}),
+    "Ground current trafo": ("gct", {"GrCurrT_a_img": (-16, -16)}),
     "relay": ("d", {"Relay_a_img": (0, 33)}),
     "relay (normal inverse)": ("n", {"Relay_inv_a_img": (0, 33)}),
     "relay (very inverse)": ("v", {"Relay_vinv_a_img": (0, 33)}),
     "relay (extremely inverse)": ("e", {"Relay_einv_a_img": (0, 33)}),
     "relay (long time inverse)": ("l", {"Relay_Ltinv_a_img": (0, 33)}),
+    "PGQ Overcurrent relay": ("q", {
+        "PGQrelay_d_img": (0, 33), "PGQrelay_l_img": (-24, 2),
+        "PGQrelay_u_img": (0, -12), "PGQrelay_r_img": (32, 2)}),
+    "Electromechanical relay": ("em", {
+        "EMrelay_d_img": (0, 33), "EMrelay_l_img": (-24, 2),
+        "EMrelay_u_img": (0, -12), "EMrelay_r_img": (32, 2)}),
+    "Recloser relay": ("rc", {
+        "RCrelay_d_img": (0, 33), "RCrelay_l_img": (-24, 2),
+        "RCrelay_u_img": (0, -12), "RCrelay_r_img": (32, 2)}),
+    "User defined relay": ("ud", {
+        "UDrelay_d_img": (0, 33), "UDrelay_l_img": (-24, 2),
+        "UDrelay_u_img": (0, -12), "UDrelay_r_img": (32, 2)}),
+    "Mho distance relay": ("zm", {
+        "measZ_d_img": (0, 33), "measZ_l_img": (-24, 2),
+        "measZ_u_img": (0, -12), "measZ_r_img": (32, 2)}),
+    "Polygonal distance relay": ("pd", {
+        "polyg_d_img": (0, 33), "polyg_l_img": (-24, 2),
+        "polyg_u_img": (0, -12), "polyg_r_img": (32, 2)}),
+    "Mutual impedance": ("M", {"mutual8_r_img": (0, -16), "mutual8_d_img": (0, -16),
+                               "mutual8_l_img": (0, -16), "mutual8_u_img": (0, -16)}),
+    "Text": ("", {"text_a_img": (0, 32)}),
     "Voltmeter": ("V", {"VoltMeter_a_img": (22, 22)}),
     "Short Circuit": ("SC", {"Short_d_img": (24, 24), "Short_l_img": (24, 24),
                              "Short_u_img": (24, 24), "Short_r_img": (24, 24)}),
@@ -252,32 +288,39 @@ def _labelled(component: SldComponent, label: str) -> SldComponent:
 
 def _component(symbol: str, left: int, top: int, **values) -> SldComponent:
     shape = SLD_SYMBOLS[symbol]
+    sections = {"Load": (_NEW_LOAD_SCENARIO,) * 3, "Transformator": ("0",) * 3}
     settings = {
         "label": "", "width": shape.width, "height": shape.height,
-        "label_position": (0, 0), "identifier": "", **values,
+        "label_position": (0, 0), "identifier": "", "descriptions": ("",) * 12,
+        "parameters": tuple(SLD_PARAMETERS[shape.kind][1]),
+        "sections": sections.get(shape.kind, ()),
+        **(mutual_size(symbol, 2) if shape.kind == MUTUAL else {}),
+        **initial(shape.kind), **values,
     }  # fmt: skip
-    parameters = SLD_PARAMETERS[shape.kind][1]
-    sections = {"Load": (_NEW_LOAD_SCENARIO,) * 3, "Transformator": ("0",) * 3}
     return SldComponent(
-        symbol=symbol, kind=shape.kind, status=shape.kind, descriptions=("",) * 12, comments=(),
-        left=left, top=top, color=1, parameters=tuple(parameters), reference_voltage=1.0,
-        reference_power=1.0, extra_parameter=0, in_use=True,
-        sections=sections.get(shape.kind, ()), **settings,
+        symbol=symbol, kind=shape.kind, status=shape.kind, comments=(),
+        left=left, top=top, color=1, reference_voltage=1.0,
+        reference_power=1.0, extra_parameter=0, in_use=True, **settings,
     )  # fmt: skip
 
 
 def at_point(symbol: str, x: float, y: float) -> SldComponent:
-    """A new component on the grid, with its first connection point near this place."""
+    """A new component on the grid, with its first connection point near this place.
+
+    A combined or distance relay has the point there where it gets its current.
+    """
     snap_x, snap_y = SLD_SYMBOLS[symbol].snap
     component = _component(symbol, GRID * 10 - snap_x, GRID * 10 - snap_y)
-    first = component.points[0] if component.points else (component.left, component.top)
+    first = _anchor(component)
     dx, dy = nearest(x - first[0]), nearest(y - first[1])
     return replace(component, left=component.left + dx, top=component.top + dy)
 
 
 def add(diagram: SldDiagram, symbol: str, x: float, y: float) -> SldDiagram:
     component = replace(at_point(symbol, x, y), identifier=_identifiers(diagram, 1)[0])
-    component = _labelled(component, _name(diagram, PALETTE[component.kind][0]))
+    letters = PALETTE[component.kind][0]
+    if letters:
+        component = _labelled(component, _name(diagram, letters))
     return replace(diagram, components=(*diagram.components, component))
 
 
@@ -288,16 +331,18 @@ def next_symbol(symbol: str) -> str:
 
 
 def turn(diagram: SldDiagram, place: int) -> SldDiagram:
-    """Turn a component around its first connection point."""
+    """Turn a component around its first connection point, or that of its current."""
     old = diagram.components[place]
     symbol = next_symbol(old.symbol)
     if symbol == old.symbol:
         raise ValueError(f"A {old.kind} cannot be turned")
-    new = at_point(symbol, *old.points[0])
+    new = at_point(symbol, *_anchor(old))
     component = replace(
         old, symbol=symbol, left=new.left, top=new.top, width=new.width, height=new.height,
         image_offset=None,
     )  # fmt: skip
+    if old.kind == MUTUAL:
+        component = replace(component, **mutual_size(symbol, _mutual_count(old)))
     component = _labelled(component, old.label)
     components = list(diagram.components)
     components[place] = component
@@ -329,6 +374,24 @@ def _straight(kind: str, start: Point, end: Point) -> list[SldComponent]:
     return parts
 
 
+def _has_current_point(component: SldComponent) -> bool:
+    return component.kind in COMBINED or component.kind in DISTANCE
+
+
+def _outputs(component: SldComponent) -> tuple[Point, ...]:
+    """Where a component gives a current to combined and distance relays."""
+    if component.kind in CURRENT_TRANSFORMERS:
+        return component.points[2:3]
+    return component.points[1:2] if component.kind.startswith("relay") else ()
+
+
+def _anchor(component: SldComponent) -> Point:
+    """The point of a component that goes where it is added, and around which it turns."""
+    if _has_current_point(component):
+        return _current_point(component)
+    return component.points[0] if component.points else (component.left, component.top)
+
+
 def _between(value: int, one: int, other: int) -> bool:
     return min(one, other) <= value <= max(one, other)
 
@@ -337,7 +400,9 @@ class Targets:
     """Where wires and components can be connected to others, those at ``without`` excepted.
 
     ``terminals`` are the connection points on the grid, and ``lines`` the wires and buses,
-    which are connected in all their length.
+    which are connected in all their length. A combined or distance relay gets its current at
+    another point than its connection, which is for the voltage: ``inputs`` has those points
+    and ``outputs`` those of the transformers and simple relays that give a current there.
     """
 
     def __init__(
@@ -345,6 +410,8 @@ class Targets:
     ) -> None:
         self.terminals: set[Point] = set()
         self.lines: list[tuple[Point, Point]] = []
+        self.inputs: set[Point] = set()
+        self.outputs: set[Point] = set()
         left_out = set(without)
         for place, component in enumerate(components):
             if place in left_out or not component.in_use:
@@ -352,6 +419,9 @@ class Targets:
             if direction(component):
                 self.lines.append((component.points[0], component.points[1]))
             else:
+                if _has_current_point(component):
+                    self.inputs.add(_current_point(component))
+                self.outputs.update(_outputs(component))
                 self.terminals.update(
                     p for p in component.points if p[0] % GRID == p[1] % GRID == 0
                 )
@@ -454,7 +524,12 @@ class Targets:
             points = [(x + dx, y + dy) for x, y in component.points]
             if direction(component):
                 found.update(self.of_path(points[:2]))
+            elif _has_current_point(component):
+                x, y = _current_point(component)
+                found.update({(x + dx, y + dy)} & self.outputs)
+                found.update(p for p in points if p not in self.outputs and self.connects(p))
             else:
+                found.update({(x + dx, y + dy) for x, y in _outputs(component)} & self.inputs)
                 found.update(point for point in points if self.connects(point))
         return sorted(found)
 
