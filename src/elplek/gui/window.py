@@ -1114,7 +1114,8 @@ class MainWindow(QMainWindow):
             self,
             "Export the graph",
             str(self.path.with_name(name) if self.path else name),
-            "Image (*.png);;Vector drawing (*.svg);;PDF document (*.pdf)",
+            "Image (*.png);;Interactive web page (*.html);;Vector drawing (*.svg);;"
+            "PDF document (*.pdf)",
         )
         if not name:
             return

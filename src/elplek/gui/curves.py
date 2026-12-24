@@ -39,8 +39,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..relay_curves import MAX_TIME
 from ..sld import SldDiagram
 from ..sld_relay_characteristics import SldRelayCharacteristic, sld_relay_characteristics
+from .curves_page import curves_page
 from .study import RelayTrace, quantity
 
 # an order in which neighbors differ also for those who do not see all colors
@@ -51,10 +53,11 @@ _STYLES = {
     "G": Qt.PenStyle.DashLine,
     "Q": Qt.PenStyle.DotLine,
 }
+_DASHES = {"G": "8 4", "Q": "2 4"}  # the same on a page
 _SHORTEST, _LONGEST = 0.01, 1000.0  # s, the usual ends of the time axis
 _LEFT, _TOP, _RIGHT, _BOTTOM = 52, 14, 16, 44
 _DETAIL = 3  # pixels of an image for one on the screen
-_FORMATS = (".png", ".svg", ".pdf")
+_FORMATS = (".png", ".svg", ".pdf", ".html")
 _EXACT = QPageSize.SizeMatchPolicy.ExactMatch
 
 
@@ -273,6 +276,31 @@ class CurveChart(QWidget):
         chart.resize(ceil(640 + chart._legend_columns()[1]), 560)
         return chart
 
+    def page(self, title: str) -> str:
+        """A web page with the graph, where the pointer reads the times as it does here."""
+        curves = []
+        for shown in self.curves:
+            trace = shown.trace
+            passed = [(i, t) for i, t in trace.points if i > 0] if trace is not None else []
+            if len(passed) == 1:  # one current for all the time
+                passed = [(passed[0][0], 1e-9), (passed[0][0], 1e9)]
+            acts = trace is not None and trace.time is not None
+            curves.append({
+                "name": shown.name,
+                "color": shown.color,
+                "dashes": _DASHES.get(shown.curve.quantity or "", "none"),
+                "points": shown.curve.points,
+                "trace": passed,
+                "acts": (trace.current, trace.time) if acts else None,
+            })  # fmt: skip
+        return curves_page(title, {
+            "currents": self.currents,
+            "times": self.times,
+            "longest": MAX_TIME,
+            "at_voltage": self.at_voltage,
+            "curves": curves,
+        })  # fmt: skip
+
     def image(self) -> QImage:
         chart = self.for_document()
         image = QImage(chart.size() * _DETAIL, QImage.Format.Format_RGB32)
@@ -284,11 +312,15 @@ class CurveChart(QWidget):
         return image
 
     def write(self, path: Path) -> None:
-        """Save the graph as an image or, with lines instead of pixels, as SVG or PDF."""
+        """Save the graph as an image, with lines instead of pixels as SVG or PDF, or as a web
+        page where the pointer reads the times."""
         kind = path.suffix.lower()
         if kind not in _FORMATS:
             raise ValueError(f"The graph can be saved as {', '.join(_FORMATS)}, not as {kind}.")
         path.open("ab").close()  # the error of a place where nothing can be written
+        if kind == ".html":
+            path.write_text(self.page(path.stem), encoding="utf-8")
+            return
         if kind == ".png":
             if not self.image().save(str(path), "PNG"):
                 raise OSError("The image could not be written.")
@@ -515,7 +547,9 @@ class CurvePanel(QWidget):
         self.copy_button = QToolButton(text="Copy")
         self.copy_button.setToolTip("Copy the graph as an image, for a document or a message")
         self.export_button = QToolButton(text="Export...")
-        self.export_button.setToolTip("Save the graph as PNG, SVG or PDF")
+        self.export_button.setToolTip(
+            "Save the graph as PNG, SVG or PDF, or as a web page that reads the times"
+        )
         document = QHBoxLayout()
         document.addWidget(self.copy_button)
         document.addWidget(self.export_button)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from PySide6.QtGui import QGuiApplication, QImage  # noqa: E402
 from PySide6.QtWidgets import QFileDialog, QMessageBox  # noqa: E402
 
 from elplek.gui.curves import COLORS, CurvePanel, _inside  # noqa: E402
+from elplek.gui.curves_page import curves_page  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
 from elplek.sld import read_sld  # noqa: E402
 
@@ -215,6 +217,20 @@ def test_the_graph_is_exported(window, tmp_path, monkeypatch) -> None:
     assert "<svg" in drawing and "ud1 P1" in drawing and "Primary current (A)" in drawing
     assert save_as("graph.pdf").read_bytes().startswith(b"%PDF")
 
+    page = save_as("graph.html").read_text(encoding="utf-8")
+    assert "<title>graph</title>" in page and "http" not in page.replace(
+        "http://www.w3.org/2000/svg", ""
+    )
+    data = json.loads(page.split('type="application/json">')[1].split("</script>")[0])
+    curves = window.curves.chart.curves
+    assert [entry["name"] for entry in data["curves"]] == [shown.name for shown in curves]
+    for entry, shown in zip(data["curves"], curves):
+        assert entry["points"] == [list(point) for point in shown.curve.points]
+        assert entry["acts"] == (
+            [shown.trace.current, shown.trace.time] if shown.trace.time is not None else None
+        )
+    assert any(entry["acts"] for entry in data["curves"])
+
     warnings = []
     monkeypatch.setattr(QMessageBox, "warning", lambda *texts: warnings.append(texts[-1]))
     diagram = tmp_path / "diagram.sld"
@@ -223,6 +239,12 @@ def test_the_graph_is_exported(window, tmp_path, monkeypatch) -> None:
     assert diagram.read_text() == "kept" and "not as .sld" in warnings[0]
     save_as("no folder/graph.png")
     assert len(warnings) == 2
+
+
+def test_a_label_cannot_end_the_data_of_the_page() -> None:
+    page = curves_page("a <b>", {"name": "</script>@TITLE@"})
+    assert page.count("</script>") == 2 and "<title>a &lt;b&gt;</title>" in page
+    assert "\\u003c/script>@TITLE@" in page
 
 
 def test_a_line_is_cut_at_the_edges() -> None:

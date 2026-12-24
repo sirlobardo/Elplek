@@ -68,6 +68,9 @@ selects several, and the list on the right shows or hides each one.
 - A change of a setting moves the curve at once.
 - *Copy* puts the graph on the clipboard as an image, and *Export...* saves it as PNG, SVG or PDF.
   It has a legend there, and always the same size.
+- *Export...* with the type *Interactive web page* saves one HTML file that opens in any browser,
+  without the internet or pyplek. The pointer reads the times there as in the window, and a click
+  on a name hides or shows its curve.
 
 ### Relays at different voltages
 
