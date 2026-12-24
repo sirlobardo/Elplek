@@ -237,6 +237,21 @@ the lines cannot be calculated.
 A breaker that chooses the parameter group of a relay, or a current transformer that is added by a
 summing one, cannot be deleted without it, because the file would then mean something else.
 
+## What is not connected
+
+An orange ring marks a terminal that touches nothing, and the end of a wire that leads nowhere, while
+the diagram is drawn. It goes when something is connected there. An open end can be meant,
+as the tertiary of a transformer: *View > Mark loose ends* hides the rings.
+
+A calculation leaves out the components that no feeder or generator is connected to. They have an
+orange frame then, and the status bar and *Messages* name them. Those behind an open breaker are
+not mentioned.
+
+If a study cannot be calculated, the status bar tells why, and the components that the reason is
+about have a red frame. When the equations of the network have no solution, the calculation does not
+know the reason; the window then shows what is not connected, which is the usual one. In
+*Messages* a click on the label of a component goes to it.
+
 ## Finding a component
 
 Ctrl+F opens a field at the corner of the diagram. While a label is typed there, the first

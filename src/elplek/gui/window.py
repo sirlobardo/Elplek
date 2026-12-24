@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import partial
+from html import escape
 from pathlib import Path
 from uuid import uuid4
 
@@ -20,6 +21,7 @@ from PySide6.QtCore import (
     Qt,
     QTemporaryDir,
     QTimer,
+    QUrl,
 )
 from PySide6.QtGui import (
     QAction,
@@ -54,12 +56,12 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
-    QPlainTextEdit,
     QScrollArea,
     QTabBar,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
+    QTextBrowser,
     QToolBar,
     QToolButton,
     QVBoxLayout,
@@ -69,7 +71,7 @@ from PySide6.QtWidgets import (
 from ..sld import SldDiagram, parse_sld
 from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import format_sld
-from . import draw, find, settings, sheet, theme
+from . import draw, find, problems, settings, sheet, theme
 from .colors import NAMES as COLOR_NAMES
 from .colors import change_color, color_by_voltage
 from .curves import CurvePanel
@@ -187,7 +189,7 @@ QTableWidget::item { padding: 0 10px; }
 QHeaderView { background: #EEF1F5; }
 QHeaderView::section { background: #EEF1F5; color: #64748B; border: 0; font-weight: 600;
     border-bottom: 1px solid #CBD5E1; padding: 5px 10px; }
-QPlainTextEdit { background: white; color: #1E293B; border: 0; }
+QPlainTextEdit, QTextBrowser { background: white; color: #1E293B; border: 0; }
 """
 
 
@@ -637,7 +639,8 @@ class MainWindow(QMainWindow):
     def _make_results(self) -> None:
         self.table = _table("Component")
         self.table.itemSelectionChanged.connect(self._select_from_table)
-        self.messages = QPlainTextEdit(readOnly=True)
+        self.messages = QTextBrowser(openLinks=False)
+        self.messages.anchorClicked.connect(self._go_to)
         self.bottom = QTabWidget()
         self.bottom.addTab(self.table, "Results")
         self.bottom.addTab(self.messages, "Messages")
@@ -774,6 +777,7 @@ class MainWindow(QMainWindow):
         self.curves.change_colors()
         self._show_phasors()
         self.phasors.chart.update()
+        self._write_messages(self._messages)
 
     def _make_actions(self) -> None:
         keys = QKeySequence.StandardKey
@@ -912,6 +916,12 @@ class MainWindow(QMainWindow):
         menu.addActions([dock.toggleViewAction() for dock in docks])
         menu.addAction(self.terminal_action)
         menu.addSeparator()
+        loose = self.loose_action = QAction("Mark &loose ends", self, checkable=True)
+        loose.setChecked(preferences().value("loose ends") != "hidden")
+        self.view.show_loose(loose.isChecked())
+        loose.triggered.connect(self._show_loose)
+        menu.addAction(loose)
+        menu.addSeparator()
         menu = menu.addMenu("&Theme")
         self.theme = "light"
         self.theme_actions = QActionGroup(self)
@@ -946,6 +956,10 @@ class MainWindow(QMainWindow):
                 action.setToolTip(f"{tip} ({key})")
             bar.addActions(group)
             bar.addSeparator()
+
+    def _show_loose(self, shown: bool) -> None:
+        self.view.show_loose(shown)
+        preferences().setValue("loose ends", "shown" if shown else "hidden")
 
     def _choose_theme(self, name: str) -> None:
         self.set_theme(name)
@@ -1123,7 +1137,7 @@ class MainWindow(QMainWindow):
         one.contents, one.losses = self._contents, self._losses
         one.scene, one.look = self.view.scene(), self.view.look()
         one.result, one.study = self.result, self.study
-        one.problem = "" if self.result is not None else self.messages.toPlainText()
+        one.problem = "" if self.result is not None else self._error
         one.place = self.place.currentIndex(), self.place.currentData()
         one.moment = self.time.currentIndex()
         one.phasor_places, one.curves = self._phasor_places, self.curves.choice()
@@ -2101,7 +2115,8 @@ class MainWindow(QMainWindow):
         for action in self.fault_actions:
             action.setChecked(study.method != "load-flow" and action.data() == study.fault)
         self.flow_action.setChecked(study.method == "load-flow")
-        self.messages.setPlainText("\n".join(result.messages))
+        self._write_messages(result.messages)
+        self.view.mark(result.apart, error=False)
         self.bottom.setTabText(1, f"Messages ({len(result.messages)})" if result.messages
                                else "Messages")  # fmt: skip
         self.time.blockSignals(True)
@@ -2123,7 +2138,9 @@ class MainWindow(QMainWindow):
         _fill(self.table, frame.columns, frame.rows)
         self.table.blockSignals(False)
         self._show_table_buttons()
-        self.statusBar().showMessage(self.result.title + self._moment())
+        apart = self.result.apart
+        warning = f" · {problems.no_source(self.diagram, apart)}" if apart else ""
+        self.statusBar().showMessage(self.result.title + self._moment() + warning)
         self._show_phasors()
 
     def _moment(self) -> str:
@@ -2131,14 +2148,35 @@ class MainWindow(QMainWindow):
         time = self.result.frames[max(self.time.currentIndex(), 0)].time
         return "" if time is None else f", t = {time:g} s"
 
+    def _write_messages(self, lines: Sequence[str]) -> None:
+        """Write messages, in which the labels of components are links to them."""
+        self._messages = tuple(lines)
+        color, paragraphs = tone("#1D4ED8").name(), []
+        for line in lines:
+            text, at = "", 0
+            for name in problems.named(self.diagram, line):
+                label = escape(line[name.start : name.end])
+                text += escape(line[at : name.start])
+                text += f"<a href='{name.place}' style='color: {color}'>{label}</a>"
+                at = name.end
+            paragraphs.append(f"<div>{text}{escape(line[at:])}</div>")
+        self.messages.setHtml("".join(paragraphs))
+
+    def _go_to(self, link: QUrl) -> None:
+        place = int(link.toString())
+        if place < len(self.diagram.components):
+            self.view.show_place(place)
+
     def _show_error(self, text: str, study: Study) -> None:
         """A study that was refused is tried again after the next change."""
         self._reset()
-        self.study = study
+        self.study, self._error = study, text
         self._show_output()
-        self.messages.setPlainText(text)
+        problem = problems.explain(self.diagram, text)
+        self._write_messages(problem.lines)
+        self.view.mark(problem.places)
         self.bottom.setCurrentIndex(1)
-        self.statusBar().showMessage("Not calculated: see the messages")
+        self.statusBar().showMessage(f"Not calculated: {problem.lines[0]}")
 
     def clear_results(self) -> None:
         self._reset()
@@ -2211,6 +2249,8 @@ class MainWindow(QMainWindow):
         self.table.setRowCount(0)
         self._show_table_buttons()
         self.messages.clear()
+        self._messages, self._error = (), ""
+        self.view.mark()
         self.bottom.setTabText(1, "Messages")
         self.time.blockSignals(True)
         self.time.clear()

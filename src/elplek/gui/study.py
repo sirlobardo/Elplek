@@ -28,6 +28,7 @@ from .phasors import (
     iec_phasors,
     load_flow_phasors,
 )
+from .problems import no_source, unsupplied
 
 FAULT_NAMES = {
     "3ph": "Three-phase",
@@ -108,6 +109,7 @@ class RelayTrace:
 class StudyResult:
     """``place`` is that of the component where the fault is shown.
 
+    ``apart`` are the components that the study leaves out, because they have no source.
     ``traces`` are in the order of `elplek.sld_relay_characteristics.sld_relay_characteristics`.
     """
 
@@ -117,6 +119,7 @@ class StudyResult:
     place: int | None = None
     traces: tuple[RelayTrace, ...] = ()
     phasors: PhasorSource | None = None
+    apart: tuple[int, ...] = ()
 
 
 def quantity(value: float, unit: str) -> str:
@@ -367,6 +370,9 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
         frames, traces, phasors = calculate(diagram, study)
     messages = [line for _, line in sld_warning_kinds(diagram)]
     messages += [str(warning.message) for warning in caught]
+    apart = unsupplied(diagram, breakers=False)
+    if apart:  # the study leaves them out without a word
+        messages.append(no_source(diagram, apart))
     if study.method == "load-flow":
         place = None
         title = "Load flow" + (" with tap changers" if study.tap_changers else "")
@@ -374,4 +380,5 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
         place = _fault_place(diagram, study)
         method = "IEC 60909" if study.method == "iec" else "dynamic"
         title = f"{FAULT_NAMES[study.fault]} fault, {method}"
-    return StudyResult(title, frames, tuple(dict.fromkeys(messages)), place, traces, phasors)
+    return StudyResult(title, frames, tuple(dict.fromkeys(messages)), place, traces, phasors,
+                       apart)  # fmt: skip

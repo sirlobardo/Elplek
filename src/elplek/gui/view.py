@@ -12,6 +12,7 @@ from ..sld import SldComponent
 from . import draw
 from .follow import Followed, follow, moved_alone
 from .layout import label_places
+from .problems import loose_ends
 from .rename import LabelField
 from .scene import SELECTED, ComponentItem, DiagramScene, label_font
 from .symbols import drawings
@@ -26,6 +27,8 @@ _NO_KEYS = Qt.KeyboardModifier.NoModifier
 _EDGE = 14  # the diagram moves while something is dragged this near the edge of the view
 _TERMINAL = "#94A3B8"
 _CONTACT = "#16A34A"
+_LOOSE = "#EA580C"
+_WRONG = "#DC2626"
 
 
 class DiagramView(QGraphicsView):
@@ -59,6 +62,10 @@ class DiagramView(QGraphicsView):
         self._pan: QPoint | None = None
         self._pan_start = QPoint()
         self._pointer = QPointF()
+        self._loose: list[draw.Point] = []
+        self.loose_shown = True
+        self._marked: tuple[int, ...] = ()  # what an error or a warning is about
+        self._mark_color = _WRONG
         self._targets = self._rest = draw.Targets(())
         self._contacts: list[draw.Point] = []
         self._grip: tuple[ComponentItem, QPointF, bool | None] | None = None
@@ -96,6 +103,7 @@ class DiagramView(QGraphicsView):
         self._dragged, self._new_wires, self._held_label = None, [], None
         self.field.finish(take=False)
         self._targets = draw.Targets(scene.components)
+        self._loose, self._marked = loose_ends(scene.components), ()
         self._scene = scene  # the view of Qt does not keep it alive
         self._area = scene.itemsBoundingRect().adjusted(-24, -24, 24, 24)
         self.setScene(scene)
@@ -270,6 +278,12 @@ class DiagramView(QGraphicsView):
             painter.setPen(QPen(tone(_TERMINAL), 0.9))
             for x, y in self._targets.terminals:
                 painter.drawEllipse(QPointF(x, y), 2.4, 2.4)
+        if self.loose_shown:
+            painter.setPen(QPen(tone(_LOOSE), 1.3))
+            for x, y in self._loose:
+                painter.drawEllipse(QPointF(x, y), 3.6, 3.6)
+        if self._dragged is None:
+            self._paint_marks(painter)
         if self._held_label is not None:  # whose label it is
             place = self._held_label[0]
             label = self._scene.label_items[place].sceneBoundingRect().center()
@@ -282,6 +296,19 @@ class DiagramView(QGraphicsView):
             painter.setPen(QPen(tone(_CONTACT), 1.6))
             painter.setBrush(tone(_CONTACT, 70))
             painter.drawEllipse(QPointF(x, y), 5, 5)
+
+    def _paint_marks(self, painter: QPainter) -> None:
+        """A frame at the marked components, and a band along wires and buses."""
+        for place in self._marked:
+            item = self._scene.items_by_index[place]
+            if draw.direction(item.component):
+                painter.setPen(QPen(tone(self._mark_color, 60), 7))
+                painter.drawLine(*(QPointF(*end) for end in item.component.points[:2]))
+            else:
+                painter.setPen(QPen(tone(self._mark_color), 1.2))
+                painter.setBrush(tone(self._mark_color, 28))
+                painter.drawRoundedRect(item.boundingRect(), 3, 3)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
 
     def _component_at(self, position) -> ComponentItem | None:
         """The component there, or the one whose label is there."""
@@ -437,6 +464,16 @@ class DiagramView(QGraphicsView):
         self._scene.selectionChanged.emit()
         self.viewport().update()
 
+    def mark(self, places: Sequence[int] = (), error: bool = True) -> None:
+        """Show which components an error is about or, in another color, a warning."""
+        self._marked = tuple(places)
+        self._mark_color = _WRONG if error else _LOOSE
+        self.viewport().update()
+
+    def show_loose(self, shown: bool) -> None:
+        self.loose_shown = shown
+        self.viewport().update()
+
     def show_place(self, place: int) -> None:
         """Select a component and bring it into the view, at a scale where it can be read."""
         self.select([place])
@@ -506,6 +543,7 @@ class DiagramView(QGraphicsView):
             component for place, component in enumerate(components)
             if place not in after.moved and place not in after.replaced
         ]  # fmt: skip
+        self._loose = loose_ends(after.diagram.components)
         self._contacts = draw.Targets([*rest, *after.wires]).of_components(
             [components[place] for place in after.moved], *after.shift
         )
@@ -517,6 +555,7 @@ class DiagramView(QGraphicsView):
         self._contacts = []
         if self._dragged is not None:
             after, self._dragged = self._dragged[1], None
+            self._loose = loose_ends(self._scene.components)
             for place in after.moved:
                 for part in self._parts_of(place):
                     part.setPos(part.data(0))

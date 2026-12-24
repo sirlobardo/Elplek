@@ -30,6 +30,9 @@ Python functions may still change between minor versions.
   go around what they are not connected to, and stay behind when Alt is held. Relays go along
   with their current transformer. A label is dragged by itself, and changed at its place with
   a double click or F2.
+- The window marks what is not connected: loose ends while drawing, and the components without a
+  source, which a study leaves out. An error shows the components that it is about, and the
+  labels in the messages lead to them.
 - Changes that were not saved can be recovered after the computer went off or the program was
   ended, and a file is on the disk before it takes the place of the old one.
 - Installers of the window for Windows, macOS and Linux, which need no Python.
