@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from PySide6.QtCore import (
     QByteArray,
+    QLibraryInfo,
     QLocale,
     QPoint,
     QPointF,
@@ -22,6 +23,7 @@ from PySide6.QtCore import (
     Qt,
     QTemporaryDir,
     QTimer,
+    QTranslator,
     QUrl,
 )
 from PySide6.QtGui import (
@@ -92,6 +94,8 @@ from .edit import (
     save_diagram,
 )
 from .follow import follow, moved_alone
+from .language import LANGUAGES, chosen, tr, use
+from .language import current as current_language
 from .paper import DiagramPaper
 from .phasor_chart import PhasorPanel
 from .phasors import Phasors, measuring_places
@@ -203,6 +207,7 @@ QPlainTextEdit, QTextBrowser { background: white; color: #1E293B; border: 0; }
 
 _INK, _RED, _BLUE, _AMBER, _GRAY = "#1E293B", "#DC2626", "#2563EB", "#EAB308", "#94A3B8"
 # points in a square of 24 x 24, color, and width or 0 to fill
+_DIAGRAMS = "Elplek diagrams (*.sld)"
 _GRAPH_FILES = {
     ".png": "Image (*.png)",
     ".svg": "Vector drawing (*.svg)",
@@ -382,7 +387,7 @@ class _Dock(QDockWidget):
 
 def _table(*headers: str) -> QTableWidget:
     table = QTableWidget(0, len(headers))
-    table.setHorizontalHeaderLabels(headers)
+    table.setHorizontalHeaderLabels([tr(header) for header in headers])
     table.verticalHeader().hide()
     table.setShowGrid(False)
     table.setAlternatingRowColors(True)
@@ -403,7 +408,7 @@ def _fill(table: QTableWidget, columns: Sequence[str], rows: Sequence[Sequence[s
     table.setColumnCount(len(columns))
     table.setRowCount(len(rows))
     for column, name in enumerate(columns):
-        header = QTableWidgetItem(name)
+        header = QTableWidgetItem(tr(name))
         header.setTextAlignment(_VALUES if column else _NAMES)
         table.setHorizontalHeaderItem(column, header)
     for number, row in enumerate(rows):
@@ -417,7 +422,7 @@ def _fill(table: QTableWidget, columns: Sequence[str], rows: Sequence[Sequence[s
 
 
 def _section(text: str) -> QLabel:
-    return QLabel(text.upper(), objectName="section")
+    return QLabel(tr(text).upper(), objectName="section")
 
 
 class MainWindow(QMainWindow):
@@ -485,14 +490,14 @@ class MainWindow(QMainWindow):
         self.find_bar.wanted.connect(self._find)
         self._make_actions()
         self.breaker_button = QToolButton(objectName="breakers", autoRaise=True)
-        self.breaker_button.setToolTip("Which breakers are open")
+        self.breaker_button.setToolTip(tr("Which breakers are open"))
         self.breaker_button.setMenu(self.breaker_menu)
         self.breaker_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.breaker_button.hide()
         self.statusBar().addPermanentWidget(self.breaker_button)
         self.where = QLabel()
         self.statusBar().addPermanentWidget(self.where)
-        self.statusBar().showMessage("Open a diagram to begin")
+        self._tell("Open a diagram to begin")
         self._set_enabled(False)
         self.form.setRowVisible(self.time, False)
         self._keeps_place = False
@@ -501,12 +506,15 @@ class MainWindow(QMainWindow):
         for part in (self.view, self.view.viewport(), *self.findChildren(QLineEdit)):
             part.setAcceptDrops(False)
 
+    def _tell(self, text: str) -> None:
+        self.statusBar().showMessage(tr(text))
+
     # -- the parts of the window
 
     def _dock(self, title: str, widget: QTabWidget, area: Qt.DockWidgetArea) -> _Dock:
-        dock = _Dock(title, self)
+        dock = _Dock(tr(title), self)
         dock.setTitleBarWidget(QWidget())  # the tabs say what it has
-        close = QToolButton(text="✕", toolTip="Hide (see the View menu)")
+        close = QToolButton(text="✕", toolTip=tr("Hide (see the View menu)"))
         close.clicked.connect(dock.close)
         widget.setCornerWidget(close)
         dock.setObjectName(title)
@@ -537,7 +545,7 @@ class MainWindow(QMainWindow):
                 symbol = f"{kind}h_a_img" if line else ""
                 symbol = symbol or next(iter(draw.PALETTE[kind][1]))
                 button = QToolButton(checkable=True, objectName="tool")
-                button.setToolTip(f"{kind} ({keys[kind]})")
+                button.setToolTip(tr(f"{kind} ({keys[kind]})"))
                 self._draw_icon(button, partial(_symbol_icon, symbol))
                 button.setIconSize(QSize(36, 36))
                 button.setFixedSize(44, 42)
@@ -553,7 +561,7 @@ class MainWindow(QMainWindow):
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         area.setWidget(panel)
         self.palette_tabs = QTabWidget()
-        self.palette_tabs.addTab(area, "Components")
+        self.palette_tabs.addTab(area, tr("Components"))
         self.palette_tabs.setMinimumWidth(218)
         self.palette_dock = self._dock(
             "Components", self.palette_tabs, Qt.DockWidgetArea.LeftDockWidgetArea
@@ -583,7 +591,7 @@ class MainWindow(QMainWindow):
         for key, kinds in _KEYS.items():
             if kind in kinds and len(kinds) > 1:
                 text += f", {key} takes the next kind"
-        self.statusBar().showMessage(texts.get(tool, text))
+        self._tell(texts.get(tool, text))
 
     def _make_choices(self) -> QFormLayout:
         """What the diagram shows: the quantities, and the phase or sequence."""
@@ -607,10 +615,10 @@ class MainWindow(QMainWindow):
              "the nominal voltage Vn of the bus."),
         ):  # fmt: skip
             for key, text in choices.items():
-                box.addItem(text, key)
-            box.setToolTip(f"{tip} ({keys} takes the next one)")
+                box.addItem(tr(text), key)
+            box.setToolTip(tr(f"{tip} ({keys} takes the next one)"))
             box.activated.connect(lambda _: self._change_shown())
-            form.addRow(name, box)
+            form.addRow(tr(name), box)
         return form
 
     def _change_shown(self) -> None:
@@ -623,7 +631,7 @@ class MainWindow(QMainWindow):
     def _next_shown(self, box: QComboBox, what: str) -> None:
         box.setCurrentIndex((box.currentIndex() + 1) % box.count())
         self._change_shown()
-        self.statusBar().showMessage(f"{what}: {box.currentText().lower()}")
+        self.statusBar().showMessage(f"{tr(what)}: {box.currentText().lower()}")
 
     def _show_notes(self) -> None:
         """Write the results at the components."""
@@ -647,16 +655,16 @@ class MainWindow(QMainWindow):
         self.place.activated.connect(lambda _: self._recalculate_fault())
         self.time = QComboBox()
         self.time.currentIndexChanged.connect(self._show_frame)
-        self.tap_changers = QCheckBox("With tap changers")
+        self.tap_changers = QCheckBox(tr("With tap changers"))
         self.tap_changers.clicked.connect(lambda _: self._recalculate_load_flow())
-        self.single_negative = QCheckBox("Use I2 (not 3·I2) in relays")  # as Elplek has it
+        self.single_negative = QCheckBox(tr("Use I2 (not 3·I2) in relays"))  # as Elplek has it
         self.single_negative.clicked.connect(self._change_negative)
         self.form = form = QFormLayout()
         form.setHorizontalSpacing(14)
         form.setVerticalSpacing(8)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        form.addRow("Place", self.place)
-        form.addRow("Time", self.time)
+        form.addRow(tr("Place"), self.place)
+        form.addRow(tr("Time"), self.time)
         study = QWidget(objectName="panel")
         layout = QVBoxLayout(study)
         layout.setContentsMargins(16, 16, 16, 16)
@@ -672,11 +680,11 @@ class MainWindow(QMainWindow):
         layout.addLayout(self._make_choices())
         layout.addSpacing(16)
         layout.addWidget(_section("Diagram"))
-        self.title_line = QLineEdit(placeholderText="None")
+        self.title_line = QLineEdit(placeholderText=tr("No title"))
         self.title_line.editingFinished.connect(self._change_title)
         self.multiplier = QLineEdit()
         self.multiplier.setToolTip(
-            "Multiplies the power of all the loads, in the load flow and before a dynamic fault"
+            tr("Multiplies the power of all the loads, in the load flow and before a dynamic fault")
         )
         self.multiplier.editingFinished.connect(self._change_multiplier)
         self.frequency = QComboBox()
@@ -686,9 +694,9 @@ class MainWindow(QMainWindow):
         network = QFormLayout()
         network.setHorizontalSpacing(14)
         network.setVerticalSpacing(8)
-        network.addRow("Title", self.title_line)
-        network.addRow("Frequency", self.frequency)
-        network.addRow("All loads ×", self.multiplier)
+        network.addRow(tr("Title"), self.title_line)
+        network.addRow(tr("Frequency"), self.frequency)
+        network.addRow(tr("All loads ×"), self.multiplier)
         layout.addLayout(network)
         layout.addStretch()
 
@@ -709,13 +717,13 @@ class MainWindow(QMainWindow):
         self.properties.cellClicked.connect(self._choose_cell)
         self.name = QLineEdit()
         self.name.editingFinished.connect(self._change_label)
-        self.in_use = QCheckBox("In use")
+        self.in_use = QCheckBox(tr("In use"))
         self.in_use.clicked.connect(self._change_use)
-        self.closed = QCheckBox("Closed")
+        self.closed = QCheckBox(tr("Closed"))
         self.closed.clicked.connect(self._change_breaker)
         self.problem = QLabel(objectName="problem", wordWrap=True)
         self.meaning = QLabel(objectName="meaning", wordWrap=True)
-        self.heading = QLabel("Select a component", objectName="heading")
+        self.heading = QLabel(tr("Select a component"), objectName="heading")
         self.heading.setWordWrap(True)
         properties = QWidget(objectName="panel")
         layout = QVBoxLayout(properties)
@@ -731,7 +739,7 @@ class MainWindow(QMainWindow):
         form = QFormLayout(self.identity)
         form.setContentsMargins(16, 0, 16, 0)
         form.setHorizontalSpacing(14)
-        form.addRow("Label", self.name)
+        form.addRow(tr("Label"), self.name)
         form.addRow("", self.in_use)
         form.addRow("", self.closed)
         self.identity_form = form
@@ -743,8 +751,8 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.meaning)
         layout.addStretch()
         self.side = QTabWidget()
-        self.side.addTab(study, "Study")
-        self.side.addTab(properties, "Properties")
+        self.side.addTab(study, tr("Study"))
+        self.side.addTab(properties, tr("Properties"))
         self.side.setMinimumWidth(270)
         self.side_dock = self._dock("Panel", self.side, Qt.DockWidgetArea.RightDockWidgetArea)
 
@@ -754,8 +762,8 @@ class MainWindow(QMainWindow):
         self.messages = QTextBrowser(openLinks=False)
         self.messages.anchorClicked.connect(self._go_to)
         self.bottom = QTabWidget()
-        self.bottom.addTab(self.table, "Results")
-        self.bottom.addTab(self.messages, "Messages")
+        self.bottom.addTab(self.table, tr("Results"))
+        self.bottom.addTab(self.messages, tr("Messages"))
         self.bottom_dock = self._dock("Output", self.bottom, Qt.DockWidgetArea.BottomDockWidgetArea)
         self.bottom_dock.hide()
         self._make_table_buttons()
@@ -765,23 +773,23 @@ class MainWindow(QMainWindow):
         self._copies = QTemporaryDir()  # of diagrams with changes, for the terminal
         self.terminal = TerminalPanel(self._diagram_file)
         self.terminal.calculated.connect(self._show_study)
-        self.bottom.addTab(self.terminal, "Terminal")
+        self.bottom.addTab(self.terminal, tr("Terminal"))
         action = self.terminal_action = self._action(
             "&Terminal", self._toggle_terminal, "F12", _terminal_icon
         )
         action.setCheckable(True)
-        action.setToolTip("Terminal for the commands of pyplek")
+        action.setToolTip(tr("Terminal for the commands of pyplek"))
         self.bottom.currentChanged.connect(self._show_terminal_action)
         self.bottom_dock.visibilityChanged.connect(self._show_terminal_action)
 
     def _make_table_buttons(self) -> None:
         """Beside the button that hides the table; the same are in its own menu."""
         close = self.bottom.cornerWidget()
-        self.table_copy = QToolButton(text="Copy")
-        self.table_copy.setToolTip("Copy the whole table, for a spreadsheet")
+        self.table_copy = QToolButton(text=tr("Copy"))
+        self.table_copy.setToolTip(tr("Copy the whole table, for a spreadsheet"))
         self.table_copy.clicked.connect(lambda: self._copy_table())
-        self.table_save = QToolButton(text="Save CSV...")
-        self.table_save.setToolTip("Save the table for a spreadsheet")
+        self.table_save = QToolButton(text=tr("Save CSV..."))
+        self.table_save.setToolTip(tr("Save the table for a spreadsheet"))
         self.table_save.clicked.connect(self._save_table)
         self.table_buttons = QWidget()
         corner = QWidget()
@@ -816,7 +824,7 @@ class MainWindow(QMainWindow):
         self.curves.copy_button.clicked.connect(lambda: self._copy_graph(chart))
         self.curves.export_button.clicked.connect(lambda: self._export_graph(chart, "curves"))
         tabs = QTabWidget()
-        tabs.addTab(self.curves, "Relay curves")
+        tabs.addTab(self.curves, tr("Relay curves"))
         area = Qt.DockWidgetArea.RightDockWidgetArea
         self.curves_dock = self._dock("Relay curves", tabs, area)
         self.splitDockWidget(self.curves_dock, self.side_dock, Qt.Orientation.Horizontal)
@@ -824,7 +832,7 @@ class MainWindow(QMainWindow):
         action = self.curves_action = self.curves_dock.toggleViewAction()
         action.setShortcut("F10")
         self._draw_icon(action, _curves_icon)
-        action.setToolTip("Time-current curves of the relays")
+        action.setToolTip(tr("Time-current curves of the relays"))
         action.triggered.connect(self._curves_toggled)
 
     def _make_phasors(self) -> None:
@@ -832,9 +840,9 @@ class MainWindow(QMainWindow):
         self._phasor_places: tuple[int, ...] = ()  # the last ones selected that had any
         chart = self.phasors.chart
         self.phasors.copy_button.clicked.connect(lambda: self._copy_graph(chart))
-        self.phasors.export_button.clicked.connect(lambda: self._export_graph(chart, "phasors"))
+        self.phasors.export_button.clicked.connect(lambda: self._export_graph(chart, tr("phasors")))
         tabs = QTabWidget()
-        tabs.addTab(self.phasors, "Phasors")
+        tabs.addTab(self.phasors, tr("Phasors"))
         area = Qt.DockWidgetArea.RightDockWidgetArea
         self.phasors_dock = self._dock("Phasors", tabs, area)
         self.splitDockWidget(self.curves_dock, self.phasors_dock, Qt.Orientation.Vertical)
@@ -842,13 +850,13 @@ class MainWindow(QMainWindow):
         action = self.phasors_action = self.phasors_dock.toggleViewAction()
         action.setShortcut("F11")
         self._draw_icon(action, _phasors_icon)
-        action.setToolTip("Phasors of the currents and voltages")
+        action.setToolTip(tr("Phasors of the currents and voltages"))
         action.triggered.connect(self._phasors_toggled)
 
     def _action(
         self, text: str, slot, shortcut=None, icon: Callable[[], QIcon] | None = None
     ) -> QAction:
-        action = QAction(text, self)
+        action = QAction(tr(text), self)
         action.triggered.connect(lambda checked=False: slot())
         if shortcut is not None:
             action.setShortcut(shortcut)
@@ -929,10 +937,14 @@ class MainWindow(QMainWindow):
                 (19.9, 7.6), (18.8, 15.4), (17, 21), (8, 21))  # fmt: skip
         self.select_action = self._action("&Select", lambda: self.view.set_tool(""), "V",
                                           partial(_icon, (arrow, "white", 0), (arrow, _INK, 1.5)))
-        self.select_action.setToolTip("Select and move components; drag the paper around several")
+        self.select_action.setToolTip(
+            tr("Select and move components; drag the paper around several")
+        )
         self.hand_action = self._action("&Hand", lambda: self.view.set_hand(), "H",
                                         partial(_icon, (hand, "white", 0), (hand, _INK, 1.4)))
-        self.hand_action.setToolTip("Move the diagram, as the middle button or the space bar do")
+        self.hand_action.setToolTip(
+            tr("Move the diagram, as the middle button or the space bar do")
+        )
         self.edit_actions += [self.select_action, self.hand_action]
         for action in (self.select_action, self.hand_action):
             action.setCheckable(True)
@@ -953,11 +965,11 @@ class MainWindow(QMainWindow):
                   (((8, 4), (8, 9), (15, 9), (15, 4)), _INK, 1.5),
                   (((7, 20), (7, 13), (17, 13), (17, 20)), _INK, 1.5)))  # fmt: skip
         self.save_as_action = self._action("Save &as...", self.save_as, "Ctrl+Shift+S")
-        undo = self.stacks.createUndoAction(self, "&Undo")
+        undo = self.stacks.createUndoAction(self, tr("&Undo"))
         undo.setShortcut(keys.Undo)
         self._draw_icon(undo, partial(_line_icon, ((8, 4), (4, 8), (8, 12)),
                                 ((4, 8), (14, 8), (19, 11), (19, 16), (14, 19), (8, 19))))
-        redo = self.stacks.createRedoAction(self, "&Redo")
+        redo = self.stacks.createRedoAction(self, tr("&Redo"))
         redo.setShortcuts([QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")])
         self._draw_icon(redo, partial(_line_icon, ((16, 4), (20, 8), (16, 12)),
                                 ((20, 8), (10, 8), (5, 11), (5, 16), (10, 19), (16, 19))))
@@ -980,14 +992,14 @@ class MainWindow(QMainWindow):
         clear = self._action("&Clear results", self._escape, "Esc")
         flow = self._action("&Load flow", self.run_load_flow, "F9", _load_flow_icon)
         flow.setCheckable(True)
-        flow.setToolTip("Load flow")
+        flow.setToolTip(tr("Load flow"))
 
         self.method_actions = QActionGroup(self)
         methods = []
         for name, short in (("Dynamic", "DYN"), ("IEC 60909", "IEC")):
             action = QAction(short, self, checkable=True, checked=name == "Dynamic")
             action.setData(_METHODS[name])
-            action.setToolTip(f"{name} short circuits")
+            action.setToolTip(tr(f"{name} short circuits"))
             action.setShortcut("F3" if name == "Dynamic" else "F4")
             action.triggered.connect(lambda _=False: self._recalculate_fault())
             self.method_actions.addAction(action)
@@ -998,14 +1010,14 @@ class MainWindow(QMainWindow):
                                   f"F{number + 5}", partial(_fault_icon, key))  # fmt: skip
             action.setCheckable(True)
             action.setData(key)
-            action.setToolTip(f"{FAULT_NAMES[key]} fault")
+            action.setToolTip(tr(f"{FAULT_NAMES[key]} fault"))
             faults.append(action)
         self.study_actions = [flow, clear, *faults]
         self.flow_action, self.fault_actions = flow, faults
 
-        menu = self.menuBar().addMenu("&File")
+        menu = self.menuBar().addMenu(tr("&File"))
         menu.addActions([self.new_action, self.open_action])
-        self.recent_menu = menu.addMenu("Open &recent")
+        self.recent_menu = menu.addMenu(tr("Open &recent"))
         self.recent_menu.setToolTipsVisible(True)
         menu.aboutToShow.connect(self._fill_recent)  # another window may have opened some
         self._fill_recent()
@@ -1014,22 +1026,22 @@ class MainWindow(QMainWindow):
         menu.addActions([self.export_action, self.print_action])
         menu.addSeparator()
         menu.addActions([self.close_action, quit_action])
-        menu = self.menuBar().addMenu("&Edit")
+        menu = self.menuBar().addMenu(tr("&Edit"))
         menu.addActions([undo, redo])
         menu.addSeparator()
         menu.addActions(self.edit_actions)
         menu.addSeparator()
-        self.color_menu = menu.addMenu("C&olor")
+        self.color_menu = menu.addMenu(tr("C&olor"))
         menu.aboutToShow.connect(lambda: self._fill_colors(self.color_menu))
-        self.symbol_menu = menu.addMenu("&Symbol")
+        self.symbol_menu = menu.addMenu(tr("&Symbol"))
         menu.aboutToShow.connect(lambda: self._fill_symbols(self.symbol_menu))
         self.voltage_action = self._action("Color by &voltage", self._color_by_voltage)
         menu.addAction(self.voltage_action)
         menu.addSeparator()
-        self.breaker_menu = menu.addMenu("Open &breakers")
+        self.breaker_menu = menu.addMenu(tr("Open &breakers"))
         self.breaker_menu.aboutToShow.connect(self._fill_breakers)
         self.breaker_menu.setEnabled(False)
-        menu = self.menuBar().addMenu("&View")
+        menu = view_menu = self.menuBar().addMenu(tr("&View"))
         menu.addActions([zoom_in, zoom_out, fit])
         menu.addSeparator()
         menu.addActions(self.tab_actions)
@@ -1039,25 +1051,35 @@ class MainWindow(QMainWindow):
         menu.addActions([dock.toggleViewAction() for dock in docks])
         menu.addAction(self.terminal_action)
         menu.addSeparator()
-        loose = self.loose_action = QAction("Mark &loose ends", self, checkable=True)
+        loose = self.loose_action = QAction(tr("Mark &loose ends"), self, checkable=True)
         loose.setChecked(preferences().value("loose ends") != "hidden")
         self.view.show_loose(loose.isChecked())
         self.view.tip = self._tip
         loose.triggered.connect(self._show_loose)
         menu.addAction(loose)
         menu.addSeparator()
-        menu = menu.addMenu("&Theme")
+        menu = menu.addMenu(tr("&Theme"))
         self.theme = "light"
         self.theme_actions = QActionGroup(self)
         names = {"system": "As the &system", "light": "&Light", "dark": "&Dark"}
         for name in theme.THEMES:
-            action = QAction(names[name], self, checkable=True, checked=name == self.theme)
+            action = QAction(tr(names[name]), self, checkable=True, checked=name == self.theme)
             action.setData(name)
             action.triggered.connect(lambda _=False, name=name: self._choose_theme(name))
             self.theme_actions.addAction(action)
         menu.addActions(self.theme_actions.actions())
         QApplication.styleHints().colorSchemeChanged.connect(self._follow_system)
-        menu = self.menuBar().addMenu("&Study")
+        menu = view_menu.addMenu(tr("&Language"))
+        self.language_actions = QActionGroup(self)
+        kept = preferences().value("language")
+        for name, text in LANGUAGES.items():
+            action = QAction(tr(text), self, checkable=True)
+            action.setChecked(name == (kept if kept in LANGUAGES else "system"))
+            action.setData(name)
+            action.triggered.connect(lambda _=False, name=name: self._choose_language(name))
+            self.language_actions.addAction(action)
+        menu.addActions(self.language_actions.actions())
+        menu = self.menuBar().addMenu(tr("&Study"))
         menu.addActions([*methods, *faults, flow, clear])
         menu.addSeparator()
         for text, what, box, keys in (
@@ -1067,7 +1089,7 @@ class MainWindow(QMainWindow):
             ("Next &voltage at buses", "Buses", self.shown_voltage, "Ctrl+U"),
         ):  # fmt: skip
             menu.addAction(self._action(text, partial(self._next_shown, box, what), keys))
-        menu = self.menuBar().addMenu("&Help")
+        menu = self.menuBar().addMenu(tr("&Help"))
         menu.addActions([self._action("&Keyboard shortcuts", self._show_keys, "F1"),
                          self._action("&About", self._about)])  # fmt: skip
 
@@ -1084,7 +1106,7 @@ class MainWindow(QMainWindow):
                 key = action.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
                 tip = action.toolTip()
                 if action in (undo, redo):  # their texts change
-                    tip = "Undo" if action is undo else "Redo"
+                    tip = tr("Undo" if action is undo else "Redo")
                 action.setToolTip(f"{tip} ({key})")
             bar.addActions(group)
             bar.addSeparator()
@@ -1096,6 +1118,15 @@ class MainWindow(QMainWindow):
     def _choose_theme(self, name: str) -> None:
         self.set_theme(name)
         preferences().setValue("theme", name)
+
+    def _choose_language(self, name: str) -> None:
+        """Keep the language, which the window has from its next start on."""
+        preferences().setValue("language", name)
+        if chosen(name, QLocale.system().uiLanguages()) != current_language():
+            box = QMessageBox(self)
+            box.setWindowTitle(tr("The language changes"))
+            box.setText(tr("The window has this language when pyplek is started again."))
+            box.open()
 
     def _show_keys(self) -> None:
         """What each key does, in two columns."""
@@ -1121,29 +1152,28 @@ class MainWindow(QMainWindow):
 
         def table(title: str, rows: list[tuple[str, str]]) -> str:
             lines = "".join(
-                f"<tr><td style='white-space: nowrap'><b>{key}</b></td>"
-                f"<td style='padding-left: 12px; white-space: nowrap'>{text}</td></tr>"
+                f"<tr><td style='white-space: nowrap'><b>{tr(key)}</b></td>"
+                f"<td style='padding-left: 12px; white-space: nowrap'>{tr(text)}</td></tr>"
                 for key, text in rows
             )
-            title = f"<p><b>{title}</b></p>"
+            title = f"<p><b>{tr(title)}</b></p>"
             return f"<td style='padding-right: 28px'>{title}<table>{lines}</table></td>"
 
         box = QMessageBox(self)
-        box.setWindowTitle("Keyboard shortcuts")
+        box.setWindowTitle(tr("Keyboard shortcuts"))
         box.setTextFormat(Qt.TextFormat.RichText)
-        box.setText(
-            f"<table><tr>{table('Studies and view', studies)}{table('Add to the diagram', adds)}"
-            "</tr></table><p>A number tells how many kinds a letter has: press it again for the "
-            "next one.<br>The letters work when the diagram has the focus.</p>"
-        )
+        note = tr("A number tells how many kinds a letter has: press it again for the next one."
+                  "<br>The letters work when the diagram has the focus.")  # fmt: skip
+        tables = table("Studies and view", studies) + table("Add to the diagram", adds)
+        box.setText(f"<table><tr>{tables}</tr></table><p>{note}</p>")
         box.open()
 
     def _about(self) -> None:
         QMessageBox.about(
-            self, "About pyplek",
-            "pyplek, a Python port of Elplek 0.995.\n\n"
+            self, tr("About pyplek"),
+            tr("pyplek, a Python port of Elplek 0.995.\n\n"
             "This interface draws diagrams, calculates them and shows the results. "
-            "Files are changed only when you save.",
+            "Files are changed only when you save."),
         )  # fmt: skip
 
     def _set_enabled(self, enabled: bool) -> None:
@@ -1187,7 +1217,7 @@ class MainWindow(QMainWindow):
             action.triggered.connect(lambda _=False, name=name: self._open_recent(name))
         if names:
             menu.addSeparator()
-            menu.addAction("&Clear the list").triggered.connect(self._forget_recent)
+            menu.addAction(tr("&Clear the list")).triggered.connect(self._forget_recent)
         menu.setEnabled(bool(names))
 
     def _open_recent(self, name: str) -> None:
@@ -1201,7 +1231,8 @@ class MainWindow(QMainWindow):
 
     def choose_file(self) -> None:
         names, _ = QFileDialog.getOpenFileNames(
-            self, "Open diagrams", str(self._folder()), "Elplek diagrams (*.sld);;All files (*)"
+            self, tr("Open diagrams"), str(self._folder()),
+            f"{tr(_DIAGRAMS)};;{tr('All files (*)')}",
         )
         for name in names:
             self.open_file(name)
@@ -1239,7 +1270,7 @@ class MainWindow(QMainWindow):
             if file is not None and file.resolve() == path.resolve():
                 self.tabs.setCurrentIndex(number)
                 self._remember(path)
-                self.statusBar().showMessage(f"{path.name} is open already")
+                self.statusBar().showMessage(tr(f"{path.name} is open already"))
                 return True
         try:
             contents = path.read_bytes()
@@ -1248,7 +1279,8 @@ class MainWindow(QMainWindow):
                 raise ValueError("The file has no components.")
             scene = DiagramScene(diagram)
         except (OSError, ValueError, NotImplementedError) as error:
-            QMessageBox.warning(self, "The diagram cannot be opened", f"{path.name}\n\n{error}")
+            text = f"{path.name}\n\n{tr(str(error))}"
+            QMessageBox.warning(self, tr("The diagram cannot be opened"), text)
             return False
         self._begin(diagram, path, scene, contents)
         self._remember(path)
@@ -1262,7 +1294,7 @@ class MainWindow(QMainWindow):
         self._begin(diagram, None, DiagramScene(diagram))
         self.view.resetTransform()
         self.view.move_corner(QPointF(-32, -32))
-        self.statusBar().showMessage("Choose a component on the left and click where it goes")
+        self._tell("Choose a component on the left and click where it goes")
 
     def _begin(
         self, diagram: SldDiagram, path: Path | None, scene: DiagramScene, contents: bytes = b""
@@ -1277,7 +1309,7 @@ class MainWindow(QMainWindow):
         self.open.append(one)
         self.tabs.blockSignals(True)
         number = self.tabs.addTab("")
-        close = QToolButton(text="✕", toolTip="Close (Ctrl+W)", objectName="close")
+        close = QToolButton(text="✕", toolTip=tr("Close (Ctrl+W)"), objectName="close")
         close.clicked.connect(lambda: self.close_diagram(self.open.index(one)))
         self.tabs.setTabButton(number, QTabBar.ButtonPosition.RightSide, close)
         self.tabs.setCurrentIndex(number)
@@ -1362,7 +1394,7 @@ class MainWindow(QMainWindow):
         """The place of the fault, by its label, or none for an index below zero."""
         places = [self.place.itemData(row) for row in range(self.place.count())]
         if index >= 0 and label is not None and label not in places:  # not a bus
-            self.place.addItem(f"{_AT_COMPONENT}{label}", label)
+            self.place.addItem(tr(f"{_AT_COMPONENT}{label}"), label)
             places.append(label)
         found = index >= 0 and label in places
         self.place.setCurrentIndex(places.index(label) if found else -1)
@@ -1413,19 +1445,19 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"{self._file_name()}[*] — pyplek")
         number = self.open.index(self.shown)
         self.tabs.setTabText(number, self._file_name() + ("" if clean else " *"))
-        tip = [self.diagram.title, str(self.path or "Not saved yet")]
+        tip = [self.diagram.title, str(self.path or tr("Not saved yet"))]
         self.tabs.setTabToolTip(number, "\n".join(line for line in tip if line))
 
     def _file_name(self) -> str:
-        return self.path.name if self.path else "untitled.sld"
+        return self.path.name if self.path else tr("untitled.sld")
 
     def _show_size(self) -> None:
         """What is about the whole diagram, in the status bar and in the panel."""
         diagram = self.diagram
-        loads = f"loads × {diagram.load_multiplier:g}    " if diagram.load_multiplier != 1 else ""
-        self.where.setText(
-            f"{loads}{len(diagram.components)} components    {diagram.frequency:g} Hz"
-        )
+        many = diagram.load_multiplier
+        loads = tr(f"loads × {many:g}    ") if many != 1 else ""
+        size = tr(f"{len(diagram.components)} components    {diagram.frequency:g} Hz")
+        self.where.setText(loads + size)
         self.frequency.setCurrentIndex(diagram.frequency == 60)
         self.title_line.setText(diagram.title)
         self.title_line.setCursorPosition(0)
@@ -1436,7 +1468,7 @@ class MainWindow(QMainWindow):
     def _show_breakers(self) -> None:
         """How many breakers are open, if any."""
         number = len(open_breakers(self.diagram)) if self.diagram is not None else 0
-        self.breaker_button.setText(f"{number} open breaker{'s' if number != 1 else ''}")
+        self.breaker_button.setText(tr(f"{number} open breaker{'s' if number != 1 else ''}"))
         self.breaker_button.setVisible(number > 0)
         self.breaker_menu.setEnabled(number > 0)
 
@@ -1447,11 +1479,12 @@ class MainWindow(QMainWindow):
         places = open_breakers(self.diagram)
         for place in places:
             component = self.diagram.components[place]
-            name = component.label if component.label not in ("", ".") else component.kind
+            name = component.label if component.label not in ("", ".") else tr(component.kind)
             action = menu.addAction(name.replace("&", "&&"))
             action.triggered.connect(lambda _=False, place=place: self.view.show_place(place))
         menu.addSeparator()
-        menu.addAction("Select &all of them").triggered.connect(lambda: self.view.select(places))
+        action = menu.addAction(tr("Select &all of them"))
+        action.triggered.connect(lambda: self.view.select(places))
 
     def _show_scene(self, scene: DiagramScene) -> None:
         self.view.scene().blockSignals(True)  # the old one, which loses its selection
@@ -1493,7 +1526,7 @@ class MainWindow(QMainWindow):
             try:
                 self.recovery.keep(one.name, *state)
             except (OSError, ValueError, NotImplementedError) as error:
-                self.statusBar().showMessage(f"No copy of the changes could be kept: {error}")
+                self._tell(f"No copy of the changes could be kept: {error}")
         self._to_keep = []
 
     def recover(self) -> None:
@@ -1502,21 +1535,21 @@ class MainWindow(QMainWindow):
         if not left.copies:
             return
         lines = [
-            f"{copy.path or 'untitled.sld'}, {datetime.fromtimestamp(copy.time):%Y-%m-%d %H:%M}"
+            f"{copy.path or tr('untitled.sld')}, {datetime.fromtimestamp(copy.time):%Y-%m-%d %H:%M}"
             for copy in left.copies
         ]
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Question)
-        box.setWindowTitle("Recover the changes?")
-        box.setText("pyplek did not end well. These diagrams had changes that were not saved:")
+        box.setWindowTitle(tr("Recover the changes?"))
+        box.setText(tr("pyplek did not end well. These diagrams had changes that were not saved:"))
         box.setInformativeText(
-            "\n".join(lines) + "\n\nRecovered ones open with their changes. "
-            "The files stay as they are until you save."
+            "\n".join(lines) + "\n\n" + tr("Recovered ones open with their changes. "
+                                          "The files stay as they are until you save.")
         )
         roles = QMessageBox.ButtonRole
-        yes = box.addButton("Recover", roles.AcceptRole)
-        no = box.addButton("Discard the changes", roles.DestructiveRole)
-        later = box.addButton("Ask next time", roles.RejectRole)
+        yes = box.addButton(tr("Recover"), roles.AcceptRole)
+        no = box.addButton(tr("Discard the changes"), roles.DestructiveRole)
+        later = box.addButton(tr("Ask next time"), roles.RejectRole)
         box.setDefaultButton(yes)
         box.setEscapeButton(later)
         box.exec()
@@ -1558,7 +1591,8 @@ class MainWindow(QMainWindow):
             return True
         buttons = QMessageBox.StandardButton
         answer = QMessageBox.question(
-            self, "Save the changes?", f"{self._file_name()} has changes that were not saved.",
+            self, tr("Save the changes?"),
+            tr(f"{self._file_name()} has changes that were not saved."),
             buttons.Save | buttons.Discard | buttons.Cancel, buttons.Save,
         )  # fmt: skip
         return answer == buttons.Discard or answer == buttons.Save and self.save()
@@ -1611,13 +1645,15 @@ class MainWindow(QMainWindow):
         except FileNotFoundError:
             pass
         except OSError as error:
-            QMessageBox.warning(self, "The diagram was not saved", str(error))
+            QMessageBox.warning(self, tr("The diagram was not saved"), str(error))
             return False
         if warnings:
             buttons = QMessageBox.StandardButton
             answer = QMessageBox.question(
-                self, "Save over the file?",
-                "\n\n".join([self.path.name, *warnings, "Save as... keeps this file."]),
+                self, tr("Save over the file?"),
+                "\n\n".join(
+                    [self.path.name, *map(tr, warnings), tr("Save as... keeps this file.")]
+                ),
                 buttons.Save | buttons.Cancel, buttons.Cancel,
             )  # fmt: skip
             if answer != buttons.Save:
@@ -1629,8 +1665,8 @@ class MainWindow(QMainWindow):
             return False
         self._finish_typing()
         name, _ = QFileDialog.getSaveFileName(
-            self, "Save the diagram as", str(self.path or self._folder() / "untitled.sld"),
-            "Elplek diagrams (*.sld)",
+            self, tr("Save the diagram as"), str(self.path or self._folder() / tr("untitled.sld")),
+            tr("Elplek diagrams (*.sld)"),
         )  # fmt: skip
         return bool(name) and self._write(Path(name))
 
@@ -1639,7 +1675,8 @@ class MainWindow(QMainWindow):
         try:
             self._contents = save_diagram(diagram, path)
         except (OSError, ValueError, NotImplementedError) as error:
-            QMessageBox.warning(self, "The diagram was not saved", f"{path.name}\n\n{error}")
+            text = f"{path.name}\n\n{tr(str(error))}"
+            QMessageBox.warning(self, tr("The diagram was not saved"), text)
             return False
         self.path = path
         self._remember(path)
@@ -1648,7 +1685,7 @@ class MainWindow(QMainWindow):
         self._show_name()
         moved = diagram is not self.diagram
         where = ", moved in the file to where Elplek shows it" if moved else ""
-        self.statusBar().showMessage(f"Saved {path}{where}")
+        self._tell(f"Saved {path}{where}")
         return True
 
     # -- changes
@@ -1672,14 +1709,14 @@ class MainWindow(QMainWindow):
             diagram = change(self.diagram)
         except (ValueError, NotImplementedError) as error:
             self._show_selection()
-            self._explain(f"{error}.")
-            self.statusBar().showMessage(f"{error}.")
+            self._explain(f"{tr(str(error))}.")
+            self.statusBar().showMessage(f"{tr(str(error))}.")
             return
         if diagram != self.diagram:
             number, now = len(self.diagram.components), len(diagram.components)
             after = range(number, now) if added else before if number == now else ()
             after = after if selected is None else selected
-            self.changes.push(_Change(self, text, diagram, before, after))
+            self.changes.push(_Change(self, tr(text), diagram, before, after))
         else:
             self._show_selection()
 
@@ -1748,7 +1785,7 @@ class MainWindow(QMainWindow):
             menu.addActions([self.new_action, self.open_action])
             return menu
         cut, copy, _ = self.clipboard_actions
-        paste = QAction("&Paste here", menu)
+        paste = QAction(tr("&Paste here"), menu)
         paste.triggered.connect(lambda: self._paste(point))
         if place is None:
             menu.addActions([paste, self.all_action, self.find_action, self.fit_action])
@@ -1764,8 +1801,8 @@ class MainWindow(QMainWindow):
         menu.addActions(self._possible_parameter_actions())
         if self.selected is not None:
             menu.addAction(self.turn_action)
-        self._fill_symbols(menu.addMenu("&Symbol"))
-        self._fill_colors(menu.addMenu("C&olor"))
+        self._fill_symbols(menu.addMenu(tr("&Symbol")))
+        self._fill_colors(menu.addMenu(tr("C&olor")))
         menu.addAction(self.delete_action)
         return menu
 
@@ -1773,32 +1810,35 @@ class MainWindow(QMainWindow):
         component = self.diagram.components[place]
         if component.kind in BREAKERS:
             closed = is_closed(component)
-            action = menu.addAction("&Open the breaker" if closed else "&Close the breaker")
+            action = menu.addAction(
+                tr("&Open the breaker" if closed else "&Close the breaker")
+            )
             action.triggered.connect(lambda: self._change_breaker(not closed))
         labels = [self.place.itemData(i) for i in range(self.place.count())]
         symbol = component.kind == "Short Circuit"
         label = None if symbol else component.label
         if component.kind == "bus" and label not in labels:
-            menu.addAction("Fault here: the bus needs a label of its own").setEnabled(False)
+            menu.addAction(tr("Fault here: the bus needs a label of its own")).setEnabled(False)
         elif component.kind == "bus" or symbol and None in labels and component.in_use:
-            faults = menu.addMenu(f"&Fault here ({self.method_actions.checkedAction().text()})")
+            method = self.method_actions.checkedAction().text()
+            faults = menu.addMenu(tr(f"&Fault here ({method})"))
             for fault, name in FAULT_NAMES.items():
-                action = faults.addAction(_fault_icon(fault), name)
+                action = faults.addAction(_fault_icon(fault), tr(name))
                 action.triggered.connect(
                     lambda _=False, fault=fault: self._run_fault_at(labels.index(label), fault)
                 )
         self._add_use(menu)
         if SLD_SYMBOLS[component.symbol].has_label:
             menu.addAction(self.rename_action)
-        menu.addAction("P&roperties").triggered.connect(self._show_properties)
+        menu.addAction(tr("P&roperties")).triggered.connect(self._show_properties)
         alike = several.of_kind(self.diagram, component.kind)
         if len(alike) > 1:
-            action = menu.addAction(f"Select &all {len(alike)} of this kind")
+            action = menu.addAction(tr(f"Select &all {len(alike)} of this kind"))
             action.triggered.connect(lambda: self.view.select(alike))
 
     def _add_use(self, menu: QMenu) -> None:
         components = [self.diagram.components[p] for p in self.view.selected_places()]
-        in_use = menu.addAction("&In use")
+        in_use = menu.addAction(tr("&In use"))
         in_use.setCheckable(True)
         in_use.setChecked(all(component.in_use for component in components))
         in_use.triggered.connect(self._change_use)
@@ -1808,15 +1848,15 @@ class MainWindow(QMainWindow):
         breakers = self._selected_breakers()
         if breakers:
             for text, closed in (("&Close the breakers", True), ("&Open the breakers", False)):
-                action = menu.addAction(text)
+                action = menu.addAction(tr(text))
                 action.triggered.connect(lambda _=False, c=closed: self._change_breaker(c))
         self._add_use(menu)
-        menu.addAction("P&roperties").triggered.connect(self._show_properties)
+        menu.addAction(tr("P&roperties")).triggered.connect(self._show_properties)
         found = several.kinds(self.diagram, places)
         if len(found) > 1:
-            only = menu.addMenu("Select &only")
+            only = menu.addMenu(tr("Select &only"))
             for kind, number in found.items():
-                action = only.addAction(f"{kind} ({number})")
+                action = only.addAction(tr(f"{kind} ({number})"))
                 action.triggered.connect(lambda _=False, kind=kind: self._select_only(kind))
 
     def _select_only(self, kind: str) -> None:
@@ -1845,7 +1885,7 @@ class MainWindow(QMainWindow):
         now = {several.symbol_of(self.diagram.components[place]) for place in chosen}
         drawn = "wireh_a_img" if kind == "wire" else next(iter(draw.PALETTE[kind][1]))
         for number, name in several.SYMBOLS[kind].items():
-            action = menu.addAction(_symbol_icon(drawn, number), name)
+            action = menu.addAction(_symbol_icon(drawn, number), tr(name))
             action.setCheckable(True)
             action.setChecked(now == {number})
             action.triggered.connect(
@@ -1868,14 +1908,14 @@ class MainWindow(QMainWindow):
 
     def _copy_parameters(self) -> None:
         if self.selected is None:
-            self.statusBar().showMessage("Select the one component to copy the parameters of")
+            self._tell("Select the one component to copy the parameters of")
             return
         component = self.diagram.components[self.selected]
         if not several.can_copy_parameters(component):
-            self.statusBar().showMessage(f"A {component.kind} has no parameters to copy")
+            self._tell(f"A {component.kind} has no parameters to copy")
             return
         self._copied_parameters = component
-        self.statusBar().showMessage(
+        self._tell(
             f"Copied the parameters of {component.kind} {component.label}: select others of "
             "this kind and paste them with Ctrl+Alt+V"
         )
@@ -1883,7 +1923,7 @@ class MainWindow(QMainWindow):
     def _paste_parameters(self) -> None:
         source, places = self._copied_parameters, self.view.selected_places()
         if source is None:
-            self.statusBar().showMessage("Copy the parameters of a component first (Ctrl+Alt+C)")
+            self._tell("Copy the parameters of a component first (Ctrl+Alt+C)")
             return
         number = 0
 
@@ -1895,7 +1935,7 @@ class MainWindow(QMainWindow):
         self._change(f"parameters of {source.kind}", change)
         if number:
             to = "1 component" if number == 1 else f"{number} components"
-            self.statusBar().showMessage(f"The parameters of {source.label} are now those of {to}")
+            self._tell(f"The parameters of {source.label} are now those of {to}")
 
     def _fill_colors(self, menu: QMenu) -> None:
         """Elplek's six colors, for the selected components."""
@@ -1906,7 +1946,7 @@ class MainWindow(QMainWindow):
         for color, name in COLOR_NAMES.items():
             spot = QPixmap(32, 32)
             spot.fill(tone(COLORS[color]))
-            action = menu.addAction(QIcon(spot), name.capitalize())
+            action = menu.addAction(QIcon(spot), tr(name.capitalize()))
             action.setCheckable(True)
             action.setChecked(now == {color})
             action.triggered.connect(lambda _=False, color=color: self._color(color))
@@ -1948,12 +1988,12 @@ class MainWindow(QMainWindow):
         try:
             text = format_sld(draw.copy(self.diagram, places))
         except NotImplementedError as error:
-            self.statusBar().showMessage(f"{error}.")
+            self.statusBar().showMessage(f"{tr(str(error))}.")
             return False
         # as text: PySide6 6.12 crashes at the end when a QMimeData made here is left there
         QGuiApplication.clipboard().setText(text)
         self._pasted, self._pasted_at = 0, None
-        self.statusBar().showMessage(f"{len(places)} copied")
+        self._tell(f"{len(places)} copied")
         return True
 
     def _cut(self) -> None:
@@ -1971,7 +2011,7 @@ class MainWindow(QMainWindow):
         except ValueError:  # it is some other text
             copied = None
         if copied is None or not copied.components:
-            self.statusBar().showMessage("There are no copied components")
+            self._tell("There are no copied components")
             return
         place = self.view.pointed() if place is None else place
         self._pasted = self._pasted + 1 if place == self._pasted_at else 0 if place else 1
@@ -1993,7 +2033,7 @@ class MainWindow(QMainWindow):
         self._change("moving", lambda _: after.diagram, selected=after.places)
         if after.left:
             what = "A connection" if after.left == 1 else f"{after.left} connections"
-            text = f"{what} could not follow: connect it again, or undo the move."
+            text = tr(f"{what} could not follow: connect it again, or undo the move.")
             self._explain(text)
             self.statusBar().showMessage(text)
 
@@ -2120,13 +2160,13 @@ class MainWindow(QMainWindow):
         """Show the diagram after a change, or before it, and calculate again."""
         corner, moment = self.view.corner(), self.time.currentIndex()
         chosen = self.place.currentIndex(), self.place.currentData()
-        named = self.place.currentText().startswith(_AT_COMPONENT)
         label, components = chosen[1], self.diagram.components
+        named = self.place.currentText() == tr(f"{_AT_COMPONENT}{label}")
         if label is not None and len(components) == len(diagram.components):
             # by its number, because the label may be what changed
             number = next(i for i, c in enumerate(components) if c.label == label)
             label = diagram.components[number].label
-        had_places, had_symbol = self.place.count() > 0, self.place.findText(_AT_SYMBOL) >= 0
+        had_places, had_symbol = self.place.count() > 0, self.place.findText(tr(_AT_SYMBOL)) >= 0
         if len(components) != len(diagram.components):
             self._phasor_places = ()  # the others have other places now
         self.diagram = diagram
@@ -2134,7 +2174,7 @@ class MainWindow(QMainWindow):
         self._show_scene(DiagramScene(diagram))
         self._fill_places(diagram)
         if named and label in [c.label for c in diagram.components]:
-            self.place.addItem(f"{_AT_COMPONENT}{label}", label)
+            self.place.addItem(tr(f"{_AT_COMPONENT}{label}"), label)
         places = [self.place.itemData(i) for i in range(self.place.count())]
         if None in places and not had_symbol:  # a new short circuit is where the fault is
             self.place.setCurrentIndex(0)
@@ -2164,11 +2204,11 @@ class MainWindow(QMainWindow):
         self.place.clear()
         faults = [c for c in diagram.components if c.kind == "Short Circuit" and c.in_use]
         if len(faults) == 1:
-            self.place.addItem(_AT_SYMBOL, None)
+            self.place.addItem(tr(_AT_SYMBOL), None)
         labels = [c.label for c in diagram.components if c.label]
         for component in diagram.components:
             if component.kind == "bus" and labels.count(component.label) == 1:
-                self.place.addItem(f"Bus {component.label}", component.label)
+                self.place.addItem(tr(f"Bus {component.label}"), component.label)
 
     def _show_selected(self) -> None:
         self._show_selection()
@@ -2204,26 +2244,26 @@ class MainWindow(QMainWindow):
         components = [self.diagram.components[place] for place in places]
         self.kinds.setVisible(len(components) > 1)
         if not components:
-            self.heading.setText("Select a component")
+            self.heading.setText(tr("Select a component"))
             return
         single = components[0] if len(components) == 1 else None
         if single is None:
-            self.heading.setText(f"{len(components)} components")
+            self.heading.setText(tr(f"{len(components)} components"))
             found, color = several.kinds(self.diagram, places), tone("#1D4ED8").name()
-            texts = [f"{number} {escape(kind)}" for kind, number in found.items()]
+            texts = [f"{number} {escape(tr(kind))}" for kind, number in found.items()]
             if len(found) > 1:  # a click leaves only these
                 texts = [f"<a href='{escape(kind)}' style='color: {color}'>{text}</a>"
                          for kind, text in zip(found, texts)]  # fmt: skip
             self.kinds.setText(" · ".join(texts))
         else:
-            self.heading.setText(single.kind)
+            self.heading.setText(tr(single.kind))
             self.name.setText(single.label)
         labelled = single is not None and SLD_SYMBOLS[single.symbol].has_label
         self.identity_form.setRowVisible(self.name, labelled)
         _check(self.in_use, [component.in_use for component in components])
         breakers = [is_closed(c) for c in components if c.kind in BREAKERS]
         self.identity_form.setRowVisible(self.closed, bool(breakers))
-        self.closed.setText("Closed" if single is not None else "Breakers closed")
+        self.closed.setText(tr("Closed" if single is not None else "Breakers closed"))
         _check(self.closed, breakers)
 
     def _fill_properties(self, places: tuple[int, ...], same: bool) -> None:
@@ -2260,7 +2300,7 @@ class MainWindow(QMainWindow):
     def _set_columns(self, columns: tuple[str, ...]) -> None:
         self.properties.clearContents()
         self.properties.setColumnCount(len(columns) + 2)
-        self.properties.setHorizontalHeaderLabels(["Parameter", *columns, "Unit"])
+        self.properties.setHorizontalHeaderLabels([tr("Parameter"), *columns, tr("Unit")])
         header = self.properties.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         # the points of a curve may be long, and several columns wider than the panel
@@ -2276,7 +2316,7 @@ class MainWindow(QMainWindow):
             if 0 <= row < len(self._cells.rows):
                 line = self._cells.rows[row]
                 text = f"{line.name}: {line.meaning}" if line.meaning else ""
-                text = text or f"{line.name} is not used by pyplek."
+                text = text or tr(f"{line.name} is not used by pyplek.")
         self.meaning.setText(text)
         self.meaning.setVisible(bool(text))
 
@@ -2318,11 +2358,11 @@ class MainWindow(QMainWindow):
         if self.phasors_dock.isHidden():
             return
         if self.result is None or self.result.phasors is None:
-            self.phasors.show_phasors((), "Calculate a fault (F5 to F8) or the load flow (F9).")
+            self.phasors.show_phasors((), tr("Calculate a fault (F5 to F8) or the load flow (F9)."))
             return
         step = max(self.time.currentIndex(), 0)
         time = self.result.frames[step].time
-        heading = self.result.title + ("" if time is None else f", t = {time:g} s")
+        heading = tr(self.result.title) + ("" if time is None else f", t = {time:g} s")
         source = self.result.phasors
         fault = self.result.place
 
@@ -2340,7 +2380,7 @@ class MainWindow(QMainWindow):
         else:
             entries = read(self._phasor_places) or source.at(None, step)
         self.phasors.show_phasors(
-            entries, "Click a bus, a current transformer or another component in the diagram.",
+            entries, tr("Click a bus, a current transformer or another component in the diagram."),
             heading,
         )  # fmt: skip
 
@@ -2349,15 +2389,15 @@ class MainWindow(QMainWindow):
     def _copy_graph(self, graph: DocumentWidget) -> None:
         """Put it on the clipboard as an image."""
         QGuiApplication.clipboard().setImage(graph.image())
-        self.statusBar().showMessage(f"The {graph.NAME} was copied as an image")
+        self._tell(f"The {graph.NAME} was copied as an image")
 
     def _export_graph(self, graph: DocumentWidget, kind: str) -> None:
         name = f"{Path(self._file_name()).stem}-{kind}.png"
         name, _ = QFileDialog.getSaveFileName(
             self,
-            f"Export the {graph.NAME}",
+            tr(f"Export the {graph.NAME}"),
             str(self.path.with_name(name) if self.path else self._folder() / name),
-            ";;".join(_GRAPH_FILES[ending] for ending in graph.FORMATS),
+            ";;".join(tr(_GRAPH_FILES[ending]) for ending in graph.FORMATS),
         )
         if not name:
             return
@@ -2365,14 +2405,15 @@ class MainWindow(QMainWindow):
         try:
             graph.write(path)
         except (OSError, ValueError) as error:
-            QMessageBox.warning(self, f"The {graph.NAME} was not saved", f"{path.name}\n\n{error}")
+            text = f"{path.name}\n\n{tr(str(error))}"
+            QMessageBox.warning(self, tr(f"The {graph.NAME} was not saved"), text)
             return
-        self.statusBar().showMessage(f"Saved {path}")
+        self._tell(f"Saved {path}")
 
     def _paper(self) -> DiagramPaper | None:
         """The diagram for a document, with the results that are shown."""
         if not self.diagram.components:
-            self.statusBar().showMessage("The diagram is empty")
+            self._tell("The diagram is empty")
             return None
         return DiagramPaper(self.diagram, self.view.scene().shown)
 
@@ -2382,7 +2423,7 @@ class MainWindow(QMainWindow):
 
     def _export_diagram(self) -> None:
         if paper := self._paper():
-            self._export_graph(paper, "diagram")
+            self._export_graph(paper, tr("diagram"))
 
     def _print(self) -> None:
         """Show the sheet as it will be, with the button that prints it."""
@@ -2392,12 +2433,12 @@ class MainWindow(QMainWindow):
         printer.setDocName(self._file_name())
         if paper.width() > paper.height():
             printer.setPageOrientation(QPageLayout.Orientation.Landscape)
-        result = f" · {self.result.title}{self._moment()}" if self.result is not None else ""
+        result = f" · {tr(self.result.title)}{self._moment()}" if self.result is not None else ""
         title = self.diagram.title
         title = f"{title if len(title) <= 60 else title[:59] + '…'} · " if title else ""
         note = f"{title}{self._file_name()}{result} · {datetime.now():%Y-%m-%d %H:%M} · pyplek"
         dialog = QPrintPreviewDialog(printer, self)
-        dialog.setWindowTitle("Print the diagram")
+        dialog.setWindowTitle(tr("Print the diagram"))
         dialog.resize(1000, 750)
         dialog.paintRequested.connect(lambda device: paper.print_on(device, note))
         dialog.exec()
@@ -2418,17 +2459,17 @@ class MainWindow(QMainWindow):
             chosen = self.table.selectionModel().selectedRows()
             rows = sorted(index.row() for index in chosen)
         if not rows:
-            self.statusBar().showMessage("No line of the table is selected")
+            self._tell("No line of the table is selected")
             return
         text = self._table_text("\t", QLocale.system().decimalPoint(), rows)
         QGuiApplication.clipboard().setText(text)
-        self.statusBar().showMessage(f"{len(rows)} lines of the table were copied")
+        self._tell(f"{len(rows)} lines of the table were copied")
 
     def _save_table(self) -> None:
         name = f"{Path(self._file_name()).stem}-results.csv"
         folder = self.path.parent if self.path else self._folder()
         name, _ = QFileDialog.getSaveFileName(
-            self, "Save the table", str(folder / name), "Table (*.csv)"
+            self, tr("Save the table"), str(folder / name), tr("Table (*.csv)")
         )
         if not name:
             return
@@ -2438,9 +2479,9 @@ class MainWindow(QMainWindow):
         try:
             Path(name).write_bytes(text.encode("utf-8-sig"))  # the mark is for Excel
         except OSError as error:
-            QMessageBox.warning(self, "The table was not saved", f"{name}\n\n{error}")
+            QMessageBox.warning(self, tr("The table was not saved"), f"{name}\n\n{error}")
             return
-        self.statusBar().showMessage(f"Saved {name}")
+        self._tell(f"Saved {name}")
 
     # -- the studies
 
@@ -2490,8 +2531,8 @@ class MainWindow(QMainWindow):
         self.flow_action.setChecked(study.method == "load-flow")
         self._write_messages(result.messages)
         self.view.mark(result.apart, error=False)
-        self.bottom.setTabText(1, f"Messages ({len(result.messages)})" if result.messages
-                               else "Messages")  # fmt: skip
+        self.bottom.setTabText(1, tr(f"Messages ({len(result.messages)})" if result.messages
+                                  else "Messages"))  # fmt: skip
         self.time.blockSignals(True)
         self.time.addItems([f"{f.time:g} s" for f in result.frames if f.time is not None])
         self.time.blockSignals(False)
@@ -2508,12 +2549,15 @@ class MainWindow(QMainWindow):
         frame = self.result.frames[max(self.time.currentIndex(), 0)]
         self._show_notes()
         self.table.blockSignals(True)
-        _fill(self.table, frame.columns, frame.rows)
+        rows = frame.rows
+        if self.study.method != "load-flow":  # the first line is that of the fault
+            rows = ((tr(rows[0][0]), *rows[0][1:]), *rows[1:])
+        _fill(self.table, frame.columns, rows)
         self.table.blockSignals(False)
         self._show_table_buttons()
         apart = self.result.apart
         warning = f" · {problems.no_source(self.diagram, apart)}" if apart else ""
-        self.statusBar().showMessage(self.result.title + self._moment() + warning)
+        self.statusBar().showMessage(tr(self.result.title) + self._moment() + warning)
         self._show_phasors()
 
     def _moment(self) -> str:
@@ -2525,7 +2569,7 @@ class MainWindow(QMainWindow):
         """Write messages, in which the labels of components are links to them."""
         self._messages = tuple(lines)
         color, paragraphs = tone("#1D4ED8").name(), []
-        for line in lines:
+        for line in map(tr, lines):
             text, at = "", 0
             for name in problems.named(self.diagram, line):
                 label = escape(line[name.start : name.end])
@@ -2549,7 +2593,7 @@ class MainWindow(QMainWindow):
         self._write_messages(problem.lines)
         self.view.mark(problem.places)
         self.bottom.setCurrentIndex(1)
-        self.statusBar().showMessage(f"Not calculated: {problem.lines[0]}")
+        self.statusBar().showMessage(tr(f"Not calculated: {problem.lines[0]}"))
 
     def clear_results(self) -> None:
         self._reset()
@@ -2624,7 +2668,7 @@ class MainWindow(QMainWindow):
         self.messages.clear()
         self._messages, self._error = (), ""
         self.view.mark()
-        self.bottom.setTabText(1, "Messages")
+        self.bottom.setTabText(1, tr("Messages"))
         self.time.blockSignals(True)
         self.time.clear()
         self.time.blockSignals(False)
@@ -2640,7 +2684,7 @@ class MainWindow(QMainWindow):
         # a component with several terminals has a line for each, such as "T1 (2)"
         label = self.table.item(rows[0].row(), 0).text()
         name = label.rpartition(" (")[0] or label
-        fault = self.result.place if self.result is not None and label == "Fault" else None
+        fault = self.result.place if self.result is not None and label == tr("Fault") else None
         for item in self.view.scene().items_by_index:
             if item.index == fault or fault is None and item.component.label in (label, name):
                 scene = self.view.scene()
@@ -2708,10 +2752,21 @@ def make_application(arguments: list[str]) -> QApplication:
     return application
 
 
+def _take_language(application: QApplication) -> None:
+    """Use the chosen language, also for the buttons and dialogs that Qt itself has."""
+    use(chosen(preferences().value("language"), QLocale.system().uiLanguages()))
+    if current_language() == "pt":
+        translator = QTranslator(application)
+        folder = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+        if translator.load("qtbase_pt_BR", folder):
+            application.installTranslator(translator)
+
+
 def run(arguments: list[str]) -> int:
     """Start the interface, with the diagrams that the arguments name."""
     _own_taskbar_button()
     application = make_application(arguments)
+    _take_language(application)
     window = MainWindow()
     kept = preferences().value("theme")
     window.set_theme(kept if kept in theme.THEMES else "system")

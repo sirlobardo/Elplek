@@ -41,6 +41,7 @@ from ..sld_relay_groups import (
 )
 from ..sld_summing import _IDENTIFIERS, _MOST_ADDED, SUMMING_TRANSFORMER, summed_currents
 from ..sld_symbols import SLD_PARAMETERS
+from .language import tr
 from .parameters import MEANINGS
 
 MUTUAL = "Mutual impedance"
@@ -132,6 +133,13 @@ def _summing_rows(diagram: SldDiagram, place: int) -> list[Row]:
     return [*_transformer_rows(24), *rows]
 
 
+def _table(columns: Sequence[str], rows: Sequence[Row]) -> Table:
+    """A table in the language of the window."""
+    return Table(tuple(map(tr, columns)), tuple(
+        replace(row, name=tr(row.name), meaning=tr(row.meaning)) for row in rows
+    ))  # fmt: skip
+
+
 def _combined_table(component: SldComponent) -> Table:
     recloser = component.kind in _RECLOSER
     columns = ("P1", "P2", "G1", "G2", "Q1", "Q2") if recloser else ("P", "G", "Q")
@@ -157,7 +165,7 @@ def _combined_table(component: SldComponent) -> Table:
     place = _RECLOSER_GROUP if recloser else _PGQ_GROUP
     rows.append(Row("Settings group", (f"p{place}",), "", _GROUP_IN_USE))
     rows.append(Row("Automatic", (f"p{place + 1}",), "", _AUTOMATIC))
-    return Table(columns, tuple(rows))
+    return _table(columns, rows)
 
 
 def _distance_rows(kind: str) -> list[Row]:
@@ -252,7 +260,7 @@ def table(diagram: SldDiagram, place: int) -> Table:
         for name in SLD_PARAMETERS[kind][0]:
             meaning, unit = meanings.get(name, ("", ""))
             rows.append(Row(name, (name,), unit, meaning))
-    return Table(_ONE, tuple(rows))
+    return _table(_ONE, rows)
 
 
 def value(diagram: SldDiagram, place: int, key: str) -> str:

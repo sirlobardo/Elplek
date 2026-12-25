@@ -10,6 +10,7 @@ from ..sld import SldComponent, SldDiagram, connect_sld
 from .draw import Point, direction
 from .edit import BREAKERS, is_closed
 from .follow import _box, _touch
+from .language import tr
 from .settings import COMBINED, CURRENT_TRANSFORMERS, DISTANCE, MUTUAL
 
 _SOURCES = ("Feeder", "Generator")
@@ -21,7 +22,7 @@ _ONE_TERMINAL = (
 _NO_EQUIPMENT = ("wire", "bus", "Short Circuit", "Voltmeter", *BREAKERS, *CURRENT_TRANSFORMERS)
 _THREE_TERMINALS = ("Three-winding transformer", "Autotrafo")
 _NOT_CONNECTED = ("Text", "Ground current trafo", *COMBINED, *DISTANCE)  # or not always
-_PARAMETERS = re.compile(r"\b(voltage|power|current) (V1|Vpp|P|Io1)\b")
+_PARAMETERS = re.compile(r"\b(voltage|power|current|tensão|potência|corrente) (V1|Vpp|P|Io1)\b")
 
 
 def terminals(component: SldComponent) -> tuple[Point, ...]:
@@ -145,13 +146,13 @@ def no_source(diagram: SldDiagram, places: Sequence[int]) -> str:
     components = diagram.components
     chosen = [place for place in places if components[place].kind != "wire"]
     names = list(dict.fromkeys(
-        c.label if c.label not in ("", ".") else f"a {c.kind.lower()}"
+        c.label if c.label not in ("", ".") else tr(f"a {c.kind.lower()}")
         for c in (components[place] for place in chosen)
-    )) or ["a wire"]  # fmt: skip
+    )) or [tr("a wire")]  # fmt: skip
     if len(names) > _LISTED:
-        names[_LISTED:] = [f"{len(names) - _LISTED} more"]
-    text = " and ".join(filter(None, (", ".join(names[:-1]), names[-1])))
-    return f"No feeder or generator is connected to {text}"
+        names[_LISTED:] = [tr(f"{len(names) - _LISTED} more")]
+    text = tr(" and ").join(filter(None, (", ".join(names[:-1]), names[-1])))
+    return tr(f"No feeder or generator is connected to {text}")
 
 
 @dataclass(frozen=True)

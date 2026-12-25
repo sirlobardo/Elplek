@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..cli import commands, parse
+from .language import tr
 from .study import Study
 
 _WELCOME = """\
@@ -99,14 +100,14 @@ class TerminalPanel(QWidget):
         self._broken = b""  # a character of which only the first bytes came
         self.output = QPlainTextEdit(readOnly=True, lineWrapMode=QPlainTextEdit.LineWrapMode.NoWrap)
         self.output.setMaximumBlockCount(20000)
-        self.output.setPlainText(_WELCOME)
+        self.output.setPlainText(tr(_WELCOME))
         self.output.document().setDocumentMargin(10)
         self.line = QLineEdit(placeholderText="fault --type le")
         self.line.returnPressed.connect(self._enter)
         self.line.installEventFilter(self)
-        self.stop_button = QToolButton(text="Stop", enabled=False)
+        self.stop_button = QToolButton(text=tr("Stop"), enabled=False)
         self.stop_button.clicked.connect(self.stop)
-        clear = QToolButton(text="Clear")
+        clear = QToolButton(text=tr("Clear"))
         clear.clicked.connect(self.output.clear)
         family = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()
         for part in (self.output, self.line):
@@ -172,7 +173,7 @@ class TerminalPanel(QWidget):
         self._words = None
         if needs_diagram(words):
             if diagram is None:
-                self._write("Open a diagram first, or name a file after the command.\n")
+                self._write(tr("Open a diagram first, or name a file after the command.") + "\n")
                 return
             words.insert(1, str(diagram))
             self._words = list(words)
@@ -208,7 +209,7 @@ class TerminalPanel(QWidget):
         self._read()
         self._broken = b""
         if how == QProcess.ExitStatus.CrashExit:
-            self._write("Stopped.\n")
+            self._write(tr("Stopped.") + "\n")
         self._end()
         if self._words and status == 0 and how == QProcess.ExitStatus.NormalExit:
             self._show(self._words)
@@ -218,13 +219,15 @@ class TerminalPanel(QWidget):
             return
         study, others = study_of(words)
         if others:
-            self._write(f"The diagram does not show this one, because of {', '.join(others)}.\n")
+            why = f"The diagram does not show this one, because of {', '.join(others)}."
+            self._write(tr(why) + "\n")
         elif study is not None:
             self.calculated.emit(study)
 
     def _failed(self, error: QProcess.ProcessError) -> None:
         if error == QProcess.ProcessError.FailedToStart:  # the others also finish
-            self._write(f"The command could not start: {self._process.errorString()}\n")
+            why = f"The command could not start: {self._process.errorString()}"
+            self._write(tr(why) + "\n")
             self._end()
 
     def _end(self) -> None:
@@ -242,7 +245,7 @@ class TerminalPanel(QWidget):
             self._end()
 
     def add(self, line: str) -> None:
-        self._write(line + "\n")
+        self._write(tr(line) + "\n")
 
     def _write(self, text: str) -> None:
         bar = self.output.verticalScrollBar()

@@ -9,6 +9,7 @@ from PySide6.QtCore import QMarginsF, QSizeF
 from PySide6.QtGui import QColor, QFont, QImage, QPageSize, QPainter, QPdfWriter
 from PySide6.QtWidgets import QWidget
 
+from .language import tr
 from .theme import on_paper
 
 _DETAIL = 3  # pixels of an image for one on the screen
@@ -81,7 +82,7 @@ class DocumentWidget(QWidget):
             device.setPageSize(QPageSize(page, QPageSize.Unit.Point, "", _EXACT))
             device.setPageMargins(QMarginsF())
             device.setResolution(960)
-        device.setTitle(self.TITLE)
+        device.setTitle(tr(self.TITLE))
         painter = QPainter()
         if not painter.begin(device):
             raise OSError("The file could not be written.")

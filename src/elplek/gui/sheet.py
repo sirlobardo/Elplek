@@ -7,6 +7,8 @@ import io
 import re
 from collections.abc import Sequence
 
+from .language import tr
+
 _FACTORS = {"": 1.0, "k": 1e3, "M": 1e6, "G": 1e9}
 # as `study.quantity` writes a value, with the angle of a phasor
 _VALUE = re.compile(r"(-?[\d.]+(?:e[+-]?\d+)?) ([kMG]?)(\w+)(?: ∠ (-?[\d.]+)°)?")
@@ -30,7 +32,7 @@ def numbers(columns: Sequence[str], rows: Rows) -> tuple[list[str], list[list[st
                 line.append(text)
             continue
         angles = any(value and value[4] for value in found)
-        headers += [f"{name} ({units.pop()})", *([f"{name} angle (°)"] if angles else [])]
+        headers += [f"{name} ({units.pop()})", *([tr(f"{name} angle (°)")] if angles else [])]
         for line, value in zip(cells, found):
             line.append(f"{float(value[1]) * _FACTORS[value[2]]:.10g}" if value else "")
             if angles:

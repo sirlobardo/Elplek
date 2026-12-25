@@ -22,6 +22,7 @@ from ..sld_load_flow import _LINE, SldLoadFlowResult
 from ..sld_load_flow_currents import sld_load_flow_current
 from ..sld_relays import _current_point, _current_sources, _relay_groups
 from ..symmetrical_components import PhaseCurrents
+from .language import tr
 
 _TURN = exp(2j * pi / 3)
 _AT_NODES = (
@@ -82,7 +83,7 @@ def _named(name: str, unit: str, values: Sequence[PhaseCurrents]) -> list[Phasor
 
 def _name(diagram: SldDiagram, place: int) -> str:
     component = diagram.components[place]
-    return component.label or component.kind
+    return component.label or tr(component.kind)
 
 
 def dynamic_phasors(fault: SldDynamicFault) -> PhasorSource:
@@ -110,7 +111,8 @@ def dynamic_phasors(fault: SldDynamicFault) -> PhasorSource:
             row = fault._rows[fault.fault_bus_id]
             voltage = _phases(fault._voltages[step : step + 1, :, row])[0]
             return (
-                Phasors("Fault", "A", fault.fault_currents[step]), Phasors("Fault", "V", voltage)
+                Phasors(tr("Fault"), "A", fault.fault_currents[step]),
+                Phasors(tr("Fault"), "V", voltage),
             )  # fmt: skip
         name = _name(diagram, place)
         currents, voltages = values(place)
@@ -136,7 +138,7 @@ def iec_phasors(fault: SldIecFault) -> PhasorSource:
         if place is None:
             current = fault.solution.fault.phase_currents
             voltages = voltage(fault.data.fault_bus_id)
-            return (Phasors("Fault", "A", current), *_named("Fault", "V", voltages))
+            return (Phasors(tr("Fault"), "A", current), *_named(tr("Fault"), "V", voltages))
         component = diagram.components[place]
         if not component.in_use:
             return ()

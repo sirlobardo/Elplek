@@ -74,6 +74,19 @@ always light, as for paper.
 
 ![The dark colors](images/gui-dark.png)
 
+## Language
+
+The window is in English or in Brazilian Portuguese: in Portuguese if that is the first language of
+the system, and otherwise in English. **View > Language** chooses one of them, which the window has
+when it is started again.
+
+What is in a diagram stays as it is, and so do the symbols of the parameters, such as `Vn` and `X"`,
+the decimal point, the letters that choose a component and the files. The commands of the terminal
+answer in English. A few messages about calculations that the window does not normally reach are in
+English too.
+
+The texts are in `elplek.gui.portuguese`, with the English ones as their keys.
+
 ## Studies
 
 | Tool | Key | What it does |

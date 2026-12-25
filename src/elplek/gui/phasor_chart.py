@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from .document import DocumentWidget
+from .language import tr
 from .phasors import Phasors
 from .study import quantity
 from .theme import tone
@@ -132,7 +133,7 @@ class PhasorChart(DocumentWidget):
             if 0 < len(own) <= 3:
                 title += f" of {own[0].name.removesuffix(own[0].short).rstrip()}"
             if own:
-                found.append((title, own))
+                found.append((tr(title), own))
         return found
 
     def for_document(self) -> PhasorChart:
@@ -209,7 +210,8 @@ class PhasorChart(DocumentWidget):
             taken.append(QRectF(place.x() - 14, place.y() - 7, 28, 14))
             painter.drawText(taken[-1].adjusted(-6, -1, 6, 1), middle, text)
         if not any(arrow.value for arrow in own):
-            painter.drawText(QRectF(center.x() - 60, center.y() - 24, 120, 16), middle, "All zero")
+            painter.drawText(QRectF(center.x() - 60, center.y() - 24, 120, 16), middle,
+                             tr("All zero"))  # fmt: skip
             return
         for part in (0.5, 1.0):  # what the circles are, between two of the lines
             place = at(radians(-75), part * radius)
@@ -313,15 +315,15 @@ class PhasorPanel(QWidget):
         super().__init__()
         self.chart = PhasorChart()
         self.kind = QComboBox()
-        self.kind.addItems(["Phases a, b, c", "Sequences 1, 2, 0"])
-        self.kind.setToolTip("The phases, or the positive, negative and zero sequences")
+        self.kind.addItems([tr("Phases a, b, c"), tr("Sequences 1, 2, 0")])
+        self.kind.setToolTip(tr("The phases, or the positive, negative and zero sequences"))
         self.kind.activated.connect(lambda _: self._update())
-        self.between = QCheckBox("Voltages between phases")
+        self.between = QCheckBox(tr("Voltages between phases"))
         self.between.clicked.connect(lambda _: self._update())
-        self.copy_button = QToolButton(text="Copy")
-        self.copy_button.setToolTip("Copy the diagram as an image, for a document or a message")
-        self.export_button = QToolButton(text="Export...")
-        self.export_button.setToolTip("Save the diagram as PNG, SVG or PDF")
+        self.copy_button = QToolButton(text=tr("Copy"))
+        self.copy_button.setToolTip(tr("Copy the diagram as an image, for a document or a message"))
+        self.export_button = QToolButton(text=tr("Export..."))
+        self.export_button.setToolTip(tr("Save the diagram as PNG, SVG or PDF"))
         options = QHBoxLayout()
         options.setContentsMargins(8, 6, 8, 6)
         options.setSpacing(12)
@@ -331,7 +333,8 @@ class PhasorPanel(QWidget):
         for widget in (self.copy_button, self.export_button):
             options.addWidget(widget)
         self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(["Phasor", "Size (rms)", "Angle"])
+        headers = "Phasor", "Size (rms)", "Angle"
+        self.table.setHorizontalHeaderLabels([tr(header) for header in headers])
         self.table.verticalHeader().hide()
         self.table.verticalHeader().setDefaultSectionSize(23)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -365,8 +368,8 @@ class PhasorPanel(QWidget):
         heading = self._heading
         for unit in "AV":
             if sum(entry.unit == unit for entry in self._entries) > MOST:
-                heading = f"{self._heading} — only the first {MOST} of the selection"
-        self.chart.show_arrows(found, self._message, heading)
+                heading = tr(f"{self._heading} — only the first {MOST} of the selection")
+        self.chart.show_arrows(found, tr(self._message), heading)
         self.table.setVisible(bool(found))
         self.table.setRowCount(len(found))
         right = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter

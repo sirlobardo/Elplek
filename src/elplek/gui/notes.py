@@ -11,6 +11,7 @@ from html import escape
 from math import sqrt
 
 from ..sld import SldComponent, SldDiagram
+from .language import tr
 from .phasors import Phasors
 from .settings import table, value
 from .study import Pieces, StudyResult, quantity
@@ -213,8 +214,8 @@ def tip(diagram: SldDiagram, place: int, result: StudyResult | None, step: int =
     component = diagram.components[place]
     if component.kind in ("wire", "Text"):
         return ""
-    title = escape(f"{component.kind} {component.label}".strip())
-    parts = [f"<b>{title}</b>" + ("" if component.in_use else " (not in use)")]
+    title = escape(f"{tr(component.kind)} {component.label}".strip())
+    parts = [f"<b>{title}</b>" + ("" if component.in_use else tr(" (not in use)"))]
     settings = table(diagram, place)
     several = len(settings.columns) > 1
     rows = []
@@ -227,7 +228,7 @@ def tip(diagram: SldDiagram, place: int, result: StudyResult | None, step: int =
     if lines:
         parts.append(_html_table(lines))
     if len(rows) > _TIP_ROWS:
-        parts.append(f"and {len(rows) - _TIP_ROWS} more in Properties")
+        parts.append(tr(f"and {len(rows) - _TIP_ROWS} more in Properties"))
     if result is not None and result.phasors is not None and component.in_use:
         phasors = result.phasors.at(place, step)
         if place == result.place and component.kind == "Short Circuit":
@@ -236,11 +237,11 @@ def tip(diagram: SldDiagram, place: int, result: StudyResult | None, step: int =
         found = [(name, (text,)) for name, text in _results(phasors, len(ends) == 1)]
         relay = "elay" in component.kind and result.frames[step].notes.get(place)
         if relay:
-            found += [("Acts", (line,)) for line in relay.split("\n")]
+            found += [(tr("Acts"), (line,)) for line in relay.split("\n")]
         if found:
             time = result.frames[step].time
             moment = "" if time is None else f", t = {time:g} s"
-            parts.append(f"<b>{escape(result.title)}{moment}</b>")
+            parts.append(f"<b>{escape(tr(result.title))}{moment}</b>")
             parts.append(_html_table(found))
     return "".join(f"<div>{part}</div>" for part in parts)
 

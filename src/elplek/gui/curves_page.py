@@ -10,8 +10,10 @@ import json
 from html import escape
 from typing import Any
 
+from .language import current, tr
+
 _PAGE = """<!DOCTYPE html>
-<html lang="en">
+<html lang="@LANGUAGE@">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -52,9 +54,9 @@ svg text.time { font-weight: 600; fill: #191919; stroke: white; stroke-width: 4p
 </head>
 <body>
 <h1>@TITLE@</h1>
-<p>Move the pointer over the graph to read the times. Click a name to hide or show its curve.</p>
+<p>@HELP@</p>
 <main>
-<div id="graph"><svg tabindex="0" role="img" aria-label="Time-current curves of the relays"></svg>
+<div id="graph"><svg tabindex="0" role="img" aria-label="@CURVES@"></svg>
 <div id="readings" hidden></div></div>
 <div id="legend"></div>
 </main>
@@ -130,10 +132,10 @@ function draw() {
     add(svg, "text", {x: area.x - 6, y: down(10 ** n) + 4, "text-anchor": "end"},
       digits(10 ** n, 1));
   add(svg, "text", {x: area.x + area.w / 2, y: bottom + 38, "text-anchor": "middle"},
-    "Primary current (A)" + data.at_voltage);
+    data.across);
   const middle = area.y + area.h / 2;
   add(svg, "text", {x: 12, y: middle, "text-anchor": "middle",
-    transform: `rotate(-90 12 ${middle})`}, "Time (s)");
+    transform: `rotate(-90 12 ${middle})`}, data.down);
 
   const lines = add(svg, "g", {"clip-path": "url(#area)", fill: "none"});
   for (const curve of shown())
@@ -246,4 +248,12 @@ def curves_page(title: str, data: dict[str, Any]) -> str:
     # "<" would let a label end the script element
     text = json.dumps(data, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
     before, _, after = _PAGE.partition("@DATA@")
-    return before.replace("@TITLE@", escape(title)) + text + after
+    for mark, value in (
+        ("@LANGUAGE@", {"pt": "pt-BR"}.get(current(), "en")),
+        ("@HELP@", tr("Move the pointer over the graph to read the times. "
+                      "Click a name to hide or show its curve.")),
+        ("@CURVES@", tr("Time-current curves of the relays")),
+        ("@TITLE@", title),
+    ):  # fmt: skip
+        before = before.replace(mark, escape(value))
+    return before + text + after

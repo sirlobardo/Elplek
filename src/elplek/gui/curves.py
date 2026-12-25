@@ -32,6 +32,7 @@ from ..sld import SldDiagram
 from ..sld_relay_characteristics import SldRelayCharacteristic, sld_relay_characteristics
 from .curves_page import curves_page
 from .document import DocumentWidget
+from .language import tr
 from .study import RelayTrace, quantity
 from .theme import tone
 
@@ -278,7 +279,8 @@ class CurveChart(DocumentWidget):
             "currents": self.currents,
             "times": self.times,
             "longest": MAX_TIME,
-            "at_voltage": self.at_voltage,
+            "across": tr("Primary current (A)") + self.at_voltage,
+            "down": tr("Time (s)"),
             "curves": curves,
         })  # fmt: skip
 
@@ -321,11 +323,12 @@ class CurveChart(DocumentWidget):
             right = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             painter.drawText(box, right, f"{10.0**power:g}")
         box = QRectF(area.left(), area.bottom() + 22, area.width(), 18)
-        painter.drawText(box, Qt.AlignmentFlag.AlignCenter, f"Primary current (A){self.at_voltage}")
+        across = tr("Primary current (A)") + self.at_voltage
+        painter.drawText(box, Qt.AlignmentFlag.AlignCenter, across)
         painter.save()
         painter.translate(10, area.center().y())
         painter.rotate(-90)
-        painter.drawText(QRectF(-60, -8, 120, 16), Qt.AlignmentFlag.AlignCenter, "Time (s)")
+        painter.drawText(QRectF(-60, -8, 120, 16), Qt.AlignmentFlag.AlignCenter, tr("Time (s)"))
         painter.restore()
 
     def _draw_names(self, painter: QPainter) -> None:
@@ -407,7 +410,7 @@ class CurveChart(DocumentWidget):
             lines.append((shown, shown.name, f"{time:.3g} s", later))
             before = time
         if len(times) > room:
-            lines.append((None, f"and {len(times) - room} more", "", ""))
+            lines.append((None, tr(f"and {len(times) - room} more"), "", ""))
         font = self._font()
         metrics = QFontMetricsF(font)
         first = max(metrics.horizontalAdvance(name) for _, name, _, _ in lines)
@@ -463,16 +466,16 @@ class CurvePanel(QWidget):
         self.list.setIconSize(QSize(22, 10))
         self.list.setFixedWidth(128)
         self.list.itemChanged.connect(self._checked)
-        self.all_button = QToolButton(text="All")
+        self.all_button = QToolButton(text=tr("All"))
         self.all_button.clicked.connect(lambda: self._check_all(True))
-        self.none_button = QToolButton(text="None")
+        self.none_button = QToolButton(text=tr("None"))
         self.none_button.clicked.connect(lambda: self._check_all(False))
         self.voltages = QComboBox()
         self.voltages.setToolTip(
-            "The voltage that the currents are referred to, to compare relays at different ones"
+            tr("The voltage that the currents are referred to, to compare relays at different ones")
         )
         self.voltages.activated.connect(self._voltage_chosen)
-        self.voltages_label = QLabel("Currents at")
+        self.voltages_label = QLabel(tr("Currents at"))
         buttons = QHBoxLayout()
         buttons.addWidget(self.all_button)
         buttons.addWidget(self.none_button)
@@ -483,11 +486,11 @@ class CurvePanel(QWidget):
         beside.addWidget(self.voltages)
         beside.addLayout(buttons)
         beside.addWidget(self.list)
-        self.copy_button = QToolButton(text="Copy")
-        self.copy_button.setToolTip("Copy the graph as an image, for a document or a message")
-        self.export_button = QToolButton(text="Export...")
+        self.copy_button = QToolButton(text=tr("Copy"))
+        self.copy_button.setToolTip(tr("Copy the graph as an image, for a document or a message"))
+        self.export_button = QToolButton(text=tr("Export..."))
         self.export_button.setToolTip(
-            "Save the graph as PNG, SVG or PDF, or as a web page that reads the times"
+            tr("Save the graph as PNG, SVG or PDF, or as a web page that reads the times")
         )
         document = QHBoxLayout()
         document.addWidget(self.copy_button)
@@ -568,7 +571,7 @@ class CurvePanel(QWidget):
         several = len(levels) > 1
         self.voltages.setVisible(several)
         self.voltages_label.setVisible(several)
-        items = [(quantity(level, "V"), level) for level in levels] + [("Own voltage", None)]
+        items = [(quantity(level, "V"), level) for level in levels] + [(tr("Own voltage"), None)]
         self.voltages.clear()
         for text, level in items:
             self.voltages.addItem(text, level)
@@ -576,8 +579,8 @@ class CurvePanel(QWidget):
         if not several:
             return ""
         if self._voltage is not None:
-            return f" at {quantity(self._voltage, 'V')}"
-        return ", each at its own voltage" if len(set(shown)) > 1 else ""
+            return tr(f" at {quantity(self._voltage, 'V')}")
+        return tr(", each at its own voltage") if len(set(shown)) > 1 else ""
 
     def _color(self, curve: SldRelayCharacteristic) -> str:
         slot = self._slots.get((curve.current_transformer, *curve.relays), len(COLORS))
@@ -618,12 +621,12 @@ class CurvePanel(QWidget):
             visible = name in self._visible
             item.setCheckState(Qt.CheckState.Checked if visible else Qt.CheckState.Unchecked)
             voltage = f", {quantity(curve.voltage, 'V')}" if curve.voltage else ""
-            item.setToolTip(f"{name}, at {curve.current_transformer}{voltage}")
+            item.setToolTip(tr(f"{name}, at {curve.current_transformer}{voltage}"))
             item.setIcon(_sample(entry) if visible else QIcon())
             if visible:
                 shown.append(entry)
         self.list.blockSignals(False)
-        self.chart.show_curves(shown, self._message, at_voltage)
+        self.chart.show_curves(shown, tr(self._message), at_voltage)
         self.copy_button.setEnabled(bool(shown))
         self.export_button.setEnabled(bool(shown))
         self.changed.emit()

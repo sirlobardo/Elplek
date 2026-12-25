@@ -12,6 +12,7 @@ from dataclasses import replace
 
 from ..sld import SldComponent, SldDiagram
 from .edit import _changed, change_parameter
+from .language import tr
 from .settings import MUTUAL, SUMMING_TRANSFORMER, TEXT, Table, table, value
 
 VARIES = "varies"  # shown where the components have different values
@@ -88,7 +89,7 @@ def shared_table(diagram: SldDiagram, places: Sequence[int]) -> Table:
 
 def shared_value(diagram: SldDiagram, places: Sequence[int], key: str) -> str:
     texts = {value(diagram, place, key) for place in places}
-    return texts.pop() if len(texts) == 1 else VARIES
+    return texts.pop() if len(texts) == 1 else tr(VARIES)
 
 
 def change_parameters(

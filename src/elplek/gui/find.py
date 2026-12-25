@@ -8,6 +8,7 @@ from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QToolButton, QWidget
 
 from ..sld import SldComponent
+from .language import tr
 
 _BESIDE = 10  # from the edges of the diagram
 
@@ -26,7 +27,10 @@ def places(components: Sequence[SldComponent], text: str) -> list[int]:
         return sorted(
             found, key=lambda place: (labels[place] != text, not labels[place].startswith(text))
         )
-    return [place for place, one in enumerate(components) if text in one.kind.casefold()]
+    return [
+        place for place, one in enumerate(components)
+        if text in one.kind.casefold() or text in tr(one.kind).casefold()
+    ]  # fmt: skip
 
 
 class _Field(QLineEdit):
@@ -50,7 +54,7 @@ class FindBar(QFrame):
 
     def __init__(self, view: QWidget) -> None:
         super().__init__(view, objectName="find")
-        self.field = _Field(placeholderText="Find a component")
+        self.field = _Field(placeholderText=tr("Find a component"))
         self.field.setFixedWidth(190)
         self.field.textChanged.connect(lambda text: self.wanted.emit(text, 0))
         self.field.stepped.connect(self._step)
@@ -66,7 +70,7 @@ class FindBar(QFrame):
             ("▼", "Next (Enter)", lambda: self._step(1)),
             ("✕", "Close (Esc)", self.leave),
         ):
-            button = QToolButton(text=text, toolTip=tip)
+            button = QToolButton(text=text, toolTip=tr(tip))
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             button.clicked.connect(slot)
             layout.addWidget(button)
@@ -89,8 +93,8 @@ class FindBar(QFrame):
         self.parentWidget().setFocus()
 
     def show_count(self, number: int, total: int) -> None:
-        none = "none" if self.field.text().strip() and not number else ""
-        self.count.setText(f"{number} of {total}" if total else none)
+        none = tr("none") if self.field.text().strip() and not number else ""
+        self.count.setText(tr(f"{number} of {total}") if total else none)
         self._settle()
 
     def _settle(self) -> None:

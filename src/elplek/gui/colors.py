@@ -10,6 +10,7 @@ from dataclasses import replace
 
 from ..sld import SldDiagram
 from ..sld_voltage_levels import sld_voltage_levels
+from .language import tr
 from .study import quantity
 
 NAMES = {1: "black", 2: "blue", 3: "green", 4: "red", 5: "light blue", 6: "violet"}
@@ -62,7 +63,7 @@ def color_by_voltage(diagram: SldDiagram) -> tuple[SldDiagram, str]:
         color = _ORDER[number] if number < len(_ORDER) else _BLACK
         colors.update(dict.fromkeys(level, color))
         ends = dict.fromkeys(quantity(voltage, "V") for voltage in (level[0], level[-1]))
-        texts.append(f"{' to '.join(ends)} {NAMES[color]}")
+        texts.append(f"{tr(' to '.join(ends))} {tr(NAMES[color])}")
     components = tuple(
         replace(component, color=colors.get(voltage, _BLACK))
         for component, voltage in zip(diagram.components, own)
