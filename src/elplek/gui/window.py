@@ -102,6 +102,7 @@ from .phasor_chart import PhasorPanel
 from .phasors import Phasors, measuring_places
 from .recovery import Left, Recovery
 from .scene import COLORS, ComponentItem, DiagramScene
+from .separate import overlaps, separate
 from .settings import SCENARIOS, fill_scenario, loads_without
 from .study import ALL_BUSES, FAULT_NAMES, NO_LABEL, Study, StudyResult, run_study
 from .symbols import drawings
@@ -112,7 +113,8 @@ from .view import DiagramView
 _AT_SYMBOL = "Short circuit of the diagram"
 _EVERYWHERE = "Every bus"
 _KEEP_AFTER = 2000  # ms from a change to its copy, which has those in between too
-_PANELS = 1  # changes when the panels are other ones, whose old places do not fit
+_PANELS = 2  # changes when the panels are other ones, whose old places do not fit
+_SHORT_TIME = 4000  # ms that the status bar tells what has been done
 _RECENT = 10  # diagrams in the menu
 _AT_COMPONENT = "At "  # one that the terminal has named
 # the components that can be added, as they are grouped in the panel
@@ -1073,6 +1075,8 @@ class MainWindow(QMainWindow):
         menu.aboutToShow.connect(lambda: self._fill_symbols(self.symbol_menu))
         self.voltage_action = self._action("Color by &voltage", self._color_by_voltage)
         menu.addAction(self.voltage_action)
+        self.separate_action = self._action("Se&parate overlapping components", self._separate)
+        menu.addAction(self.separate_action)
         menu.addSeparator()
         self.breaker_menu = menu.addMenu(tr("Open &breakers"))
         self.breaker_menu.aboutToShow.connect(self._fill_breakers)
@@ -1329,6 +1333,11 @@ class MainWindow(QMainWindow):
         self._remember(path)
         self.view.fit_legible()
         self.statusBar().showMessage(diagram.title or str(path))
+        if overlaps(diagram):
+            self._tell(
+                "Components are on top of each other. Edit → Separate overlapping components "
+                "takes them apart"
+            )
         return True
 
     def new_diagram(self) -> None:
@@ -1782,6 +1791,25 @@ class MainWindow(QMainWindow):
         self.properties.setCurrentCell(0, 1)
         self.properties.setFocus()
         self.properties.editItem(self.properties.item(0, 1))
+
+    def _separate(self) -> None:
+        """Take the components apart that are drawn on top of each other."""
+        if self.diagram is None:
+            return
+        if not overlaps(self.diagram):
+            self._tell("No components are on top of each other")
+            return
+        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            found = separate(self.diagram)
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+        if found.moves:
+            self._change("separating components", lambda _: found.diagram, selected=())
+        self._tell(
+            "Some of them cannot be separated with their wires. Move them with the mouse"
+            if found.left else "The components were separated. Ctrl+Z takes it back"
+        )
 
     def _add_line(self, kind: str, points: list[draw.Point]) -> None:
         self._change(f"adding a {kind}", lambda d: draw.add_line(d, kind, points), added=True)
@@ -2308,8 +2336,6 @@ class MainWindow(QMainWindow):
             self.place.addItem(tr(_EVERYWHERE), ALL_BUSES)
 
     def _show_selected(self) -> None:
-        if self._picked():
-            return
         self._show_selection()
         if self._shown_places:
             self.side.setCurrentIndex(1)
@@ -2488,20 +2514,19 @@ class MainWindow(QMainWindow):
         self.curves.show_labels({wanted.downstream, wanted.upstream})
 
     def _picking_changed(self, picking: bool) -> None:
+        self.view.pick(self._picked if picking else None)
         if picking:
-            self.view.scene().clearSelection()  # so that the same one can be clicked again
             self._tell("Click it in the diagram")
+        else:
+            self.statusBar().clearMessage()
 
-    def _picked(self) -> bool:
-        """Whether what was clicked in the diagram is for the coordination."""
-        if self.coordination.picking is None:
-            return False
-        places = self.view.selected_places()
-        if places and not self.coordination.take(places[0]):
+    def _picked(self, place: int) -> None:
+        """What was clicked in the diagram for the coordination."""
+        if self.coordination.take(place):
+            text = tr(f"{self.coordination.taken} was chosen")
+            self.statusBar().showMessage(text, _SHORT_TIME)
+        else:
             self._tell("This is not one of the list. Click another one")
-        elif places:
-            self.view.scene().clearSelection()  # it was only to choose it
-        return True
 
     # -- the phasors
 

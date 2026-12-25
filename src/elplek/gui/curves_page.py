@@ -142,7 +142,7 @@ function draw() {
     if (curve.trace.length)
       add(lines, "path", {d: path(curve.trace), stroke: curve.color, "stroke-opacity": 0.5});
   for (const curve of shown())
-    add(lines, "path", {d: path(curve.points), stroke: curve.color, "stroke-width": 2,
+    add(lines, "path", {d: path(curve.points), stroke: curve.color, "stroke-width": curve.width,
       "stroke-dasharray": curve.dashes, "stroke-linejoin": "round"});
   const acting = shown().filter(curve => curve.acts), taken = [];
   for (const curve of acting) {

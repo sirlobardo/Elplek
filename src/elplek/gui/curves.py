@@ -66,6 +66,8 @@ class ShownCurve:
     def pen(self, width: float = 2.0) -> QPen:
         style = _STYLES.get(self.curve.quantity or "", Qt.PenStyle.SolidLine)
         pen = QPen(tone(self.color), width, style)
+        if width != 2.0 and style != Qt.PenStyle.SolidLine:  # the dashes stay as long as others
+            pen.setDashPattern([length * 2.0 / width for length in pen.dashPattern()])
         pen.setCapStyle(Qt.PenCapStyle.FlatCap)
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         return pen
@@ -210,14 +212,34 @@ class CurveChart(DocumentWidget):
                 if len(trace) == 1:  # one current for all the time
                     trace = [(trace[0][0], 1e-9), (trace[0][0], 1e9)]
                 self._draw_line(painter, trace, area)
-        for shown in self.curves:
-            painter.setPen(shown.pen())
+        for shown, width in zip(self.curves, self._widths()):
+            painter.setPen(shown.pen(width))
             self._draw_line(painter, shown.curve.points, area)
         self._draw_names(painter)
         self._draw_actions(painter)
         self._draw_readings(painter)
         if self.legend:
             self._draw_legend(painter)
+
+    def _widths(self) -> list[float]:
+        """Those of the lines. One that others lie on is wider, so that its color is beside them."""
+        first, last = self.currents
+        currents = [10 ** (first + (last - first) * step / 40) for step in range(1, 40)]
+        times = [[shown.curve.time(current) for current in currents] for shown in self.curves]
+
+        def lies_on(one: int, other: int) -> bool:
+            if self.curves[one].color == self.curves[other].color:
+                return False
+            both = [(a, b) for a, b in zip(times[one], times[other]) if a and b]
+            same = sum(abs(log10(a / b)) < 0.01 for a, b in both)
+            return same > max(2, len(both) // 4)
+
+        count = len(self.curves)
+        above = [
+            {self.curves[j].color for j in range(i + 1, count) if lies_on(j, i)}
+            for i in range(count)
+        ]
+        return [2.0 + 3.0 * len(colors) for colors in above]
 
     def _draw_line(
         self, painter: QPainter, points: Sequence[tuple[float, float]], area: QRectF
@@ -261,7 +283,7 @@ class CurveChart(DocumentWidget):
     def page(self, title: str) -> str:
         """A web page with the graph, where the pointer reads the times as it does here."""
         curves = []
-        for shown in self.curves:
+        for shown, width in zip(self.curves, self._widths()):
             trace = shown.trace
             passed = [(i, t) for i, t in trace.points if i > 0] if trace is not None else []
             if len(passed) == 1:  # one current for all the time
@@ -270,6 +292,7 @@ class CurveChart(DocumentWidget):
             curves.append({
                 "name": shown.name,
                 "color": shown.color,
+                "width": width,
                 "dashes": _DASHES.get(shown.curve.quantity or "", "none"),
                 "points": shown.curve.points,
                 "trace": passed,

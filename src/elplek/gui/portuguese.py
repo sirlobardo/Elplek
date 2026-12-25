@@ -537,6 +537,16 @@ _STUDIES = {
     "Buses that the way does not touch, if there are several ways":
         "Barras em que o caminho não toca, se houver vários caminhos",
     "Press here and click it in the diagram": "Aperte aqui e clique nele no diagrama",
+    "{} was chosen": "{} foi escolhido",
+    "Se&parate overlapping components": "Separar o &que está sobreposto",
+    "separating components": "separação de componentes",
+    "No components are on top of each other": "Não há componentes sobrepostos",
+    "The components were separated. Ctrl+Z takes it back":
+        "Os componentes foram separados. Ctrl+Z desfaz",
+    "Some of them cannot be separated with their wires. Move them with the mouse":
+        "Alguns não podem ser separados junto com os fios. Mova-os com o mouse",
+    "Components are on top of each other. Edit → Separate overlapping components takes them apart":
+        "Há componentes sobrepostos. Editar → Separar o que está sobreposto abre espaço entre eles",
     "Click it in the diagram": "Clique nele no diagrama",
     "This is not one of the list. Click another one": "Este não está na lista. Clique em outro",
     "Choose both relays first.": "Escolha primeiro os dois relés.",

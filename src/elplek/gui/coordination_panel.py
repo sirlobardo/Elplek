@@ -49,6 +49,7 @@ class CoordinationPanel(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.diagram: SldDiagram | None = None
         self.picking: QComboBox | None = None
+        self.taken = ""  # what was clicked the last time
         self._area: QScrollArea | None = None
         self._pickers: dict[QToolButton, QComboBox] = {}
         self._at: dict[str, tuple[str, ...]] = {}
@@ -265,6 +266,7 @@ class CoordinationPanel(QWidget):
         if row < 0:
             return False
         box.setCurrentIndex(row)
+        self.taken = box.currentText()
         if box is self.downstream:
             self._fill_settings()
         self._show_rows()

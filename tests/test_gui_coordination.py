@@ -12,6 +12,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
+from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 from elplek.gui.coordination import (  # noqa: E402
@@ -48,6 +49,12 @@ def window(application):
 
 def _place(diagram, label: str) -> int:
     return next(i for i, c in enumerate(diagram.components) if c.label == label)
+
+
+def _click(window, label: str) -> None:
+    item = window.view.scene().items_by_index[_place(window.diagram, label)]
+    at = window.view.mapFromScene(item.sceneBoundingRect().center())
+    QTest.mouseClick(window.view.viewport(), Qt.MouseButton.LeftButton, pos=at)
 
 
 def _run(diagram, *values, fault: str = "3ph", **options):
@@ -139,23 +146,29 @@ def test_other_values_of_the_full_calculation_are_told() -> None:
 def test_the_panel(window) -> None:
     window.open_file(CURVES)
     window.coordination_action.trigger()
-    panel, chosen = window.coordination, window.diagram
+    panel = window.coordination
     assert window.coordination_dock.isVisible()
     panel.calculate.click()
     assert "Choose both relays first." in panel.answer.text() and window.result is None
     # a relay in the diagram stands for its current transformer
+    window.separate_action.trigger()
     pick = {box: button for button, box in panel._pickers.items()}
     pick[panel.downstream].click()
-    window.view.scene().items_by_index[_place(chosen, "UD")].setSelected(True)
+    assert window.statusBar().currentMessage() == "Click it in the diagram"
+    _click(window, "UD")
     assert panel.downstream.currentData() == "CT37" and panel.picking is None
+    assert window.statusBar().currentMessage() == "UD (CT37) was chosen"
     assert not window.view.selected_places()
     assert panel.setting.currentText() == "10"
     pick[panel.upstream].click()
-    window.view.scene().items_by_index[_place(chosen, "Ld18")].setSelected(True)
+    _click(window, "Ld18")
     assert panel.picking is panel.upstream  # not a relay
-    window.view.scene().clearSelection()
-    window.view.scene().items_by_index[_place(chosen, "CT36")].setSelected(True)
+    _click(window, "PGQ")
     assert panel.upstream.currentData() == "CT36"
+    pick[panel.line].click()
+    window._escape()
+    assert panel.picking is None and not window.statusBar().currentMessage()
+    chosen = window.diagram
     panel.setting.setEditText("1000")
     panel.calculate.click()
     assert "<b>PGQ (CT36) has a current of 1.002 kA</b>" in panel.answer.text()

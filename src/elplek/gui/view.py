@@ -65,6 +65,7 @@ class DiagramView(QGraphicsView):
         self.points: list[draw.Point] = []  # of the wire that is being drawn
         self.tip: Callable[[int], str] = lambda place: ""  # what the pointer shows there
         self.hand = False
+        self.picker: Callable[[int], None] | None = None  # has the next clicks, if there is one
         self._space = False
         self._pan: QPoint | None = None
         self._pan_start = QPoint()
@@ -224,7 +225,15 @@ class DiagramView(QGraphicsView):
     def _rest_cursor(self) -> None:
         shapes = Qt.CursorShape
         shape = shapes.CrossCursor if self.tool else shapes.ArrowCursor
+        shape = shapes.PointingHandCursor if self.picker else shape
         self.viewport().setCursor(shapes.OpenHandCursor if self.hand else shape)
+
+    def pick(self, picker: Callable[[int], None] | None) -> None:
+        """Give the components that are clicked from now on to ``picker``, not to the selection."""
+        if picker is not None:
+            self.set_tool("")
+        self.picker = picker
+        self._rest_cursor()
 
     def turn_tool(self) -> None:
         self.set_tool(draw.next_symbol(self.tool))
@@ -429,6 +438,10 @@ class DiagramView(QGraphicsView):
             self.placed.emit(tool, point.x(), point.y())
             return
         item = self._component_at(position)
+        if self.picker is not None:
+            if item is not None:
+                self.picker(item.index)
+            return
         if item is None:
             self._band = QRubberBand(QRubberBand.Shape.Rectangle, self.viewport())
             self._band_start = point

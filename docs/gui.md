@@ -305,6 +305,8 @@ selects several, and the list on the right shows or hides each one.
   without the internet or pyplek. The pointer reads the times there as in the window, and a click
   on a name hides or shows its curve.
 
+Where curves of two relays lie on each other, the lower one is wider, so that both colors are seen.
+
 ### Relays at different voltages
 
 ![Two relays at both sides of a transformer, at 65 kV](images/gui-relay-coordination.png)
@@ -415,6 +417,15 @@ the lines cannot be calculated.
 
 A breaker that chooses the parameter group of a relay, or a current transformer that is added by a
 summing one, cannot be deleted without it, because the file would then mean something else.
+
+### Components on top of each other
+
+In some files components are drawn on top of each other, as Elplek shows them too; the status bar
+says so when such a file is opened. **Edit > Separate overlapping components** makes room between
+them. Everything stays connected as it was, each relay keeps its current transformer, and no wire
+goes around one. Ctrl+Z takes it back, and the file changes only when it is saved. What belongs on
+another component stays there, such as a short circuit or what earths a neutral. If the wires have no
+way for some components, they stay too, and the status bar says so.
 
 ## What is not connected
 
