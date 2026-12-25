@@ -422,6 +422,8 @@ class MainWindow(QMainWindow):
         self.path: Path | None = None
         self.result: StudyResult | None = None
         self.study: Study | None = None
+        self._messages: tuple[str, ...] = ()
+        self._error = ""
         self.stacks = QUndoGroup(self)
         self.changes = self._no_changes = QUndoStack(self)  # of the diagram that is shown
         self.open: list[_Open] = []  # in the order of the tabs

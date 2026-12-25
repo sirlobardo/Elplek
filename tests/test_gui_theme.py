@@ -102,6 +102,20 @@ def test_the_system_is_followed_only_when_asked(window) -> None:
     assert not theme.is_dark()
 
 
+def test_the_system_can_change_before_a_diagram_is_opened(application) -> None:
+    window = MainWindow()
+    try:
+        window.theme = "system"
+        window._follow_system(Qt.ColorScheme.Dark)
+        assert theme.is_dark()
+        window._follow_system(Qt.ColorScheme.Light)
+        assert not theme.is_dark()
+        assert window.messages.toPlainText() == ""
+    finally:
+        theme.use(False)
+        window.close()
+
+
 def test_documents_are_light(window, tmp_path) -> None:
     window.curves_action.trigger()
     chart = window.curves.chart
