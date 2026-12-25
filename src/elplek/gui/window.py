@@ -12,6 +12,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from PySide6.QtCore import (
+    QByteArray,
     QLocale,
     QPoint,
     QPointF,
@@ -82,9 +83,12 @@ from .edit import (
     BREAKERS,
     change_breaker,
     change_label,
+    change_load_multiplier,
+    change_title,
     change_use,
     is_closed,
     losses,
+    open_breakers,
     save_diagram,
 )
 from .follow import follow, moved_alone
@@ -101,6 +105,7 @@ from .view import DiagramView
 
 _AT_SYMBOL = "Short circuit of the diagram"
 _KEEP_AFTER = 2000  # ms from a change to its copy, which has those in between too
+_PANELS = 1  # changes when the panels are other ones, whose old places do not fit
 _RECENT = 10  # diagrams in the menu
 _AT_COMPONENT = "At "  # one that the terminal has named
 # the components that can be added, as they are grouped in the panel
@@ -168,6 +173,8 @@ QToolButton:disabled { color: #94A3B8; }
 QFrame#find { background: white; border: 1px solid #CBD5E1; border-radius: 6px; }
 QLineEdit#rename { padding: 1px 4px; border: 1px solid #2563EB; }
 QToolButton#tool { padding: 2px; }
+QToolButton#breakers { padding: 0 4px; max-height: 16px; }  /* no more than the text beside it */
+QToolButton#breakers::menu-indicator { image: none; }
 QToolButton#close { padding: 1px 4px; font-size: 11px; color: #64748B; }
 QLabel#section { color: #64748B; font-size: 11px; font-weight: 600; }
 QLabel#heading { font-size: 15px; font-weight: 600; }
@@ -477,11 +484,22 @@ class MainWindow(QMainWindow):
         self.find_bar = find.FindBar(self.view)
         self.find_bar.wanted.connect(self._find)
         self._make_actions()
+        self.breaker_button = QToolButton(objectName="breakers", autoRaise=True)
+        self.breaker_button.setToolTip("Which breakers are open")
+        self.breaker_button.setMenu(self.breaker_menu)
+        self.breaker_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.breaker_button.hide()
+        self.statusBar().addPermanentWidget(self.breaker_button)
         self.where = QLabel()
         self.statusBar().addPermanentWidget(self.where)
         self.statusBar().showMessage("Open a diagram to begin")
         self._set_enabled(False)
         self.form.setRowVisible(self.time, False)
+        self._keeps_place = False
+        self.setAcceptDrops(True)
+        # files are for the window, not for its parts
+        for part in (self.view, self.view.viewport(), *self.findChildren(QLineEdit)):
+            part.setAcceptDrops(False)
 
     # -- the parts of the window
 
@@ -653,14 +671,24 @@ class MainWindow(QMainWindow):
         layout.addWidget(_section("Results in the diagram"))
         layout.addLayout(self._make_choices())
         layout.addSpacing(16)
-        layout.addWidget(_section("Network"))
+        layout.addWidget(_section("Diagram"))
+        self.title_line = QLineEdit(placeholderText="None")
+        self.title_line.editingFinished.connect(self._change_title)
+        self.multiplier = QLineEdit()
+        self.multiplier.setToolTip(
+            "Multiplies the power of all the loads, in the load flow and before a dynamic fault"
+        )
+        self.multiplier.editingFinished.connect(self._change_multiplier)
         self.frequency = QComboBox()
         self.frequency.addItem("50 Hz", 50.0)
         self.frequency.addItem("60 Hz", 60.0)
         self.frequency.activated.connect(self._change_frequency)
         network = QFormLayout()
         network.setHorizontalSpacing(14)
+        network.setVerticalSpacing(8)
+        network.addRow("Title", self.title_line)
         network.addRow("Frequency", self.frequency)
+        network.addRow("All loads ×", self.multiplier)
         layout.addLayout(network)
         layout.addStretch()
 
@@ -997,6 +1025,10 @@ class MainWindow(QMainWindow):
         menu.aboutToShow.connect(lambda: self._fill_symbols(self.symbol_menu))
         self.voltage_action = self._action("Color by &voltage", self._color_by_voltage)
         menu.addAction(self.voltage_action)
+        menu.addSeparator()
+        self.breaker_menu = menu.addMenu("Open &breakers")
+        self.breaker_menu.aboutToShow.connect(self._fill_breakers)
+        self.breaker_menu.setEnabled(False)
         menu = self.menuBar().addMenu("&View")
         menu.addActions([zoom_in, zoom_out, fit])
         menu.addSeparator()
@@ -1116,7 +1148,7 @@ class MainWindow(QMainWindow):
 
     def _set_enabled(self, enabled: bool) -> None:
         for widget in (self.place, self.single_negative, self.tap_changers, self.frequency,
-                       *self.tools.values()):  # fmt: skip
+                       self.title_line, self.multiplier, *self.tools.values()):  # fmt: skip
             widget.setEnabled(enabled)
         for action in (*self.study_actions, *self.edit_actions, *self.key_actions,
                        self.save_as_action, self.close_action, self.curves_action,
@@ -1173,6 +1205,28 @@ class MainWindow(QMainWindow):
         )
         for name in names:
             self.open_file(name)
+
+    @staticmethod
+    def _dropped(event) -> list[str]:
+        """The diagrams among the files that are dragged into the window."""
+        names = [url.toLocalFile() for url in event.mimeData().urls() if url.isLocalFile()]
+        return [name for name in names if name.lower().endswith(".sld")]
+
+    def dragEnterEvent(self, event) -> None:  # noqa: N802
+        if self._dropped(event):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:  # noqa: N802
+        names = self._dropped(event)
+        event.acceptProposedAction()
+
+        def open_them() -> None:
+            self.activateWindow()
+            for name in names:
+                self.open_file(name)
+
+        # after the drop, because a question would keep the other program waiting
+        QTimer.singleShot(0, self, open_them)
 
     def open_file(self, name: str | Path) -> bool:
         """Show the diagram of a file in a tab of its own, or in the one that it has."""
@@ -1265,6 +1319,9 @@ class MainWindow(QMainWindow):
             self.clear_results()
             self._show_component(None)
             self.where.clear()
+            self.title_line.clear()
+            self.multiplier.clear()
+            self._show_breakers()
             self.setWindowTitle("pyplek")
         else:
             self._fill_places(one.diagram)
@@ -1353,16 +1410,45 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"{self._file_name()}[*] — pyplek")
         number = self.open.index(self.shown)
         self.tabs.setTabText(number, self._file_name() + ("" if clean else " *"))
-        self.tabs.setTabToolTip(number, str(self.path or "Not saved yet"))
+        tip = [self.diagram.title, str(self.path or "Not saved yet")]
+        self.tabs.setTabToolTip(number, "\n".join(line for line in tip if line))
 
     def _file_name(self) -> str:
         return self.path.name if self.path else "untitled.sld"
 
     def _show_size(self) -> None:
+        """What is about the whole diagram, in the status bar and in the panel."""
+        diagram = self.diagram
+        loads = f"loads × {diagram.load_multiplier:g}    " if diagram.load_multiplier != 1 else ""
         self.where.setText(
-            f"{len(self.diagram.components)} components    {self.diagram.frequency:g} Hz"
+            f"{loads}{len(diagram.components)} components    {diagram.frequency:g} Hz"
         )
-        self.frequency.setCurrentIndex(self.diagram.frequency == 60)
+        self.frequency.setCurrentIndex(diagram.frequency == 60)
+        self.title_line.setText(diagram.title)
+        self.title_line.setCursorPosition(0)
+        self.title_line.setToolTip(diagram.title)
+        self.multiplier.setText(f"{diagram.load_multiplier:g}")
+        self._show_breakers()
+
+    def _show_breakers(self) -> None:
+        """How many breakers are open, if any."""
+        number = len(open_breakers(self.diagram)) if self.diagram is not None else 0
+        self.breaker_button.setText(f"{number} open breaker{'s' if number != 1 else ''}")
+        self.breaker_button.setVisible(number > 0)
+        self.breaker_menu.setEnabled(number > 0)
+
+    def _fill_breakers(self) -> None:
+        """The open breakers, each of which leads to its place in the diagram."""
+        menu = self.breaker_menu
+        menu.clear()
+        places = open_breakers(self.diagram)
+        for place in places:
+            component = self.diagram.components[place]
+            name = component.label if component.label not in ("", ".") else component.kind
+            action = menu.addAction(name.replace("&", "&&"))
+            action.triggered.connect(lambda _=False, place=place: self.view.show_place(place))
+        menu.addSeparator()
+        menu.addAction("Select &all of them").triggered.connect(lambda: self.view.select(places))
 
     def _show_scene(self, scene: DiagramScene) -> None:
         self.view.scene().blockSignals(True)  # the old one, which loses its selection
@@ -1453,6 +1539,10 @@ class MainWindow(QMainWindow):
         focus = self.focusWidget()
         if focus is self.name:
             self._change_label()
+        elif focus is self.title_line:
+            self._change_title()
+        elif focus is self.multiplier:
+            self._change_multiplier()
         elif isinstance(focus, QLineEdit) and self.properties.isAncestorOf(focus):
             # the editor of a cell
             self.properties.commitData(focus)
@@ -1480,12 +1570,31 @@ class MainWindow(QMainWindow):
                     return
         self._keep()
         self._keep_timer.stop()
+        if self._keeps_place:
+            kept = preferences()
+            kept.setValue("window", self.saveGeometry())
+            kept.setValue("panels", self.saveState(_PANELS))
         self.recovery.close()
         self.terminal.close_process()
         for one in self.open:
             one.scene.blockSignals(True)  # they lose their selection when they are deleted
         self.view.scene().blockSignals(True)
         event.accept()
+
+    def take_place(self) -> None:
+        """Have the size, the place and the panels of the last time, and keep them at the end.
+
+        The curves, the phasors and the results are not there before one asks for them.
+        """
+        self._keeps_place = True
+        kept = preferences()
+        place, panels = kept.value("window"), kept.value("panels")
+        if isinstance(place, QByteArray):
+            self.restoreGeometry(place)
+        if isinstance(panels, QByteArray) and self.restoreState(panels, _PANELS):
+            for dock in (self.bottom_dock, self.curves_dock, self.phasors_dock):
+                dock.hide()
+            self.findChild(QToolBar, "Tools").show()
 
     def save(self) -> bool:
         """Write the diagram to its file, and ask before anything else in it is lost."""
@@ -1916,6 +2025,18 @@ class MainWindow(QMainWindow):
         value = self.frequency.currentData()
         self._change("frequency", lambda d: replace(d, frequency=value))
 
+    def _change_title(self) -> None:
+        text = self.title_line.text()
+        if self.diagram is not None and text != self.diagram.title:
+            self._change("title", lambda d: change_title(d, text))
+            self._show_size()  # what was refused goes away
+
+    def _change_multiplier(self) -> None:
+        text = self.multiplier.text()
+        if self.diagram is not None and text != f"{self.diagram.load_multiplier:g}":
+            self._change("load multiplier", lambda d: change_load_multiplier(d, text))
+            self._show_size()
+
     def _explain(self, problem: str) -> None:
         self.problem.setText(problem)
         self.problem.setVisible(bool(problem))
@@ -2269,7 +2390,9 @@ class MainWindow(QMainWindow):
         if paper.width() > paper.height():
             printer.setPageOrientation(QPageLayout.Orientation.Landscape)
         result = f" · {self.result.title}{self._moment()}" if self.result is not None else ""
-        note = f"{self._file_name()}{result} · {datetime.now():%Y-%m-%d %H:%M} · pyplek"
+        title = self.diagram.title
+        title = f"{title if len(title) <= 60 else title[:59] + '…'} · " if title else ""
+        note = f"{title}{self._file_name()}{result} · {datetime.now():%Y-%m-%d %H:%M} · pyplek"
         dialog = QPrintPreviewDialog(printer, self)
         dialog.setWindowTitle("Print the diagram")
         dialog.resize(1000, 750)
@@ -2589,6 +2712,7 @@ def run(arguments: list[str]) -> int:
     window = MainWindow()
     kept = preferences().value("theme")
     window.set_theme(kept if kept in theme.THEMES else "system")
+    window.take_place()
     window.show()
     window.recover()
     for name in arguments:

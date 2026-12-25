@@ -15,7 +15,7 @@ from pathlib import Path
 from ..delphi_format import remove_spaces
 from ..sld import SldComponent, SldDiagram, parse_sld
 from ..sld_write import VERSION, format_sld
-from .settings import changed
+from .settings import changed, number
 
 BREAKERS = ("Breaker", "breaker-2")
 
@@ -66,6 +66,29 @@ def save_diagram(diagram: SldDiagram, path: Path) -> bytes:
         Path(name).unlink(missing_ok=True)
         raise
     return contents
+
+
+def change_title(diagram: SldDiagram, title: str) -> SldDiagram:
+    """Give the diagram a title, which is one line of the file."""
+    title = title.strip()
+    try:
+        title.encode("latin-1")
+    except UnicodeEncodeError:
+        raise ValueError("Elplek's file format cannot hold this title") from None
+    if any(character in title for character in "\r\n"):
+        raise ValueError("The title is one line")
+    return replace(diagram, title=title)
+
+
+def change_load_multiplier(diagram: SldDiagram, text: str) -> SldDiagram:
+    """The factor of all the loads. Elplek takes any number, also zero or a negative one."""
+    return replace(diagram, load_multiplier=number(text))
+
+
+def open_breakers(diagram: SldDiagram) -> list[int]:
+    """The places of the breakers that are open."""
+    components = enumerate(diagram.components)
+    return [i for i, c in components if c.kind in BREAKERS and not is_closed(c)]
 
 
 def is_closed(component: SldComponent) -> bool:

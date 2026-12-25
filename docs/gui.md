@@ -39,7 +39,8 @@ that opens them does not change.
 
 Each diagram has a tab above the drawing, and *Open* takes several files at once. It begins in the
 folder that was used last, also after the program was closed, and
-**File > Open recent** has the last ten diagrams. A tab keeps its
+**File > Open recent** has the last ten diagrams. Files with the extension `.sld` can also be
+dragged from a folder into the window. A tab keeps its
 own changes, results, selection, curves and part of the diagram that is shown, and a `*` tells that
 it has changes that are not saved.
 
@@ -50,6 +51,9 @@ it has changes that are not saved.
 - The studies, *Undo* and the terminal work with the diagram that is shown.
 
 ![Three diagrams](images/gui-tabs.png)
+
+The window has the size, the place and the panels that it had when it was closed. The results, the
+curves and the phasors come back only when they are asked for.
 
 ## When the program does not end well
 
@@ -332,6 +336,19 @@ refused.
 
 A change calculates the study that is shown again. Ctrl+Z undoes changes and Ctrl+Y repeats
 them, without a limit, until another diagram is opened.
+
+### The whole diagram
+
+The tab *Study* has what belongs to the whole diagram, which the file keeps and Ctrl+Z undoes too:
+
+- **Title.** It is also shown at the tab of the diagram and on what is printed.
+- **Frequency**, 50 or 60 Hz.
+- **All loads ×**, Elplek's global load scaling factor. It multiplies the power of all the loads, in the
+  load flow and in the state before a dynamic fault. When it is not 1 the status bar tells it.
+
+When breakers are open the status bar tells how many. A click there has their list, also in *Edit > Open
+breakers*: each one leads to its place in the diagram, and *Select all of them* selects
+them, for example to close them together with *Breakers closed*.
 
 ### Several components
 
