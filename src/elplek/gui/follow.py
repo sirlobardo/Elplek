@@ -144,10 +144,25 @@ def _input(component: SldComponent) -> Point | None:
 
 
 def _join_touching(parts: Sequence[tuple[_Part, Box]]) -> None:
-    for index, (one, box) in enumerate(parts):
-        for other, place in parts[:index]:
-            if _touch(box, place):
+    near: list[tuple[_Part, Box]] = []  # that reach as far to the right as the next one begins
+    for one, box in sorted(parts, key=lambda entry: entry[1][0]):
+        near = [entry for entry in near if entry[1][2] >= box[0]]
+        for other, place in near:
+            if place[1] <= box[3] and box[1] <= place[3]:
                 one.join(other)
+        near.append((one, box))
+
+
+def _near(
+    ones: list[tuple[_Part, Box]], others: list[tuple[_Part, Box]]
+) -> tuple[list[tuple[_Part, Box]], list[tuple[_Part, Box]]]:
+    """Those that may touch one of the others; most of a large diagram is far from a move."""
+    for _ in range(2):
+        if not ones or not others:
+            return [], []
+        around = _box(*(p for _, box in ones for p in (box[:2], box[2:])))
+        ones, others = [entry for entry in others if _touch(entry[1], around)], ones
+    return ones, others
 
 
 def _on_grid(point: Point) -> bool:
@@ -188,18 +203,20 @@ class _Mover:
 
     def contacts(self) -> dict[Point, tuple[list[_Part], list[_Part]]]:
         """The points where something that moves touches something that stays."""
-        resting = self.resting()
+        near = _near([(p, p.box) for p in self.moved()], [(p, p.box) for p in self.resting()])
+        moving, resting = ([part for part, _ in entries] for entries in near)
         found: dict[Point, tuple[list[_Part], list[_Part]]] = {}
-        for part in self.moved():
+        for part in moving:
             for other in resting:
                 if _touch(part.box, other.box):
                     moved, _ = found.setdefault(_meeting(part, other), ([], []))
                     if part not in moved:
                         moved.append(part)
         for point, (moved, stays) in found.items():
-            stays += [other for other in resting if _touch(_box(point), other.box)]
-            for part in self.moved():
-                if part not in moved and _touch(_box(point), part.box):
+            here = _box(point)
+            stays += [other for other in resting if _touch(here, other.box)]
+            for part in moving:
+                if _touch(here, part.box) and part not in moved:
                     moved.append(part)
         return found
 
@@ -303,8 +320,9 @@ class _Router:
         self.connections = self._connections()
         # where something that moves is put on something, they are connected from now on
         moved = [(part, part.shifted(dx, dy)) for part in mover.moved()]
-        for part, box in moved:
-            for other, place in self.fixed:
+        near, fixed = _near(moved, self.fixed)
+        for part, box in near:
+            for other, place in fixed:
                 used = components[part.place].in_use and components[other.place].in_use
                 if used and _touch(box, place):
                     part.join(other)
@@ -329,7 +347,8 @@ class _Router:
             if not _on_grid(point):
                 self.loose += 1  # an earthing that is taken from its neutral
                 continue
-            stays = [part for part, box in self.fixed if _touch(_box(point), box)]
+            here = _box(point)
+            stays = [part for part, box in self.fixed if _touch(here, box)]
             if not stays:
                 continue
             if all(mover.kind(part).startswith("relay") for part in moved + stays):
@@ -419,11 +438,12 @@ class _Router:
         start, end = old[0], old[-1]
         lines = [part for part in connection.moved if part.line]
         target = lines[0].shifted(dx, dy) if lines else _box((end[0] + dx, end[1] + dy))
+        begin = _box(start)
         at_start = [
             (part, box) for part, box in self.fixed
-            if _touch(box, _box(start)) and part.place not in self.mover.moving
+            if _touch(box, begin) and part.place not in self.mover.moving
         ]  # fmt: skip
-        if any(_touch(box, target) for _, box in at_start) or _touch(_box(start), target):
+        if any(_touch(box, target) for _, box in at_start) or _touch(begin, target):
             return []
         ends = [_into((end[0] + dx, end[1] + dy), target)]
         if lines:
@@ -469,10 +489,16 @@ class _Router:
                                                               -(-y // GRID) * GRID)  # fmt: skip
                 between |= {(a, b), (b, a)}
         over = {place for body in self.bodies for place in places(body)}
-        queue: list[tuple[int, Point, int, tuple]] = [(0, start, -1, ())]
+
+        def least(x: int, y: int) -> int:
+            """The steps from there to the end if nothing were in the way (A*)."""
+            return (abs(x - end[0]) + abs(y - end[1])) // GRID
+
+        # the least cost of a whole way, that of the way until here, and where it is
+        queue: list[tuple[int, int, Point, int, tuple]] = [(least(*start), 0, start, -1, ())]
         done: set[tuple[Point, int]] = set()
         while queue:
-            cost, (x, y), axis, before = heappop(queue)
+            _, cost, (x, y), axis, before = heappop(queue)
             if ((x, y), axis) in done:
                 continue
             done.add(((x, y), axis))
@@ -491,8 +517,8 @@ class _Router:
                     continue
                 if (to, along) in done:
                     continue
-                more = 1 + _CORNER * (axis not in (-1, along)) + _OVER * (to in over)
-                heappush(queue, (cost + more, to, along, trail))
+                new = cost + 1 + _CORNER * (axis not in (-1, along)) + _OVER * (to in over)
+                heappush(queue, (new + least(*to), new, to, along, trail))
         return None
 
 
@@ -532,12 +558,21 @@ def _shapes(
     return ways
 
 
-def follow(diagram: SldDiagram, places: Collection[int], dx: int, dy: int) -> Followed:
+def taken_along(diagram: SldDiagram, places: Collection[int]) -> _Mover:
+    """The components and what hangs on them, for `follow` to move by several distances."""
+    mover = _Mover(list(diagram.components), set(places))
+    mover.take_along()
+    return mover
+
+
+def follow(
+    diagram: SldDiagram, places: Collection[int], dx: int, dy: int, mover: _Mover | None = None
+) -> Followed:
     """Move components by steps of the grid; their wires stay connected.
 
     Relays at a moved current transformer, earthings at a moved neutral and wires that are
     connected to nothing else go along. A wire that is moved alone, between two others, moves
-    to the side only.
+    to the side only. ``mover`` is what `taken_along` gives for the same components.
     """
     dx, dy = nearest(dx), nearest(dy)
     components = diagram.components
@@ -549,8 +584,10 @@ def follow(diagram: SldDiagram, places: Collection[int], dx: int, dy: int) -> Fo
             dx, dy = (0, dy) if direction(wire) == "h" else (dx, 0)
     if not (dx or dy) or len(places) == len(components):
         return moved_alone(diagram, places, dx, dy)
-    mover = _Mover(list(components), set(places))
-    mover.take_along()
+    if mover is None:
+        mover = taken_along(diagram, places)
+    else:
+        mover._find_parts()  # what they touched at another distance is of no use here
     tries = []
     for order in range(3):  # a wire may be in the way of the next one
         tries.append(_wired(mover, dx, dy, order))

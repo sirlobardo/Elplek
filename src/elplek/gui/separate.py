@@ -8,13 +8,15 @@ follow as they do when one moves a component with the mouse, so that what is con
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass, replace
+
+import numpy as np
 
 from ..sld import SldComponent, SldDiagram, connect_sld
 from ..sld_symbols import SLD_SYMBOLS
 from .draw import GRID, MUTUAL, direction
-from .follow import _EARTHING, _PROBES, _box, _signals, _touch, follow
+from .follow import _EARTHING, _PROBES, _box, _signals, _touch, follow, taken_along
 from .phasors import measuring_places
 
 _EDGE = 3  # the frames of symbols that touch each other are over each other by less
@@ -23,6 +25,7 @@ _FARTHEST = 6  # steps of the grid in one move
 _MOST = 40  # moves
 _PAIRS = 3  # that are looked at for each move
 # what a wire over a symbol costs, a wire, a step of it, two close symbols and a step of a move
+_PAIR = 60  # what two components on each other cost, besides the area
 _CROSSED, _WIRE, _LENGTH, _CLOSE, _FAR = 40, 10, 4, 15, 4
 _THROUGH = ("Current Transformer", "Sum Current Transformer", "Summing Current Transformer",
             "Breaker", "breaker-2", "Impedance", "Sequence Impedance")  # fmt: skip
@@ -53,11 +56,13 @@ def _frame(component: SldComponent, edge: int = _EDGE) -> Box:
     return left + edge, top + edge, right - edge, bottom - edge
 
 
-def _common(one: Box, other: Box) -> int:
-    """The area that two frames have in common."""
-    width = min(one[2], other[2]) - max(one[0], other[0])
-    height = min(one[3], other[3]) - max(one[1], other[1])
-    return width * height if width > 0 and height > 0 else 0
+def _areas(ones: Sequence[Box] | np.ndarray, others: Sequence[Box] | np.ndarray) -> np.ndarray:
+    """The areas that each of some boxes has in common with each of others."""
+    first = np.asarray(ones, dtype=int).reshape(-1, 1, 4)
+    second = np.asarray(others, dtype=int).reshape(1, -1, 4)
+    size = np.minimum(first[..., 2:], second[..., 2:]) - np.maximum(first[..., :2], second[..., :2])
+    size = np.clip(size, 0, None)
+    return size[..., 0] * size[..., 1]
 
 
 def _belong(one: SldComponent, other: SldComponent) -> bool:
@@ -70,13 +75,14 @@ def _belong(one: SldComponent, other: SldComponent) -> bool:
 
 def overlaps(diagram: SldDiagram) -> list[tuple[int, int, int]]:
     """The pairs of components on top of each other, with the area that they share."""
-    frames = [(i, c, _frame(c)) for i, c in enumerate(diagram.components) if _solid(c)]
+    solid = [(i, c) for i, c in enumerate(diagram.components) if _solid(c)]
+    frames = [_frame(c) for _, c in solid]
+    areas = np.tril(_areas(frames, frames), -1)
     found = []
-    for number, (i, one, box) in enumerate(frames):
-        for j, other, place in frames[:number]:
-            area = _common(box, place)
-            if area and not _belong(one, other):
-                found.append((j, i, area))
+    for later, earlier in np.argwhere(areas):
+        (i, one), (j, other) = solid[later], solid[earlier]
+        if not _belong(one, other):
+            found.append((j, i, int(areas[later, earlier])))
     return found
 
 
@@ -133,19 +139,18 @@ def _untidiness(diagram: SldDiagram) -> float:
     """What makes a drawing hard to read besides: wires over symbols, long ways, many corners,
     and symbols that are close to each other."""
     solid = [c for c in diagram.components if _solid(c)]
-    frames = [_frame(c) for c in solid]
+    wires = []
     value = 0.0
     for component in diagram.components:
         if component.kind == "wire" and direction(component):
             (a, b), (c, d) = component.points[:2]
-            box = min(a, c), min(b, d), max(a, c) + 1, max(b, d) + 1
-            value += _CROSSED * sum(_common(box, frame) > 0 for frame in frames)
+            wires.append((min(a, c), min(b, d), max(a, c) + 1, max(b, d) + 1))
             value += _WIRE + _LENGTH * (abs(a - c) + abs(b - d)) / GRID
+    value += _CROSSED * int(np.count_nonzero(_areas(wires, [_frame(c) for c in solid])))
     around = [_frame(c, -_ROOM // 2) for c in solid]
-    for number, (one, box) in enumerate(zip(solid, around)):
-        for other, place in zip(solid[:number], around):
-            if _common(box, place) and not {*one.points} & {*other.points}:
-                value += _CLOSE
+    for one, other in np.argwhere(np.triu(_areas(around, around), 1)):
+        if not {*solid[one].points} & {*solid[other].points}:
+            value += _CLOSE
     return value
 
 
@@ -163,7 +168,7 @@ def _with_free_labels(diagram: SldDiagram) -> SldDiagram:
 
 def _cost(diagram: SldDiagram) -> tuple[int, float]:
     pairs = overlaps(diagram)
-    return sum(area for *_, area in pairs) + 60 * len(pairs), _untidiness(diagram)
+    return sum(area for *_, area in pairs) + _PAIR * len(pairs), _untidiness(diagram)
 
 
 def _ways(diagram: SldDiagram, pair: Sequence[int]) -> Iterator[tuple[tuple[int, ...], int, int]]:
@@ -186,26 +191,54 @@ def _ways(diagram: SldDiagram, pair: Sequence[int]) -> Iterator[tuple[tuple[int,
                     yield beyond, *((shift, 0) if axis == 0 else (0, shift))
 
 
+class _Frames:
+    """The frames of a diagram's symbols, to know what a move does to them before any wire is
+    looked at, which takes far longer."""
+
+    def __init__(self, diagram: SldDiagram) -> None:
+        solid = [(i, c) for i, c in enumerate(diagram.components) if _solid(c)]
+        self.places = np.array([i for i, _ in solid], dtype=int)
+        self.boxes = np.array([_frame(c) for _, c in solid], dtype=int).reshape(-1, 4)
+        self.apart = np.array([[not _belong(one, other) for _, other in solid] for _, one in solid])
+
+    def cost(self, moving: Collection[int], dx: int, dy: int) -> int:
+        """That of the overlaps once these are moved, the first number of `_cost`."""
+        boxes = self.boxes + np.isin(self.places, list(moving))[:, None] * [dx, dy, dx, dy]
+        areas = np.triu(_areas(boxes, boxes) * self.apart, 1)
+        return int(areas.sum()) + _PAIR * int(np.count_nonzero(areas))
+
+
 def separate(diagram: SldDiagram) -> Separated:
     """Take the components apart as far as that is possible with everything still connected."""
     diagram = _with_free_labels(diagram)
     nets, moves, misleading = _nets(diagram), 0, _misleading(diagram)
     cost = _cost(diagram)
     while moves < _MOST:
-        best = None
+        found: list[tuple[tuple[float, int], SldDiagram, tuple[int, float]]] = []
+        frames, movers, seen = _Frames(diagram), {}, set()
         for *pair, _ in sorted(overlaps(diagram), key=lambda p: -p[2])[:_PAIRS]:
             for places, dx, dy in _ways(diagram, pair):
                 if not places or len(places) == len(diagram.components):
                     continue
-                result = follow(diagram, places, dx, dy)
+                if places not in movers:
+                    movers[places] = taken_along(diagram, places)
+                mover = movers[places]
+                move = frozenset(mover.moving), dx, dy
+                if move in seen or frames.cost(mover.moving, dx, dy) >= cost[0]:
+                    continue
+                seen.add(move)
+                result = follow(diagram, places, dx, dy, mover)
                 if result.left:
                     continue
                 new = _cost(result.diagram)
                 far = (abs(dx) + abs(dy)) // GRID
                 value = new[0] + new[1] + _FAR * far, len(result.diagram.components)
-                if new[0] < cost[0] and (best is None or value < best[0]):
-                    if _nets(result.diagram) == nets and _misleading(result.diagram) <= misleading:
-                        best = value, result.diagram, new
+                if new[0] < cost[0]:
+                    found.append((value, result.diagram, new))
+        # the best one that connects the same; to look at that takes long too
+        found.sort(key=lambda entry: entry[0])
+        best = next((entry for entry in found if _nets(entry[1]) == nets
+                     and _misleading(entry[1]) <= misleading), None)  # fmt: skip
         if best is None:
             break
         _, diagram, cost = best

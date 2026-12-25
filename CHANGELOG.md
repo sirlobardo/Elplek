@@ -26,7 +26,8 @@ Python functions may still change between minor versions.
   on a line or between two buses, with the current to set the next relay with.
 - *Separate overlapping components* in the window takes apart what a file has drawn on top of each
   other, with everything still connected. A bar offers it when such a file is opened.
-  In the terminal it is `pyplek write --separate`, and `pyplek info` counts them. Curves that lie on each other are both visible.
+  In the terminal it is `pyplek write --separate`, and `pyplek info` counts them. Curves that lie
+  on each other are both visible.
 - In the window, the diagram can be copied, exported and printed, the table of results copied and
   saved for a spreadsheet, and components found with Ctrl+F. A double click opens or closes a
   breaker, and the right button has a menu. Components can have Elplek's six colors, chosen or by

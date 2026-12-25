@@ -11,6 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
 from elplek.gui.curves import CurveChart, ShownCurve  # noqa: E402
+from elplek.gui.follow import follow, taken_along  # noqa: E402
 from elplek.gui.separate import _misleading, _nets, overlaps, separate  # noqa: E402
 from elplek.gui.study import Study, run_study  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
@@ -44,6 +45,29 @@ def test_the_same_network_without_overlaps(name: str, left: int) -> None:
     assert _nets(found.diagram) == _nets(diagram)
     assert _misleading(found.diagram) <= _misleading(diagram)
     assert _results(found.diagram) == _results(diagram)
+
+
+def test_what_goes_along_can_be_used_for_several_distances() -> None:
+    diagram = read_sld(RELAYS)
+    for place in range(len(diagram.components)):
+        mover = taken_along(diagram, (place,))
+        for shift in ((8, 0), (0, -24), (-40, 0), (8, 0)):
+            again = follow(diagram, (place,), *shift, mover)
+            alone = follow(diagram, (place,), *shift)
+            assert (again.left, again.shift) == (alone.left, alone.shift)
+            assert [c.points for c in again.diagram.components] == [
+                c.points for c in alone.diagram.components
+            ]
+
+
+def test_few_moves_are_tried_with_their_wires(monkeypatch) -> None:
+    # it takes long, so not for the moves after which as much would overlap
+    tried = []
+    monkeypatch.setattr(
+        "elplek.gui.separate.follow", lambda *given: tried.append(given) or follow(*given)
+    )
+    found = separate(read_sld(RELAYS))
+    assert found.moves == 2 and len(tried) < 300
 
 
 def test_what_belongs_on_another_stays() -> None:
