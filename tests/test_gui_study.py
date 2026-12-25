@@ -148,6 +148,34 @@ def test_the_line_of_a_current_transformer_reaches_a_combined_relay_below() -> N
         assert line.points[1][1] == min(y for shape in box for _, y in shape.points)
 
 
+def test_the_tick_of_a_combined_relay_is_where_it_gets_its_current() -> None:
+    from elplek.gui.symbols import _RELAYS, drawings
+    from elplek.sld_relays import _current_point
+    from elplek.sld_symbols import SLD_SYMBOLS
+
+    symbols = [name for name, symbol in SLD_SYMBOLS.items() if symbol.kind in _RELAYS]
+    assert len(symbols) == 24
+    for symbol in symbols:
+        relay = _component(symbol)
+        tick, *others = drawing(relay)
+        assert tick.points[0] == _current_point(relay), symbol
+        box = next(s for s in reversed(others) if s.kind == "line" and len(s.points) == 5)
+        assert tick.points[1][0] == min(x for x, _ in box.points), symbol
+        assert min(y for _, y in box.points) <= tick.points[1][1]
+        assert tick.points[1][1] <= max(y for _, y in box.points)
+
+    # beside its current transformer it continues the line of that
+    components = read_sld(CASES / "distance_open_breakers.sld").components
+    shapes = {c.label: s for c, s in zip(components, drawings(components)) if c.label}
+    for transformer, relay in (("CB1", "ZB1"), ("CB2", "ZB2"), ("CM2", "ZM2")):
+        tick = shapes[relay][0]
+        assert tick.role == "measure"
+        assert tick.points[0] in [point for s in shapes[transformer] for point in s.points]
+    alone = [c for c in components if c.label != "CB1"]
+    shapes = {c.label: s for c, s in zip(alone, drawings(alone)) if c.label}
+    assert shapes["ZB1"][0].role == "main"
+
+
 def test_open_and_closed_breakers_differ() -> None:
     from dataclasses import replace
 

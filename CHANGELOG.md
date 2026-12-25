@@ -49,6 +49,8 @@ Python functions may still change between minor versions.
   changed in the properties of the loads.
 - The window shows the zone and the time of the distance relays after a fault, and calculates the
   sequence impedances, the network without a fault and open phases.
+- The line of a current transformer reaches the combined and distance relays that lie beside it. The
+  place where they get their current is drawn where it is, also for relays that are turned.
 - Changes that were not saved can be recovered after the computer went off or the program was
   ended, and a file is on the disk before it takes the place of the old one.
 - Installers of the window for Windows, macOS and Linux, which need no Python.

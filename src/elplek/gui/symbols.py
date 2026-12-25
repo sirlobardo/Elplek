@@ -527,12 +527,11 @@ def _horizontal_transformer(shapes: list[Shape], direction: str) -> list[Shape]:
 
 
 def _horizontal_relay(shapes: list[Shape], direction: str) -> list[Shape]:
-    """As `_horizontal_transformer`, for the tick on the side of the transformer."""
-    tick, *others = shapes
-    return [
-        tick.moved(lambda x, y: (8, x)),
-        *(shape.moved(lambda x, y: _mirrored(x, y, direction, 0)) for shape in others),
-    ]
+    """The box is turned. The tick stays where the relay gets its current in Elplek, which is
+    the same place for every direction, and reaches the corner of the box."""
+    _, *others = shapes
+    turned = [shape.moved(lambda x, y: _mirrored(x, y, direction, 0)) for shape in others]
+    return [_line(0, 16, min(x for x, _ in turned[0].points), 16), *turned]
 
 
 def _wire(component: SldComponent) -> list[Shape]:
@@ -643,14 +642,16 @@ def drawings(components: Sequence[SldComponent]) -> list[tuple[Shape, ...]]:
     """The shapes of every component of a diagram.
 
     A relay below its current transformer also has the end of the line between them.
-    It is not in `drawing`, because above other relays there may be a bus.
+    It is not in `drawing`, because above other relays there may be a bus. The tick of a
+    combined or distance relay beside what gives it a current continues that line.
     """
-    ends = {
-        component.points[2]
-        for component in components
-        if component.kind in ("Current Transformer", "Sum Current Transformer")
-        and component.symbol.endswith(("_r_img", "_l_img"))
-    }
+    ends, beside = set(), set()
+    for component in components:
+        if component.kind in _CURRENT_TRANSFORMERS:
+            is_above = component.symbol.endswith(("_r_img", "_l_img"))
+            (ends if is_above else beside).add(component.points[2])
+        elif component.kind == "relay" or component.kind in _SIMPLE_RELAYS:
+            beside.add(component.points[1])
     shapes = []
     for component in components:
         drawn = drawing(component)
@@ -659,6 +660,10 @@ def drawings(components: Sequence[SldComponent]) -> list[tuple[Shape, ...]]:
             point = next((point for point in component.points if point in ends), None)
         elif component.kind in _RELAYS and _current_point(component) in ends:
             point = _current_point(component)
+        if component.kind in _RELAYS and point is not None:
+            drawn = drawn[1:]  # the line comes from above
+        elif component.kind in _RELAYS and _current_point(component) in beside:
+            drawn = (replace(drawn[0], role="measure"), *drawn[1:])
         if point is not None:
             left = point[0] if component.kind in _RELAYS else component.points[0][0]
             x, y = left + 8, point[1] - 16

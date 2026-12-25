@@ -369,7 +369,8 @@ The rules are those of Elplek. Connection points are on a grid, and components a
 their points meet, or on a wire or bus. **Two wires that cross are connected.** Wires and buses are
 horizontal or vertical. Near a connection the wire goes to it, and what it would be connected to
 is green. A combined or distance relay gets its current where the arrow of a current transformer
-or the right side of a simple relay ends: click there to add it. Its other connection is for
+or the right side of a simple relay ends: click there to add it. A short line at the relay is at
+this place, and is blue when the relay is connected there. Its other connection is for
 the voltage, which only distance and directional relays need.
 
 The wires follow a component that is moved: they get longer, shorter or a corner, and a wire is
