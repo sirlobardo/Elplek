@@ -208,6 +208,10 @@ def _info(arguments: argparse.Namespace, out: _Output) -> None:
     diagram = _diagram(arguments)
     print(f"title: {diagram.title}")
     print(f"version: {diagram.version:g}, frequency: {diagram.frequency:g} Hz")
+    from .gui.separate import overlaps  # it needs nothing of the window
+
+    if pairs := len(overlaps(diagram)):
+        print(f"pairs of components on top of each other: {pairs} (see write --separate)")
     out.header("kind", "count", "labels")
     counts = Counter(c.kind for c in diagram.components)
     for kind, count in sorted(counts.items()):
@@ -512,7 +516,18 @@ def _complex(arguments: argparse.Namespace, out: _Output) -> None:
 
 
 def _write(arguments: argparse.Namespace, out: _Output) -> None:
-    write_sld(_diagram(arguments), arguments.target)
+    diagram = _diagram(arguments)
+    if arguments.separate:
+        from .gui.draw import shown_in_elplek  # these need nothing of the window
+        from .gui.separate import overlaps, separate
+
+        before = len(overlaps(diagram))
+        found = separate(diagram) if before else None
+        if found is not None and found.moves:
+            diagram = shown_in_elplek(found.diagram)
+        left = 0 if found is None else found.left
+        print(f"pairs of components on top of each other: {before} before, {left} now")
+    write_sld(diagram, arguments.target)
 
 
 def _fields(result: object, out: _Output) -> None:
@@ -774,6 +789,8 @@ def _parser() -> argparse.ArgumentParser:
                      help="the window's result R, for add-result and mulconj-result")
     sub = command("write", _write, "write the diagram as Elplek 0.995 saves it")
     sub.add_argument("target", type=Path, metavar="TARGET", help="the new .sld file")
+    sub.add_argument("--separate", action="store_true",
+                     help="take components apart that are drawn on top of each other")
     sub = command("capacitor", _capacitor, "Elplek's shunt capacitor calculator", file=False)
     sub.add_argument("--voltage", type=float, default=7620.0,
                      help="nominal voltage of one capacitor (V)")

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import csv
 import io
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -337,3 +339,32 @@ def test_negative_numbers_are_not_options() -> None:
 def test_complex_calculator_errors(capsys, arguments, message) -> None:
     status, _, err = run(capsys, "complex", *arguments)
     assert status == 1 and message in err
+
+
+def test_write_separates_overlapping_components(capsys, tmp_path) -> None:
+    source, target = SLD / "relays_directional_pgq_em_ud.sld", tmp_path / "tidy.sld"
+    _, out, _ = run(capsys, "info", source)
+    assert "pairs of components on top of each other: 6 (see" in out
+    status, out, _ = run(capsys, "write", source, target, "--separate")
+    assert status == 0 and out == "pairs of components on top of each other: 6 before, 0 now\n"
+    assert "on top of each other" not in run(capsys, "info", target)[1]
+    assert run(capsys, "fault", target, "--ct") == run(capsys, "fault", source, "--ct")
+    # nothing changes where nothing has to
+    plain, same = tmp_path / "plain.sld", tmp_path / "same.sld"
+    run(capsys, "write", GAI, plain)
+    assert ": 0 before, 0 now" in run(capsys, "write", GAI, same, "--separate")[1]
+    assert same.read_bytes() == plain.read_bytes()
+
+
+def test_separating_needs_no_graphical_interface(tmp_path) -> None:
+    code = (
+        "import sys; sys.modules['PySide6'] = None; from elplek.cli import main; "
+        "sys.exit(main(sys.argv[1:]))"
+    )
+    source, target = SLD / "relay_coordination_mutual.sld", tmp_path / "tidy.sld"
+    done = subprocess.run(
+        [sys.executable, "-c", code, "write", str(source), str(target), "--separate"],
+        capture_output=True, text=True, timeout=60,
+    )  # fmt: skip
+    assert done.returncode == 0, done.stderr
+    assert target.exists()
