@@ -45,6 +45,8 @@ Python functions may still change between minor versions.
   now for the diagrams that have them.
 - The window shows and changes the title of the diagram and the multiplier of all its loads, and
   lists the open breakers. Files can be dragged into it, and it keeps its size and its place.
+- The window calculates a fault at every bus and the load scenarios A, B and C, whose values can be
+  changed in the properties of the loads.
 - Changes that were not saved can be recovered after the computer went off or the program was
   ended, and a file is on the disk before it takes the place of the old one.
 - Installers of the window for Windows, macOS and Linux, which need no Python.

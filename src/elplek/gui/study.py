@@ -13,9 +13,11 @@ from math import degrees
 
 import numpy as np
 
-from ..sld import SldComponent, SldDiagram
+from ..sld import SldComponent, SldDiagram, connect_sld
+from ..sld_all_buses import solve_sld_superposition_all_buses
 from ..sld_dynamic_fault import SldDynamicFault, solve_sld_dynamic_fault
 from ..sld_iec60909 import SldIecFault, solve_sld_iec_fault
+from ..sld_iec_all_buses import solve_sld_iec_all_buses
 from ..sld_load_flow import _LINE, solve_sld_load_flow
 from ..sld_load_flow_currents import sld_load_flow_current
 from ..sld_relay_characteristics import sld_relay_fault_currents
@@ -29,6 +31,7 @@ from .phasors import (
     load_flow_phasors,
 )
 from .problems import no_source, unsupplied
+from .settings import loads_without
 
 FAULT_NAMES = {
     "3ph": "Three-phase",
@@ -56,6 +59,8 @@ _POWERS = (
     "Transmission line/km",
 )
 Pieces = tuple[tuple[str, str], ...]
+ALL_BUSES = "\0all"  # in place of a label: a fault at every bus, one after another
+NO_LABEL = "(no label)"
 _NOISE = 1e-4  # A, V, W or var: what the calculation leaves of a value that is zero
 
 
@@ -64,8 +69,9 @@ class Study:
     """What to calculate. ``method`` is "dynamic", "iec" or "load-flow".
 
     ``fault_at`` is the label of a component at the faulted bus, or ``None`` for the short
-    circuit of the diagram. ``three_times_negative`` tells whether the relays use 3*I2 or I2,
-    and ``None`` leaves it to the file.
+    circuit of the diagram, or `ALL_BUSES`. ``three_times_negative`` tells whether the relays
+    use 3*I2 or I2, and ``None`` leaves it to the file. ``scenario`` is "A", "B" or "C", or
+    ``None`` for the loads' own values. IEC 60909 has no loads.
     """
 
     method: str
@@ -73,6 +79,7 @@ class Study:
     fault_at: str | None = None
     tap_changers: bool = False
     three_times_negative: bool | None = None
+    scenario: str | None = None
 
 
 @dataclass(frozen=True)
@@ -83,7 +90,8 @@ class Frame:
     has a line of the table for each component, or for each of its terminals, with an
     empty text where it has no value for one of the ``columns``. ``pieces`` has the notes of
     the relays in pieces with what each one is: "P", "G", "Q", "" for a simple relay, or
-    "first" for the module that acts before all the others.
+    "first" for the module that acts before all the others. ``places`` are the components of
+    the rows, if their names do not tell them.
     """
 
     time: float | None
@@ -91,6 +99,7 @@ class Frame:
     columns: tuple[str, ...] = ()
     rows: tuple[tuple[str, ...], ...] = ()
     pieces: dict[int, Pieces] = field(default_factory=dict)
+    places: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -285,11 +294,13 @@ def _traces(
     return tuple(traces)
 
 
-_Results = tuple[tuple[Frame, ...], tuple[RelayTrace, ...], PhasorSource]
+_Results = tuple[tuple[Frame, ...], tuple[RelayTrace, ...], PhasorSource | None]
 
 
 def _dynamic(diagram: SldDiagram, study: Study) -> _Results:
-    fault = solve_sld_dynamic_fault(diagram, _FAULT_TYPES[study.fault], fault_at=study.fault_at)
+    fault = solve_sld_dynamic_fault(
+        diagram, _FAULT_TYPES[study.fault], fault_at=study.fault_at, scenario=study.scenario
+    )
     place = _fault_place(diagram, study)
     activations = sld_relay_activations(fault)
     relay_notes, relay_lines = _relay_times(diagram, activations)
@@ -337,7 +348,9 @@ def _iec(diagram: SldDiagram, study: Study) -> _Results:
 
 
 def _load_flow(diagram: SldDiagram, study: Study) -> _Results:
-    result = solve_sld_load_flow(diagram, tap_changers=study.tap_changers)
+    result = solve_sld_load_flow(
+        diagram, tap_changers=study.tap_changers, scenario=study.scenario
+    )
     notes: dict[int, str] = {}
     lines = []
     for index, (component, state) in enumerate(zip(diagram.components, result.states)):
@@ -375,6 +388,40 @@ def _load_flow(diagram: SldDiagram, study: Study) -> _Results:
     return (_frame(None, notes, lines),), (), load_flow_phasors(result)
 
 
+def _label(component: SldComponent) -> str:
+    """Elplek writes a point where there is no label."""
+    return component.label if component.label not in ("", ".") else NO_LABEL
+
+
+def _all_buses(diagram: SldDiagram, study: Study) -> _Results:
+    """Elplek's "Short Circuit all buses". The short circuit of the diagram is one of the
+    places there; here it is left out if it is at a bus, which has the same current."""
+    kind = _FAULT_TYPES[study.fault]
+    if study.method == "iec":
+        currents = solve_sld_iec_all_buses(diagram, kind).currents
+    else:
+        currents = solve_sld_superposition_all_buses(
+            diagram, kind, scenario=study.scenario
+        ).values
+    nodes = connect_sld(diagram)
+    at_buses = {nodes[i][0] for i in currents if diagram.components[i].kind == "bus"}
+    notes, lines, places = {}, [], []
+    for place, values in currents.items():
+        component = diagram.components[place]
+        is_bus = component.kind == "bus"
+        if not is_bus and nodes[place][0] in at_buses:
+            continue
+        notes[place] = quantity(_largest(values), "A")
+        line = {"Component": _label(component) if is_bus else "Fault"}
+        if study.method == "iec":  # Elplek has the sizes only
+            line |= {f"I″{p}": quantity(v, "A") for p, v in zip("abc", values)}
+        else:
+            line |= {f"I{p}": _polar(v, "A") for p, v in zip("abc", values)}
+        lines.append(line)
+        places.append(place)
+    return (replace(_frame(None, notes, lines), places=tuple(places)),), (), None
+
+
 def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
     """Calculate a study. Its errors are those of the functions of the port."""
     if study.three_times_negative is not None:
@@ -382,9 +429,18 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         calculate = {"dynamic": _dynamic, "iec": _iec, "load-flow": _load_flow}[study.method]
+        if study.fault_at == ALL_BUSES and study.method != "load-flow":
+            calculate = _all_buses
         frames, traces, phasors = calculate(diagram, study)
     messages = [line for _, line in sld_warning_kinds(diagram)]
     messages += [str(warning.message) for warning in caught]
+    scenario = f", scenario {study.scenario}" if study.scenario else ""
+    if study.method == "iec":
+        scenario = ""
+    elif scenario and (loads := loads_without(diagram, study.scenario)):
+        labels = ", ".join(_label(diagram.components[i]) for i in loads)
+        messages.append(f"Without values in scenario {study.scenario}, where Elplek takes 1 VA "
+                        f"at 1 V: {labels}")  # fmt: skip
     apart = unsupplied(diagram, breakers=False)
     if apart:  # the study leaves them out without a word
         messages.append(no_source(diagram, apart))
@@ -394,6 +450,11 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
     else:
         place = _fault_place(diagram, study)
         method = "IEC 60909" if study.method == "iec" else "dynamic"
-        title = f"{FAULT_NAMES[study.fault]} fault, {method}"
+        title = f"{FAULT_NAMES[study.fault]} fault"
+        if study.fault_at == ALL_BUSES:
+            title += " at every bus"
+            method = method if study.method == "iec" else "superposition"
+        title += f", {method}"
+    title += scenario
     return StudyResult(title, frames, tuple(dict.fromkeys(messages)), place, traces, phasors,
                        apart)  # fmt: skip

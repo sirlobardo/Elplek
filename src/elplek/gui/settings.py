@@ -9,6 +9,7 @@ many lines as they have parts. Some values belong together, and a change keeps t
 * A relay has its settings twice, as parameters and in its group in use; both are changed.
   Another group brings its own settings, after those of the old one were kept in it.
 * A mutual impedance is as large as its number of lines (``SetMutualSizeD``).
+* A load has a line of the file with its four values for each scenario.
 * The coefficients of a summing current transformer are in the order of the components in
   the file, and move when the transformers that it adds change.
 
@@ -24,6 +25,7 @@ from math import isfinite, sqrt
 from ..delphi_format import remove_spaces
 from ..relay_curves import USER_POINTS
 from ..sld import SldComponent, SldDiagram
+from ..sld_load_flow import _NEW_LOAD_SCENARIO
 from ..sld_relay_groups import (
     _CURVES,
     _DISTANCE_ROWS,
@@ -53,7 +55,7 @@ MUTUAL_LINES = 8  # gMutuLine
 MUTUAL_FIRST_LINE = 91  # gMutuStrt
 MUTUAL_LINE_VALUES = 7  # gMutuNpar
 _LARGEST = 3.4e38  # of the single precision numbers of Elplek
-_ADDED, _POINTS, _LINE = "added", "points", "line"  # what is not one parameter
+_ADDED, _POINTS, _LINE, _SCENARIO = "added", "points", "line", "scenario"  # no parameters
 _USER_FIRST = 175  # gUD_char[1], the first point of the first curve
 _USER_LAST = _USER_FIRST + 2 * USER_POINTS * _CURVES  # the numbers of the last points
 _DEFAULT_COEFFICIENT = (1.0, 0.0)
@@ -77,6 +79,7 @@ class Table:
 
 
 _ONE = ("Value",)
+SCENARIOS = ("A", "B", "C")  # of the loads
 # the settings of every module, from the second line of Elplek's window on
 _MODULE_ROWS = (
     (0, "Curve", "", "number of the curve"),
@@ -237,8 +240,11 @@ def _mutual_rows(component: SldComponent) -> list[Row]:
     return rows
 
 
-def table(diagram: SldDiagram, place: int) -> Table:
-    """The lines and columns for the parameters of a component."""
+def table(diagram: SldDiagram, place: int, scenario: str | None = None) -> Table:
+    """The lines and columns for the parameters of a component.
+
+    A load has another column for its values in ``scenario``, if that is given.
+    """
     component = diagram.components[place]
     kind = component.kind
     if kind in COMBINED:
@@ -260,6 +266,10 @@ def table(diagram: SldDiagram, place: int) -> Table:
         for name in SLD_PARAMETERS[kind][0]:
             meaning, unit = meanings.get(name, ("", ""))
             rows.append(Row(name, (name,), unit, meaning))
+        if kind == "Load" and scenario is not None:
+            rows = [replace(row, keys=(*row.keys, f"{_SCENARIO} {scenario}{number}"))
+                    for number, row in enumerate(rows)]  # fmt: skip
+            return _table(("Own", f"Scenario {scenario}"), rows)
     return _table(_ONE, rows)
 
 
@@ -274,6 +284,13 @@ def value(diagram: SldDiagram, place: int, key: str) -> str:
         return " ".join(f"{part:g}" for part in points)
     if what == _ADDED:
         return ", ".join(diagram.components[i].label for i in _listed(diagram, component))
+    if what == _SCENARIO:
+        words = _scenario_line(component, number[0]).split()
+        text = words[int(number[1])] if int(number[1]) < len(words) else ""
+        try:
+            return f"{float(text.replace(',', '.')):g}"
+        except ValueError:
+            return text
     found = component[key]
     return found if isinstance(found, str) else f"{found:g}"
 
@@ -302,6 +319,44 @@ def _with(component: SldComponent, values: dict[int, float | str]) -> SldCompone
     for index, new in values.items():
         parameters[index] = new
     return replace(component, parameters=tuple(parameters))
+
+
+# -- the scenarios of the loads
+
+
+def _scenario_line(load: SldComponent, scenario: str) -> str:
+    """A file before version 0.9844 has none, and its loads get those of a new one."""
+    number = SCENARIOS.index(scenario)
+    return load.sections[number] if number < len(load.sections) else _NEW_LOAD_SCENARIO
+
+
+def _with_scenario(load: SldComponent, scenario: str, values: dict[int, float]) -> SldComponent:
+    lines = [_scenario_line(load, name) for name in SCENARIOS]
+    number = SCENARIOS.index(scenario)
+    words = lines[number].split()
+    words += _NEW_LOAD_SCENARIO.split()[len(words):]
+    for index, new in values.items():
+        words[index] = _written(new, lines[number])
+    lines[number] = "  ".join(words)
+    return replace(load, sections=(*lines, *load.sections[len(SCENARIOS):]))
+
+
+def loads_without(diagram: SldDiagram, scenario: str) -> list[int]:
+    """The loads in use that still have the values of a new one, 1 VA at 1 V."""
+    return [
+        i for i, c in enumerate(diagram.components)
+        if c.kind == "Load" and c.in_use
+        and _scenario_line(c, scenario).split()[:4] == _NEW_LOAD_SCENARIO.split()
+    ]  # fmt: skip
+
+
+def fill_scenario(diagram: SldDiagram, scenario: str) -> SldDiagram:
+    """Give these loads their own values in the scenario, to begin with."""
+    for place in loads_without(diagram, scenario):
+        load = diagram.components[place]
+        own = {i: float(v) for i, v in enumerate(load.parameters[:4])}
+        diagram = _replaced(diagram, place, _with_scenario(load, scenario, own))
+    return diagram
 
 
 # -- current transformers
@@ -523,6 +578,8 @@ def changed(diagram: SldDiagram, place: int, key: str, text: str) -> SldDiagram:
         component = replace(component, descriptions=tuple(lines))
     elif what == _POINTS:
         component = _with_points(component, int(part), text)
+    elif what == _SCENARIO:
+        component = _with_scenario(component, part[0], {int(part[1]): number(text)})
     else:
         index = SLD_PARAMETERS[kind][0].index(key)
         if kind in CURRENT_TRANSFORMERS and (kind != SUMMING_TRANSFORMER or index > 23):

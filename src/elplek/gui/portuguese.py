@@ -205,6 +205,25 @@ _PANELS = {
     "Multiplies the power of all the loads, in the load flow and before a dynamic fault":
         "Multiplica a potência de todas as cargas, no fluxo de carga e antes de um "
         "curto-circuito dinâmico",
+    "Loads": "Cargas",
+    "Own values": "Valores próprios",
+    "Own": "Próprios",
+    "Scenario {}": "Cenário {}",
+    "The values of the loads in the load flow and before a dynamic fault. Those of a scenario are "
+    "in the properties of each load":
+        "Os valores das cargas no fluxo de carga e antes de um curto-circuito dinâmico. Os de um "
+        "cenário estão nas propriedades de cada carga",
+    "Use the own values in 1 load": "Usar os próprios em 1 carga",
+    "Use the own values in {} loads": "Usar os próprios em {} cargas",
+    "Without values in a scenario, Elplek takes 1 VA at 1 V: almost no load in the load flow, and "
+    "less than 1 ohm before a dynamic fault":
+        "Sem valores em um cenário, o Elplek usa 1 VA em 1 V: quase nenhuma carga no fluxo de "
+        "carga, e menos de 1 ohm antes de um curto-circuito dinâmico",
+    "load values of scenario {}": "valores das cargas do cenário {}",
+    "Every bus": "Todas as barras",
+    "Where the fault is. At every bus, one after another, each bus shows its current":
+        "Onde está o curto-circuito. Em todas as barras, uma por vez, cada barra mostra a sua "
+        "corrente",
     "Parameter": "Parâmetro",
     "Value": "Valor",
     "Unit": "Unidade",
@@ -470,6 +489,14 @@ _STUDIES = {
     "line-to-earth fault": "curto-circuito fase-terra",
     "double line-to-earth fault": "curto-circuito bifásico-terra",
     "{~}, dynamic": "{~}, dinâmico",
+    "{~}, superposition": "{~}, superposição",
+    "{~}, scenario {}": "{~}, cenário {}",
+    "{~} at every bus": "{~} em todas as barras",
+    "(no label)": "(sem rótulo)",
+    "Without values in scenario {}, where Elplek takes 1 VA at 1 V: {}":
+        "Sem valores no cenário {}, em que o Elplek usa 1 VA em 1 V: {}",
+    "A fault at every bus has no phasors. Choose one place in the Study panel.":
+        "Um curto-circuito em todas as barras não tem fasores. Escolha um local no painel Estudo.",
     "{~}, IEC 60909": "{~}, IEC 60909",
     "Load flow with tap changers": "Fluxo de carga com comutadores de tap",
     "Fault": "Curto-circuito",

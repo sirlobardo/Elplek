@@ -101,13 +101,15 @@ from .phasor_chart import PhasorPanel
 from .phasors import Phasors, measuring_places
 from .recovery import Left, Recovery
 from .scene import COLORS, ComponentItem, DiagramScene
-from .study import FAULT_NAMES, Study, StudyResult, run_study
+from .settings import SCENARIOS, fill_scenario, loads_without
+from .study import ALL_BUSES, FAULT_NAMES, NO_LABEL, Study, StudyResult, run_study
 from .symbols import drawings
 from .terminal import TerminalPanel
 from .theme import tone
 from .view import DiagramView
 
 _AT_SYMBOL = "Short circuit of the diagram"
+_EVERYWHERE = "Every bus"
 _KEEP_AFTER = 2000  # ms from a change to its copy, which has those in between too
 _PANELS = 1  # changes when the panels are other ones, whose old places do not fit
 _RECENT = 10  # diagrams in the menu
@@ -178,6 +180,7 @@ QFrame#find { background: white; border: 1px solid #CBD5E1; border-radius: 6px; 
 QLineEdit#rename { padding: 1px 4px; border: 1px solid #2563EB; }
 QToolButton#tool { padding: 2px; }
 QToolButton#breakers { padding: 0 4px; max-height: 16px; }  /* no more than the text beside it */
+QToolButton#fill { background: #DBE7FE; color: #1D4ED8; }
 QToolButton#breakers::menu-indicator { image: none; }
 QToolButton#close { padding: 1px 4px; font-size: 11px; color: #64748B; }
 QLabel#section { color: #64748B; font-size: 11px; font-weight: 600; }
@@ -365,6 +368,7 @@ class _Open:
     study: Study | None = None
     problem: str = ""  # why the study was refused
     place: tuple[int, str | None] = (0, None)  # of the fault, in the panel
+    scenario: str | None = None  # of the loads
     moment: int = 0
     phasor_places: tuple[int, ...] = ()
     curves: tuple | None = None
@@ -653,6 +657,9 @@ class MainWindow(QMainWindow):
     def _make_study_panel(self) -> None:
         self.place = QComboBox()
         self.place.activated.connect(lambda _: self._recalculate_fault())
+        self.place.setToolTip(
+            tr("Where the fault is. At every bus, one after another, each bus shows its current")
+        )
         self.time = QComboBox()
         self.time.currentIndexChanged.connect(self._show_frame)
         self.tap_changers = QCheckBox(tr("With tap changers"))
@@ -697,7 +704,23 @@ class MainWindow(QMainWindow):
         network.addRow(tr("Title"), self.title_line)
         network.addRow(tr("Frequency"), self.frequency)
         network.addRow(tr("All loads ×"), self.multiplier)
+        self.scenario = QComboBox()
+        self.scenario.activated.connect(lambda _: self._change_scenario())
+        self.scenario.setToolTip(
+            tr("The values of the loads in the load flow and before a dynamic fault. Those of a "
+               "scenario are in the properties of each load")
+        )  # fmt: skip
+        self._fill_scenarios()
+        network.addRow(tr("Loads"), self.scenario)
         layout.addLayout(network)
+        self.fill_button = QToolButton(objectName="fill")
+        self.fill_button.setToolTip(
+            tr("Without values in a scenario, Elplek takes 1 VA at 1 V: almost no load in the load "
+               "flow, and less than 1 ohm before a dynamic fault")
+        )  # fmt: skip
+        self.fill_button.clicked.connect(self._fill_scenario)
+        self.fill_button.hide()
+        layout.addWidget(self.fill_button)
         layout.addStretch()
 
         self._cells = settings.Table((), ())
@@ -1178,7 +1201,8 @@ class MainWindow(QMainWindow):
 
     def _set_enabled(self, enabled: bool) -> None:
         for widget in (self.place, self.single_negative, self.tap_changers, self.frequency,
-                       self.title_line, self.multiplier, *self.tools.values()):  # fmt: skip
+                       self.title_line, self.multiplier, self.scenario,
+                       *self.tools.values()):  # fmt: skip
             widget.setEnabled(enabled)
         for action in (*self.study_actions, *self.edit_actions, *self.key_actions,
                        self.save_as_action, self.close_action, self.curves_action,
@@ -1330,6 +1354,7 @@ class MainWindow(QMainWindow):
         one.result, one.study = self.result, self.study
         one.problem = "" if self.result is not None else self._error
         one.place = self.place.currentIndex(), self.place.currentData()
+        one.scenario = self.scenario.currentData()
         one.moment = self.time.currentIndex()
         one.phasor_places, one.curves = self._phasor_places, self.curves.choice()
 
@@ -1349,6 +1374,7 @@ class MainWindow(QMainWindow):
         self.view.scene().change_colors()  # the theme may be another one now
         self.curves.choose(None if empty else one.curves)
         self.place.clear()
+        self._fill_scenarios()
         self.tabs.setVisible(bool(self.open))
         if empty:
             self.clear_results()
@@ -1356,10 +1382,12 @@ class MainWindow(QMainWindow):
             self.where.clear()
             self.title_line.clear()
             self.multiplier.clear()
+            self.fill_button.hide()
             self._show_breakers()
             self.setWindowTitle("pyplek")
         else:
             self._fill_places(one.diagram)
+            self._choose_scenario(one.scenario)
             if one.look is not None:
                 self.view.look_again(one.look)
                 self._choose_place(*one.place)
@@ -1463,6 +1491,7 @@ class MainWindow(QMainWindow):
         self.title_line.setCursorPosition(0)
         self.title_line.setToolTip(diagram.title)
         self.multiplier.setText(f"{diagram.load_multiplier:g}")
+        self._show_missing()
         self._show_breakers()
 
     def _show_breakers(self) -> None:
@@ -2080,6 +2109,44 @@ class MainWindow(QMainWindow):
             self._change("load multiplier", lambda d: change_load_multiplier(d, text))
             self._show_size()
 
+    def _fill_scenarios(self) -> None:
+        """The loads' own values and the scenarios, with the descriptions of the file."""
+        names = self.diagram.scenarios if self.diagram is not None else ()
+        self.scenario.clear()
+        self.scenario.addItem(tr("Own values"), None)
+        for number, name in enumerate(SCENARIOS, 1):
+            text = names[number].strip() if number < len(names) else ""
+            text = "" if text == f"description for scenario {name}" else text  # as Elplek writes
+            text = f": {text}" if text else ""
+            self.scenario.addItem(tr(f"Scenario {name}") + text, name)
+
+    def _choose_scenario(self, name: str | None) -> None:
+        self.scenario.setCurrentIndex(self.scenario.findData(name) if name else 0)
+
+    def _change_scenario(self) -> None:
+        self._show_missing()
+        self._show_selection()
+        if self.study is None:
+            return
+        if self.study.method == "load-flow":
+            self._recalculate_load_flow()
+        elif self.study.method == "dynamic":
+            self._recalculate_fault()
+
+    def _show_missing(self) -> None:
+        """A button for the loads without values in the scenario."""
+        name = self.scenario.currentData()
+        number = len(loads_without(self.diagram, name)) if name else 0
+        self.fill_button.setText(tr(
+            f"Use the own values in {number} loads" if number != 1
+            else "Use the own values in 1 load"
+        ))  # fmt: skip
+        self.fill_button.setVisible(number > 0)
+
+    def _fill_scenario(self) -> None:
+        name = self.scenario.currentData()
+        self._change(f"load values of scenario {name}", lambda d: fill_scenario(d, name))
+
     def _explain(self, problem: str) -> None:
         self.problem.setText(problem)
         self.problem.setVisible(bool(problem))
@@ -2162,7 +2229,7 @@ class MainWindow(QMainWindow):
         chosen = self.place.currentIndex(), self.place.currentData()
         label, components = chosen[1], self.diagram.components
         named = self.place.currentText() == tr(f"{_AT_COMPONENT}{label}")
-        if label is not None and len(components) == len(diagram.components):
+        if label not in (None, ALL_BUSES) and len(components) == len(diagram.components):
             # by its number, because the label may be what changed
             number = next(i for i, c in enumerate(components) if c.label == label)
             label = diagram.components[number].label
@@ -2209,6 +2276,8 @@ class MainWindow(QMainWindow):
         for component in diagram.components:
             if component.kind == "bus" and labels.count(component.label) == 1:
                 self.place.addItem(tr(f"Bus {component.label}"), component.label)
+        if any(c.kind == "bus" and c.in_use for c in diagram.components):
+            self.place.addItem(tr(_EVERYWHERE), ALL_BUSES)
 
     def _show_selected(self) -> None:
         self._show_selection()
@@ -2271,7 +2340,7 @@ class MainWindow(QMainWindow):
             self._cells = settings.Table((), ())
             self.properties.setRowCount(0)
             return
-        cells = several.shared_table(self.diagram, places)
+        cells = several.shared_table(self.diagram, places, self.scenario.currentData())
         if same and cells == self._cells:  # one of these cells may be what changed; it must stay
             for row, line in enumerate(cells.rows):
                 for column, key in enumerate(line.keys, 1):
@@ -2357,7 +2426,12 @@ class MainWindow(QMainWindow):
         """
         if self.phasors_dock.isHidden():
             return
-        if self.result is None or self.result.phasors is None:
+        if self.result is not None and self.result.phasors is None:
+            self.phasors.show_phasors((), tr(
+                "A fault at every bus has no phasors. Choose one place in the Study panel."
+            ))  # fmt: skip
+            return
+        if self.result is None:
             self.phasors.show_phasors((), tr("Calculate a fault (F5 to F8) or the load flow (F9)."))
             return
         step = max(self.time.currentIndex(), 0)
@@ -2488,7 +2562,8 @@ class MainWindow(QMainWindow):
     def run_fault(self, fault: str = "3ph") -> None:
         method = self.method_actions.checkedAction().data()
         triple = not self.single_negative.isChecked()
-        study = Study(method, fault, self.place.currentData(), three_times_negative=triple)
+        study = Study(method, fault, self.place.currentData(), three_times_negative=triple,
+                      scenario=self.scenario.currentData())  # fmt: skip
         if self.place.count() == 0:
             text = "The diagram has no short circuit in use and no bus with a label."
             self._show_error(text, study)
@@ -2498,7 +2573,8 @@ class MainWindow(QMainWindow):
             self._run(study)
 
     def run_load_flow(self) -> None:
-        self._run(Study("load-flow", tap_changers=self.tap_changers.isChecked()))
+        self._run(Study("load-flow", tap_changers=self.tap_changers.isChecked(),
+                        scenario=self.scenario.currentData()))  # fmt: skip
 
     def _recalculate_fault(self) -> None:
         """After another method or place, when a fault is shown."""
@@ -2550,7 +2626,13 @@ class MainWindow(QMainWindow):
         self._show_notes()
         self.table.blockSignals(True)
         rows = frame.rows
-        if self.study.method != "load-flow":  # the first line is that of the fault
+        kinds = [self.diagram.components[place].kind for place in frame.places]
+        if kinds:
+            rows = tuple(
+                (tr(row[0]) if row[0] == NO_LABEL or kind != "bus" else row[0], *row[1:])
+                for row, kind in zip(rows, kinds)
+            )
+        elif self.study.method != "load-flow":  # the first line is that of the fault
             rows = ((tr(rows[0][0]), *rows[0][1:]), *rows[1:])
         _fill(self.table, frame.columns, rows)
         self.table.blockSignals(False)
@@ -2620,6 +2702,9 @@ class MainWindow(QMainWindow):
         if self.diagram is not self._calculated:
             self.terminal.add("The diagram in the window has changed since then: no results there.")
             return
+        self._choose_scenario(study.scenario)
+        self._show_missing()
+        self._show_selection()
         if study.method == "load-flow":
             self.tap_changers.setChecked(study.tap_changers)
             self.run_load_flow()
@@ -2681,23 +2766,31 @@ class MainWindow(QMainWindow):
         rows = self.table.selectionModel().selectedRows()
         if not rows:
             return
+        if self.result is not None and (
+            places := self.result.frames[max(self.time.currentIndex(), 0)].places
+        ):
+            self._select_result(self.view.scene().items_by_index[places[rows[0].row()]])
+            return
         # a component with several terminals has a line for each, such as "T1 (2)"
         label = self.table.item(rows[0].row(), 0).text()
         name = label.rpartition(" (")[0] or label
         fault = self.result.place if self.result is not None and label == tr("Fault") else None
         for item in self.view.scene().items_by_index:
             if item.index == fault or fault is None and item.component.label in (label, name):
-                scene = self.view.scene()
-                scene.blockSignals(True)
-                scene.clearSelection()
-                item.setSelected(True)
-                scene.blockSignals(False)
-                self._show_component(item.index)
-                self._show_selected_curves()
-                self._show_phasors()
-                self.view.ensureVisible(item)
-                self.view.viewport().update()
+                self._select_result(item)
                 return
+
+    def _select_result(self, item: ComponentItem) -> None:
+        scene = self.view.scene()
+        scene.blockSignals(True)
+        scene.clearSelection()
+        item.setSelected(True)
+        scene.blockSignals(False)
+        self._show_component(item.index)
+        self._show_selected_curves()
+        self._show_phasors()
+        self.view.ensureVisible(item)
+        self.view.viewport().update()
 
 
 def _check(box: QCheckBox, states: Sequence[bool]) -> None:

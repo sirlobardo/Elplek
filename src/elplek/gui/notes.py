@@ -238,11 +238,15 @@ def tip(diagram: SldDiagram, place: int, result: StudyResult | None, step: int =
         relay = "elay" in component.kind and result.frames[step].notes.get(place)
         if relay:
             found += [(tr("Acts"), (line,)) for line in relay.split("\n")]
-        if found:
-            time = result.frames[step].time
-            moment = "" if time is None else f", t = {time:g} s"
-            parts.append(f"<b>{escape(tr(result.title))}{moment}</b>")
-            parts.append(_html_table(found))
+    elif result is not None and place in result.frames[step].notes:
+        found = [("I", (result.frames[step].notes[place],))]
+    else:
+        found = []
+    if found:
+        time = result.frames[step].time
+        moment = "" if time is None else f", t = {time:g} s"
+        parts.append(f"<b>{escape(tr(result.title))}{moment}</b>")
+        parts.append(_html_table(found))
     return "".join(f"<div>{part}</div>" for part in parts)
 
 

@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 
 from ..cli import commands, parse
 from .language import tr
-from .study import Study
+from .study import ALL_BUSES, Study
 
 _WELCOME = """\
 Commands of pyplek for the open diagram, with the changes that are not saved. For example:
@@ -59,8 +59,10 @@ def needs_diagram(words: Sequence[str]) -> bool:
 
 
 # what the window shows too, the options that it has and those that change only the text
-_METHODS = {"fault": "dynamic", "relays": "dynamic", "iec": "iec", "load-flow": "load-flow"}
-_SHOWN = {"type", "at", "tap_changers", "iec"}
+_METHODS = {"fault": "dynamic", "relays": "dynamic", "iec": "iec", "load-flow": "load-flow",
+            "all-buses": ""}  # it has methods of its own
+_ALL_METHODS = {"iec": "iec", "superposition": "dynamic"}
+_SHOWN = {"type", "at", "tap_changers", "iec", "scenario", "method"}
 _TEXT = {"file", "csv", "ct", "save_currents", "save_impedances", "button"}
 
 
@@ -72,15 +74,21 @@ def study_of(words: Sequence[str]) -> tuple[Study | None, list[str]]:
     if words[0] not in _METHODS:
         return None, []
     options, usual = vars(parse(words)), vars(parse([words[0], "any.sld"]))
+    everywhere = words[0] == "all-buses"
+    if everywhere and options["method"] not in _ALL_METHODS:
+        return None, []
     others = [
         "--" + name.replace("_", "-")
         for name, value in options.items()
         if name not in _SHOWN | _TEXT and value != usual[name]
     ]
     method = "iec" if options.get("iec") else _METHODS[words[0]]
+    if everywhere:
+        method = _ALL_METHODS[options["method"]]
     study = Study(
-        method, options.get("type", "3ph"), options.get("at"), options.get("tap_changers", False)
-    )
+        method, options.get("type", "3ph"), ALL_BUSES if everywhere else options.get("at"),
+        options.get("tap_changers", False), scenario=options.get("scenario"),
+    )  # fmt: skip
     return study, others
 
 

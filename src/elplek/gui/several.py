@@ -75,11 +75,13 @@ def with_parameters(diagram: SldDiagram, places: Sequence[int]) -> tuple[int, ..
     return tuple(found) if alike else ()
 
 
-def shared_table(diagram: SldDiagram, places: Sequence[int]) -> Table:
+def shared_table(
+    diagram: SldDiagram, places: Sequence[int], scenario: str | None = None
+) -> Table:
     """The lines that the tables of all these components have."""
     if not places:
         return Table((), ())
-    first, *others = (table(diagram, place) for place in places)
+    first, *others = (table(diagram, place, scenario) for place in places)
     if any(other.columns != first.columns for other in others):
         return Table((), ())
     return Table(first.columns, tuple(

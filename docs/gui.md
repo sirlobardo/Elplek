@@ -204,6 +204,31 @@ fault the buses with a label have their voltages to earth there. A click on
 a row finds its component in the diagram. The Messages tab has the warnings of the
 calculation, or why the port refuses it.
 
+### Every bus
+
+*Every bus*, the last one in the list of places, calculates the fault at each bus in turn, as
+Elplek's "Short Circuit all buses". Each bus shows the largest current of a fault there, and the
+table has the currents of its phases.
+
+- With DYN it is Elplek's method "Superpos", whose currents are those at the beginning of a dynamic
+  fault, except for small differences. With IEC it is that of IEC 60909, which gives only their
+  sizes.
+- A short circuit that is drawn apart from the buses is one more place.
+- There are no phasors, relay times or currents at current transformers: for these, choose one
+  place.
+
+### Load scenarios
+
+Elplek has three scenarios, A, B and C, in which each load has other values. *Loads* in the panel
+chooses one of them for the load flow and for the state before a dynamic fault; IEC 60909 has no
+loads. The list also has the descriptions of the file, if there are any. The file does not keep
+which one is chosen.
+
+With a scenario, the properties of a load have a second column with its values there. A load to
+which none were given has 1 VA at 1 V, as in Elplek. That is almost no load in the load flow, but
+less than 1 Ω before a dynamic fault. A message names these loads, and a button under the list
+gives them their own values to start with.
+
 ## Relay curves
 
 F10 shows the time-current characteristics of the overcurrent relays, on logarithmic axes, beside
@@ -534,9 +559,9 @@ export --atp network.atp
 
 ![The terminal](images/gui-terminal.png)
 
-- `fault`, `relays`, `iec` and `load-flow` also show their study in the window, as its buttons
+- `fault`, `relays`, `iec`, `load-flow` and `all-buses` also show their study in the window, as its buttons
   do: at the components, in the table and in the curves and phasors. `--at` can name a component
-  that is not a bus. With an option that the window has not, such as `--scenario`, only the
+  that is not a bus. With an option that the window has not, such as `--old-state`, only the
   terminal has the results, and it says so.
 - Changes that are not saved count: the command gets a copy of the diagram with them.
 - A command that names an `.sld` file uses that one.
@@ -549,5 +574,5 @@ It runs only these commands, not those of the system.
 ## Not there yet
 
 The conditions for the groups of settings of relays, user defined equations and other
-calculations than those above (distance relays, open lines, all buses, initial states and load
-scenarios, which the [terminal](#terminal) has).
+calculations than those above (distance relays, open lines, sequence impedances and initial
+states, which the [terminal](#terminal) has).
