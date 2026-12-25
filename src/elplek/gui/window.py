@@ -2304,7 +2304,7 @@ class MainWindow(QMainWindow):
         header = self.properties.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         # the points of a curve may be long, and several columns wider than the panel
-        header.setMaximumSectionSize(-1 if len(columns) == 1 else 130)
+        header.setMaximumSectionSize(-1 if len(columns) == 1 else 150)
         if len(columns) == 1:
             header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
 

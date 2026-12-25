@@ -37,7 +37,8 @@ Python functions may still change between minor versions.
   current transformers, and the voltage of the buses during a fault too, in V or per unit.
   The pointer shows the parameters and the results of a component.
 - The window is also in Brazilian Portuguese, if that is the language of the system or the one
-  chosen in **View > Language**.
+  chosen in **View > Language**. Its technical terms are the usual ones of Brazilian texts on
+  protection and short circuits, which the documentation lists.
 - Several selected components can be changed together in the window: a parameter, whether they are in
   use, and whether breakers are closed. The parameters of a component can be copied to others.
 - Wires, transmission lines and breakers can have the other symbols of Elplek, which are also drawn

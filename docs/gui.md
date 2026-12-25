@@ -87,6 +87,65 @@ English too.
 
 The texts are in `elplek.gui.portuguese`, with the English ones as their keys.
 
+### Portuguese terms
+
+The technical terms were compared with 20 texts in Brazilian Portuguese on short circuits,
+protection, machines and transformers, and the most usual ones were taken, unless they also mean
+something else. The numbers are those of the texts that have each term:
+
+| Term of the window | Texts | Others that were found |
+|---|---|---|
+| *pickup* | 7 | *corrente de partida* 5, which is also the starting current of a motor |
+| *corrente de ajuste* | 6 | *corrente ajustada* 0 |
+| *temporização* | 10 | *atraso* 6, *retardo* 2 |
+| *tempo de atuação* | 10 | *tempo de operação* 6 |
+| *multiplicador de tempo* | 3 | *dial de tempo* 1 |
+| *normalmente inversa* | 3 | *normal inversa* 3, less often in them; *inversa padrão* 1 |
+| *coordenograma* | 5 | *curva tempo-corrente* 1 |
+| *quadrilateral* | 4 | *poligonal* 0 |
+| *fator de compensação de sequência zero* | 3 | *residual* 1, *de terra* 1 |
+| *alcance resistivo*, *alcance de reatância* | 4, 1 | |
+| *ângulo de torque máximo* | 1 | |
+| *curto-circuito trifásico*, *bifásico*, *fase-terra* | 12 | *falta*, as usual, but also of an open phase |
+| *falta série* | 2 | *abertura série* 1, *abertura de fase* 1 |
+| *motor de indução* | 7 | *motor assíncrono* 1 |
+| *equivalente do sistema* | 6 | *alimentador* 7, mostly of a circuit that leaves a substation |
+| *toroidal*, of a current transformer | 3 | *TC de sequência zero* 1 |
+| *a vazio*, of a transformer or motor | 7 | *em vazio* 3 |
+| *delta* | 13 | *triângulo* 5 |
+| *fluxo de carga* | 8 | *fluxo de potência* 7 |
+| *rotor bloqueado* | 4 | *rotor travado* 3 |
+
+No text has a name for the adder of a curve (*tempo adicional*), for a group of settings (*grupo de
+ajustes*), for a current transformer at a neutral or for Elplek's own components, such as the
+terminating star: those are translations.
+
+Some of the texts, which can be read on the Internet:
+
+- [Mendes, UFU, 2018](https://repositorio.ufu.br/bitstream/123456789/23697/4/ProjetoProte%c3%a7%c3%a3oSobrecorrente.pdf),
+  [Toyoshima, USP, 2012](https://bdta.abcd.usp.br/bitstreams/8503d8d2-0862-49c2-815e-e9b022c44cfa),
+  [Pereira, UNESP, 2023](https://repositorio.unesp.br/bitstreams/3abcaf6a-e370-4342-945e-d46ee052d839/download),
+  [Coelho, UFSC, 2025](https://repositorio.ufsc.br/bitstream/123456789/267623/1/TCC_Natan_assinado_assinado.pdf)
+  and a [work of the UFRJ](https://pantheon.ufrj.br/bitstream/11422/7438/1/monopoli10001264.pdf) on
+  overcurrent relays
+- [Reis, UFMG, 2015](https://repositorio.ufmg.br//bitstreams/9cf2016f-6bc1-4d21-81f7-65b52b3e2221/download),
+  [Costa, UFCG, 2016](https://dspace.sti.ufcg.edu.br/jspui/bitstream/riufcg/580/3/CEC%c3%8dLIA%20ALVES%20BURITI%20DA%20COSTA%20%e2%80%93%20DISSERTA%c3%87%c3%83O%20%28PPGEE%29%202016.pdf),
+  [Silva, UFC, 2024](https://repositorio.ufc.br/bitstream/riufc/79160/3/2024_tcc_icfsilva.pdf) and
+  [Calero, Guzmán and Benmouyal, SEL](https://selinc.com/api/download/6377/?lang=pt) on distance
+  relays
+- [Grigoletto, UNIFEI, 2013](https://repositorio.unifei.edu.br/jspui/bitstream/123456789/791/1/dissertacao_grigoletto_2013.pdf),
+  [Dias, UNIFEI, 2016](https://repositorio.unifei.edu.br/jspui/bitstream/123456789/530/1/dissertacao_dias_2016.pdf),
+  [Carvalho Filho, UFJF, 2014](https://repositorio.ufjf.br/jspui/bitstream/ufjf/698/1/marciodecarvalhofilho.pdf)
+  and [Ruback, UFJF, 2016](https://repositorio.ufjf.br/jspui/bitstream/ufjf/3657/1/rodolfooliveiraruback.pdf)
+  on short circuits, the first two with IEC 60909
+- [Medeiros, UNIFEI, 2015](https://repositorio.unifei.edu.br/jspui/bitstream/123456789/171/1/dissertacao_medeiros_2015.pdf)
+  and [Muniz, UFES, 2006](https://sappg.ufes.br/tese_drupal//tese_614_dissert_pablo.pdf) on motors,
+  [Novais, UFU, 2019](https://repositorio.ufu.br/bitstream/123456789/26574/7/ModelagemTransformadoresPotencia.pdf)
+  and [Kitano, UnB, 2019](https://repositorio.unb.br/bitstream/10482/38338/1/2019_FernandaTakahashiKitano.pdf)
+  on transformers, and
+  [Mardegan, 2010](https://www.osetoreletrico.com.br/wp-content/uploads/2010/08/Ed54_fasc_protecao_seletividade_capVII.pdf)
+  on earth faults
+
 ## Studies
 
 | Tool | Key | What it does |

@@ -15,10 +15,10 @@ KINDS = {
     "Ground": "Terra",
     "Grounding Impedance": "Impedância de aterramento",
     "Terminating Star": "Estrela terminal",
-    "Feeder": "Alimentador",
+    "Feeder": "Equivalente do sistema",
     "Generator": "Gerador",
     "Synch.Motor": "Motor síncrono",
-    "Asynchronous Motor or Generator": "Motor ou gerador assíncrono",
+    "Asynchronous Motor or Generator": "Motor ou gerador de indução",
     "Load": "Carga",
     "Load (current drain)": "Carga (dreno de corrente)",
     "Unsymmetrical load": "Carga desequilibrada",
@@ -32,11 +32,11 @@ KINDS = {
     "Breaker": "Disjuntor",
     "breaker-2": "Disjuntor 2",
     "Current Transformer": "Transformador de corrente",
-    "Sum Current Transformer": "Transformador de corrente de soma das fases",
+    "Sum Current Transformer": "Transformador de corrente toroidal",
     "Summing Current Transformer": "Transformador de corrente somador",
-    "Ground current trafo": "Transformador de corrente de terra",
+    "Ground current trafo": "Transformador de corrente no neutro",
     "relay": "Relé",
-    "relay (normal inverse)": "Relé (normal inversa)",
+    "relay (normal inverse)": "Relé (normalmente inversa)",
     "relay (very inverse)": "Relé (muito inversa)",
     "relay (extremely inverse)": "Relé (extremamente inversa)",
     "relay (long time inverse)": "Relé (inversa de tempo longo)",
@@ -45,10 +45,10 @@ KINDS = {
     "Recloser relay": "Relé de religador",
     "User defined relay": "Relé definido pelo usuário",
     "Mho distance relay": "Relé de distância mho",
-    "Polygonal distance relay": "Relé de distância poligonal",
+    "Polygonal distance relay": "Relé de distância quadrilateral",
     "Voltmeter": "Voltímetro",
     "Short Circuit": "Curto-circuito",
-    "Open line fault": "Falta com fase aberta",
+    "Open line fault": "Falta série (abertura de fase)",
     "Text": "Texto",
 }
 
@@ -122,8 +122,8 @@ _MENUS = {
     "&Open the breakers": "Abrir os dis&juntores",
     "&Close the breakers": "&Fechar os disjuntores",
     "Fault here: the bus needs a label of its own":
-        "Curto aqui: a barra precisa de um rótulo só dela",
-    "&Fault here ({})": "Curto a&qui ({})",
+        "Curto-circuito aqui: a barra precisa de um rótulo só dela",
+    "&Fault here ({})": "Curto-circuito a&qui ({})",
     "P&roperties": "Propriedade&s",
     "&In use": "Em &uso",
     "Select &all {} of this kind": "Selecionar todos os {} &deste tipo",
@@ -155,7 +155,7 @@ _PANELS = {
     "Messages": "Mensagens",
     "Messages ({})": "Mensagens ({})",
     "Terminal": "Terminal",
-    "Relay curves": "Curvas dos relés",
+    "Relay curves": "Coordenograma",
     "Phasors": "Fasores",
     "Component": "Componente",
     "{k} ({~})": "{k} ({~})",
@@ -180,7 +180,8 @@ _PANELS = {
         "Nos transformadores de corrente. A IEC 60909 só tem correntes. ({} passa para a próxima)",
     "The voltage, chosen for faults and for the load flow separately. Per unit is of the nominal "
     "voltage Vn of the bus. ({} takes the next one)":
-        "A tensão, escolhida em separado para curtos e para o fluxo de carga. Por unidade é em "
+        "A tensão, escolhida em separado para curtos-circuitos e para o fluxo de carga. Por "
+        "unidade é em "
         "relação à tensão nominal Vn da barra. ({} passa para a próxima)",
     "Worst phase": "Pior fase",
     "Phase a": "Fase a",
@@ -202,7 +203,8 @@ _PANELS = {
     "Frequency": "Frequência",
     "All loads ×": "Cargas ×",
     "Multiplies the power of all the loads, in the load flow and before a dynamic fault":
-        "Multiplica a potência de todas as cargas, no fluxo de carga e antes de um curto dinâmico",
+        "Multiplica a potência de todas as cargas, no fluxo de carga e antes de um "
+        "curto-circuito dinâmico",
     "Parameter": "Parâmetro",
     "Value": "Valor",
     "Unit": "Unidade",
@@ -217,7 +219,7 @@ _PANELS = {
     "Copy the whole table, for a spreadsheet": "Copiar a tabela inteira, para uma planilha",
     "Save the table for a spreadsheet": "Salvar a tabela para uma planilha",
     "Terminal for the commands of pyplek": "Terminal para os comandos do pyplek",
-    "Time-current curves of the relays": "Curvas tempo-corrente dos relés",
+    "Time-current curves of the relays": "Coordenograma: as curvas tempo-corrente dos relés",
     "Phasors of the currents and voltages": "Fasores das correntes e tensões",
     "Select and move components; drag the paper around several":
         "Selecionar e mover componentes; arraste o papel em volta de vários",
@@ -296,9 +298,9 @@ _KEYS = {
     "Studies and view": "Estudos e exibição",
     "Add to the diagram": "Incluir no diagrama",
     "change the label": "mudar o rótulo",
-    "dynamic or IEC 60909 faults": "curtos dinâmicos ou pela IEC 60909",
+    "dynamic or IEC 60909 faults": "curtos-circuitos dinâmicos ou pela IEC 60909",
     "load flow": "fluxo de carga",
-    "relay curves": "curvas dos relés",
+    "relay curves": "coordenograma",
     "phasors": "fasores",
     "terminal": "terminal",
     "next phase, next quantity, next bus voltage":
@@ -459,18 +461,18 @@ _STUDIES = {
     "Line-to-line": "Bifásico",
     "Line-to-earth": "Fase-terra",
     "Double line-to-earth": "Bifásico-terra",
-    "Three-phase fault": "Curto trifásico",
-    "Line-to-line fault": "Curto bifásico",
-    "Line-to-earth fault": "Curto fase-terra",
-    "Double line-to-earth fault": "Curto bifásico-terra",
-    "three-phase fault": "curto trifásico",
-    "line-to-line fault": "curto bifásico",
-    "line-to-earth fault": "curto fase-terra",
-    "double line-to-earth fault": "curto bifásico-terra",
+    "Three-phase fault": "Curto-circuito trifásico",
+    "Line-to-line fault": "Curto-circuito bifásico",
+    "Line-to-earth fault": "Curto-circuito fase-terra",
+    "Double line-to-earth fault": "Curto-circuito bifásico-terra",
+    "three-phase fault": "curto-circuito trifásico",
+    "line-to-line fault": "curto-circuito bifásico",
+    "line-to-earth fault": "curto-circuito fase-terra",
+    "double line-to-earth fault": "curto-circuito bifásico-terra",
     "{~}, dynamic": "{~}, dinâmico",
     "{~}, IEC 60909": "{~}, IEC 60909",
     "Load flow with tap changers": "Fluxo de carga com comutadores de tap",
-    "Fault": "Curto",
+    "Fault": "Curto-circuito",
     "Sum": "Soma",
     "Peak ip": "Pico ip",
     "Breaking Ib": "Interrupção Ib",
@@ -481,18 +483,18 @@ _STUDIES = {
     "The diagram has no short circuit in use and no bus with a label.":
         "O diagrama não tem curto-circuito em uso nem barra com rótulo.",
     "Choose the place of the fault in the Study panel.":
-        "Escolha o local do curto no painel Estudo.",
+        "Escolha o local do curto-circuito no painel Estudo.",
     "Calculate a fault (F5 to F8) or the load flow (F9).":
-        "Calcule um curto (F5 a F8) ou o fluxo de carga (F9).",
+        "Calcule um curto-circuito (F5 a F8) ou o fluxo de carga (F9).",
     "Click a bus, a current transformer or another component in the diagram.":
         "Clique em uma barra, em um transformador de corrente ou em outro componente do diagrama.",
     "No feeder or generator is connected to {}":
-        "Nenhum alimentador ou gerador está ligado a {}",
+        "Nenhum equivalente do sistema ou gerador está ligado a {}",
     "a {k}": "{k}",
     " and ": " e ",
     "{} more": "mais {}",
     "The fault is at a part of the diagram that is not connected to a source":
-        "O curto está em uma parte do diagrama que não está ligada a uma fonte",
+        "O curto-circuito está em uma parte do diagrama que não está ligada a uma fonte",
     "The equations of the network have no solution": "As equações da rede não têm solução",
     "One end is not connected: see the orange rings in the diagram":
         "Uma ponta não está ligada: veja os anéis laranja no diagrama",
@@ -551,9 +553,9 @@ help lists all of them, and fault --help the options of one.
 """: """\
 Comandos do pyplek para o diagrama aberto, com as mudanças que não foram salvas. Por exemplo:
   info                    o que o diagrama tem
-  fault --type le --ct    um curto fase-terra com os transformadores de corrente
+  fault --type le --ct    um curto-circuito fase-terra com os transformadores de corrente
   load-flow --csv
-A janela também mostra os curtos e o fluxo de carga.
+A janela também mostra os curtos-circuitos e o fluxo de carga.
 help lista todos, e fault --help as opções de um. As respostas dos comandos são em inglês.
 """,
     "Open a diagram first, or name a file after the command.":
@@ -684,22 +686,22 @@ _PARAMETERS = {
 _SETTINGS = {
     "Curve": "Curva",
     "number of the curve": "número da curva",
-    "Set current": "Corrente ajustada",
+    "Set current": "Corrente de ajuste",
     "set current of the curve, as the current transformer gives it":
         "corrente de ajuste da curva, como o transformador de corrente a fornece",
     "Factor": "Fator",
     "pickup as a multiple of the set current; above 3 it limits the time":
-        "partida como múltiplo da corrente ajustada; acima de 3 ela limita o tempo",
+        "pickup como múltiplo da corrente de ajuste; acima de 3 ele limita o tempo",
     "Multiplier B": "Multiplicador B",
     "time multiplier of the curve, none without it: t = B·t + C":
         "multiplicador de tempo da curva, que não existe sem ele: t = B·t + C",
-    "Adder C": "Parcela C",
+    "Adder C": "Tempo adicional C",
     "time that is added to that of the curve: t = B·t + C":
         "tempo que se soma ao da curva: t = B·t + C",
     "Least time": "Tempo mínimo",
     "smallest response time of the curve": "menor tempo de resposta da curva",
-    "Pickup {}": "Partida {}",
-    "Delay {}": "Retardo {}",
+    "Pickup {}": "Pickup {}",
+    "Delay {}": "Temporização {}",
     "current of the first definite time, 0 for none":
         "corrente do primeiro tempo definido, 0 para nenhum",
     "current of the second definite time, 0 for none":
@@ -758,15 +760,15 @@ _SETTINGS = {
     "Points": "Pontos",
     "points of the curve: a multiple of the set current and a time in seconds, and so on, with "
     "spaces between them; the currents rise and the times fall":
-        "pontos da curva: um múltiplo da corrente ajustada e um tempo em segundos, e assim por "
+        "pontos da curva: um múltiplo da corrente de ajuste e um tempo em segundos, e assim por "
         "diante, separados por espaços; as correntes sobem e os tempos descem",
     "Settings group": "Grupo de ajustes",
     "Automatic": "Automático",
-    "size of the factor of the earth current": "módulo do fator da corrente de terra",
+    "size of the factor of the earth current": "módulo do fator de compensação de sequência zero",
     "K0 angle": "Ângulo de K0",
-    "angle of the factor of the earth current": "ângulo do fator da corrente de terra",
+    "angle of the factor of the earth current": "ângulo do fator de compensação de sequência zero",
     "Z angle": "Ângulo de Z",
-    "angle of the diameter of the circles": "ângulo do diâmetro dos círculos",
+    "angle of the diameter of the circles": "ângulo de torque máximo, o do diâmetro dos círculos",
     "angle {} of the polygon": "ângulo {} do polígono",
     "resistance on the left side to that on the right":
         "relação entre a resistência do lado esquerdo e a do direito",
@@ -777,9 +779,9 @@ _SETTINGS = {
     "{~}, faults to ground; a negative one looks backwards":
         "{~}, faltas à terra; negativo olha para trás",
     "diameter of the circle of zone {}": "diâmetro do círculo da zona {}",
-    "resistance of zone {}": "resistência da zona {}",
-    "reactance of zone {}": "reatância da zona {}",
-    "time of zone {}": "tempo da zona {}",
+    "resistance of zone {}": "alcance resistivo da zona {}",
+    "reactance of zone {}": "alcance de reatância da zona {}",
+    "time of zone {}": "temporização da zona {}",
     "impedance of the line": "impedância da linha",
     "angle of the impedance of the line": "ângulo da impedância da linha",
     "Options": "Opções",
@@ -845,7 +847,7 @@ _REFUSED = {
         "Este texto não cabe no formato de arquivo do Elplek",
     "A {k} cannot be opened": "Este tipo não pode ser aberto: {k}",
     "No transformer, generator or feeder gives a voltage":
-        "Nenhum transformador, gerador ou alimentador dá uma tensão",
+        "Nenhum transformador, gerador ou equivalente do sistema dá uma tensão",
     # a file that cannot be read
     "line {}: {~}": "linha {}: {~}",
     "'{}' is not a component of Elplek 0.995": "'{}' não é um componente do Elplek 0.995",
@@ -879,11 +881,11 @@ _CALCULATIONS = {
     "{} : directionality not in use": "{}: a direcionalidade não está em uso",
     "generator {} has no positive power P": "o gerador {} não tem potência P positiva",
     "feeder {}: the voltage Vpp must be above 0":
-        "alimentador {}: a tensão Vpp precisa ser maior que 0",
+        "equivalente do sistema {}: a tensão Vpp precisa ser maior que 0",
     "transformer {}: the voltage V1 must be above 0":
         "transformador {}: a tensão V1 precisa ser maior que 0",
     "feeder {} is on the bus of another feeder":
-        "o alimentador {} está na barra de outro alimentador",
+        "o equivalente do sistema {} está na barra de outro equivalente do sistema",
     "transformer {}: {} is not a phase shift of a wye-delta transformer":
         "transformador {}: {} não é uma defasagem de um transformador estrela-delta",
     "{}: the tap {} leaves no voltage": "{}: o tap {} não deixa tensão",
@@ -899,7 +901,7 @@ _CALCULATIONS = {
     "two terminating stars are on one bus": "duas estrelas terminais estão na mesma barra",
     "another component is at the neutral of a terminating star":
         "outro componente está no neutro de uma estrela terminal",
-    "the load flow needs a feeder": "o fluxo de carga precisa de um alimentador",
+    "the load flow needs a feeder": "o fluxo de carga precisa de um equivalente do sistema",
     "the load flow needs a generator or a load":
         "o fluxo de carga precisa de um gerador ou de uma carga",
     "{k} {} is not ported": "{k} {} não foi portado",
@@ -910,7 +912,7 @@ _CALCULATIONS = {
     "Elplek load-flow equations are singular": "As equações do fluxo de carga são singulares",
     "The network has a floating part (singular matrix)":
         "A rede tem uma parte solta (matriz singular)",
-    "Feeder impedance must be nonzero": "A impedância do alimentador não pode ser zero",
+    "Feeder impedance must be nonzero": "A impedância do equivalente do sistema não pode ser zero",
     "Load nominal voltage must be finite and positive":
         "A tensão nominal da carga precisa ser positiva",
     "Load power factor must be between -1 and 1":
@@ -933,14 +935,15 @@ _CALCULATIONS = {
         "motor {}: o Elplek troca Xd <= X' por 1.5 X', o que o pyplek não faz",
     "motor {}: Elplek replaces Rs <= 0 by 1e-4 ohm, which the port does not":
         "motor {}: o Elplek troca Rs <= 0 por 1e-4 ohm, o que o pyplek não faz",
-    "the fault needs a feeder or a generator": "o curto precisa de um alimentador ou de um gerador",
+    "the fault needs a feeder or a generator":
+        "o curto-circuito precisa de um equivalente do sistema ou de um gerador",
     "the diagram needs a feeder or a generator":
-        "o diagrama precisa de um alimentador ou de um gerador",
-    "nothing in use is connected to the fault": "nada em uso está ligado ao curto",
+        "o diagrama precisa de um equivalente do sistema ou de um gerador",
+    "nothing in use is connected to the fault": "nada em uso está ligado ao curto-circuito",
     "the fault is at a terminating star, which is a short circuit itself":
-        "o curto está em uma estrela terminal, que já é um curto-circuito",
+        "o curto-circuito está em uma estrela terminal, que já é um curto-circuito",
     "two feeders without impedance on one bus are not ported":
-        "dois alimentadores sem impedância na mesma barra não foram portados",
+        "dois equivalentes do sistema sem impedância na mesma barra não foram portados",
     "transformer {} has both sides on one bus":
         "o transformador {} tem os dois lados na mesma barra",
     "a part of the diagram has no connection to a source or to earth":
@@ -953,17 +956,19 @@ _CALCULATIONS = {
         "Elplek",
     "{} has two ends on the bus of {}": "{} tem duas pontas na barra de {}",
     "{} is bridged by another connection": "{} está em ponte com outra ligação",
-    "the diagram has {} faults in use, not one": "o diagrama tem {} curtos em uso, e não um",
+    "the diagram has {} faults in use, not one":
+        "o diagrama tem {} curtos-circuitos em uso, e não um",
     "the diagram has {} short circuits in use, not one":
         "o diagrama tem {} curtos-circuitos em uso, e não um",
     "{} components are labelled '{}'": "componentes com o rótulo '{1}': {0}",
-    "Unknown fault bus id: {}": "Barra do curto desconhecida: {}",
+    "Unknown fault bus id: {}": "Barra do curto-circuito desconhecida: {}",
     "At least one feeder, generator or motor is required":
-        "É necessário pelo menos um alimentador, gerador ou motor",
+        "É necessário pelo menos um equivalente do sistema, gerador ou motor",
     "the fault is at a feeder without impedance: its current has no limit":
-        "o curto está em um alimentador sem impedância: a corrente não tem limite",
+        "o curto-circuito está em um equivalente do sistema sem impedância: a corrente não tem "
+        "limite",
     "the impedance at the fault has no reactance: kappa needs R/X":
-        "a impedância no local do curto não tem reatância: kappa precisa de R/X",
+        "a impedância no local do curto-circuito não tem reatância: kappa precisa de R/X",
     "The two buses must be different": "As duas barras precisam ser diferentes",
     "The three buses must be different": "As três barras precisam ser diferentes",
     "The secondary voltage must be below the primary voltage":
@@ -976,9 +981,9 @@ _CALCULATIONS = {
     "The coupled lines have a singular impedance matrix":
         "As linhas acopladas têm uma matriz de impedâncias singular",
     "Singular {}-sequence network": "Rede de sequência singular ({})",
-    "Singular {}-sequence fault network": "Rede do curto singular na sequência {}",
+    "Singular {}-sequence fault network": "Rede do curto-circuito singular na sequência {}",
     "Singular positive-sequence prefault network":
-        "A rede de sequência positiva antes do curto é singular",
+        "A rede de sequência positiva antes do curto-circuito é singular",
     "a no-load current Io1 that is not positive is not ported":
         "uma corrente a vazio Io1 que não é positiva não foi portada",
     "Elplek does not accept the efficiency {}": "o Elplek não aceita o rendimento {}",
@@ -987,20 +992,21 @@ _CALCULATIONS = {
         "o Elplek não aceita uma corrente de partida de 1.2 In ou menos",
     "nothing gives node {} a system voltage": "nada dá uma tensão de sistema ao nó {}",
     "{} is connected to more than one bus": "{} está ligado a mais de uma barra",
-    "the fault is not at a bus": "o curto não está em uma barra",
+    "the fault is not at a bus": "o curto-circuito não está em uma barra",
     "{k} {} with an end at earth is not ported": "{k} {} com uma ponta na terra não foi portado",
     "transformers {} and {} give the same bus the system voltages {} V and {} V":
         "os transformadores {} e {} dão à mesma barra as tensões de sistema {} V e {} V",
     "nothing gives the faulted bus a system voltage; like Elplek, the calculation uses 0 V, which "
     "gives no current":
-        "nada dá uma tensão de sistema à barra do curto; como o Elplek, o cálculo usa 0 V, o que "
+        "nada dá uma tensão de sistema à barra do curto-circuito; como o Elplek, o cálculo usa "
+        "0 V, o que "
         "não dá corrente",
     "{} ({} V) and {} ({} V) are on one voltage level; like Elplek, the calculation uses {} V for "
     "all of it":
         "{} ({} V) e {} ({} V) estão no mesmo nível de tensão; como o Elplek, o cálculo usa {} V "
         "para todo ele",
     "Elplek leaves out the terminating star in IEC 60909 faults":
-        "O Elplek deixa de fora a estrela terminal nos curtos pela IEC 60909",
+        "O Elplek deixa de fora a estrela terminal nos curtos-circuitos pela IEC 60909",
     "Elplek's currents of the unsymmetrical loads are wrong, because a transformer between them "
     "turns the phases":
         "As correntes das cargas desequilibradas no Elplek estão erradas, porque um transformador "
@@ -1010,7 +1016,7 @@ _CALCULATIONS = {
     "{} has a curve with a point that is not positive":
         "{} tem uma curva com um ponto que não é positivo",
     "{}: a delta behind a sum current transformer":
-        "{}: um delta depois de um transformador de corrente de soma das fases",
+        "{}: um delta depois de um transformador de corrente toroidal",
     "{} is directional and not at a bus of the network: it measures zero voltage, as in Elplek":
         "{} é direcional e não está em uma barra da rede: ele mede tensão zero, como no Elplek",
     "{}: Elplek stops at {~}": "{}: o Elplek para em {~}",

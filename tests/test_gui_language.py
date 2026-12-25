@@ -68,11 +68,11 @@ def test_english_texts_stay_as_they_are():
     ("text", "translation"),
     [
         ("Load flow", "Fluxo de carga"),
-        ("Three-phase fault, dynamic", "Curto trifásico, dinâmico"),
+        ("Three-phase fault, dynamic", "Curto-circuito trifásico, dinâmico"),
         ("generator G1 has no positive power P", "o gerador G1 não tem potência P positiva"),
         ("line 3: 'x' is not a number", "linha 3: 'x' não é um número"),
         ("The group is a whole number from 1 to 6", "Aqui cabe um número inteiro de 1 a 6: grupo"),
-        ("Set current of relay d1", "Corrente ajustada de Relé d1"),
+        ("Set current of relay d1", "Corrente de ajuste de Relé d1"),
         ("a load", "carga"),
         ("3 components are labelled 'B1'", "componentes com o rótulo 'B1': 3"),
         ("Qualquer outra coisa", "Qualquer outra coisa"),
@@ -208,8 +208,8 @@ def test_changes_and_results(window):
     window.open_file(CASES / "relay_coordination.sld")
     assert window.place.currentText() == "Curto-circuito do diagrama"
     window.run_fault("3ph")
-    assert window.statusBar().currentMessage().startswith("Curto trifásico, dinâmico")
-    assert window.table.item(0, 0).text() == "Curto"
+    assert window.statusBar().currentMessage().startswith("Curto-circuito trifásico, dinâmico")
+    assert window.table.item(0, 0).text() == "Curto-circuito"
     window.table.selectRow(0)  # the fault, found by its translated name
     assert window.diagram.components[window.selected].kind == "Short Circuit"
     window.view.select([_place(window, "d1")])
@@ -239,7 +239,7 @@ def test_a_component_that_the_terminal_named_stays_the_place(window):
 def test_find_knows_both_names(window):
     window.open_file(CASES / "relay_coordination.sld")
     window._begin_find()
-    for text in ("alimentador", "feeder"):
+    for text in ("equivalente do sistema", "feeder"):
         window.find_bar.field.setText(text)
         assert window.diagram.components[window.selected].kind == "Feeder"
 
