@@ -24,6 +24,10 @@ Python functions may still change between minor versions.
   need numpy only.
 - The window has Elplek's relay coordination calculator: the fault at the end of the zone of a relay,
   on a line or between two buses, with the current to set the next relay with.
+- The window has Elplek's calculators for the sum of impedances, k0, capacitor banks and per unit
+  values, which take lines, transformers and capacitors from the diagram. It calculates the network
+  with given terminal voltages too, and writes the files for ATP and EMTP and those of the currents
+  and impedances with time.
 - *Separate overlapping components* in the window takes apart what a file has drawn on top of each
   other, with everything still connected. A bar offers it when such a file is opened.
   In the terminal it is `pyplek write --separate`, and `pyplek info` counts them. Curves that lie

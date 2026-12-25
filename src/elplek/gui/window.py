@@ -75,9 +75,14 @@ from PySide6.QtWidgets import (
 )
 
 from ..sld import SldDiagram, parse_sld
+from ..sld_atp import write_atp
+from ..sld_emtp import write_emtp
+from ..sld_results_export import write_currents_with_time, write_impedances_with_time
 from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import format_sld
 from . import draw, find, notes, problems, settings, several, sheet, theme
+from .calculators import put_sum
+from .calculators_panel import CAPACITORS, K0, PER_UNIT, SUM, CalculatorsPanel
 from .colors import NAMES as COLOR_NAMES
 from .colors import change_color, color_by_voltage
 from .coordination_panel import CoordinationPanel
@@ -104,7 +109,7 @@ from .phasors import Phasors, measuring_places
 from .recovery import Left, Recovery
 from .scene import COLORS, ComponentItem, DiagramScene
 from .separate import overlaps, separate
-from .settings import SCENARIOS, fill_scenario, loads_without
+from .settings import CURRENT_TRANSFORMERS, DISTANCE, SCENARIOS, fill_scenario, loads_without
 from .study import ALL_BUSES, FAULT_NAMES, NO_LABEL, Study, StudyResult, run_study
 from .symbols import drawings
 from .terminal import TerminalPanel
@@ -221,6 +226,13 @@ _GRAPH_FILES = {
     ".svg": "Vector drawing (*.svg)",
     ".pdf": "PDF document (*.pdf)",
     ".html": "Interactive web page (*.html)",
+}
+# the end of the name of each file with data, and its kind
+_DATA_FILES = {
+    "atp": (".atp", "ATP input file (*.atp)"),
+    "emtp": (".dat", "EMTP input file (*.dat)"),
+    "currents": ("-currents.txt", "Text file (*.txt)"),
+    "impedances": ("-impedances.txt", "Text file (*.txt)"),
 }
 _Stroke = tuple[tuple[tuple[float, float], ...], str, float]
 
@@ -378,6 +390,7 @@ class _Open:
     phasor_places: tuple[int, ...] = ()
     curves: tuple | None = None
     coordination: tuple | None = None  # what is chosen in its panel
+    summed: dict[str, str] = field(default_factory=dict)  # in the sum of impedances
     untidy: bool = False  # whether to offer to take overlapping components apart
     name: str = field(default_factory=lambda: uuid4().hex)  # of its copy
 
@@ -490,6 +503,7 @@ class MainWindow(QMainWindow):
         self._make_curves()
         self._make_phasors()
         self._make_coordination()
+        self._make_calculators()
         self.view.moved.connect(self._move)
         self.view.stretched.connect(self._stretch)
         self.view.placed.connect(self._add)
@@ -710,6 +724,12 @@ class MainWindow(QMainWindow):
         self.time.currentIndexChanged.connect(self._show_frame)
         self.tap_changers = QCheckBox(tr("With tap changers"))
         self.tap_changers.clicked.connect(lambda _: self._recalculate_load_flow())
+        self.output_voltages = QCheckBox(tr("Given terminal voltages"))
+        self.output_voltages.setToolTip(
+            tr("Generators and feeders keep the voltage at their terminals, and loads and motors "
+               "are constant impedances: no power is kept")
+        )  # fmt: skip
+        self.output_voltages.clicked.connect(lambda _: self._recalculate_load_flow())
         self.single_negative = QCheckBox(tr("Use I2 (not 3·I2) in relays"))  # as Elplek has it
         self.single_negative.clicked.connect(self._change_negative)
         self.form = form = QFormLayout()
@@ -728,6 +748,7 @@ class MainWindow(QMainWindow):
         layout.addSpacing(16)
         layout.addWidget(_section("Load flow"))
         layout.addWidget(self.tap_changers)
+        layout.addWidget(self.output_voltages)
         layout.addSpacing(16)
         layout.addWidget(_section("Results in the diagram"))
         layout.addLayout(self._make_choices())
@@ -1088,6 +1109,17 @@ class MainWindow(QMainWindow):
             self._action(text, partial(self.run_open_line, phases))
             for phases, text in ((1, "Open phase &c"), (2, "Open phases &b and c"))
         ]
+        self.calculator_actions = [
+            self._action(text, partial(self.show_calculator, page))
+            for text, page in (("&Impedance sum", SUM), ("&k0 of a line", K0),
+                               ("&Capacitor bank", CAPACITORS), ("&Per unit", PER_UNIT))
+        ]  # fmt: skip
+        self.data_actions = [
+            self._action(text, partial(self._export_data, kind))
+            for text, kind in (("&ATP input file...", "atp"), ("&EMTP input file...", "emtp"),
+                               ("&Currents with time...", "currents"),
+                               ("&Impedances with time...", "impedances"))
+        ]  # fmt: skip
         self.coordination_action = self._action("Relay &coordination", self.show_coordination)
         others = [self.impedances_action, self.initial_action, *self.open_line_actions,
                   self.coordination_action]  # fmt: skip
@@ -1103,6 +1135,10 @@ class MainWindow(QMainWindow):
         menu.addActions([self.save_action, self.save_as_action])
         menu.addSeparator()
         menu.addActions([self.export_action, self.print_action])
+        self.data_menu = menu.addMenu(tr("Export &data"))
+        self.data_menu.addActions(self.data_actions[:2])
+        self.data_menu.addSeparator()
+        self.data_menu.addActions(self.data_actions[2:])
         menu.addSeparator()
         menu.addActions([self.close_action, quit_action])
         menu = self.menuBar().addMenu(tr("&Edit"))
@@ -1128,7 +1164,7 @@ class MainWindow(QMainWindow):
         menu.addActions(self.tab_actions)
         menu.addSeparator()
         docks = (self.palette_dock, self.side_dock, self.bottom_dock, self.curves_dock,
-                 self.phasors_dock, self.coordination_dock)  # fmt: skip
+                 self.phasors_dock, self.coordination_dock, self.calculators_dock)  # fmt: skip
         menu.addActions([dock.toggleViewAction() for dock in docks])
         menu.addAction(self.terminal_action)
         menu.addSeparator()
@@ -1166,6 +1202,7 @@ class MainWindow(QMainWindow):
         menu.addActions([self.impedances_action, self.initial_action])
         menu.addMenu(tr("&Open line")).addActions(self.open_line_actions)
         menu.addAction(self.coordination_action)
+        menu.addMenu(tr("Calc&ulators")).addActions(self.calculator_actions)
         menu.addSeparator()
         menu.addAction(clear)
         menu.addSeparator()
@@ -1264,12 +1301,14 @@ class MainWindow(QMainWindow):
         )  # fmt: skip
 
     def _set_enabled(self, enabled: bool) -> None:
-        for widget in (self.place, self.single_negative, self.tap_changers, self.frequency,
+        for widget in (self.place, self.single_negative, self.tap_changers,
+                       self.output_voltages, self.frequency,
                        self.title_line, self.multiplier, self.scenario,
                        *self.tools.values()):  # fmt: skip
             widget.setEnabled(enabled)
         for action in (*self.study_actions, *self.edit_actions, *self.key_actions,
-                       self.save_as_action, self.close_action, self.curves_action,
+                       *self.data_actions, self.save_as_action, self.close_action,
+                       self.curves_action,
                        self.phasors_action, self.export_action, self.print_action,
                        self.voltage_action):  # fmt: skip
             action.setEnabled(enabled)
@@ -1424,6 +1463,7 @@ class MainWindow(QMainWindow):
         one.moment = self.time.currentIndex()
         one.phasor_places, one.curves = self._phasor_places, self.curves.choice()
         one.coordination = self.coordination.state()
+        one.summed = self.calculators.chosen
 
     def _show_open(self, one: _Open | None) -> None:
         """Show one of the open diagrams as it was left, or none."""
@@ -1441,6 +1481,8 @@ class MainWindow(QMainWindow):
         self.view.scene().change_colors()  # the theme may be another one now
         self.curves.choose(None if empty else one.curves)
         self.coordination.restore(self.diagram, None if empty else one.coordination)
+        self.calculators.stop_picking()
+        self.calculators.show_diagram(self.diagram, {} if empty else one.summed)
         self.place.clear()
         self._fill_scenarios()
         self.tabs.setVisible(bool(self.open))
@@ -1728,7 +1770,7 @@ class MainWindow(QMainWindow):
             self.restoreGeometry(place)
         if isinstance(panels, QByteArray) and self.restoreState(panels, _PANELS):
             for dock in (self.bottom_dock, self.curves_dock, self.phasors_dock,
-                         self.coordination_dock):  # fmt: skip
+                         self.coordination_dock, self.calculators_dock):  # fmt: skip
                 dock.hide()
             self.findChild(QToolBar, "Tools").show()
 
@@ -2189,6 +2231,8 @@ class MainWindow(QMainWindow):
             return
         if self.coordination.picking is not None:
             self.coordination.stop_picking()
+        elif self.calculators.picking:
+            self.calculators.stop_picking()
         elif self.find_bar.isVisible():
             self.find_bar.leave()
         else:
@@ -2357,6 +2401,7 @@ class MainWindow(QMainWindow):
         scene.blockSignals(False)
         self._show_selection()
         self._fill_coordination()
+        self.calculators.show_diagram(self.diagram)
         if self.study is not None:
             self._run_again(self.study)
             if 0 <= moment < self.time.count():
@@ -2524,6 +2569,7 @@ class MainWindow(QMainWindow):
         self.coordination_dock.visibilityChanged.connect(lambda _: self._fill_coordination())
 
     def show_coordination(self) -> None:
+        self.calculators_dock.hide()
         if self.coordination_dock.isHidden():
             self.coordination_dock.show()
             self.resizeDocks([self.coordination_dock], [310], Qt.Orientation.Horizontal)
@@ -2554,6 +2600,49 @@ class MainWindow(QMainWindow):
         if self.curves_dock.isHidden():
             self.curves_action.trigger()
         self.curves.show_labels({wanted.downstream, wanted.upstream})
+
+    # -- the calculators
+
+    def _make_calculators(self) -> None:
+        panel = self.calculators = CalculatorsPanel()
+        panel.picking_changed.connect(self._calculator_picks)
+        panel.added_changed.connect(self._show_added)
+        panel.put_wanted.connect(self._put_sum)
+        panel.place_wanted.connect(self.view.show_place)
+        area = Qt.DockWidgetArea.RightDockWidgetArea
+        self.calculators_dock = self._dock("Calculators", panel, area)
+        self.splitDockWidget(self.calculators_dock, self.side_dock, Qt.Orientation.Horizontal)
+        self.calculators_dock.hide()
+        self.calculators_dock.visibilityChanged.connect(lambda _: self._show_added())
+
+    def show_calculator(self, page: int) -> None:
+        self.coordination_dock.hide()
+        if self.calculators_dock.isHidden():
+            self.calculators_dock.show()
+            self.resizeDocks([self.calculators_dock], [370], Qt.Orientation.Horizontal)
+        self.calculators.setCurrentIndex(page)
+        self.calculators_dock.raise_()
+
+    def _show_added(self) -> None:
+        """The components of the sum have a frame in the diagram while the panel is there."""
+        hidden = self.calculators_dock.isHidden()
+        if hidden:
+            self.calculators.stop_picking()
+        self.view.show_added(() if hidden else self.calculators.places())
+
+    def _calculator_picks(self, text: str) -> None:
+        self.view.pick(self._calculator_picked if text else None)
+        if text:
+            self._tell(text)
+        else:
+            self.statusBar().clearMessage()
+
+    def _calculator_picked(self, place: int) -> None:
+        self.statusBar().showMessage(tr(self.calculators.take(place)), _SHORT_TIME)
+
+    def _put_sum(self, place: int) -> None:
+        found = self.calculators.sum
+        self._change("the sum of impedances", lambda d: put_sum(d, place, found))
 
     def _picking_changed(self, picking: bool) -> None:
         self.view.pick(self._picked if picking else None)
@@ -2661,6 +2750,48 @@ class MainWindow(QMainWindow):
         if paper := self._paper():
             self._export_graph(paper, tr("diagram"))
 
+    def _export_data(self, kind: str) -> None:
+        """Elplek's files for ATP and EMTP, and those of a dynamic fault with its times."""
+        fault = None if self.result is None else self.result.fault
+        if kind in ("currents", "impedances"):
+            if fault is None:
+                self._tell("Calculate a dynamic fault first: F3, and then F5 to F8")
+                return
+            wanted = CURRENT_TRANSFORMERS if kind == "currents" else DISTANCE
+            if not any(c.kind in wanted for c in self.diagram.components):
+                self._tell("The diagram has no current transformer" if kind == "currents"
+                           else "The diagram has no distance relay")  # fmt: skip
+                return
+        name, files = _DATA_FILES[kind]
+        name = Path(self._file_name()).stem + name
+        folder = self.path.parent if self.path else self._folder()
+        name, _ = QFileDialog.getSaveFileName(
+            self, tr("Export data"), str(folder / name), tr(files)
+        )
+        if not name:
+            return
+        path, scenario = Path(name), self.scenario.currentData()
+        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        problem = ""
+        try:
+            if kind == "atp":
+                write_atp(self.diagram, path, scenario=scenario)
+            elif kind == "emtp":
+                write_emtp(self.diagram, path, scenario=scenario)
+            elif kind == "currents":
+                write_currents_with_time(fault, path)
+            else:
+                write_impedances_with_time(fault, path)
+        except (ArithmeticError, LookupError, OSError, RuntimeError, ValueError) as error:
+            problem = str(error)
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+        if problem:
+            QMessageBox.warning(self, tr("The file was not written"),
+                                f"{path.name}\n\n{tr(problem)}")  # fmt: skip
+            return
+        self._tell(f"Saved {path}")
+
     def _print(self) -> None:
         """Show the sheet as it will be, with the button that prints it."""
         if (paper := self._paper()) is None:
@@ -2744,7 +2875,8 @@ class MainWindow(QMainWindow):
 
     def run_load_flow(self) -> None:
         self._run(Study("load-flow", tap_changers=self.tap_changers.isChecked(),
-                        scenario=self.scenario.currentData()))  # fmt: skip
+                        scenario=self.scenario.currentData(),
+                        output_voltages=self.output_voltages.isChecked()))  # fmt: skip
 
     def run_initial_state(self) -> None:
         """Elplek's button "Yv=i"."""
@@ -2903,6 +3035,7 @@ class MainWindow(QMainWindow):
         self._show_selection()
         if study.method == "load-flow":
             self.tap_changers.setChecked(study.tap_changers)
+            self.output_voltages.setChecked(study.output_voltages)
         elif study.is_fault:
             for action in self.method_actions.actions():
                 action.setChecked(action.data() == study.method)

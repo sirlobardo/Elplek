@@ -117,8 +117,13 @@ something else. The numbers are those of the texts that have each term:
 | *regime permanente*, of the network without a fault | 13 | *pré-falta* 8, of the state just before one |
 | *impedância de sequência* | 8 | |
 | *rotor bloqueado* | 4 | *rotor travado* 3 |
+| *impedância constante*, of a load | 5 | |
+| *tensão nos terminais* | 5 | *tensão terminal* 1 |
+| *tensão base*, *potência base* | 3, 3 | *de base* 1 |
 
-No text has a name for the adder of a curve (*tempo adicional*), for a group of settings (*grupo de
+*Dupla estrela* and the current between its neutrals are the words of a
+[work of the UFMG](https://repositorio.ufmg.br/bitstream/1843/BUOS-8D8GDH/1/89m.pdf) on the
+protection of capacitor banks. No text has a name for the adder of a curve (*tempo adicional*), for a group of settings (*grupo de
 ajustes*), for a current transformer at a neutral or for Elplek's own components, such as the
 terminating star: those are translations.
 
@@ -266,6 +271,28 @@ line-to-earth fault and those between phases (Zab, Zbc and Zca) after the others
 them. The zone is that of the chosen time, and changes when the impedance does. The time of the
 relay that acts before all the others is red, whether it is a distance or an overcurrent relay.
 
+### Calculators
+
+*Study > Calculators* opens a panel beside the diagram with four of Elplek's calculators. They
+calculate while one types, and their results can be selected and copied.
+
+![The sum of impedances](images/gui-calculators.png)
+
+- *Impedance sum* adds lines and transformers that are in series. Press *Add from the diagram* and
+  click them one after another, from the source on; a second click takes one out again. The ones of
+  the sum have a blue frame. With a transformer among them, everything is referred to the voltage of
+  the first one, as with Elplek's "Lines and Transformers"; a list chooses the windings of a
+  three-winding transformer and whether a wye-delta transformer counts with its Z0, and ∞ stands for
+  Elplek's 1e6 ohm. *Put the sum into a line* writes the length and the impedances per km into the
+  line that is clicked next. *A point on the way* finds the line where a part of the sum is reached,
+  and the parameter s1 to connect a fault there.
+- *k0* is (Z0 − Z1) / 3·Z1, of a line of the diagram or of other values, which can be written with
+  magnitude and angle too. The list *Result* has the other operations with both numbers. Elplek's
+  calculator calls them A and B.
+- *Capacitors* has a shunt capacitor bank. In an unearthed double wye some units of a group can be
+  faulted, which gives a current between the neutrals.
+- *p.u.* converts two impedances in percent to ohm, and combines them.
+
 ### Other studies
 
 These are in the *Study* menu, and use the chosen loads:
@@ -282,6 +309,10 @@ These are in the *Study* menu, and use the chosen loads:
 
 The phasors, the current transformers and the voltages of the buses are shown as with the other
 studies. There are no phasors for the sequence impedances.
+
+*Given terminal voltages*, in the panel below the load flow, is Elplek's "Solve net with given
+generator OUTPUT voltage": generators and feeders have their voltage at the terminals, and loads
+and motors are constant impedances. F9 calculates it, also with tap changers.
 
 ## Relay curves
 
@@ -491,6 +522,13 @@ column; they have the four digits that are shown. The decimal sign is that of th
 file has semicolons where that is a comma, as Excel expects. Ctrl+C in the table copies the
 selected lines.
 
+*File > Export data* writes the text files of Elplek:
+
+- the input files for ATP and EMTP, with the initial state for the chosen loads,
+- the currents of the current transformers, and what the distance relays measure, at each time of
+  the dynamic fault that is shown. Elplek has no impedances after a three-phase fault for a relay
+  at a sum current transformer.
+
 ## Changes
 
 The Properties panel has the label of the selected component, whether it is in use, whether a
@@ -643,6 +681,5 @@ It runs only these commands, not those of the system.
 
 ## Not there yet
 
-The conditions for the groups of settings of relays, user defined equations and other
-calculations than those above (such as relay coordination and the sum of impedances, which the
-[terminal](#terminal) has).
+The conditions for the groups of settings of relays, user defined equations and some options of
+the commands, which the [terminal](#terminal) has.

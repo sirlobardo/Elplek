@@ -66,7 +66,7 @@ _METHODS = {"fault": "dynamic", "relays": "dynamic", "iec": "iec", "load-flow": 
             "all-buses": ""}  # it has methods of its own
 _ALL_METHODS = {"iec": "iec", "superposition": "dynamic"}
 _SHOWN = {"type", "at", "tap_changers", "iec", "scenario", "method", "phases", "reference",
-          "measurement", "setting", "current", "multi_z", "between", "forbidden"}
+          "measurement", "setting", "current", "multi_z", "between", "forbidden", "output_voltages"}
 # the options without which a command cannot be read
 _NEEDED = {"coordination": ("--reference", "a", "--measurement", "b", "--setting", "1")}
 _TEXT = {"file", "csv", "ct", "save_currents", "save_impedances", "button"}
@@ -105,6 +105,7 @@ def study_of(words: Sequence[str]) -> tuple[Study | None, list[str]]:
         options.get("tap_changers", False), scenario=options.get("scenario"),
         open_phases=options.get("phases", 1),
         coordination=coordination,
+        output_voltages=options.get("output_voltages", False),
     )  # fmt: skip
     return study, others
 

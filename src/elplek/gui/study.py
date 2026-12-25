@@ -83,7 +83,8 @@ class Study:
     ``fault_at`` is the label of a component at the faulted bus, or ``None`` for the short
     circuit of the diagram, or `ALL_BUSES`. ``three_times_negative`` tells whether the relays
     use 3*I2 or I2, and ``None`` leaves it to the file. ``scenario`` is "A", "B" or "C", or
-    ``None`` for the loads' own values. IEC 60909 has no loads.
+    ``None`` for the loads' own values. IEC 60909 has no loads. With ``output_voltages`` the load
+    flow is Elplek's "Solve net with given generator OUTPUT voltage".
     """
 
     method: str
@@ -94,6 +95,7 @@ class Study:
     scenario: str | None = None
     open_phases: int = 1
     coordination: Coordination | None = None
+    output_voltages: bool = False
 
     @property
     def is_fault(self) -> bool:
@@ -143,7 +145,8 @@ class StudyResult:
     ``apart`` are the components that the study leaves out, because they have no source.
     ``traces`` are in the order of `elplek.sld_relay_characteristics.sld_relay_characteristics`.
     ``summary`` is the result of a coordination in words, and ``can_increase`` tells whether a
-    larger fault impedance is of use there.
+    larger fault impedance is of use there. ``fault`` is that of the dynamic calculation, whose
+    currents and impedances with time can be saved.
     """
 
     title: str
@@ -155,6 +158,7 @@ class StudyResult:
     apart: tuple[int, ...] = ()
     summary: tuple[str, ...] = ()
     can_increase: bool = False
+    fault: SldDynamicFault | None = None
 
 
 def quantity(value: float, unit: str) -> str:
@@ -399,7 +403,9 @@ def _traces(
 _Results = tuple[tuple[Frame, ...], tuple[RelayTrace, ...], PhasorSource | None]
 
 
-def _dynamic(diagram: SldDiagram, study: Study) -> _Results:
+def _dynamic(
+    diagram: SldDiagram, study: Study
+) -> tuple[tuple[Frame, ...], tuple[RelayTrace, ...], PhasorSource, SldDynamicFault]:
     fault = solve_sld_dynamic_fault(
         diagram, _FAULT_TYPES[study.fault], fault_at=study.fault_at, scenario=study.scenario
     )
@@ -424,7 +430,7 @@ def _dynamic(diagram: SldDiagram, study: Study) -> _Results:
         relay_notes, relay_lines = _relays(fault, activations, at)
         lines += relay_lines + _bus_voltages(diagram, source, step)
         frames.append(_frame(time, notes, lines, relay_notes))
-    return tuple(frames), _traces(fault, activations), source
+    return tuple(frames), _traces(fault, activations), source, fault
 
 
 def _iec(diagram: SldDiagram, study: Study) -> _Results:
@@ -453,8 +459,9 @@ def _iec(diagram: SldDiagram, study: Study) -> _Results:
 
 def _load_flow(diagram: SldDiagram, study: Study) -> _Results:
     result = solve_sld_load_flow(
-        diagram, tap_changers=study.tap_changers, scenario=study.scenario
-    )
+        diagram, tap_changers=study.tap_changers, scenario=study.scenario,
+        calculation="output_voltages" if study.output_voltages else "load_flow",
+    )  # fmt: skip
     notes: dict[int, str] = {}
     lines = []
     for index, (component, state) in enumerate(zip(diagram.components, result.states)):
@@ -636,7 +643,7 @@ def _coordination(diagram: SldDiagram, study: Study) -> StudyResult:
     ]
     if found.diagram is not None:
         there = Study("dynamic", study.fault, scenario=study.scenario)
-        frames, traces, phasors = _dynamic(found.diagram, there)
+        frames, traces, phasors, _ = _dynamic(found.diagram, there)
         short = _fault_place(found.diagram, there)
         place = found.place
         if short < len(diagram.components) and (
@@ -678,7 +685,7 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
         calculate = _CALCULATIONS[study.method]
         if study.fault_at == ALL_BUSES and study.is_fault:
             calculate = _all_buses
-        frames, traces, phasors = calculate(diagram, study)
+        frames, traces, phasors, *others = calculate(diagram, study)
     messages = [line for _, line in sld_warning_kinds(diagram)]
     messages += [str(warning.message) for warning in caught]
     scenario = f", scenario {study.scenario}" if study.scenario else ""
@@ -693,7 +700,8 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
         messages.append(no_source(diagram, apart))
     if study.method == "load-flow":
         place = None
-        title = "Load flow" + (" with tap changers" if study.tap_changers else "")
+        title = "Given terminal voltages" if study.output_voltages else "Load flow"
+        title += (" with tap changers" if study.tap_changers else "")
     elif study.method == "initial-state":
         place, title = None, "Network without a fault"
     elif study.method == "open-line":
@@ -712,4 +720,4 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
         title += f", {method}"
     title += scenario
     return StudyResult(title, frames, tuple(dict.fromkeys(messages)), place, traces, phasors,
-                       apart)  # fmt: skip
+                       apart, fault=others[0] if others else None)  # fmt: skip

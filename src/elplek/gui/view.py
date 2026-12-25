@@ -74,6 +74,7 @@ class DiagramView(QGraphicsView):
         self.loose_shown = True
         self._marked: tuple[int, ...] = ()  # what an error or a warning is about
         self._mark_color = _WRONG
+        self._added: tuple[int, ...] = ()  # of a sum of impedances
         self._targets = self._rest = draw.Targets(())
         self._contacts: list[draw.Point] = []
         self._grip: tuple[ComponentItem, QPointF, bool | None] | None = None
@@ -111,7 +112,7 @@ class DiagramView(QGraphicsView):
         self._dragged, self._new_wires, self._held_label = None, [], None
         self.field.finish(take=False)
         self._targets = draw.Targets(scene.components)
-        self._loose, self._marked = loose_ends(scene.components), ()
+        self._loose, self._marked, self._added = loose_ends(scene.components), (), ()
         self._scene = scene  # the view of Qt does not keep it alive
         self._area = scene.itemsBoundingRect().adjusted(-24, -24, 24, 24)
         self.setScene(scene)
@@ -299,7 +300,8 @@ class DiagramView(QGraphicsView):
             for x, y in self._loose:
                 painter.drawEllipse(QPointF(x, y), 3.6, 3.6)
         if self._dragged is None:
-            self._paint_marks(painter)
+            self._paint_marks(painter, self._marked, self._mark_color)
+            self._paint_marks(painter, self._added, SELECTED)
         if self._held_label is not None:  # whose label it is
             place = self._held_label[0]
             label = self._scene.label_items[place].sceneBoundingRect().center()
@@ -313,16 +315,16 @@ class DiagramView(QGraphicsView):
             painter.setBrush(tone(_CONTACT, 70))
             painter.drawEllipse(QPointF(x, y), 5, 5)
 
-    def _paint_marks(self, painter: QPainter) -> None:
+    def _paint_marks(self, painter: QPainter, places: Sequence[int], color: str) -> None:
         """A frame at the marked components, and a band along wires and buses."""
-        for place in self._marked:
+        for place in places:
             item = self._scene.items_by_index[place]
             if draw.direction(item.component):
-                painter.setPen(QPen(tone(self._mark_color, 60), 7))
+                painter.setPen(QPen(tone(color, 60), 7))
                 painter.drawLine(*(QPointF(*end) for end in item.component.points[:2]))
             else:
-                painter.setPen(QPen(tone(self._mark_color), 1.2))
-                painter.setBrush(tone(self._mark_color, 28))
+                painter.setPen(QPen(tone(color), 1.2))
+                painter.setBrush(tone(color, 28))
                 painter.drawRoundedRect(item.boundingRect(), 3, 3)
                 painter.setBrush(Qt.BrushStyle.NoBrush)
 
@@ -502,6 +504,11 @@ class DiagramView(QGraphicsView):
         """Show which components an error is about or, in another color, a warning."""
         self._marked = tuple(places)
         self._mark_color = _WRONG if error else _LOOSE
+        self.viewport().update()
+
+    def show_added(self, places: Sequence[int]) -> None:
+        """Show which components are in the sum of impedances."""
+        self._added = tuple(places)
         self.viewport().update()
 
     def show_loose(self, shown: bool) -> None:

@@ -176,7 +176,7 @@ def test_the_window_shows_the_load_flow_of_a_command(window) -> None:
 def test_the_window_shows_no_other_calculation_than_the_text(window) -> None:
     assert window.open_file(DIAGRAM)
     assert "because of --times" in _enter(window, "fault --times 0,0.1")
-    assert "because of --output-voltages" in _enter(window, "load-flow --output-voltages")
+    assert "because of --no-correction" in _enter(window, "iec --no-correction")
     for line in ("info", f'fault "{DIAGRAM}"', "fault --help", "fault --at nowhere"):
         assert "does not show" not in _enter(window, line)
     assert window.study is None and not _notes(window)

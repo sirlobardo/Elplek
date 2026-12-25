@@ -67,6 +67,11 @@ _MENUS = {
     "Save &as...": "Salvar &como...",
     "&Export diagram...": "&Exportar o diagrama...",
     "&Print...": "&Imprimir...",
+    "Export &data": "Exportar &dados",
+    "&ATP input file...": "Arquivo de entrada do &ATP...",
+    "&EMTP input file...": "Arquivo de entrada do &EMTP...",
+    "&Currents with time...": "&Correntes no tempo...",
+    "&Impedances with time...": "&Impedâncias no tempo...",
     "&Close": "&Fechar",
     "&Quit": "Sai&r",
     "&Undo": "&Desfazer",
@@ -114,6 +119,11 @@ _MENUS = {
     "&Network without a fault": "&Regime permanente, sem curto-circuito",
     "&Open line": "A&bertura de fase",
     "Relay &coordination": "&Coordenação dos relés",
+    "Calc&ulators": "Calcula&doras",
+    "&Impedance sum": "&Soma de impedâncias",
+    "&k0 of a line": "&k0 de uma linha",
+    "&Capacitor bank": "&Banco de capacitores",
+    "&Per unit": "&Por unidade",
     "Open phase &c": "Abrir a fase &c",
     "Open phases &b and c": "Abrir as fases &b e c",
     "Next &phase or sequence": "Próxima fa&se ou sequência",
@@ -143,6 +153,148 @@ _MENUS = {
     "None": "Nenhuma",
     "Stop": "Parar",
     "Clear": "Limpar",
+}
+
+_CALCULATORS = {
+    "Calculators": "Calculadoras",
+    "Impedance sum": "Impedâncias",
+    "k0": "k0",
+    "Capacitors": "Capacitores",
+    "Result": "Resultado",
+    "p.u.": "p.u.",
+    "Line": "Linha",
+    "Referred to the voltage of": "Referida à tensão de",
+    "Lines and transformers in series as one impedance. Begin at the source: the sum is referred "
+    "to the voltage of the first one.":
+        "Linhas e transformadores em série como uma única impedância. Comece pela fonte: a soma "
+        "é referida à tensão do primeiro.",
+    "Add from the diagram": "Escolher no diagrama",
+    "Done": "Pronto",
+    "Click them one after another. A second click takes one out again":
+        "Clique neles um após o outro. Um segundo clique retira da soma",
+    "Put the sum into a line": "Passar a soma para uma linha",
+    "Click the line that shall have the length and the impedances of all of them":
+        "Clique na linha que vai receber o comprimento e as impedâncias de todas elas",
+    "Start again": "Recomeçar",
+    "A point on the way": "Um ponto no caminho",
+    "From 0, at the first line, to 1": "De 0, na primeira linha, até 1",
+    "Fraction": "Fração",
+    "Of": "De",
+    "Show that line": "Mostrar essa linha",
+    "The parameter s1 of a line is the place of a fault that is connected to it":
+        "O parâmetro s1 de uma linha é a posição de um curto-circuito ligado a ela",
+    "Take it out of the sum": "Retirar da soma",
+    "Windings 1-2": "Enrolamentos 1-2",
+    "Windings 1-3": "Enrolamentos 1-3",
+    "Windings 2-3": "Enrolamentos 2-3",
+    "Without Z0": "Sem Z0",
+    "With its Z0": "Com o seu Z0",
+    "the length": "comprimento",
+    "the susceptance": "susceptância",
+    "Susceptance": "Susceptância",
+    "Length": "Comprimento",
+    "Z1 up to there": "Z1 até ali",
+    "Z0 up to there": "Z0 até ali",
+    "Length up to there": "Comprimento até ali",
+    "Only transmission lines and transformers have a place in the sum":
+        "Só linhas de transmissão e transformadores entram na soma",
+    "It needs a label that no other component has":
+        "Ele precisa de um rótulo que nenhum outro componente tenha",
+    "The fraction is from 0 to 1": "A fração vai de 0 a 1",
+    "Only a sum of lines with a length can be put into a line":
+        "Só a soma de linhas com comprimento pode ser passada para uma linha",
+    "{} has no connection to {}": "{} não tem ligação com {}",
+    "Click the lines and transformers one after another":
+        "Clique nas linhas e nos transformadores, um após o outro",
+    "Click the line that shall have the sum": "Clique na linha que vai receber a soma",
+    "Click a transmission line in the diagram": "Clique em uma linha de transmissão no diagrama",
+    "Click a capacitor in the diagram": "Clique em um capacitor no diagrama",
+    "{} was added to the sum": "{} entrou na soma",
+    "{} was taken out of the sum": "{} saiu da soma",
+    "This is not a capacitor. Click another one":
+        "Isto não é um capacitor. Clique em outro componente",
+    "This is not a transmission line. Click another one":
+        "Isto não é uma linha de transmissão. Clique em outro componente",
+    "This line is a part of the sum. Click another one":
+        "Esta linha faz parte da soma. Clique em outra",
+    "{} has the sum now. Ctrl+Z takes it back": "{} recebeu a soma. Ctrl+Z desfaz",
+    "{} has the sum now, but it counts as {} in parallel":
+        "{} recebeu a soma, mas conta como {} em paralelo",
+    "the sum of impedances": "soma de impedâncias",
+    "The zero-sequence compensation factor of a line, for its distance relays.":
+        "O fator de compensação de sequência zero de uma linha, para os relés de distância.",
+    "Take from a line": "Usar uma linha do diagrama",
+    "Written as": "Escrita",
+    "R + jX": "R + jX",
+    "Magnitude and angle": "Módulo e ângulo",
+    "Elplek's k0 calculator is one of complex numbers too":
+        "A calculadora de k0 do Elplek também é uma de números complexos",
+    "Nothing can be divided by zero": "Não é possível dividir por zero",
+    "The values of {}, per km": "Os valores de {}, por km",
+    "The currents, voltages and power of a shunt capacitor bank.":
+        "As correntes, as tensões e a potência de um banco de capacitores em derivação.",
+    "Take from a capacitor": "Usar um capacitor do diagrama",
+    "One unit": "Uma unidade",
+    "The bank": "O banco",
+    "Nominal voltage (V)": "Tensão nominal (V)",
+    "Reactive power (var)": "Potência reativa (var)",
+    "Delta": "Delta",
+    "Wye": "Estrela",
+    "Double wye, unearthed": "Dupla estrela não aterrada",
+    "Double wye, earthed": "Dupla estrela aterrada",
+    "Line voltage (V)": "Tensão de linha (V)",
+    "Units in parallel": "Unidades em paralelo",
+    "Groups in series": "Grupos em série",
+    "Steps": "Estágios",
+    "Faulted units": "Unidades com defeito",
+    "In one group of one branch": "Em um grupo de um ramo",
+    "Capacitance of a unit": "Capacitância de uma unidade",
+    "Nominal current of a unit": "Corrente nominal de uma unidade",
+    "Voltage across a unit": "Tensão em uma unidade",
+    "Current of a branch": "Corrente de um ramo",
+    "Capacitance of a branch": "Capacitância de um ramo",
+    "Reactance of a branch": "Reatância de um ramo",
+    "Line current of a step": "Corrente de linha de um estágio",
+    "Reactive power of a step": "Potência reativa de um estágio",
+    "Line current of the bank": "Corrente de linha do banco",
+    "Reactive power of the bank": "Potência reativa do banco",
+    "Current between the neutrals": "Corrente entre os neutros",
+    "Voltage across the units left": "Tensão nas unidades restantes",
+    "the voltages, the power and the numbers must be above 0":
+        "as tensões, a potência e as quantidades precisam ser maiores que 0",
+    "faulted must be from 0 to the number of capacitors in parallel":
+        "as unidades com defeito vão de 0 até o número de unidades em paralelo",
+    "Impedances in percent of a base, in ohm.": "Impedâncias em porcentagem de uma base, em ohm.",
+    "Base voltage (kV)": "Tensão base (kV)",
+    "Base power (MVA)": "Potência base (MVA)",
+    "the bases must be above 0": "as bases precisam ser maiores que 0",
+    "the impedances must be at least 0 %": "as impedâncias não podem ser negativas",
+    "Given terminal voltages": "Tensões dadas nos terminais",
+    "Given terminal voltages with tap changers":
+        "Tensões dadas nos terminais, com comutadores de tap",
+    "Generators and feeders keep the voltage at their terminals, and loads and motors are constant "
+    "impedances: no power is kept":
+        "Geradores e equivalentes do sistema mantêm a tensão nos seus terminais, e cargas e "
+        "motores são impedâncias constantes: nenhuma potência é mantida",
+    "Calculate a dynamic fault first: F3, and then F5 to F8":
+        "Calcule antes um curto-circuito dinâmico: F3 e depois F5 a F8",
+    "The diagram has no current transformer": "O diagrama não tem transformador de corrente",
+    "The diagram has no distance relay": "O diagrama não tem relé de distância",
+    "Export data": "Exportar dados",
+    "Elplek's ATP export writes at most 16 line sections":
+        "A exportação do Elplek para o ATP escreve no máximo 16 trechos de linha",
+    "Elplek's EMTP export writes at most 16 lines":
+        "A exportação do Elplek para o EMTP escreve no máximo 16 linhas",
+    "the fraction is not reached": "a fração não é alcançada",
+    "the lines and ideal transformers have no unique solution":
+        "as linhas e os transformadores ideais não têm uma solução única",
+    "Elplek's calculation requires at least one slack (feeder) bus":
+        "O cálculo do Elplek precisa de pelo menos uma barra de referência (equivalente do "
+        "sistema)",
+    "The file was not written": "O arquivo não foi escrito",
+    "ATP input file (*.atp)": "Arquivo de entrada do ATP (*.atp)",
+    "EMTP input file (*.dat)": "Arquivo de entrada do EMTP (*.dat)",
+    "Text file (*.txt)": "Arquivo de texto (*.txt)",
 }
 
 # -- the panels, their fields and what the pointer tells about them
@@ -1208,6 +1360,7 @@ _CALCULATIONS = {
 }
 
 TEXTS = {
-    **_MENUS, **_PANELS, **_SYMBOLS, **_KEYS, **_TOLD, **_STUDIES, **_GRAPHS, **_PARAMETERS,
+    **_MENUS, **_CALCULATORS, **_PANELS,
+    **_SYMBOLS, **_KEYS, **_TOLD, **_STUDIES, **_GRAPHS, **_PARAMETERS,
     **_SETTINGS, **_REFUSED, **_CALCULATIONS,
 }  # fmt: skip
