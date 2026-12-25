@@ -545,8 +545,14 @@ _STUDIES = {
         "Os componentes foram separados. Ctrl+Z desfaz",
     "Some of them cannot be separated with their wires. Move them with the mouse":
         "Alguns não podem ser separados junto com os fios. Mova-os com o mouse",
-    "Components are on top of each other. Edit → Separate overlapping components takes them apart":
-        "Há componentes sobrepostos. Editar → Separar o que está sobreposto abre espaço entre eles",
+    "Some components are drawn on top of each other.":
+        "Há componentes desenhados um sobre o outro.",
+    "Separate": "Separar",
+    "Not now": "Agora não",
+    "Close": "Fechar",
+    "Make room between them. Ctrl+Z takes it back": "Abre espaço entre eles. Ctrl+Z desfaz",
+    "Leave the diagram as it is. The Edit menu has it too":
+        "Deixa o diagrama como está. O comando também está no menu Editar",
     "Click it in the diagram": "Clique nele no diagrama",
     "This is not one of the list. Click another one": "Este não está na lista. Clique em outro",
     "Choose both relays first.": "Escolha primeiro os dois relés.",

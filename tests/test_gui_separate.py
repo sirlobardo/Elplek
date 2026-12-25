@@ -52,11 +52,18 @@ def test_what_belongs_on_another_stays() -> None:
         assert not overlaps(read_sld(next(CASES.parent.rglob(f"{name}.sld"))))
 
 
-def test_the_command_can_be_undone(application) -> None:
+@pytest.fixture
+def window(application):
     window = MainWindow()
     window.show()
+    yield window
+    for one in window.open:
+        one.changes.setClean()
+    window.close()
+
+
+def test_the_command_can_be_undone(window) -> None:
     window.open_file(RELAYS)
-    assert "on top of each other" in window.statusBar().currentMessage()
     before = window.diagram
     window.separate_action.trigger()
     assert not overlaps(window.diagram)
@@ -65,8 +72,40 @@ def test_the_command_can_be_undone(application) -> None:
     assert window.diagram is after  # nothing is left to do
     window.changes.undo()
     assert window.diagram == before
-    window.changes.setClean()
-    window.close()
+
+
+def test_a_bar_offers_it(window) -> None:
+    window.open_file(CASES / "relay_coordination.sld")
+    assert not window.offer.isVisible()
+    window.open_file(RELAYS)
+    assert window.offer.isVisible()
+    window.tabs.setCurrentIndex(0)
+    assert not window.offer.isVisible()
+    window.tabs.setCurrentIndex(1)
+    assert window.offer.isVisible()
+    window.offer_accept.click()
+    assert not overlaps(window.diagram) and not window.offer.isVisible()
+    window.changes.undo()
+    assert overlaps(window.diagram) and not window.offer.isVisible()
+
+
+def test_the_bar_can_be_refused(window) -> None:
+    window.open_file(RELAYS)
+    before = window.diagram
+    window.offer_refuse.click()
+    assert not window.offer.isVisible() and window.diagram is before
+    window.close_diagram(0)
+    assert not window.offer.isVisible()
+    window.open_file(RELAYS)
+    assert not window.offer.isVisible()
+    window.open_file(CASES / "relay_parameter_groups_recloser.sld")  # another file
+    assert window.offer.isVisible()
+
+
+def test_the_bar_goes_when_nothing_overlaps_any_more(window) -> None:
+    window.open_file(RELAYS)
+    window.show_changed(separate(window.diagram).diagram, ())
+    assert not window.offer.isVisible()
 
 
 def test_a_curve_under_another_is_wider(application) -> None:

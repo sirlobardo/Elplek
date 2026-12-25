@@ -420,9 +420,12 @@ summing one, cannot be deleted without it, because the file would then mean some
 
 ### Components on top of each other
 
-In some files components are drawn on top of each other, as Elplek shows them too; the status bar
-says so when such a file is opened. **Edit > Separate overlapping components** makes room between
-them. Everything stays connected as it was, each relay keeps its current transformer, and no wire
+In some files components are drawn on top of each other, as Elplek shows them too. A bar above
+the diagram says so when such a file is opened. *Separate* makes room between them, and so does
+**Edit > Separate overlapping components** at any time. *Not now* closes the bar, which does not come
+back for this file until the program is started again. Nothing is moved without asking.
+
+Everything stays connected as it was, each relay keeps its current transformer, and no wire
 goes around one. Ctrl+Z takes it back, and the file changes only when it is saved. What belongs on
 another component stays there, such as a short circuit or what earths a neutral. If the wires have no
 way for some components, they stay too, and the status bar says so.

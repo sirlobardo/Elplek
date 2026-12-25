@@ -51,6 +51,7 @@ from PySide6.QtWidgets import (
     QDockWidget,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
@@ -184,6 +185,7 @@ QLineEdit#rename { padding: 1px 4px; border: 1px solid #2563EB; }
 QToolButton#tool { padding: 2px; }
 QToolButton#breakers { padding: 0 4px; max-height: 16px; }  /* no more than the text beside it */
 QToolButton#fill { background: #DBE7FE; color: #1D4ED8; }
+QFrame#offer { background: #FEF3C7; border-bottom: 1px solid #CBD5E1; }
 QToolButton#breakers::menu-indicator { image: none; }
 QToolButton#close { padding: 1px 4px; font-size: 11px; color: #64748B; }
 QLabel#section { color: #64748B; font-size: 11px; font-weight: 600; }
@@ -376,6 +378,7 @@ class _Open:
     phasor_places: tuple[int, ...] = ()
     curves: tuple | None = None
     coordination: tuple | None = None  # what is chosen in its panel
+    untidy: bool = False  # whether to offer to take overlapping components apart
     name: str = field(default_factory=lambda: uuid4().hex)  # of its copy
 
     def is_blank(self) -> bool:
@@ -478,6 +481,7 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addWidget(self.tabs)
+        layout.addWidget(self._make_offer())
         layout.addWidget(self.view)
         self.setCentralWidget(middle)
         self._make_palette()
@@ -530,6 +534,43 @@ class MainWindow(QMainWindow):
         dock.setWidget(widget)
         self.addDockWidget(area, dock)
         return dock
+
+    def _make_offer(self) -> QFrame:
+        """The bar above a diagram whose file has components on top of each other.
+
+        It asks nothing that has to be answered: one can go on without it.
+        """
+        self._kept_as_drawn: set[Path] = set()  # the files for which it was refused
+        self.offer = QFrame(objectName="offer")
+        layout = QHBoxLayout(self.offer)
+        layout.setContentsMargins(12, 5, 6, 5)
+        layout.setSpacing(6)
+        label = QLabel(tr("Some components are drawn on top of each other."), wordWrap=True)
+        layout.addWidget(label, 1)
+        self.offer_accept = QToolButton(text=tr("Separate"), objectName="fill")
+        self.offer_accept.setToolTip(tr("Make room between them. Ctrl+Z takes it back"))
+        self.offer_accept.clicked.connect(self._separate)
+        self.offer_refuse = QToolButton(text=tr("Not now"))
+        self.offer_refuse.setToolTip(tr("Leave the diagram as it is. The Edit menu has it too"))
+        close = QToolButton(text="✕", toolTip=tr("Close"))
+        for button in (self.offer_refuse, close):
+            button.clicked.connect(self._refuse_offer)
+        for button in (self.offer_accept, self.offer_refuse, close):
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            layout.addWidget(button)
+        self.offer.hide()
+        return self.offer
+
+    def _refuse_offer(self) -> None:
+        if self.path is not None:
+            self._kept_as_drawn.add(self.path.resolve())
+        self.shown.untidy = False
+        self._show_offer()
+
+    def _show_offer(self) -> None:
+        """Show the bar while it is of use for the diagram that is shown."""
+        one = self.shown
+        self.offer.setVisible(one is not None and one.untidy and bool(overlaps(self.diagram)))
 
     def _make_palette(self) -> None:
         """The components that can be added, by group."""
@@ -1333,11 +1374,8 @@ class MainWindow(QMainWindow):
         self._remember(path)
         self.view.fit_legible()
         self.statusBar().showMessage(diagram.title or str(path))
-        if overlaps(diagram):
-            self._tell(
-                "Components are on top of each other. Edit → Separate overlapping components "
-                "takes them apart"
-            )
+        self.shown.untidy = path.resolve() not in self._kept_as_drawn
+        self._show_offer()
         return True
 
     def new_diagram(self) -> None:
@@ -1426,6 +1464,7 @@ class MainWindow(QMainWindow):
             self._show_study_again(one)
             self._show_size()
         self._set_enabled(not empty)
+        self._show_offer()
         self._show_name()
         self.view.setFocus()
 
@@ -1804,6 +1843,8 @@ class MainWindow(QMainWindow):
             found = separate(self.diagram)
         finally:
             QGuiApplication.restoreOverrideCursor()
+        self.shown.untidy = False  # also if it is taken back
+        self._show_offer()
         if found.moves:
             self._change("separating components", lambda _: found.diagram, selected=())
         self._tell(
@@ -2295,6 +2336,7 @@ class MainWindow(QMainWindow):
         if len(components) != len(diagram.components):
             self._phasor_places = ()  # the others have other places now
         self.diagram = diagram
+        self._show_offer()
         self._note_change()
         self._show_scene(DiagramScene(diagram))
         self._fill_places(diagram)
