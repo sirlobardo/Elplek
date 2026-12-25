@@ -346,7 +346,8 @@ def test_write_separates_overlapping_components(capsys, tmp_path) -> None:
     _, out, _ = run(capsys, "info", source)
     assert "pairs of components on top of each other: 6 (see" in out
     status, out, _ = run(capsys, "write", source, target, "--separate")
-    assert status == 0 and out == "pairs of components on top of each other: 6 before, 0 now\n"
+    assert status == 0
+    assert out == "tidy.sld: pairs of components on top of each other: 6 before, 0 now\n"
     assert "on top of each other" not in run(capsys, "info", target)[1]
     assert run(capsys, "fault", target, "--ct") == run(capsys, "fault", source, "--ct")
     # nothing changes where nothing has to

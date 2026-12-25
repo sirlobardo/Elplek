@@ -526,7 +526,10 @@ def _write(arguments: argparse.Namespace, out: _Output) -> None:
         if found is not None and found.moves:
             diagram = shown_in_elplek(found.diagram)
         left = 0 if found is None else found.left
-        print(f"pairs of components on top of each other: {before} before, {left} now")
+        print(
+            f"{arguments.target.name}: pairs of components on top of each other: "
+            f"{before} before, {left} now"
+        )
     write_sld(diagram, arguments.target)
 
 
