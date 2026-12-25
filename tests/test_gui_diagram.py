@@ -139,13 +139,16 @@ def test_the_window_without_a_diagram(application) -> None:
 def _drop(window, *names) -> bool:
     data = QMimeData()
     data.setUrls([QUrl.fromLocalFile(str(name)) for name in names])
-    how = (Qt.DropAction.CopyAction, data, Qt.MouseButton.LeftButton,
+    how = (Qt.DropAction.MoveAction | Qt.DropAction.CopyAction, data, Qt.MouseButton.LeftButton,
            Qt.KeyboardModifier.NoModifier)  # fmt: skip
     enter = QDragEnterEvent(QPoint(400, 300), *how)
     enter.ignore()
     window.dragEnterEvent(enter)
     if enter.isAccepted():
-        window.dropEvent(QDropEvent(QPointF(400, 300), *how))
+        drop = QDropEvent(QPointF(400, 300), *how)
+        drop.setDropAction(Qt.DropAction.MoveAction)
+        window.dropEvent(drop)
+        assert enter.dropAction() == drop.dropAction() == Qt.DropAction.CopyAction
     return enter.isAccepted()
 
 

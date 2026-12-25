@@ -1214,11 +1214,14 @@ class MainWindow(QMainWindow):
 
     def dragEnterEvent(self, event) -> None:  # noqa: N802
         if self._dropped(event):
-            event.acceptProposedAction()
+            # never the move that a folder on the same disk proposes: its file must stay there
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
 
     def dropEvent(self, event) -> None:  # noqa: N802
         names = self._dropped(event)
-        event.acceptProposedAction()
+        event.setDropAction(Qt.DropAction.CopyAction)
+        event.accept()
 
         def open_them() -> None:
             self.activateWindow()
