@@ -47,6 +47,8 @@ Python functions may still change between minor versions.
   lists the open breakers. Files can be dragged into it, and it keeps its size and its place.
 - The window calculates a fault at every bus and the load scenarios A, B and C, whose values can be
   changed in the properties of the loads.
+- The window shows the zone and the time of the distance relays after a fault, and calculates the
+  sequence impedances, the network without a fault and open phases.
 - Changes that were not saved can be recovered after the computer went off or the program was
   ended, and a file is on the disk before it takes the place of the old one.
 - Installers of the window for Windows, macOS and Linux, which need no Python.

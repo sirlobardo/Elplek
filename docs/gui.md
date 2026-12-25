@@ -114,6 +114,8 @@ something else. The numbers are those of the texts that have each term:
 | *a vazio*, of a transformer or motor | 7 | *em vazio* 3 |
 | *delta* | 13 | *triângulo* 5 |
 | *fluxo de carga* | 8 | *fluxo de potência* 7 |
+| *regime permanente*, of the network without a fault | 13 | *pré-falta* 8, of the state just before one |
+| *impedância de sequência* | 8 | |
 | *rotor bloqueado* | 4 | *rotor travado* 3 |
 
 No text has a name for the adder of a curve (*tempo adicional*), for a group of settings (*grupo de
@@ -228,6 +230,32 @@ With a scenario, the properties of a load have a second column with its values t
 which none were given has 1 VA at 1 V, as in Elplek. That is almost no load in the load flow, but
 less than 1 Ω before a dynamic fault. A message names these loads, and a button under the list
 gives them their own values to start with.
+
+### Distance relays
+
+A fault also shows what the "Mho" and the polygonal distance relays do: the zone that the
+impedance is in and its time, or that it is outside the zones. A relay without current shows
+nothing. The table has the three impedances in primary ohm: those to earth (Za, Zb and Zc) after a
+line-to-earth fault and those between phases (Zab, Zbc and Zca) after the others, as Elplek shows
+them. The zone is that of the chosen time, and changes when the impedance does. The time of the
+relay that acts before all the others is red, whether it is a distance or an overcurrent relay.
+
+### Other studies
+
+These are in the *Study* menu, and use the chosen loads:
+
+- *Sequence impedances at the place* is Elplek's button "Z012": Z1, Z2 and Z0 of the network at the
+  place of the fault. The table has Z1 and Z2 with the subtransient reactances (X″) and with the
+  transient ones (X′), and Z1 with the synchronous ones (Xd). At *Every bus* each bus shows the size
+  of its Z1. It is also in the menu of a bus.
+- *Network without a fault* is Elplek's button "Yv=i": the steady state with the given voltages of
+  feeders and generators, and with loads as constant impedances. A load flow instead keeps the
+  power of the loads.
+- *Open line* opens phase c, or b and c, at the component "Open line fault", which has to be in the
+  diagram once. It is also in the menu of that component. Relays are not checked, as in Elplek.
+
+The phasors, the current transformers and the voltages of the buses are shown as with the other
+studies. There are no phasors for the sequence impedances.
 
 ## Relay curves
 
@@ -559,7 +587,8 @@ export --atp network.atp
 
 ![The terminal](images/gui-terminal.png)
 
-- `fault`, `relays`, `iec`, `load-flow` and `all-buses` also show their study in the window, as its buttons
+- `fault`, `relays`, `distance`, `iec`, `load-flow`, `all-buses`, `initial-state`, `open-line` and
+  `z012` also show their study in the window, as its buttons
   do: at the components, in the table and in the curves and phasors. `--at` can name a component
   that is not a bus. With an option that the window has not, such as `--old-state`, only the
   terminal has the results, and it says so.
@@ -574,5 +603,5 @@ It runs only these commands, not those of the system.
 ## Not there yet
 
 The conditions for the groups of settings of relays, user defined equations and other
-calculations than those above (distance relays, open lines, sequence impedances and initial
-states, which the [terminal](#terminal) has).
+calculations than those above (such as relay coordination and the sum of impedances, which the
+[terminal](#terminal) has).

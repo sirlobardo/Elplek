@@ -9,26 +9,32 @@ import warnings
 from collections.abc import Callable, Sequence
 from cmath import phase
 from dataclasses import dataclass, field, replace
-from math import degrees
+from math import degrees, inf, nextafter
 
 import numpy as np
 
-from ..sld import SldComponent, SldDiagram, connect_sld
+from ..sld import SldComponent, SldDiagram, SldError, connect_sld
 from ..sld_all_buses import solve_sld_superposition_all_buses
+from ..sld_distance_relays import SldDistanceRelay, sld_distance_relays
 from ..sld_dynamic_fault import SldDynamicFault, solve_sld_dynamic_fault
 from ..sld_iec60909 import SldIecFault, solve_sld_iec_fault
 from ..sld_iec_all_buses import solve_sld_iec_all_buses
+from ..sld_initial_state import solve_sld_initial_state
 from ..sld_load_flow import _LINE, solve_sld_load_flow
 from ..sld_load_flow_currents import sld_load_flow_current
+from ..sld_open_line import solve_sld_open_line_fault
 from ..sld_relay_characteristics import sld_relay_fault_currents
 from ..sld_relays import SldRelayActivation, sld_relay_activations
+from ..sld_sequence_impedances import solve_sld_sequence_impedances
 from ..sld_warnings import sld_warning_kinds
+from .language import tr
 from .phasors import (
     PhasorSource,
     balanced,
     dynamic_phasors,
     iec_phasors,
     load_flow_phasors,
+    steady_phasors,
 )
 from .problems import no_source, unsupplied
 from .settings import loads_without
@@ -61,12 +67,17 @@ _POWERS = (
 Pieces = tuple[tuple[str, str], ...]
 ALL_BUSES = "\0all"  # in place of a label: a fault at every bus, one after another
 NO_LABEL = "(no label)"
+_NO_CURRENT = 0.999e6  # ohm
 _NOISE = 1e-4  # A, V, W or var: what the calculation leaves of a value that is zero
 
 
 @dataclass(frozen=True)
 class Study:
-    """What to calculate. ``method`` is "dynamic", "iec" or "load-flow".
+    """What to calculate.
+
+    ``method`` is "dynamic" or "iec" for a fault, "load-flow", "initial-state" for the network
+    without a fault, "open-line" with ``open_phases`` of 1 or 2, or "z012" for the sequence
+    impedances.
 
     ``fault_at`` is the label of a component at the faulted bus, or ``None`` for the short
     circuit of the diagram, or `ALL_BUSES`. ``three_times_negative`` tells whether the relays
@@ -80,6 +91,15 @@ class Study:
     tap_changers: bool = False
     three_times_negative: bool | None = None
     scenario: str | None = None
+    open_phases: int = 1
+
+    @property
+    def is_fault(self) -> bool:
+        return self.method in ("dynamic", "iec")
+
+    @property
+    def has_place(self) -> bool:
+        return self.is_fault or self.method == "z012"
 
 
 @dataclass(frozen=True)
@@ -157,9 +177,10 @@ def _measured(component: SldComponent, values: Sequence[complex]) -> str:
 
 def _fault_place(diagram: SldDiagram, study: Study) -> int | None:
     """The component at which the current of the fault is shown."""
+    symbol = "Open line fault" if study.method == "open-line" else "Short Circuit"
     for index, component in enumerate(diagram.components):
         if study.fault_at is None:
-            if component.kind == "Short Circuit" and component.in_use:
+            if component.kind == symbol and component.in_use:
                 return index
         elif component.label == study.fault_at:
             return index
@@ -221,16 +242,17 @@ def _measuring(diagram: SldDiagram) -> list[tuple[int, SldComponent]]:
 
 
 def _relay_times(
-    diagram: SldDiagram, activations: Sequence[SldRelayActivation]
+    diagram: SldDiagram, activations: Sequence[SldRelayActivation], before: float = inf
 ) -> tuple[dict[int, Pieces], list[dict[str, str]]]:
     """The time of each module of the relays that act, as a note and as a line.
 
     As in Elplek, tP, tG and tQ are the times of the phase, the earth and the negative
     sequence current, and R is a fault behind a directional relay. A note has the second
-    unit of a recloser relay after the first one.
+    unit of a recloser relay after the first one. None of them is the first to act if a
+    distance relay does so ``before``.
     """
     times: dict[str, dict[tuple[str, int], tuple[str, str]]] = {}
-    first, shortest = None, float("inf")
+    first, shortest = None, before
     for activation in activations:
         if activation.time_s is not None and activation.relay is not None:
             label, time = activation.relay, activation.time_s
@@ -280,6 +302,80 @@ def _relay_times(
     return notes, lines
 
 
+def _ohm(value: complex) -> str:
+    """R + jX, where a part that is only the rounding of the other one is zero."""
+    parts = [0.0 if abs(x) < 1e-9 * abs(value) else x for x in (value.real, value.imag)]
+    return f"{parts[0]:.4g} {'-' if parts[1] < 0 else '+'} j{abs(parts[1]):.4g} Ω"
+
+
+def _measured_impedance(value: complex | None) -> str:
+    """1e6 ohm stands for a current of nearly zero, as in Elplek."""
+    if value is None or abs(value) >= _NO_CURRENT:
+        return "–"
+    return f"{abs(value):.4g} Ω ∠ {degrees(phase(value)):.1f}°"
+
+
+def _distance_relays(
+    fault: SldDynamicFault | SldIecFault, time: float = 0.0
+) -> tuple[SldDistanceRelay, ...]:
+    try:
+        return sld_distance_relays(fault, time_s=time)
+    except SldError as error:  # the currents are of use without them
+        warnings.warn(f"Without the distance relays: {error}", stacklevel=2)
+        return ()
+
+
+def _distance(
+    diagram: SldDiagram, relays: Sequence[SldDistanceRelay], shortest: float
+) -> tuple[dict[int, Pieces], list[dict[str, str]]]:
+    """The zone and the time of the distance relays, as notes and as lines.
+
+    The impedances are those that Elplek shows: to earth after a line-to-earth fault, and
+    between phases after the others. ``shortest`` is the time of the first overcurrent relay.
+    """
+    times = [r.shown.time_s for r in relays if r.shown.time_s is not None]
+    shortest = min([shortest, *times])
+    notes: dict[int, Pieces] = {}
+    lines = []
+    for relay in relays:
+        shown = relay.shown
+        names = ("a", "b", "c") if relay.function == "ground" else ("ab", "bc", "ca")
+        line = {"Component": relay.relay}
+        line |= {f"Z{n}": _measured_impedance(z) for n, z in zip(names, shown.impedances)}
+        text = ""
+        if shown.zone is not None:
+            text = tr(f"zone {shown.zone}")
+            line["Zone"] = str(shown.zone)
+            if shown.time_s is not None:
+                text += f"\n{shown.time_s:.4g} s"
+                line["t"] = f"{shown.time_s:.4g} s"
+        elif any(z is not None and abs(z) < _NO_CURRENT for z in shown.impedances):
+            text = tr("outside the zones")
+        lines.append(line)
+        if text:
+            kind = "first" if shown.time_s is not None and shown.time_s <= shortest else ""
+            notes |= {
+                index: ((text, kind),)
+                for index, component in enumerate(diagram.components)
+                if component.label == relay.relay and "distance relay" in component.kind
+            }
+    return notes, lines
+
+
+def _relays(
+    fault: SldDynamicFault | SldIecFault,
+    activations: Sequence[SldRelayActivation],
+    time: float = 0.0,
+) -> tuple[dict[int, Pieces], list[dict[str, str]]]:
+    """Those of the overcurrent relays, and what the distance relays measure at a time."""
+    diagram, distance = fault.data.diagram, _distance_relays(fault, time)
+    times = [a.time_s for a in activations if a.time_s is not None and a.relay is not None]
+    zones = [r.shown.time_s for r in distance if r.shown.time_s is not None]
+    notes, lines = _relay_times(diagram, activations, min(zones, default=inf))
+    more, distances = _distance(diagram, distance, min(times, default=inf))
+    return notes | more, lines + distances
+
+
 def _traces(
     fault: SldDynamicFault | SldIecFault, activations: Sequence[SldRelayActivation]
 ) -> tuple[RelayTrace, ...]:
@@ -303,7 +399,6 @@ def _dynamic(diagram: SldDiagram, study: Study) -> _Results:
     )
     place = _fault_place(diagram, study)
     activations = sld_relay_activations(fault)
-    relay_notes, relay_lines = _relay_times(diagram, activations)
     currents = {
         index: (component, values)
         for index, component in _measuring(diagram)
@@ -318,6 +413,9 @@ def _dynamic(diagram: SldDiagram, study: Study) -> _Results:
             lines.append(_measured_line(component, values[step], "I"))
         if place is not None:
             notes[place] = quantity(_largest(fault.fault_currents[step]), "A")
+        # they are given up to the last time, but not at it
+        at = min(time, nextafter(fault.times[-1], 0)) if step else 0.0
+        relay_notes, relay_lines = _relays(fault, activations, at)
         lines += relay_lines + _bus_voltages(diagram, source, step)
         frames.append(_frame(time, notes, lines, relay_notes))
     return tuple(frames), _traces(fault, activations), source
@@ -327,7 +425,7 @@ def _iec(diagram: SldDiagram, study: Study) -> _Results:
     fault = solve_sld_iec_fault(diagram, _FAULT_TYPES[study.fault], fault_at=study.fault_at)
     solution = fault.solution
     activations = sld_relay_activations(fault)
-    relay_notes, relay_lines = _relay_times(diagram, activations)
+    relay_notes, relay_lines = _relays(fault, activations)
     notes = {}
     lines = [_phases("Fault", solution.fault.phase_currents, "I″")]
     lines[0]["Peak ip"] = quantity(solution.peak_current, "A")
@@ -422,14 +520,108 @@ def _all_buses(diagram: SldDiagram, study: Study) -> _Results:
     return (replace(_frame(None, notes, lines), places=tuple(places)),), (), None
 
 
+def _steady(diagram: SldDiagram, study: Study) -> _Results:
+    """The network without a fault, Elplek's "Yv=i", or with an open line."""
+    place = None
+    if study.method == "initial-state":
+        state = solve_sld_initial_state(diagram, scenario=study.scenario)
+    else:
+        place = _fault_place(diagram, study)
+        if place is not None and diagram.components[place].label in ("", "."):
+            # its results are found by its label, which it has not in Elplek
+            components = list(diagram.components)
+            components[place] = replace(components[place], label=tr("Open line fault"))
+            diagram = replace(diagram, components=tuple(components))
+        state = solve_sld_open_line_fault(diagram, study.open_phases, scenario=study.scenario)
+    source = steady_phasors(state)
+    notes, lines = {}, []
+    for index, component in enumerate(diagram.components):
+        if not component.label:
+            continue
+        found: dict[str, dict[str, str]] = {}
+        entries = source.at(index)
+        for entry in entries:
+            line = found.setdefault(entry.name, {"Component": entry.name})
+            letter = "I" if entry.unit == "A" else "U"
+            line |= {
+                f"{letter}{p}": _polar(v, entry.unit) for p, v in zip("abc", entry.phases)
+            }
+        lines += found.values()
+        current = next((e.phases for e in entries if e.unit == "A"), None)
+        voltage = next((e.phases for e in entries if e.unit == "V"), None)
+        if current is None:
+            continue
+        if component.kind in _CURRENT_TRANSFORMERS or index == place:
+            notes[index] = _measured(component, current)
+        elif component.kind in _POWERS and voltage is not None:
+            power = sum(u * i.conjugate() for u, i in zip(voltage, current))
+            notes[index] = f"{quantity(power.real, 'W')}\n{quantity(power.imag, 'var')}"
+    return (_frame(None, notes, lines),), (), source
+
+
+def _sequence_impedances(diagram: SldDiagram, study: Study) -> _Results:
+    """Elplek's "Z012" at the fault, or at one bus after another."""
+    if study.fault_at == ALL_BUSES:
+        apart = set(unsupplied(diagram, breakers=False))
+        places = [
+            i
+            for i, c in enumerate(diagram.components)
+            if c.kind == "bus" and c.in_use and i not in apart
+        ]
+        # a label that no other bus has, to find them by
+        named = list(diagram.components)
+        for i in places:
+            named[i] = replace(named[i], label=f"\0{i}")
+        solved = replace(diagram, components=tuple(named))
+        labels = [f"\0{i}" for i in places]
+    else:
+        solved, labels = diagram, [study.fault_at]
+        places = [_fault_place(diagram, study)]  # without one, the solver tells why
+    notes, lines = {}, []
+    for label, place in zip(labels, places):
+        found = solve_sld_sequence_impedances(solved, fault_at=label, scenario=study.scenario)
+        component = diagram.components[place]
+        lines.append(
+            {
+                "Component": "Fault" if component.kind == "Short Circuit" else _label(component),
+                "Z1 (X″)": _ohm(found.positive),
+                "Z2 (X″)": _ohm(found.negative),
+                "Z0": _ohm(found.zero),
+                "Z1 (X′)": _ohm(found.transient),
+                "Z2 (X′)": _ohm(found.transient_negative),
+                "Z1 (Xd)": _ohm(found.thevenin),
+            }
+        )
+        if study.fault_at == ALL_BUSES:  # the others are in the table
+            notes[place] = f"Z1 {abs(found.positive):.4g} Ω"
+        else:
+            notes[place] = "\n".join(
+                f"Z{n} {_ohm(z)}"
+                for n, z in ((1, found.positive), (2, found.negative), (0, found.zero))
+            )
+    if not lines:
+        raise SldError("the diagram has no bus with a source")
+    return (replace(_frame(None, notes, lines), places=tuple(places)),), (), None
+
+
+_CALCULATIONS = {
+    "dynamic": _dynamic,
+    "iec": _iec,
+    "load-flow": _load_flow,
+    "initial-state": _steady,
+    "open-line": _steady,
+    "z012": _sequence_impedances,
+}
+
+
 def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
     """Calculate a study. Its errors are those of the functions of the port."""
     if study.three_times_negative is not None:
         diagram = replace(diagram, three_times_negative=study.three_times_negative)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        calculate = {"dynamic": _dynamic, "iec": _iec, "load-flow": _load_flow}[study.method]
-        if study.fault_at == ALL_BUSES and study.method != "load-flow":
+        calculate = _CALCULATIONS[study.method]
+        if study.fault_at == ALL_BUSES and study.is_fault:
             calculate = _all_buses
         frames, traces, phasors = calculate(diagram, study)
     messages = [line for _, line in sld_warning_kinds(diagram)]
@@ -447,6 +639,14 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
     if study.method == "load-flow":
         place = None
         title = "Load flow" + (" with tap changers" if study.tap_changers else "")
+    elif study.method == "initial-state":
+        place, title = None, "Network without a fault"
+    elif study.method == "open-line":
+        place = _fault_place(diagram, study)
+        title = "Phase c open" if study.open_phases == 1 else "Phases b and c open"
+    elif study.method == "z012":
+        place = _fault_place(diagram, study)
+        title = "Sequence impedances" + (" at every bus" if study.fault_at == ALL_BUSES else "")
     else:
         place = _fault_place(diagram, study)
         method = "IEC 60909" if study.method == "iec" else "dynamic"

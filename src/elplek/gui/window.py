@@ -627,7 +627,7 @@ class MainWindow(QMainWindow):
 
     def _change_shown(self) -> None:
         """Show other quantities of the same results."""
-        flow = self.study is not None and self.study.method == "load-flow"
+        flow = self.study is not None and not self.study.is_fault
         self._voltages[flow] = self.shown_voltage.currentData()
         if self.result is not None:
             self._show_notes()
@@ -642,7 +642,7 @@ class MainWindow(QMainWindow):
         step = max(self.time.currentIndex(), 0)
         method = self.study.method
         self.shown_voltage.setCurrentIndex(
-            self.shown_voltage.findData(self._voltages[method == "load-flow"])
+            self.shown_voltage.findData(self._voltages[not self.study.is_fault])
         )
         shown = notes.Shown(
             self.shown_phase.currentData(), self.shown_current.currentData(),
@@ -1035,7 +1035,15 @@ class MainWindow(QMainWindow):
             action.setData(key)
             action.setToolTip(tr(f"{FAULT_NAMES[key]} fault"))
             faults.append(action)
-        self.study_actions = [flow, clear, *faults]
+        self.impedances_action = self._action("&Sequence impedances at the place",
+                                              self.run_sequence_impedances)  # fmt: skip
+        self.initial_action = self._action("&Network without a fault", self.run_initial_state)
+        self.open_line_actions = [
+            self._action(text, partial(self.run_open_line, phases))
+            for phases, text in ((1, "Open phase &c"), (2, "Open phases &b and c"))
+        ]
+        others = [self.impedances_action, self.initial_action, *self.open_line_actions]
+        self.study_actions = [flow, clear, *faults, *others]
         self.flow_action, self.fault_actions = flow, faults
 
         menu = self.menuBar().addMenu(tr("&File"))
@@ -1103,7 +1111,12 @@ class MainWindow(QMainWindow):
             self.language_actions.addAction(action)
         menu.addActions(self.language_actions.actions())
         menu = self.menuBar().addMenu(tr("&Study"))
-        menu.addActions([*methods, *faults, flow, clear])
+        menu.addActions([*methods, *faults, flow])
+        menu.addSeparator()
+        menu.addActions([self.impedances_action, self.initial_action])
+        menu.addMenu(tr("&Open line")).addActions(self.open_line_actions)
+        menu.addSeparator()
+        menu.addAction(clear)
         menu.addSeparator()
         for text, what, box, keys in (
             ("Next &phase or sequence", "Phase", self.shown_phase, "Ctrl+H"),
@@ -1407,7 +1420,7 @@ class MainWindow(QMainWindow):
         self._reset()
         if one.study.method == "load-flow":
             self.tap_changers.setChecked(one.study.tap_changers)
-        else:
+        elif one.study.is_fault:
             for action in self.method_actions.actions():
                 action.setChecked(action.data() == one.study.method)
         if one.result is None:
@@ -1856,6 +1869,10 @@ class MainWindow(QMainWindow):
                 action.triggered.connect(
                     lambda _=False, fault=fault: self._run_fault_at(labels.index(label), fault)
                 )
+            action = menu.addAction(tr("&Sequence impedances here"))
+            action.triggered.connect(lambda: self._run_impedances_at(labels.index(label)))
+        if component.kind == "Open line fault" and component.in_use:
+            menu.addActions(self.open_line_actions)
         self._add_use(menu)
         if SLD_SYMBOLS[component.symbol].has_label:
             menu.addAction(self.rename_action)
@@ -2002,6 +2019,10 @@ class MainWindow(QMainWindow):
         self.place.setCurrentIndex(number)
         self.run_fault(fault)
 
+    def _run_impedances_at(self, number: int) -> None:
+        self.place.setCurrentIndex(number)
+        self.run_sequence_impedances()
+
     def _copy_chosen(self) -> None:
         """Ctrl+C: lines of the table when it has the focus, or else the components."""
         if self.focusWidget() is self.table:
@@ -2128,10 +2149,8 @@ class MainWindow(QMainWindow):
         self._show_selection()
         if self.study is None:
             return
-        if self.study.method == "load-flow":
-            self._recalculate_load_flow()
-        elif self.study.method == "dynamic":
-            self._recalculate_fault()
+        if self.study.method != "iec":  # which has no loads
+            self._run_again(self.study)
 
     def _show_missing(self) -> None:
         """A button for the loads without values in the scenario."""
@@ -2257,10 +2276,7 @@ class MainWindow(QMainWindow):
         scene.blockSignals(False)
         self._show_selection()
         if self.study is not None:
-            if self.study.method == "load-flow":
-                self.run_load_flow()
-            else:
-                self.run_fault(self.study.fault)
+            self._run_again(self.study)
             if 0 <= moment < self.time.count():
                 self.time.setCurrentIndex(moment)
         self._show_curves()
@@ -2429,6 +2445,7 @@ class MainWindow(QMainWindow):
         if self.result is not None and self.result.phasors is None:
             self.phasors.show_phasors((), tr(
                 "A fault at every bus has no phasors. Choose one place in the Study panel."
+                if self.study.is_fault else "The sequence impedances have no phasors."
             ))  # fmt: skip
             return
         if self.result is None:
@@ -2564,6 +2581,14 @@ class MainWindow(QMainWindow):
         triple = not self.single_negative.isChecked()
         study = Study(method, fault, self.place.currentData(), three_times_negative=triple,
                       scenario=self.scenario.currentData())  # fmt: skip
+        self._run_at_place(study)
+
+    def run_sequence_impedances(self) -> None:
+        """Elplek's button "Z012"."""
+        self._run_at_place(Study("z012", fault_at=self.place.currentData(),
+                                 scenario=self.scenario.currentData()))  # fmt: skip
+
+    def _run_at_place(self, study: Study) -> None:
         if self.place.count() == 0:
             text = "The diagram has no short circuit in use and no bus with a label."
             self._show_error(text, study)
@@ -2576,10 +2601,30 @@ class MainWindow(QMainWindow):
         self._run(Study("load-flow", tap_changers=self.tap_changers.isChecked(),
                         scenario=self.scenario.currentData()))  # fmt: skip
 
+    def run_initial_state(self) -> None:
+        """Elplek's button "Yv=i"."""
+        self._run(Study("initial-state", scenario=self.scenario.currentData()))
+
+    def run_open_line(self, phases: int) -> None:
+        self._run(Study("open-line", scenario=self.scenario.currentData(), open_phases=phases))
+
+    def _run_again(self, study: Study) -> None:
+        """This study with what is chosen in the panel now."""
+        if study.is_fault:
+            self.run_fault(study.fault)
+        elif study.method == "z012":
+            self.run_sequence_impedances()
+        elif study.method == "initial-state":
+            self.run_initial_state()
+        elif study.method == "open-line":
+            self.run_open_line(study.open_phases)
+        else:
+            self.run_load_flow()
+
     def _recalculate_fault(self) -> None:
-        """After another method or place, when a fault is shown."""
-        if self.study is not None and self.study.method != "load-flow":
-            self.run_fault(self.study.fault)
+        """After another method or place, when a fault or the impedances there are shown."""
+        if self.study is not None and self.study.has_place:
+            self._run_again(self.study)
 
     def _recalculate_load_flow(self) -> None:
         if self.study is not None and self.study.method == "load-flow":
@@ -2603,7 +2648,7 @@ class MainWindow(QMainWindow):
     def _show_result(self, result: StudyResult, study: Study) -> None:
         self.result, self.study = result, study
         for action in self.fault_actions:
-            action.setChecked(study.method != "load-flow" and action.data() == study.fault)
+            action.setChecked(study.is_fault and action.data() == study.fault)
         self.flow_action.setChecked(study.method == "load-flow")
         self._write_messages(result.messages)
         self.view.mark(result.apart, error=False)
@@ -2632,7 +2677,7 @@ class MainWindow(QMainWindow):
                 (tr(row[0]) if row[0] == NO_LABEL or kind != "bus" else row[0], *row[1:])
                 for row, kind in zip(rows, kinds)
             )
-        elif self.study.method != "load-flow":  # the first line is that of the fault
+        elif self.study.is_fault:  # the first line is that of the fault
             rows = ((tr(rows[0][0]), *rows[0][1:]), *rows[1:])
         _fill(self.table, frame.columns, rows)
         self.table.blockSignals(False)
@@ -2707,12 +2752,12 @@ class MainWindow(QMainWindow):
         self._show_selection()
         if study.method == "load-flow":
             self.tap_changers.setChecked(study.tap_changers)
-            self.run_load_flow()
-        else:
+        elif study.is_fault:
             for action in self.method_actions.actions():
                 action.setChecked(action.data() == study.method)
+        if study.has_place:
             self._choose_place(0, study.fault_at)
-            self.run_fault(study.fault)
+        self._run_again(study)
         typing = self.terminal.isAncestorOf(self.focusWidget())
         self.bottom.setCurrentWidget(self.terminal)
         if typing:

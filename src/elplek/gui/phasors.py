@@ -18,8 +18,10 @@ from ..sld import SldDiagram, SldError, connect_sld
 from ..sld_distance_relays import _iec_voltages
 from ..sld_dynamic_fault import SldDynamicFault, _phases
 from ..sld_iec60909 import SldIecFault
+from ..sld_initial_state import SldInitialState
 from ..sld_load_flow import _LINE, SldLoadFlowResult
 from ..sld_load_flow_currents import sld_load_flow_current
+from ..sld_open_line import SldOpenLineFault
 from ..sld_relays import _current_point, _current_sources, _relay_groups
 from ..symmetrical_components import PhaseCurrents
 from .language import tr
@@ -120,6 +122,31 @@ def dynamic_phasors(fault: SldDynamicFault) -> PhasorSource:
             _named(name, "A", [v[step] for v in currents])
             + _named(name, "V", [v[step] for v in voltages])
         )
+
+    return PhasorSource(read)
+
+
+def steady_phasors(state: SldInitialState | SldOpenLineFault) -> PhasorSource:
+    """A state that has one time and no fault."""
+    diagram, nodes = state.data.diagram, connect_sld(state.data.diagram)
+
+    def read(place: int | None, step: int) -> tuple[Phasors, ...]:
+        if place is None:
+            return ()
+        component = diagram.components[place]
+        label, currents, voltages = component.label, [], []
+        if component.kind in _AT_NODES:
+            row = state._rows.get(nodes[place][0]) if component.in_use else None
+            if row is not None:
+                voltages = [_phases(state._voltages[:, :, row])[0]]
+            if component.kind not in ("bus", "Voltmeter") and component.in_use:
+                currents = [state.currents(label)]
+        elif place in state._into:
+            ends = range(len(state.data._terminals(place)))
+            currents = [state.currents(label, end) for end in ends]
+            voltages = [state.voltages(label, end) for end in ends]
+        name = _name(diagram, place)
+        return tuple(_named(name, "A", currents) + _named(name, "V", voltages))
 
     return PhasorSource(read)
 

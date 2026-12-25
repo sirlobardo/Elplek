@@ -162,7 +162,8 @@ def notes(
 def _fault_text(result: StudyResult, step: int, shown: Shown, own: str) -> str:
     if shown.phase == WORST:
         return own
-    current = next((p for p in result.phasors.at(None, step) if p.unit == "A"), None)
+    found = result.phasors.at(None, step) or result.phasors.at(result.place, step)
+    current = next((p for p in found if p.unit == "A"), None)
     return own if current is None else _current_text(current, shown.phase)
 
 
@@ -237,9 +238,17 @@ def tip(diagram: SldDiagram, place: int, result: StudyResult | None, step: int =
         found = [(name, (text,)) for name, text in _results(phasors, len(ends) == 1)]
         relay = "elay" in component.kind and result.frames[step].notes.get(place)
         if relay:
-            found += [(tr("Acts"), (line,)) for line in relay.split("\n")]
+            acts = tr("Acts") if any(map(str.isdigit, relay)) else ""
+            parts = [relay.replace("\n", " · ")] if "distance relay" in component.kind else (
+                relay.split("\n")
+            )
+            found += [(acts, (line,)) for line in parts]
     elif result is not None and place in result.frames[step].notes:
-        found = [("I", (result.frames[step].notes[place],))]
+        lines = [line.partition(" ") for line in result.frames[step].notes[place].split("\n")]
+        impedances = lines[0][0].startswith("Z")
+        found = [(name, (text,)) for name, _, text in lines] if impedances else [
+            ("I", (result.frames[step].notes[place],))
+        ]
     else:
         found = []
     if found:

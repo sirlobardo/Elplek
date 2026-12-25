@@ -60,9 +60,10 @@ def needs_diagram(words: Sequence[str]) -> bool:
 
 # what the window shows too, the options that it has and those that change only the text
 _METHODS = {"fault": "dynamic", "relays": "dynamic", "iec": "iec", "load-flow": "load-flow",
-            "all-buses": ""}  # it has methods of its own
+            "distance": "dynamic", "initial-state": "initial-state", "open-line": "open-line",
+            "z012": "z012", "all-buses": ""}  # it has methods of its own
 _ALL_METHODS = {"iec": "iec", "superposition": "dynamic"}
-_SHOWN = {"type", "at", "tap_changers", "iec", "scenario", "method"}
+_SHOWN = {"type", "at", "tap_changers", "iec", "scenario", "method", "phases"}
 _TEXT = {"file", "csv", "ct", "save_currents", "save_impedances", "button"}
 
 
@@ -88,6 +89,7 @@ def study_of(words: Sequence[str]) -> tuple[Study | None, list[str]]:
     study = Study(
         method, options.get("type", "3ph"), ALL_BUSES if everywhere else options.get("at"),
         options.get("tap_changers", False), scenario=options.get("scenario"),
+        open_phases=options.get("phases", 1),
     )  # fmt: skip
     return study, others
 
