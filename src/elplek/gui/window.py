@@ -79,6 +79,7 @@ from ..sld_write import format_sld
 from . import draw, find, notes, problems, settings, several, sheet, theme
 from .colors import NAMES as COLOR_NAMES
 from .colors import change_color, color_by_voltage
+from .coordination_panel import CoordinationPanel
 from .curves import CurvePanel
 from .document import DocumentWidget
 from .edit import (
@@ -372,6 +373,7 @@ class _Open:
     moment: int = 0
     phasor_places: tuple[int, ...] = ()
     curves: tuple | None = None
+    coordination: tuple | None = None  # what is chosen in its panel
     name: str = field(default_factory=lambda: uuid4().hex)  # of its copy
 
     def is_blank(self) -> bool:
@@ -481,6 +483,7 @@ class MainWindow(QMainWindow):
         self._make_results()
         self._make_curves()
         self._make_phasors()
+        self._make_coordination()
         self.view.moved.connect(self._move)
         self.view.stretched.connect(self._stretch)
         self.view.placed.connect(self._add)
@@ -1042,7 +1045,9 @@ class MainWindow(QMainWindow):
             self._action(text, partial(self.run_open_line, phases))
             for phases, text in ((1, "Open phase &c"), (2, "Open phases &b and c"))
         ]
-        others = [self.impedances_action, self.initial_action, *self.open_line_actions]
+        self.coordination_action = self._action("Relay &coordination", self.show_coordination)
+        others = [self.impedances_action, self.initial_action, *self.open_line_actions,
+                  self.coordination_action]  # fmt: skip
         self.study_actions = [flow, clear, *faults, *others]
         self.flow_action, self.fault_actions = flow, faults
 
@@ -1078,7 +1083,7 @@ class MainWindow(QMainWindow):
         menu.addActions(self.tab_actions)
         menu.addSeparator()
         docks = (self.palette_dock, self.side_dock, self.bottom_dock, self.curves_dock,
-                 self.phasors_dock)  # fmt: skip
+                 self.phasors_dock, self.coordination_dock)  # fmt: skip
         menu.addActions([dock.toggleViewAction() for dock in docks])
         menu.addAction(self.terminal_action)
         menu.addSeparator()
@@ -1115,6 +1120,7 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         menu.addActions([self.impedances_action, self.initial_action])
         menu.addMenu(tr("&Open line")).addActions(self.open_line_actions)
+        menu.addAction(self.coordination_action)
         menu.addSeparator()
         menu.addAction(clear)
         menu.addSeparator()
@@ -1370,6 +1376,7 @@ class MainWindow(QMainWindow):
         one.scenario = self.scenario.currentData()
         one.moment = self.time.currentIndex()
         one.phasor_places, one.curves = self._phasor_places, self.curves.choice()
+        one.coordination = self.coordination.state()
 
     def _show_open(self, one: _Open | None) -> None:
         """Show one of the open diagrams as it was left, or none."""
@@ -1386,6 +1393,7 @@ class MainWindow(QMainWindow):
         self.view.show_scene(DiagramScene() if empty else one.scene)
         self.view.scene().change_colors()  # the theme may be another one now
         self.curves.choose(None if empty else one.curves)
+        self.coordination.restore(self.diagram, None if empty else one.coordination)
         self.place.clear()
         self._fill_scenarios()
         self.tabs.setVisible(bool(self.open))
@@ -1671,7 +1679,8 @@ class MainWindow(QMainWindow):
         if isinstance(place, QByteArray):
             self.restoreGeometry(place)
         if isinstance(panels, QByteArray) and self.restoreState(panels, _PANELS):
-            for dock in (self.bottom_dock, self.curves_dock, self.phasors_dock):
+            for dock in (self.bottom_dock, self.curves_dock, self.phasors_dock,
+                         self.coordination_dock):  # fmt: skip
                 dock.hide()
             self.findChild(QToolBar, "Tools").show()
 
@@ -2109,7 +2118,9 @@ class MainWindow(QMainWindow):
     def _escape(self) -> None:
         if self.view.escape():
             return
-        if self.find_bar.isVisible():
+        if self.coordination.picking is not None:
+            self.coordination.stop_picking()
+        elif self.find_bar.isVisible():
             self.find_bar.leave()
         else:
             self.clear_results()
@@ -2275,6 +2286,7 @@ class MainWindow(QMainWindow):
             scene.items_by_index[place].setSelected(True)
         scene.blockSignals(False)
         self._show_selection()
+        self._fill_coordination()
         if self.study is not None:
             self._run_again(self.study)
             if 0 <= moment < self.time.count():
@@ -2296,6 +2308,8 @@ class MainWindow(QMainWindow):
             self.place.addItem(tr(_EVERYWHERE), ALL_BUSES)
 
     def _show_selected(self) -> None:
+        if self._picked():
+            return
         self._show_selection()
         if self._shown_places:
             self.side.setCurrentIndex(1)
@@ -2426,6 +2440,69 @@ class MainWindow(QMainWindow):
             places = self.view.selected_places()
             self.curves.show_labels({components[place].label for place in places})
 
+    # -- the coordination of relays
+
+    def _make_coordination(self) -> None:
+        panel = self.coordination = CoordinationPanel()
+        panel.wanted.connect(self.run_coordination)
+        panel.curves_wanted.connect(self._show_both_curves)
+        panel.picking_changed.connect(self._picking_changed)
+        tabs = QTabWidget()
+        tabs.addTab(panel.scrolled(), tr("Relay coordination"))
+        area = Qt.DockWidgetArea.RightDockWidgetArea
+        self.coordination_dock = self._dock("Relay coordination", tabs, area)
+        self.splitDockWidget(self.coordination_dock, self.side_dock, Qt.Orientation.Horizontal)
+        self.coordination_dock.hide()
+        self.coordination_dock.visibilityChanged.connect(lambda _: self._fill_coordination())
+
+    def show_coordination(self) -> None:
+        if self.coordination_dock.isHidden():
+            self.coordination_dock.show()
+            self.resizeDocks([self.coordination_dock], [310], Qt.Orientation.Horizontal)
+        self._fill_coordination()
+        self.coordination_dock.raise_()
+
+    def _fill_coordination(self) -> None:
+        if self.coordination_dock.isHidden():
+            self.coordination.stop_picking()
+        else:
+            self.coordination.show_diagram(self.diagram)
+
+    def run_coordination(self, more_impedance: bool = False) -> None:
+        self.coordination.show_diagram(self.diagram)
+        try:
+            study = self.coordination.study(more_impedance)
+        except ValueError as error:
+            if self.study is not None and self.study.method == "coordination":
+                self._reset()
+            self.coordination.show_result(None, str(error))
+            return
+        self._run(replace(study, scenario=self.scenario.currentData(),
+                          three_times_negative=not self.single_negative.isChecked()))  # fmt: skip
+
+    def _show_both_curves(self) -> None:
+        """The curves of the two relays, with the currents that they have at this fault."""
+        wanted = self.study.coordination
+        if self.curves_dock.isHidden():
+            self.curves_action.trigger()
+        self.curves.show_labels({wanted.downstream, wanted.upstream})
+
+    def _picking_changed(self, picking: bool) -> None:
+        if picking:
+            self.view.scene().clearSelection()  # so that the same one can be clicked again
+            self._tell("Click it in the diagram")
+
+    def _picked(self) -> bool:
+        """Whether what was clicked in the diagram is for the coordination."""
+        if self.coordination.picking is None:
+            return False
+        places = self.view.selected_places()
+        if places and not self.coordination.take(places[0]):
+            self._tell("This is not one of the list. Click another one")
+        elif places:
+            self.view.scene().clearSelection()  # it was only to choose it
+        return True
+
     # -- the phasors
 
     def _phasors_toggled(self, shown: bool) -> None:
@@ -2446,6 +2523,7 @@ class MainWindow(QMainWindow):
             self.phasors.show_phasors((), tr(
                 "A fault at every bus has no phasors. Choose one place in the Study panel."
                 if self.study.is_fault else "The sequence impedances have no phasors."
+                if self.study.method == "z012" else "This result has no phasors."
             ))  # fmt: skip
             return
         if self.result is None:
@@ -2618,6 +2696,8 @@ class MainWindow(QMainWindow):
             self.run_initial_state()
         elif study.method == "open-line":
             self.run_open_line(study.open_phases)
+        elif study.method == "coordination":
+            self.run_coordination(study.coordination.more_impedance)
         else:
             self.run_load_flow()
 
@@ -2647,6 +2727,8 @@ class MainWindow(QMainWindow):
 
     def _show_result(self, result: StudyResult, study: Study) -> None:
         self.result, self.study = result, study
+        if study.method == "coordination":
+            self.coordination.show_result(result)
         for action in self.fault_actions:
             action.setChecked(study.is_fault and action.data() == study.fault)
         self.flow_action.setChecked(study.method == "load-flow")
@@ -2677,7 +2759,7 @@ class MainWindow(QMainWindow):
                 (tr(row[0]) if row[0] == NO_LABEL or kind != "bus" else row[0], *row[1:])
                 for row, kind in zip(rows, kinds)
             )
-        elif self.study.is_fault:  # the first line is that of the fault
+        elif rows and rows[0][0] == "Fault":  # the first line is that of the fault
             rows = ((tr(rows[0][0]), *rows[0][1:]), *rows[1:])
         _fill(self.table, frame.columns, rows)
         self.table.blockSignals(False)
@@ -2717,6 +2799,8 @@ class MainWindow(QMainWindow):
         self.study, self._error = study, text
         self._show_output()
         problem = problems.explain(self.diagram, text)
+        if study.method == "coordination":
+            self.coordination.show_result(None, problem.lines[0])
         self._write_messages(problem.lines)
         self.view.mark(problem.places)
         self.bottom.setCurrentIndex(1)
@@ -2757,7 +2841,12 @@ class MainWindow(QMainWindow):
                 action.setChecked(action.data() == study.method)
         if study.has_place:
             self._choose_place(0, study.fault_at)
-        self._run_again(study)
+        if study.method == "coordination":
+            self.show_coordination()
+            self.coordination.choose(study)
+            self.run_coordination(study.coordination.more_impedance)
+        else:
+            self._run_again(study)
         typing = self.terminal.isAncestorOf(self.focusWidget())
         self.bottom.setCurrentWidget(self.terminal)
         if typing:
@@ -2790,6 +2879,7 @@ class MainWindow(QMainWindow):
     def _reset(self) -> None:
         self.result = None
         self.study = None
+        self.coordination.show_result(None)
         for action in (self.flow_action, *self.fault_actions):
             action.setChecked(False)
         self.view.scene().show_notes({})

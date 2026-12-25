@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from ..cli import commands, parse
 from .language import tr
+from .coordination import Coordination
 from .study import ALL_BUSES, Study
 
 _WELCOME = """\
@@ -61,9 +62,13 @@ def needs_diagram(words: Sequence[str]) -> bool:
 # what the window shows too, the options that it has and those that change only the text
 _METHODS = {"fault": "dynamic", "relays": "dynamic", "iec": "iec", "load-flow": "load-flow",
             "distance": "dynamic", "initial-state": "initial-state", "open-line": "open-line",
-            "z012": "z012", "all-buses": ""}  # it has methods of its own
+            "z012": "z012", "coordination": "coordination",
+            "all-buses": ""}  # it has methods of its own
 _ALL_METHODS = {"iec": "iec", "superposition": "dynamic"}
-_SHOWN = {"type", "at", "tap_changers", "iec", "scenario", "method", "phases"}
+_SHOWN = {"type", "at", "tap_changers", "iec", "scenario", "method", "phases", "reference",
+          "measurement", "setting", "current", "multi_z", "between", "forbidden"}
+# the options without which a command cannot be read
+_NEEDED = {"coordination": ("--reference", "a", "--measurement", "b", "--setting", "1")}
 _TEXT = {"file", "csv", "ct", "save_currents", "save_impedances", "button"}
 
 
@@ -74,7 +79,8 @@ def study_of(words: Sequence[str]) -> tuple[Study | None, list[str]]:
     """
     if words[0] not in _METHODS:
         return None, []
-    options, usual = vars(parse(words)), vars(parse([words[0], "any.sld"]))
+    options = vars(parse(words))
+    usual = vars(parse([words[0], "any.sld", *_NEEDED.get(words[0], ())]))
     everywhere = words[0] == "all-buses"
     if everywhere and options["method"] not in _ALL_METHODS:
         return None, []
@@ -86,10 +92,19 @@ def study_of(words: Sequence[str]) -> tuple[Study | None, list[str]]:
     method = "iec" if options.get("iec") else _METHODS[words[0]]
     if everywhere:
         method = _ALL_METHODS[options["method"]]
+    coordination = None
+    if words[0] == "coordination":
+        between, avoid = options["between"], options["forbidden"]
+        coordination = Coordination(
+            options["reference"], options["measurement"], options["setting"],
+            between=tuple(between) if between else None, avoid=tuple(avoid or ()),
+            current=options["current"], more_impedance=options["multi_z"],
+        )  # fmt: skip
     study = Study(
         method, options.get("type", "3ph"), ALL_BUSES if everywhere else options.get("at"),
         options.get("tap_changers", False), scenario=options.get("scenario"),
         open_phases=options.get("phases", 1),
+        coordination=coordination,
     )  # fmt: skip
     return study, others
 

@@ -113,6 +113,7 @@ _MENUS = {
     "&Sequence impedances here": "Impedâncias de se&quência aqui",
     "&Network without a fault": "&Regime permanente, sem curto-circuito",
     "&Open line": "A&bertura de fase",
+    "Relay &coordination": "&Coordenação dos relés",
     "Open phase &c": "Abrir a fase &c",
     "Open phases &b and c": "Abrir as fases &b e c",
     "Next &phase or sequence": "Próxima fa&se ou sequência",
@@ -499,6 +500,88 @@ _STUDIES = {
     "{~}, scenario {}": "{~}, cenário {}",
     "{~} at every bus": "{~} em todas as barras",
     "Sequence impedances": "Impedâncias de sequência",
+    "This result has no phasors.": "Este resultado não tem fasores.",
+    "Relay coordination": "Coordenação dos relés",
+    "Relay coordination, {~}": "Coordenação dos relés, {~}",
+    "The fault moves away from the first relay until this one is just about to act. The second "
+    "relay is set with the current that it has then.":
+        "O curto-circuito se afasta do primeiro relé até o limite em que este ainda atua. A "
+        "corrente que o segundo relé tem nesse ponto serve para ajustá-lo.",
+    "Relay that is set already (downstream)": "Relé já ajustado (a jusante)",
+    "Relay to be set (upstream)": "Relé a ajustar (a montante)",
+    "Relay": "Relé",
+    "Setting (A)": "Ajuste (A)",
+    "Type": "Tipo",
+    "Compare": "Comparar",
+    "From": "De",
+    "To": "Até",
+    "Avoid": "Evitar",
+    "No bus": "Nenhuma barra",
+    "Choose": "Escolha",
+    "Calculate": "Calcular",
+    "Between two buses": "Entre duas barras",
+    "Largest phase": "Maior fase",
+    "3 × zero sequence": "3 × sequência zero",
+    "Increase the fault impedance": "Aumentar a impedância de falta",
+    "Curves of both relays": "Curvas dos dois relés",
+    "The current transformer of the relay near the fault":
+        "O transformador de corrente do relé perto do curto-circuito",
+    "The current transformer of the relay nearer to the source":
+        "O transformador de corrente do relé mais perto da fonte",
+    "The primary current at which it acts. The list has those of its settings.":
+        "A corrente primária em que ele atua. A lista tem as dos seus ajustes.",
+    "The current that is compared with the setting": "A corrente que é comparada com o ajuste",
+    "The line where the fault may be": "A linha em que o curto-circuito pode estar",
+    "The bus on the side of the relay that is set": "A barra do lado do relé já ajustado",
+    "The bus at the far end": "A barra na outra ponta",
+    "Buses that the way does not touch, if there are several ways":
+        "Barras em que o caminho não toca, se houver vários caminhos",
+    "Press here and click it in the diagram": "Aperte aqui e clique nele no diagrama",
+    "Click it in the diagram": "Clique nele no diagrama",
+    "This is not one of the list. Click another one": "Este não está na lista. Clique em outro",
+    "Choose both relays first.": "Escolha primeiro os dois relés.",
+    "Choose both buses first.": "Escolha primeiro as duas barras.",
+    "Choose the line where the fault is.": "Escolha a linha do curto-circuito.",
+    "Choose two different buses.": "Escolha duas barras diferentes.",
+    "Choose two different current transformers.":
+        "Escolha dois transformadores de corrente diferentes.",
+    "Give the setting of the relay that is set already, in primary amperes.":
+        "Informe o ajuste do relé já ajustado, em ampères primários.",
+    "No current transformer in use has the label {} for itself.":
+        "Nenhum transformador de corrente em uso tem só para si o rótulo {}.",
+    "The diagram has no transmission line in use.":
+        "O diagrama não tem linha de transmissão em uso.",
+    "{}, line {}": "{}, linha {}",
+    "Fault at {} % of {~}, from {}": "Curto-circuito a {} % de {~}, a partir de {}",
+    "Fault at {} % of {~}": "Curto-circuito a {} % de {~}",
+    "Fault at the end, with an impedance of {}":
+        "Curto-circuito no fim, com impedância de falta de {}",
+    "{} has a current of {}": "{} tem corrente de {}",
+    "{} still acts with a very large fault impedance.":
+        "{} ainda atua com uma impedância de falta muito grande.",
+    "One of the current transformers is between the buses.":
+        "Um dos transformadores de corrente está entre as barras.",
+    "The current at the relay is not quite the setting: use this with care.":
+        "A corrente no relé não chegou bem ao ajuste: use com cuidado.",
+    "{} acts for a fault anywhere there, also at the far end. Try the next line, or increase "
+    "the fault impedance.":
+        "{} atua para um curto-circuito em qualquer ponto ali, até na outra ponta. Tente a linha "
+        "seguinte ou aumente a impedância de falta.",
+    "{} does not act for any fault there: its setting is too large.":
+        "{} não atua para nenhum curto-circuito ali: o ajuste dele é alto demais.",
+    "The current of {} increases while that of {} decreases, so they cannot be coordinated in "
+    "this way.":
+        "A corrente de {} aumenta enquanto a de {} diminui, e assim eles não podem ser "
+        "coordenados deste modo.",
+    "The search takes the voltage before the fault in a simple way, as Elplek does. The full "
+    "calculation in the diagram gives {} and {}.":
+        "A busca toma a tensão antes do curto-circuito de um modo simples, como o Elplek. O "
+        "cálculo completo, no diagrama, dá {} e {}.",
+    "The largest current of {} is {}": "A maior corrente de {} é {}",
+    "There are several ways between the buses. Choose buses to avoid.":
+        "Há vários caminhos entre as barras. Escolha barras a evitar.",
+    "No lines alone lead from one bus to the other. Choose buses that do.":
+        "Nenhum caminho só de linhas liga uma barra à outra. Escolha barras que tenham um.",
     "Network without a fault": "Regime permanente, sem curto-circuito",
     "Phase c open": "Abertura da fase c",
     "Phases b and c open": "Abertura das fases b e c",

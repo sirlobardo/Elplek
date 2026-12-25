@@ -231,6 +231,32 @@ which none were given has 1 VA at 1 V, as in Elplek. That is almost no load in t
 less than 1 Ω before a dynamic fault. A message names these loads, and a button under the list
 gives them their own values to start with.
 
+### Relay coordination
+
+*Study → Relay coordination* opens a panel for two overcurrent relays: one that is set already, near
+the fault (downstream), and one nearer to the source (upstream), which has to act later than it. The
+fault moves away along a line until the first relay is just about to act. The current that the second
+one has then is what it is set with.
+
+1. Choose the relay that is set, from the list or with ◎ and a click in the diagram. Its primary
+   current is filled in where its curve has one; that of a simple relay has to be typed.
+2. Choose the relay to be set.
+3. Choose the type of the fault and its place: a line, or *Between two buses*, where the line is
+   found too. If several ways lead from one bus to the other, choose the buses to avoid. For the
+   unsymmetrical faults one also chooses which current is compared.
+4. Press *Calculate*.
+
+The panel then has the place of the fault, in per cent of the line, and the currents of both relays.
+The diagram, the table, the phasors and the curves show all the rest of that fault. *Curves of both
+relays* shows when each of them acts. The time between them is for the user to choose. The short
+circuit of the diagram is not moved: it does not need to be at a line, as it does in Elplek.
+
+If the first relay acts for every fault up to the far end, *Increase the fault impedance* looks for
+the impedance with which it is just about to act there; this is Elplek's "multi Z". As in Elplek, the
+search takes the voltage before the fault in proportion to its place on the line. Where the full
+calculation in the diagram gives other values, the panel has them too. The old initial state is only
+in the `coordination` command.
+
 ### Distance relays
 
 A fault also shows what the "Mho" and the polygonal distance relays do: the zone that the

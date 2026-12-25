@@ -27,6 +27,7 @@ from ..sld_relay_characteristics import sld_relay_fault_currents
 from ..sld_relays import SldRelayActivation, sld_relay_activations
 from ..sld_sequence_impedances import solve_sld_sequence_impedances
 from ..sld_warnings import sld_warning_kinds
+from .coordination import Coordination, coordinate
 from .language import tr
 from .phasors import (
     PhasorSource,
@@ -76,8 +77,8 @@ class Study:
     """What to calculate.
 
     ``method`` is "dynamic" or "iec" for a fault, "load-flow", "initial-state" for the network
-    without a fault, "open-line" with ``open_phases`` of 1 or 2, or "z012" for the sequence
-    impedances.
+    without a fault, "open-line" with ``open_phases`` of 1 or 2, "z012" for the sequence
+    impedances, or "coordination" with that.
 
     ``fault_at`` is the label of a component at the faulted bus, or ``None`` for the short
     circuit of the diagram, or `ALL_BUSES`. ``three_times_negative`` tells whether the relays
@@ -92,6 +93,7 @@ class Study:
     three_times_negative: bool | None = None
     scenario: str | None = None
     open_phases: int = 1
+    coordination: Coordination | None = None
 
     @property
     def is_fault(self) -> bool:
@@ -140,6 +142,8 @@ class StudyResult:
 
     ``apart`` are the components that the study leaves out, because they have no source.
     ``traces`` are in the order of `elplek.sld_relay_characteristics.sld_relay_characteristics`.
+    ``summary`` is the result of a coordination in words, and ``can_increase`` tells whether a
+    larger fault impedance is of use there.
     """
 
     title: str
@@ -149,6 +153,8 @@ class StudyResult:
     traces: tuple[RelayTrace, ...] = ()
     phasors: PhasorSource | None = None
     apart: tuple[int, ...] = ()
+    summary: tuple[str, ...] = ()
+    can_increase: bool = False
 
 
 def quantity(value: float, unit: str) -> str:
@@ -614,10 +620,59 @@ _CALCULATIONS = {
 }
 
 
+def _coordination(diagram: SldDiagram, study: Study) -> StudyResult:
+    """The fault that is found, with all that a dynamic fault there shows."""
+    wanted = study.coordination
+    found = coordinate(
+        diagram, wanted, _FAULT_TYPES[study.fault], study.scenario, quantity
+    )
+    title = f"Relay coordination, {FAULT_NAMES[study.fault].lower()} fault"
+    frames: tuple[Frame, ...] = (Frame(None),)
+    traces, phasors, place = (), None, None
+    messages = found.summary
+    places = [
+        next((i for i, c in enumerate(diagram.components) if c.label == label), None)
+        for label in (wanted.downstream, wanted.upstream)
+    ]
+    if found.diagram is not None:
+        there = Study("dynamic", study.fault, scenario=study.scenario)
+        frames, traces, phasors = _dynamic(found.diagram, there)
+        short = _fault_place(found.diagram, there)
+        place = found.place
+        if short < len(diagram.components) and (
+            diagram.components[short] == found.diagram.components[short]
+        ):
+            place = short  # it is drawn there already
+        dynamic = [frames[0].notes.get(i, "") for i in places]
+        simple = [quantity(value, "A") for value in found.currents]
+        if (study.fault == "3ph" or wanted.current == "largest") and dynamic != simple:
+            messages += (
+                "The search takes the voltage before the fault in a simple way, as Elplek does. "
+                f"The full calculation in the diagram gives {' and '.join(dynamic)}.",
+            )
+        moved = []
+        for frame in frames:
+            notes = dict(frame.notes)
+            notes[place] = f"{100 * found.share:.1f} %\n{notes.pop(short)}"
+            moved.append(replace(frame, notes=notes))
+        frames = tuple(moved)
+    elif found.currents is not None:
+        labels = wanted.downstream, wanted.upstream
+        texts = [quantity(value, "A") for value in found.currents]
+        lines = [{"Component": label, "I": text} for label, text in zip(labels, texts)]
+        frames = (_frame(None, dict(zip(places, texts)), lines),)
+    return StudyResult(title, frames, messages, place, traces, phasors,
+                       summary=found.summary, can_increase=found.can_increase)  # fmt: skip
+
+
 def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
     """Calculate a study. Its errors are those of the functions of the port."""
     if study.three_times_negative is not None:
         diagram = replace(diagram, three_times_negative=study.three_times_negative)
+    if study.method == "coordination":
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # each fault of the search has the same ones
+            return _coordination(diagram, study)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         calculate = _CALCULATIONS[study.method]

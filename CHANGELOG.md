@@ -22,6 +22,8 @@ Python functions may still change between minor versions.
   faults and load flows appear too. The colors are light or dark, as those of the system or as
   chosen in the View menu. It needs PySide6 (`pip install "pyplek[gui]"`); the calculations still
   need numpy only.
+- The window has Elplek's relay coordination calculator: the fault at the end of the zone of a relay,
+  on a line or between two buses, with the current to set the next relay with.
 - In the window, the diagram can be copied, exported and printed, the table of results copied and
   saved for a spreadsheet, and components found with Ctrl+F. A double click opens or closes a
   breaker, and the right button has a menu. Components can have Elplek's six colors, chosen or by
