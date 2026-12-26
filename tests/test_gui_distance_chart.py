@@ -20,7 +20,7 @@ from PySide6.QtGui import QGuiApplication, QImage  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QFileDialog  # noqa: E402
 
-from elplek.gui.distance_chart import DistanceChart, outline  # noqa: E402
+from elplek.gui.distance_chart import DistanceChart, Placed, outline  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
 from elplek.sld import read_sld  # noqa: E402
 from elplek.sld_distance_relays import sld_distance_characteristics  # noqa: E402
@@ -73,7 +73,7 @@ def test_a_click_chooses_the_relay_and_the_tab(window) -> None:
     panel, chart = window.distances, window.distances.chart
     assert window.curve_tabs.currentWidget() is panel
     assert panel.relays.currentText() == "zm6" and chart.heading == "zm6 (21)"
-    assert [zone.reach for zone in chart.zones()] == [1, 2, -3, 4]
+    assert [zone.reach for _, zone in chart.zones()] == [1, 2, -3, 4]
     assert panel.table.isHidden() and not chart.impedances()
     _select(window, "d1")
     assert window.curve_tabs.currentWidget() is window.curves
@@ -100,7 +100,7 @@ def test_the_impedances_of_a_fault(window) -> None:
     panel.function.setCurrentIndex(panel.function.findData("phase"))
     panel.function.activated.emit(1)
     assert chart.heading.startswith("pd2 (21) · ")
-    assert [zone.time_s for zone in chart.zones()] == [1, 2, 3, 4]
+    assert [zone.time_s for _, zone in chart.zones()] == [1, 2, 3, 4]
 
 
 def test_the_impedances_follow_the_time(window) -> None:
@@ -121,7 +121,7 @@ def test_the_scale(window, application) -> None:
     _select(window, "zm6")
     window.run_fault("3ph")
     chart = window.distances.chart
-    for zone in chart.zones():
+    for _, zone in chart.zones():
         assert all(_near(chart, point) for point in outline(zone))
     right, up = chart.place(1) - chart.place(0), chart.place(1j) - chart.place(0)
     assert right.x() == pytest.approx(-up.y()) and right.y() == up.x() == 0
@@ -151,7 +151,7 @@ def test_the_pointer_reads_the_zone(window) -> None:
     chart = window.distances.chart
     for impedance, number in ((0.4j, 1), (1.5j, 2), (-1j, 3), (3j, 4), (3 + 0j, None)):
         chart.pointer = chart.place(impedance)
-        value, zone = chart.reading()
+        value, (zone,) = chart.reading()
         assert value == pytest.approx(impedance)
         assert (zone.number if zone else None) == number
         assert not chart.grab().isNull()
@@ -165,7 +165,7 @@ def test_hidden_zones_and_other_diagrams(window) -> None:
     panel = window.distances
     assert [box.isHidden() for box in panel.zones] == [False] * 4 + [True]
     panel.zones[2].click()
-    assert [zone.number for zone in panel.chart.zones()] == [1, 2, 4]
+    assert [zone.number for _, zone in panel.chart.zones()] == [1, 2, 4]
     assert window.open_file(CASES / "relay_parameter_groups_distance.sld")
     assert all(box.isChecked() for box in panel.zones)
     assert panel.relays.findText("zm6") < 0
@@ -180,9 +180,9 @@ def test_a_change_of_a_setting_moves_the_zone(window) -> None:
     chart = window.distances.chart
     names = [window.properties.item(row, 0).text() for row in range(window.properties.rowCount())]
     window.properties.item(names.index("Z1"), 1).setText("1.5")
-    assert chart.zones()[0].reach == 1.5
+    assert chart.zones()[0][1].reach == 1.5
     window.changes.undo()
-    assert chart.zones()[0].reach == 1
+    assert chart.zones()[0][1].reach == 1
 
 
 def test_far_impedances_and_marks_of_the_file(application, demo) -> None:
@@ -191,7 +191,7 @@ def test_far_impedances_and_marks_of_the_file(application, demo) -> None:
     chart = DistanceChart()
     chart.resize(500, 500)
     measurement = SimpleNamespace(impedances=(3 + 1j, 500 + 80j, 1e6 + 0j), zone=None, time_s=None)
-    chart.show_relay(zm6, measurement, heading="zm6")
+    chart.show_relays([Placed(zm6, measurement)], heading="zm6 (21)")
     assert [measured.name for measured in chart.impedances()] == ["Zab", "Zbc"]
     assert _near(chart, 3 + 1j) and not _near(chart, 500 + 80j)  # which has an arrow
     assert not chart.grab().isNull()
@@ -258,3 +258,60 @@ def test_the_panels_are_side_by_side(window) -> None:
     window.phasors_action.trigger()
     QGuiApplication.processEvents()
     assert window.phasors_dock.geometry().top() > window.curves_dock.geometry().bottom()
+
+
+def test_several_relays_are_at_the_impedances_between_them(window) -> None:
+    window.curves_action.trigger()
+    _select(window, "zm6")
+    scene, panel = window.view.scene(), window.distances
+    chart = panel.chart
+    for label in ("pd2", "zm5"):  # with Ctrl
+        next(i for i in scene.items_by_index if i.component.label == label).setSelected(True)
+    names = [one.characteristic.relay for one in chart.relays]
+    assert names == ["zm6", "zm5", "pd2"]  # the first one that was there stays
+    zm6, zm5, pd2 = chart.relays
+    assert zm6.offset == 0 and (zm5.offset, zm5.factor) == (pytest.approx(1 + 1j), -1)
+    assert (pd2.offset, pd2.factor) == (pytest.approx(-2 - 5j), 1)
+    assert [step.label for step in chart.steps] == ["Z1", "TL5", "TL4"]
+    assert len({one.color for one in chart.relays}) == 3 and chart.heading == "(21)"
+    assert panel.note.isHidden()
+    window.run_fault("3ph")
+    assert panel.table.rowCount() == 9 and panel.table.item(3, 0).text() == "zm5 Zab"
+    places = [measured.at for measured in chart.impedances()]  # all see the fault at one place
+    assert max(abs(place - places[0]) for place in places) < 0.15
+    chart.pointer = chart.place(places[0])
+    assert [zone.number if zone else None for zone in chart.reading()[1]] == [4, 1, None]
+    assert not chart.grab().isNull() and not chart.image().isNull()
+    _select(window, "zm6")
+    assert len(chart.relays) == 1 and not chart.steps
+
+
+def test_the_menu_adds_relays(window) -> None:
+    window.curves_action.trigger()
+    _select(window, "zm1")
+    panel, chart = window.distances, window.distances.chart
+    menu = {action.data(): action for action in panel.others_menu.actions()}
+    assert "zm1" not in menu and len(menu) == 6
+    menu["zm4"].trigger()
+    assert [one.characteristic.relay for one in chart.relays] == ["zm1", "zm4"]
+    window.run_fault("3ph")  # they stay
+    assert len(chart.relays) == 2
+    # another diagram has its own ones
+    assert window.open_file(CASES / "distance_open_breakers.sld")
+    assert len(chart.relays) == 1
+    window.tabs.setCurrentIndex(0)
+    assert [one.characteristic.relay for one in chart.relays] == ["zm1", "zm4"]
+    for label in ("zm3", "zm5", "zm6", "zm7", "pd2"):
+        next(a for a in panel.others_menu.actions() if a.data() == label).trigger()
+    assert len(chart.relays) == 5 and "first 5" in panel.note.text()
+
+
+def test_a_relay_that_nothing_leads_to(window) -> None:
+    assert window.open_file(CASES / "distance_open_breakers.sld")
+    window.curves_action.trigger()
+    _select(window, "ZB2")
+    panel = window.distances
+    next(a for a in panel.others_menu.actions() if a.data() == "ZB1").trigger()
+    assert panel.note.isVisible()
+    assert panel.note.text() == "No line or transformer leads from ZB2 to ZB1."
+    assert len(panel.chart.relays) == 1 and not panel.chart.relays[0].color

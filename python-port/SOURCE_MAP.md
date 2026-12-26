@@ -2395,6 +2395,11 @@ the out-of-step zones follow `DrawLoadZones` and `DrawOutOfStepChar` (`distance.
 not compared with the screen. The impedance of the line is read from where it is now, as
 Elplek does for its graph, and not from the old places above.
 
+`src/elplek/sld_distance_coordination.py` places several relays in one plane, for which Elplek
+has `AddImpedance`, `ImpedImgClick` and `CharMovedBy` (`distance.pas`). It is not a port of
+them: it finds the path, refers the impedances to one voltage and turns the relays that look the
+other way. The tests check it with the impedances that the relays measure in a fault.
+
 One result depends on what the user did before. With a delta of 0, `BluntDelta` reads beta
 from the window of the polygonal relays instead of the relay. A relay with a negative beta
 gave the zones 2, 2, 2 and 1 in the four faults, and none, 4, 2 and 1 after its window had

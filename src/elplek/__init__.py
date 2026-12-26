@@ -91,6 +91,7 @@ from .sld_initial_state import (
     solve_sld_initial_state,
 )
 from .sld_open_line import SldOpenLineFault, solve_sld_open_line_fault
+from .sld_distance_coordination import SldDistancePath, SldPathStep, sld_distance_paths
 from .sld_distance_relays import (
     SldDistanceCharacteristic,
     SldDistanceMeasurement,
@@ -326,6 +327,9 @@ __all__ = [
     "solve_sld_initial_state",
     "SldOpenLineFault",
     "solve_sld_open_line_fault",
+    "SldDistancePath",
+    "SldPathStep",
+    "sld_distance_paths",
     "SldDistanceCharacteristic",
     "SldDistanceMeasurement",
     "SldDistanceRelay",

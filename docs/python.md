@@ -58,6 +58,7 @@ volts. Without `fault_at` a fault is at the diagram's short circuit in use.
 | Nominal voltage levels | `elplek.sld_voltage_levels.sld_voltage_levels` |
 | Current of a current transformer in a load flow | `elplek.sld_load_flow_currents.sld_load_flow_current` |
 | Distance relays | `elplek.sld_distance_relays.sld_distance_relays` |
+| Several of them in one R-X diagram | `elplek.sld_distance_coordination.sld_distance_paths` |
 | Their zones in the R-X diagram | `elplek.sld_distance_relays.sld_distance_characteristics` |
 | Relay coordination | `elplek.sld_relay_coordination.solve_sld_relay_coordination`, `elplek.sld_relay_between_buses.solve_sld_relay_coordination_between_buses` |
 | Parameter groups of relays | `elplek.sld_relay_groups.sld_relay_parameter_groups` |

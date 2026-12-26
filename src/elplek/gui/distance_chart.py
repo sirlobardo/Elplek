@@ -1,15 +1,18 @@
-"""The R-X diagram of a distance relay, and its panel.
+"""The R-X diagram of distance relays, and its panel.
 
-It has the zones of the relay, the impedance of its line and, after a fault, the three
+It has the zones of a relay, the impedance of its line and, after a fault, the three
 impedances that the relay measures. Resistance and reactance have the same scale, so that the
 circles are round and the angles are right.
+
+Other relays can be added, to coordinate them. Their zones begin at the impedance of the lines
+and transformers that lead to them from the first relay, whose voltage all impedances are at.
 """
 
 from __future__ import annotations
 
 from cmath import phase
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import ceil, cos, degrees, floor, hypot, log10, pi, radians, sin
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
@@ -20,6 +23,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QMenu,
     QTableWidget,
     QTableWidgetItem,
     QToolButton,
@@ -28,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..sld import SldDiagram
+from ..sld_distance_coordination import SldPathStep, sld_distance_paths
 from ..sld_distance_relays import (
     SldDistanceCharacteristic,
     SldDistanceMeasurement,
@@ -43,6 +48,8 @@ from .theme import tone
 _INK, _QUIET, _GRID, _MINOR = "#191919", "#666666", "#D5DAE1", "#EEF0F4"
 _ZONES = ("#EC4647", "#F2A600", "#008A17", "#6A4CE2", "#EE7FAC")
 _PHASES = ("#257DE0", "#F47230", "#00B894")
+_RELAYS = ("#257DE0", "#F47230", "#00B894", "#F2A600", "#EE7FAC")  # when there are several
+MOST = len(_RELAYS)  # as in Elplek
 _NAMES = {"ground": ("Za", "Zb", "Zc"), "phase": ("Zab", "Zbc", "Zca")}
 _NO_CURRENT = 1e6  # ohm, for a current of nearly zero
 _LEFT, _TOP, _RIGHT, _BOTTOM = 50, 28, 12, 34
@@ -78,17 +85,62 @@ def outline(zone: SldDistanceZone) -> list[complex]:
 
 
 @dataclass(frozen=True)
+class Placed:
+    """A relay in the plane of the first one, where its impedance z is at offset + factor z.
+
+    ``color`` is that of all its zones, or empty if it is alone and each zone has its own.
+    """
+
+    characteristic: SldDistanceCharacteristic
+    measurement: SldDistanceMeasurement | None = None
+    offset: complex = 0j
+    factor: float = 1.0
+    color: str = ""
+
+    def at(self, impedance: complex) -> complex:
+        return self.offset + self.factor * impedance
+
+    def zone_at(self, impedance: complex) -> SldDistanceZone | None:
+        """The zone at an impedance of the plane."""
+        return self.characteristic.zone_at((impedance - self.offset) / self.factor)
+
+    def impedances(self) -> list[Measured]:
+        """What the relay measures, without the phases that have nearly no current."""
+        if self.measurement is None:
+            return []
+        names = _NAMES[self.characteristic.function]
+        return [
+            Measured(name, number, value, self.at(value), self.color,
+                     self.characteristic.relay if self.color else "")
+            for number, (name, value) in enumerate(zip(names, self.measurement.impedances))
+            if value is not None and abs(value) < _NO_CURRENT
+        ]  # fmt: skip
+
+
+@dataclass(frozen=True)
 class Measured:
-    """One of the impedances of a relay. ``number`` is that of the phase, from 0 to 2."""
+    """One of the impedances of a relay. ``number`` is that of the phase, from 0 to 2.
+
+    ``at`` is where it is in the plane. ``relay`` is empty if there is only one.
+    """
 
     name: str
     number: int
     value: complex
+    at: complex
+    color: str = ""
+    relay: str = ""
+
+    def full_name(self) -> str:
+        return f"{self.relay} {self.name}" if self.relay else self.name
+
+    def fill(self) -> str:
+        return self.color or _PHASES[self.number]
 
     def draw(self, painter: QPainter, at: QPointF, size: float = 5.0) -> None:
-        """Its mark: each phase has a color and a shape."""
+        """Its mark: each phase has a shape, and each relay or phase a color."""
         painter.setPen(QPen(tone("white"), 1.5))
-        painter.setBrush(tone(_PHASES[self.number]))
+        painter.setBrush(tone(self.fill()))
         x, y = at.x(), at.y()
         if self.number == 0:
             painter.drawEllipse(at, size, size)
@@ -101,7 +153,7 @@ class Measured:
 
 
 class DistanceChart(DocumentWidget):
-    """Draws a characteristic and what the relay measures.
+    """Draws the characteristics of relays and what they measure.
 
     The wheel changes the scale at the pointer, dragging moves the diagram, and a double click
     shows all of it again.
@@ -111,8 +163,8 @@ class DistanceChart(DocumentWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        self.characteristic: SldDistanceCharacteristic | None = None
-        self.measurement: SldDistanceMeasurement | None = None
+        self.relays: tuple[Placed, ...] = ()
+        self.steps: tuple[SldPathStep, ...] = ()  # from the first relay to the others
         self.hidden: frozenset[int] = frozenset()  # numbers of zones
         self.heading = self.message = ""
         self.values = False  # below the diagram, where there is no table
@@ -125,22 +177,31 @@ class DistanceChart(DocumentWidget):
     def sizeHint(self) -> QSize:  # noqa: N802
         return QSize(460, 460)
 
-    def show_relay(
+    @property
+    def characteristic(self) -> SldDistanceCharacteristic | None:
+        """That of the first relay."""
+        return self.relays[0].characteristic if self.relays else None
+
+    @property
+    def measurement(self) -> SldDistanceMeasurement | None:
+        return self.relays[0].measurement if self.relays else None
+
+    def show_relays(
         self,
-        characteristic: SldDistanceCharacteristic | None,
-        measurement: SldDistanceMeasurement | None = None,
+        relays: Sequence[Placed],
+        steps: Sequence[SldPathStep] = (),
         hidden: Sequence[int] = (),
         heading: str = "",
         message: str = "",
     ) -> None:
-        """The part that is seen stays the same until another relay or function is shown."""
-        before = self.characteristic
-        same = characteristic is not None and before is not None and (
-            before.relay == characteristic.relay and before.function == characteristic.function
+        """The part that is seen stays the same until other relays or functions are shown."""
+        before, now = (
+            [(one.characteristic.relay, one.characteristic.function) for one in shown]
+            for shown in (self.relays, relays)
         )
-        if not same:
+        if before != now:
             self.view = None
-        self.characteristic, self.measurement = characteristic, measurement
+        self.relays, self.steps = tuple(relays), tuple(steps)
         self.hidden, self.heading, self.message = frozenset(hidden), heading, message
         self.update()
 
@@ -150,22 +211,18 @@ class DistanceChart(DocumentWidget):
 
     # -- the places
 
-    def zones(self) -> list[SldDistanceZone]:
-        """Those that are shown, the smallest first."""
-        if self.characteristic is None:
-            return []
-        return [z for z in self.characteristic.zones if z.number not in self.hidden]
+    def zones(self) -> list[tuple[Placed, SldDistanceZone]]:
+        """Those that are shown, the smallest of each relay first."""
+        return [
+            (one, zone)
+            for one in self.relays
+            for zone in one.characteristic.zones
+            if zone.number not in self.hidden
+        ]
 
     def impedances(self) -> list[Measured]:
-        """What the relay measures, without the phases that have nearly no current."""
-        if self.characteristic is None or self.measurement is None:
-            return []
-        names = _NAMES[self.characteristic.function]
-        return [
-            Measured(name, number, value)
-            for number, (name, value) in enumerate(zip(names, self.measurement.impedances))
-            if value is not None and abs(value) < _NO_CURRENT
-        ]
+        """What the relays measure."""
+        return [measured for one in self.relays for measured in one.impedances()]
 
     def area(self) -> QRectF:
         below = _BOTTOM + (_ROW * len(self.impedances()) + 12 if self.values else 0)
@@ -179,12 +236,13 @@ class DistanceChart(DocumentWidget):
         if self.view is not None:
             return self.view
         points = [0j]
-        for zone in self.zones():
-            points += outline(zone)
-        if self.characteristic is not None:
+        for one, zone in self.zones():
+            points += map(one.at, outline(zone))
+        points += [step.end for step in self.steps]
+        if self.characteristic is not None and not self.steps:
             points.append(self.characteristic.line)
         reach = max(map(abs, points))
-        more = [measured.value for measured in self.impedances()]
+        more = [measured.at for measured in self.impedances()]
         if self.characteristic is not None:
             for zone in self.characteristic.out_of_step_zones:
                 more += zone.corners
@@ -253,8 +311,7 @@ class DistanceChart(DocumentWidget):
         chart = DistanceChart()
         chart.setFont(self.font())
         chart.values = True
-        chart.show_relay(self.characteristic, self.measurement, tuple(self.hidden), self.heading,
-                         self.message)  # fmt: skip
+        chart.show_relays(self.relays, self.steps, tuple(self.hidden), self.heading, self.message)
         chart.resize(600, 580 + _ROW * len(self.impedances()) + 12)
         if self.view is not None:
             (middle, scale), old, new = self.view, self.area(), chart.area()
@@ -272,9 +329,7 @@ class DistanceChart(DocumentWidget):
             painter.drawText(self.rect().adjusted(24, 24, -24, -24), int(flags), self.message)
             return
         area = self.area()
-        painter.setPen(tone(_INK))
-        painter.setFont(self._font(12, True))
-        painter.drawText(QRectF(8, 4, self.width() - 16, 20), _MIDDLE, self.heading)
+        self._draw_heading(painter)
         self._draw_grid(painter, area)
         painter.save()
         painter.setClipRect(area)
@@ -287,6 +342,24 @@ class DistanceChart(DocumentWidget):
         if self.values:
             self._draw_values(painter, area)
         self._draw_reading(painter, area)
+
+    def _draw_heading(self, painter: QPainter) -> None:
+        """The heading, after the names of several relays with their colors."""
+        font = self._font(12, True)
+        painter.setFont(font)
+        painter.setPen(tone(_INK))
+        metrics = QFontMetricsF(font)
+        colored = [one for one in self.relays if one.color]
+        widths = [metrics.horizontalAdvance(one.characteristic.relay) + 34 for one in colored]
+        left = (self.width() - sum(widths) - metrics.horizontalAdvance(self.heading)) / 2
+        left = max(left, 8)
+        for one, width in zip(colored, widths):
+            painter.setPen(QPen(tone(one.color), 3))
+            painter.drawLine(QPointF(left, 14), QPointF(left + 16, 14))
+            painter.setPen(tone(_INK))
+            painter.drawText(QPointF(left + 21, 18), one.characteristic.relay)
+            left += width
+        painter.drawText(QPointF(left, 18), self.heading)
 
     def _draw_grid(self, painter: QPainter, area: QRectF) -> None:
         _, scale = self._seen()
@@ -355,31 +428,39 @@ class DistanceChart(DocumentWidget):
             name(zone.name or tr("Out of step"), top - QPointF(0, 10))
 
     def _draw_zones(self, painter: QPainter) -> None:
-        active = self.measurement.zone if self.measurement is not None else None
-        for zone in reversed(self.zones()):
-            chosen = zone.number == active
-            color = _ZONES[zone.number - 1]
+        for one, zone in reversed(self.zones()):
+            chosen = one.measurement is not None and zone.number == one.measurement.zone
+            color = one.color or _ZONES[zone.number - 1]
             painter.setPen(QPen(tone(color), 2.6 if chosen else 1.6))
             painter.setBrush(tone(color, 38) if chosen else Qt.BrushStyle.NoBrush)
             if zone.radius:
-                radius = zone.radius / self._seen()[1]
-                painter.drawEllipse(self.place(zone.center), radius, radius)
+                radius = zone.radius * abs(one.factor) / self._seen()[1]
+                painter.drawEllipse(self.place(one.at(zone.center)), radius, radius)
             elif any(zone.corners):
-                painter.drawPolygon(QPolygonF([self.place(corner) for corner in zone.corners]))
+                corners = [self.place(one.at(corner)) for corner in zone.corners]
+                painter.drawPolygon(QPolygonF(corners))
         painter.setBrush(Qt.BrushStyle.NoBrush)
 
     def _draw_line(self, painter: QPainter) -> None:
-        if self.characteristic.line:
-            pen = QPen(tone(_INK), 2.6)
-            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            painter.setPen(pen)
+        """The impedance of the line of the relay or, with others, those that lead to them."""
+        pen = QPen(tone(_INK), 2.6)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        for step in self.steps:
+            painter.drawLine(self.place(step.start), self.place(step.end))
+        if self.characteristic.line and not self.steps:
             painter.drawLine(self.place(0j), self.place(self.characteristic.line))
+        painter.setPen(QPen(tone("white"), 1.2))
+        painter.setBrush(tone(_INK))
+        for end in {0j, *(step.end for step in self.steps)} if self.steps else ():
+            painter.drawEllipse(self.place(end), 3.6, 3.6)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
 
     def _draw_impedances(self, painter: QPainter, area: QRectF) -> list[QRectF]:
         """Their marks, or an arrow at the border to one that is farther away."""
         taken, groups = [], []
         for measured in self.impedances():
-            at = self.place(measured.value)
+            at = self.place(measured.at)
             inside = area.contains(at)
             if not inside:
                 at = self._at_border(at, area)
@@ -401,9 +482,9 @@ class DistanceChart(DocumentWidget):
                     self._draw_arrow(painter, measured, at, area)
                 taken.append(QRectF(at.x() - 8, at.y() - 8, 16, 16))
         for place, inside, own in groups:
-            text = ", ".join(measured.name for measured, _ in own)
+            text = _together([measured for measured, _ in own])
             if not inside:
-                text += f" {_ohm(abs(own[0][0].value))}"
+                text += f" {_ohm(abs(own[0][0].at))}"
             width = metrics.horizontalAdvance(text) + 6
             spots = [(10, -7), (-10 - width, -7), (-width / 2, -24), (-width / 2, 10),
                      (10, -22), (10, 8), (-10 - width, -22), (-10 - width, 8)]  # fmt: skip
@@ -434,7 +515,7 @@ class DistanceChart(DocumentWidget):
         length = hypot(away.x(), away.y()) or 1.0
         x, y = away.x() / length, away.y() / length
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(tone(_PHASES[measured.number]))
+        painter.setBrush(tone(measured.fill()))
         painter.drawPolygon(QPolygonF([
             QPointF(at.x() + 7 * x, at.y() + 7 * y),
             QPointF(at.x() - 6 * x - 6 * y, at.y() - 6 * y + 6 * x),
@@ -447,15 +528,23 @@ class DistanceChart(DocumentWidget):
         font = self._font()
         painter.setFont(font)
         metrics = QFontMetricsF(font)
-        around = {  # from the end of the zone, where it is away from the others
-            z.number: [self.place(p) for p in sorted(outline(z), key=abs, reverse=True)]
-            for z in self.zones()
-        }
-        line = self.characteristic.line
-        others = [self.place(line * part / 40) for part in range(41)] if line else []
+        around = [  # from the end of the zone, where it is away from the others
+            [self.place(one.at(p)) for p in sorted(outline(z), key=abs, reverse=True)]
+            for one, z in self.zones()
+        ]
+        ways = [(step.start, step.end) for step in self.steps]
+        if not ways and self.characteristic.line:
+            ways = [(0j, self.characteristic.line)]
+        others = [
+            self.place(start + (end - start) * part / 40)
+            for start, end in ways
+            for part in range(41)
+        ]
 
-        def put(text: str, points: Sequence[QPointF], covered: Sequence[QPointF], ink) -> None:
-            width = metrics.horizontalAdvance(text) + 6
+        def put(
+            text: str, points: Sequence[QPointF], covered: Sequence[QPointF], ink, color: str = ""
+        ) -> None:
+            width = metrics.horizontalAdvance(text) + (12 if color else 6)
             best = None
             for point in points:
                 box = QRectF(point.x() - width / 2, point.y() - 7, width, 14)
@@ -470,18 +559,30 @@ class DistanceChart(DocumentWidget):
                 return  # there is no room
             taken.append(best[1])
             painter.fillRect(best[1], tone("white", 230))
+            if color:  # that of the relay
+                bar = QRectF(best[1].left() + 1, best[1].top() + 1, 3, 12)
+                painter.fillRect(bar, tone(color))
             painter.setPen(ink)
-            painter.drawText(best[1], _MIDDLE, text)
+            painter.drawText(best[1].adjusted(6 if color else 0, 0, 0, 0), _MIDDLE, text)
 
-        if line:
-            end = self.place(line)
+        every = [point for points in around for point in points]
+        if ways and not self.steps:
+            end = self.place(ways[0][1])
             spots = [end + QPointF(x, y) for x, y in ((0, -12), (24, 0), (-24, 0), (0, 12))]
-            every = [point for points in around.values() for point in points]
             put(tr("Line"), spots, every, tone(_INK))
-        for zone in self.zones():
-            covered = [p for n, points in around.items() if n != zone.number for p in points]
-            put(f"Z{zone.number} · {zone.time_s:.4g} s", around[zone.number], covered + others,
-                tone(_INK))  # fmt: skip
+        for number, (one, zone) in enumerate(self.zones()):
+            covered = [p for n, points in enumerate(around) if n != number for p in points]
+            put(f"Z{zone.number} · {zone.time_s:.4g} s", around[number], covered + others,
+                tone(_INK), one.color)  # fmt: skip
+        for step in self.steps:  # beside its middle
+            start, end = self.place(step.start), self.place(step.end)
+            along, length = end - start, hypot(end.x() - start.x(), end.y() - start.y())
+            if length < 16:
+                continue
+            away = 10 + metrics.horizontalAdvance(step.label) / 2 * abs(along.y()) / length
+            beside = QPointF(-along.y(), along.x()) * (away / length)
+            middle = (start + end) / 2
+            put(step.label, [middle + beside, middle - beside], every + others, tone(_QUIET))
 
     def _draw_values(self, painter: QPainter, area: QRectF) -> None:
         painter.setFont(self._font())
@@ -491,27 +592,29 @@ class DistanceChart(DocumentWidget):
             measured.draw(painter, QPointF(area.left() + 8, y + _ROW / 2), 4.5)
             painter.setPen(tone(_INK))
             r, x, size, angle = _texts(measured.value)
-            text = f"{measured.name} = {size} ∠ {angle}   (R = {r}, X = {x})"
+            text = f"{measured.full_name()} = {size} ∠ {angle}   (R = {r}, X = {x})"
             painter.drawText(QRectF(area.left() + 22, y, area.width() - 22, _ROW), left, text)
 
-    def reading(self) -> tuple[complex, SldDistanceZone | None] | None:
-        """The impedance at the pointer and the zone that it would be in."""
+    def reading(self) -> tuple[complex, list[SldDistanceZone | None]] | None:
+        """The impedance at the pointer and the zone of each relay that it would be in."""
         if self.pointer is None or self.characteristic is None or self._dragged is not None:
             return None
         if self.message or not self.area().contains(self.pointer):
             return None
         impedance = self.impedance_at(self.pointer)
-        return impedance, self.characteristic.zone_at(impedance)
+        return impedance, [one.zone_at(impedance) for one in self.relays]
 
     def _draw_reading(self, painter: QPainter, area: QRectF) -> None:
         found = self.reading()
         if found is None:
             return
-        impedance, zone = found
+        impedance, zones = found
         r, x, size, angle = _texts(impedance)
         lines = [f"R {r}   X {x}", f"{size} ∠ {angle}"]
-        lines.append(tr("outside the zones") if zone is None
-                     else f"{tr(f'zone {zone.number}')}, {zone.time_s:.4g} s")  # fmt: skip
+        for one, zone in zip(self.relays, zones):
+            relay = f"{one.characteristic.relay}: " if one.color else ""
+            lines.append(relay + (tr("outside the zones") if zone is None
+                         else f"{tr(f'zone {zone.number}')}, {zone.time_s:.4g} s"))  # fmt: skip
         font = self._font()
         painter.setFont(font)
         width = max(QFontMetricsF(font).horizontalAdvance(line) for line in lines) + 16
@@ -527,6 +630,19 @@ class DistanceChart(DocumentWidget):
         painter.setPen(tone(_INK))
         for number, line in enumerate(lines):
             painter.drawText(QPointF(box.left() + 8, box.top() + 16 + 17 * number), line)
+
+
+def _together(own: Sequence[Measured]) -> str:
+    """The names of impedances at one place; a relay with all three has only its own name."""
+    if not own[0].relay:
+        return ", ".join(measured.name for measured in own)
+    names: dict[str, list[str]] = {}
+    for measured in own:
+        names.setdefault(measured.relay, []).append(measured.name)
+    return ", ".join(
+        relay if len(phases) == 3 else f"{relay} {', '.join(phases)}"
+        for relay, phases in names.items()
+    )
 
 
 def _texts(value: complex) -> tuple[str, str, str, str]:
@@ -569,6 +685,15 @@ class DistancePanel(QWidget):
         self.relays = QComboBox()
         self.relays.setToolTip(tr("The distance relay, which a click in the diagram chooses too"))
         self.relays.activated.connect(lambda _: self._relay_chosen())
+        self.others_menu = QMenu(self)
+        self.others_menu.triggered.connect(lambda _: self._others_chosen())
+        self.others_button = QToolButton(text=tr("Other relays"))
+        self.others_button.setToolTip(
+            tr("Relays to show with this one, each at the impedance that leads to it. "
+               "Ctrl+click in the diagram chooses them too.")
+        )  # fmt: skip
+        self.others_button.setMenu(self.others_menu)
+        self.others_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.function = QComboBox()
         for text, data in (("Automatic", None), ("Phase element (21)", "phase"),
                            ("Ground element (21N)", "ground")):  # fmt: skip
@@ -590,7 +715,7 @@ class DistancePanel(QWidget):
         options = QHBoxLayout()
         options.setContentsMargins(8, 6, 8, 2)
         options.setSpacing(8)
-        for widget in (self.relays, self.function):
+        for widget in (self.relays, self.others_button, self.function):
             options.addWidget(widget)
         options.addStretch()
         for widget in (self.copy_button, self.export_button):
@@ -624,6 +749,9 @@ class DistancePanel(QWidget):
         layout.setSpacing(0)
         layout.addLayout(options)
         layout.addLayout(below)
+        self.note = QLabel(wordWrap=True)
+        self.note.setContentsMargins(8, 0, 8, 4)
+        layout.addWidget(self.note)
         layout.addWidget(self.chart, 1)
         layout.addWidget(self.table)
         self._diagram: SldDiagram | None = None
@@ -631,15 +759,17 @@ class DistancePanel(QWidget):
         self._measured: tuple[SldDistanceRelay, ...] = ()
         self._groups: dict[int, int] = {}  # those that the breakers choose, by the relay's place
         self._moment = self._problem = ""
+        self._automatic = "phase"  # the function that the fault asks for
         self._wanted = ""  # the label of the relay
+        self._others: tuple[str, ...] = ()  # those of the relays with it
         self._update()
 
     def choice(self) -> tuple:
-        """The relay, its function and the hidden zones, for `choose`."""
-        return self._wanted, self.function.currentIndex(), self._hidden()
+        """The relay, its function, the hidden zones and the other relays, for `choose`."""
+        return self._wanted, self.function.currentIndex(), self._hidden(), self._others
 
     def choose(self, choice: tuple | None = None) -> None:
-        self._wanted, function, hidden = choice or ("", 0, ())
+        self._wanted, function, hidden, self._others = choice or ("", 0, (), ())
         self.function.setCurrentIndex(function)
         for number, box in enumerate(self.zones, start=1):
             box.setChecked(number not in hidden)
@@ -675,86 +805,151 @@ class DistancePanel(QWidget):
         return self.relays.count() > 0
 
     def show_places(self, places: Sequence[int]) -> bool:
-        """The first of these components that is a distance relay, if there is one."""
-        for place in places:
-            row = self.relays.findData(place)
-            if row >= 0:
-                self.relays.setCurrentIndex(row)
-                self._relay_chosen()
-                return True
-        return False
+        """The distance relays of these components, if there are any.
+
+        The one that is shown already stays the first one, which the others are added to.
+        """
+        rows = [row for place in places if (row := self.relays.findData(place)) >= 0]
+        if not rows:
+            return False
+        labels = [self.relays.itemText(row) for row in rows]
+        first = self._wanted if self._wanted in labels else labels[0]
+        self._others = tuple(label for label in labels if label != first)
+        self._wanted = first
+        self._update()
+        return True
+
+    def _others_chosen(self) -> None:
+        chosen = [a.data() for a in self.others_menu.actions() if a.isChecked()]
+        kept = [label for label in self._others if label in chosen]
+        self._others = (*kept, *(label for label in chosen if label not in kept))
+        self._update()
 
     def _relay_chosen(self) -> None:
         self._wanted = self.relays.currentText()
+        self._others = tuple(label for label in self._others if label != self._wanted)
         self._update()
+
+    def _placed(self, row: int) -> Placed:
+        label = self._all["phase"][row].relay
+        measured = next((r for r in self._measured if r.relay == label), None)
+        automatic = measured.function if measured is not None else self._automatic
+        function = self.function.currentData() or automatic
+        measurement = getattr(measured, function) if measured is not None else None
+        return Placed(self._all[function][row], measurement)
+
+    def _with_others(self, first: Placed) -> tuple[list[Placed], list[SldPathStep], str]:
+        """The relays with the first one, what leads to them, and which ones cannot be there."""
+        rows = [row for label in self._others if (row := self.relays.findText(label)) >= 0]
+        more, rows = rows[MOST - 1 :], rows[: MOST - 1]
+        others = [self._placed(row) for row in rows]
+        if not others or self._diagram is None:
+            return [first], [], ""
+        try:
+            paths = sld_distance_paths(
+                self._diagram, first.characteristic.place, [o.characteristic.place for o in others]
+            )
+        except (ArithmeticError, LookupError, ValueError) as error:
+            return [first], [], tr(str(error))
+        placed, steps, apart = [replace(first, color=_RELAYS[0])], [], []
+        for color, one, path in zip(_RELAYS[1:], others, paths):
+            if path is None:
+                apart.append(one.characteristic.relay)
+                continue
+            placed.append(replace(one, offset=path.impedance, factor=path.factor, color=color))
+            steps += [step for step in path.steps if step not in steps]
+        notes = []
+        if apart:
+            notes.append(tr(f"No line or transformer leads from {first.characteristic.relay} "
+                            f"to {', '.join(apart)}."))  # fmt: skip
+        if more:
+            notes.append(tr(f"Only the first {MOST} relays are shown."))
+        return (placed if len(placed) > 1 else [first]), steps, " ".join(notes)
+
+    def _show_others(self, first: str) -> None:
+        self.others_menu.clear()
+        for row in range(self.relays.count()):
+            label = self.relays.itemText(row)
+            if label != first:
+                action = self.others_menu.addAction(label.replace("&", "&&"))
+                action.setCheckable(True)
+                action.setChecked(label in self._others)
+                action.setData(label)
 
     def _update(self) -> None:
         count = self.relays.count()
         if count and self.relays.currentText() != self._wanted:
             self.relays.setCurrentIndex(max(self.relays.findText(self._wanted), 0))
-        measured = characteristic = None
+        self._automatic = next((r.function for r in self._measured), "phase")
         row = self.relays.currentIndex()
+        placed: list[Placed] = []
+        steps: list[SldPathStep] = []
+        note = message = ""
         if row >= 0:
-            label = self._all["phase"][row].relay
-            measured = next((r for r in self._measured if r.relay == label), None)
-            automatic = measured.function if measured is not None else "phase"
-            characteristic = self._all[self.function.currentData() or automatic][row]
+            placed, steps, note = self._with_others(self._placed(row))
         for widget in (self.relays, self.function, self.zones_label, self.fit_button):
             widget.setVisible(count > 0)
-        used = {zone.number for zone in characteristic.zones} if characteristic else set()
+        self.others_button.setVisible(count > 1)
+        self._show_others(self.relays.currentText())
+        self.note.setText(note)
+        self.note.setVisible(bool(note))
+        used = {zone.number for one in placed for zone in one.characteristic.zones}
         for number, box in enumerate(self.zones, start=1):
             box.setVisible(number in used)
-        measurement, message = None, ""
-        if characteristic is None:
+        if not placed:
             message = tr(self._problem or self.NO_RELAY)
-        else:
-            if measured is not None:
-                measurement = getattr(measured, characteristic.function)
-            if not characteristic.zones and measurement is None:
-                message = tr(f"No zone is set in {characteristic.relay}.")
-        self.chart.show_relay(characteristic, measurement, self._hidden(), message=message)
-        if characteristic is not None:
-            self.chart.heading = self._heading(characteristic, measurement)
+        elif not used and placed[0].measurement is None:
+            names = ", ".join(one.characteristic.relay for one in placed)
+            message = tr(f"No zone is set in {names}.")
+        self.chart.show_relays(placed, steps, self._hidden(), self._heading(placed), message)
         self._fill_table()
-        drawn = characteristic is not None and not message
         for button in (self.copy_button, self.export_button, self.fit_button):
-            button.setEnabled(drawn)
+            button.setEnabled(bool(placed) and not message)
 
-    def _heading(
-        self, characteristic: SldDistanceCharacteristic, measurement: SldDistanceMeasurement | None
-    ) -> str:
-        code = "21N" if characteristic.function == "ground" else "21"
-        text = f"{characteristic.relay} ({code})"
-        if characteristic.place in self._groups:
-            text += f" · {tr(f'settings group {self._groups[characteristic.place]}')}"
-        if measurement is None:
+    def _heading(self, placed: Sequence[Placed]) -> str:
+        """The function and the time; for one relay, its name and the zone that is active too."""
+        if not placed:
+            return ""
+        function = placed[0].characteristic.function
+        text = "" if len(placed) > 1 else f"{placed[0].characteristic.relay} "
+        text += "(21N)" if function == "ground" else "(21)"
+        measurement = placed[0].measurement
+        if len(placed) == 1:
+            place = placed[0].characteristic.place
+            if place in self._groups:
+                text += f" · {tr(f'settings group {self._groups[place]}')}"
+            if measurement is None:
+                return text
+            if measurement.zone is not None:
+                text += f" · {tr(f'zone {measurement.zone}')}"
+                if measurement.time_s is not None:
+                    text += f", {measurement.time_s:.4g} s"
+            elif placed[0].impedances():
+                text += f" · {tr('outside the zones')}"
+        elif all(one.measurement is None for one in placed):
             return text
-        if measurement.zone is not None:
-            text += f" · {tr(f'zone {measurement.zone}')}"
-            if measurement.time_s is not None:
-                text += f", {measurement.time_s:.4g} s"
-        elif self.chart.impedances():
-            text += f" · {tr('outside the zones')}"
         return f"{text} · {self._moment}" if self._moment else text
 
     def _fill_table(self) -> None:
-        chart = self.chart
-        self.table.setVisible(chart.measurement is not None)
-        if chart.measurement is None or chart.characteristic is None:
-            self.table.setRowCount(0)
-            return
-        there = {measured.number: measured for measured in chart.impedances()}
-        self.table.setRowCount(3)
+        """What each relay measures, at its own voltage."""
         right = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-        for number, name in enumerate(_NAMES[chart.characteristic.function]):
-            measured = there.get(number)
-            icon = QIcon() if measured is None else _sample(measured)
-            self.table.setItem(number, 0, QTableWidgetItem(icon, name))
-            texts = ("–",) * 4 if measured is None else _texts(measured.value)
-            for column, text in enumerate(texts, start=1):
-                item = QTableWidgetItem(text)
-                item.setTextAlignment(right)
-                self.table.setItem(number, column, item)
+        relays = [one for one in self.chart.relays if one.measurement is not None]
+        self.table.setVisible(bool(relays))
+        self.table.setRowCount(3 * len(relays))
+        self.table.setFixedHeight(23 * (4 if len(relays) > 1 else 3) + 32)
+        for number, one in enumerate(relays):
+            there = {measured.number: measured for measured in one.impedances()}
+            for phase_number, name in enumerate(_NAMES[one.characteristic.function]):
+                row = 3 * number + phase_number
+                measured = there.get(phase_number)
+                icon = QIcon() if measured is None else _sample(measured)
+                full = f"{one.characteristic.relay} {name}" if one.color else name
+                self.table.setItem(row, 0, QTableWidgetItem(icon, full))
+                texts = ("–",) * 4 if measured is None else _texts(measured.value)
+                for column, text in enumerate(texts, start=1):
+                    item = QTableWidgetItem(text)
+                    item.setTextAlignment(right)
+                    self.table.setItem(row, column, item)
 
     def change_colors(self) -> None:
         self._fill_table()

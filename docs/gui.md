@@ -393,11 +393,33 @@ zones, and the box on the left has the relays too.
 - If breakers choose another group of settings than that of the properties, the title has its number.
 
 The load zones and the out-of-step zones of a file are dashed lines. As in Elplek, they have no
-effect on the relay. They cannot be changed in the window yet, and neither several relays nor the
-impedances of the lines behind each other can be in one diagram, nor Elplek's markers.
+effect on the relay. They cannot be changed in the window yet, and Elplek's markers are not there.
+
+#### Several distance relays
+
+![Three distance relays at the impedances between them](images/gui-r-x-coordination.png)
+
+Ctrl+click adds other distance relays to the one that is shown, up to five, and so does the menu
+*Other relays*. Each one has a color, and its zones begin at the impedance of the lines and
+transformers that lead to it, which are the black line with their names. So one sees how far a zone
+reaches into those of the next relay, and which of them is faster.
+
+The relay that was there first is at the origin. pyplek does by itself what Elplek leaves to clicks:
+
+- It takes the way with the least impedance through lines, impedances and transformers, but not
+  through autotransformers.
+- Impedances at another voltage are referred to that of the first relay, with the nominal ratios of
+  the transformers. Elplek adds the ohms as they are, so that its graph is another there. The table
+  below has what each relay measures at its own voltage.
+- A relay that looks the other way, by the arrow of its current transformer, is turned around. In
+  Elplek this is a button.
+
+In a three-phase fault, the marks of all the relays are then at one place. They are apart if a source
+or a load is between the relays, or after a line-to-earth fault, because each relay has its own k0.
 
 The zones decide as those that were compared with Elplek; the graph itself was not compared.
-From Python, `elplek.sld_distance_relays.sld_distance_characteristics` gives the zones.
+From Python, `elplek.sld_distance_relays.sld_distance_characteristics` gives the zones, and
+`elplek.sld_distance_coordination.sld_distance_paths` where the other relays are.
 
 ## Diagram
 

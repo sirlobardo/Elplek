@@ -849,6 +849,14 @@ _GRAPHS = {
     "Automatic takes those of the calculated fault.":
         "Os ajustes e as impedâncias para faltas entre fases ou à terra. "
         "Automático usa os do curto-circuito calculado.",
+    "Other relays": "Outros relés",
+    "Relays to show with this one, each at the impedance that leads to it. "
+    "Ctrl+click in the diagram chooses them too.":
+        "Relés para mostrar com este, cada um na impedância que leva até ele. "
+        "Ctrl+clique no diagrama também os escolhe.",
+    "No line or transformer leads from {} to {}.":
+        "Nenhuma linha ou transformador leva de {} a {}.",
+    "Only the first {} relays are shown.": "Só os primeiros {} relés são mostrados.",
     "Zones": "Zonas",
     "Show all": "Mostrar tudo",
     "Show all zones again. The wheel zooms, and dragging moves the diagram.":
