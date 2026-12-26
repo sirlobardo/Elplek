@@ -50,7 +50,7 @@ def test_a_limit_is_in_the_diagram_and_in_the_table(study: Study) -> None:
     diagram = _tap_changer(A1=20, A2=30, A3=5000)
     place = next(i for i, c in enumerate(diagram.components) if c.label == "T1")
     frame = run_study(diagram, study).frames[0]
-    assert frame.pieces[place][-1] == ("I > A2", "first")
+    assert frame.pieces[place][-1] == ("\nI > A2", "first")
     assert frame.notes[place].endswith("I > A2")
     column = frame.columns.index("Limit")
     assert [row[column] for row in frame.rows if row[column]] == ["I > A2 = 30 A"]
@@ -69,9 +69,19 @@ def test_the_tap_is_a_factor_of_the_ratio_and_a_change_of_the_secondary_voltage(
     frame = run_study(diagram, Study("load-flow", tap_changers=True)).frames[0]
     column = frame.columns.index("Tap")
     ratio, change = next(row[column] for row in frame.rows if row[column]).split(" (")
-    assert frame.notes[place] == f"tap {ratio}"
+    assert frame.notes[place] .split("\n")[2:] == [f"tap {ratio}"]
     assert 100 * (1 / float(ratio) - 1) == pytest.approx(float(change.split()[0]), abs=0.01)
     assert "Tap" not in run_study(diagram, Study("load-flow")).frames[0].columns
+
+
+def test_transformers_show_the_power_that_goes_in() -> None:
+    diagram = _tap_changer()
+    place = next(i for i, c in enumerate(diagram.components) if c.label == "T1")
+    frame = run_study(diagram, Study("load-flow")).frames[0]
+    row = next(row for row in frame.rows if row[0] == "T1 (1)")
+    p, q = (row[frame.columns.index(name)] for name in "PQ")
+    assert frame.notes[place] == f"{p}\n{q}"
+    assert place not in run_study(diagram, Study("iec", fault_at="B3")).frames[0].notes
 
 
 def test_the_mark_is_kept_in_the_file_and_not_in_the_label() -> None:

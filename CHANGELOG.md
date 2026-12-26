@@ -33,6 +33,7 @@ Python functions may still change between minor versions.
   of a label is no longer read as part of it.
 - The results in the diagram find their places together: beside their own component, not nearer to
   another one, and never over each other or a label where there is room.
+- Transformers show in the diagram the power that goes into them, as lines do.
 - The window shows the taps after a load flow with tap changers and the ampacity limits A1 to A4
   that are exceeded (`exceeded_ampacity` in Python), can leave out the impedance correction of
   IEC 60909, and gives small impedances in milliohm.

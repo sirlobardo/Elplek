@@ -193,7 +193,9 @@ The diagram shows:
   relay follows the first one, and R means that the fault is behind a directional relay.
   The colors are Elplek's: pink, green and blue, and red for the module that acts first of all;
 - after a load flow, the voltage between phases of the buses, the active and reactive power of
-  feeders, generators, loads, motors and lines, and the current of current transformers;
+  feeders, generators, loads, motors, lines and transformers, and the current of current
+  transformers.
+  Those of a line or a transformer go in at its first terminal; Elplek has them in its table only;
 - after a load flow with tap changers, the tap at the transformers: the factor of V1/V2, as in
   Elplek. The table has also the change of the secondary voltage in percent;
 - without a short circuit, in red, the ampacity limit that a line, transformer, generator or

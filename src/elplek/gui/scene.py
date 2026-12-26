@@ -66,7 +66,7 @@ _RESULT = ("#78350F", "#FEF3C7", "#F2C94C")
 _FAULT_RESULT = ("#991B1B", "#FEE2E2", "#F19A9A")
 # as in Elplek, for the modules of a relay and the one that acts before all the others
 _MODULES = {"P": "#A21CAF", "G": "#15803D", "Q": "#1D4ED8",
-            "": "#1D4ED8", "first": "#DC2626"}  # fmt: skip
+            "": "#1D4ED8", "own": _RESULT[0], "first": "#DC2626"}  # fmt: skip
 _APART = 4  # a result farther from its component gets a line to it
 _GRID = 16
 _ROOM = 20000  # around the diagram, so that it can be moved freely

@@ -65,6 +65,12 @@ _POWERS = (
     "Synch.Motor",
     "Asynchronous Motor or Generator",
     "Transmission line/km",
+    "Transformator",
+    "Transformator Y D",
+    "Transformator D Y",
+    "Transformator D D",
+    "Three-winding transformer",
+    "Autotrafo",
 )
 Pieces = tuple[tuple[str, str], ...]
 ALL_BUSES = "\0all"  # in place of a label: a fault at every bus, one after another
@@ -118,8 +124,8 @@ class Frame:
     ``notes`` has the text to show at a component, by its place in the diagram. ``rows``
     has a line of the table for each component, or for each of its terminals, with an
     empty text where it has no value for one of the ``columns``. ``pieces`` has the notes of
-    the relays in pieces with what each one is: "P", "G", "Q", "" for a simple relay, or
-    "first" for the module that acts before all the others. ``places`` are the components of
+    the relays in pieces with what each one is: "P", "G", "Q", "" for a simple relay, "own"
+    for what is no relay, or "first" for the module that acts before all the others. ``places`` are the components of
     the rows, if their names do not tell them. ``row_places`` are those of every row, with
     ``None`` for the fault. ``distances`` is what the distance relays measure.
     """
@@ -520,7 +526,6 @@ def _load_flow(diagram: SldDiagram, study: Study) -> _Results:
         if index in taps:
             ratio, change = 1 / (1 + taps[index]), 100 * taps[index]
             others["Tap"] = f"{ratio:.4g} ({change:+.2f} %)"
-            notes[index] = f"tap {ratio:.4g}"
         if limit:
             others["Limit"] = _limit_text(component, limit)
         values = zip(state.voltages, state.currents, state.powers)
@@ -537,8 +542,10 @@ def _load_flow(diagram: SldDiagram, study: Study) -> _Results:
                 }
             )
         if component.kind in _POWERS and state.powers:
-            power = state.powers[0]
+            power = state.powers[0]  # what goes into a line or a transformer
             notes[index] = f"{quantity(power.real, 'W')}\n{quantity(power.imag, 'var')}"
+        if index in taps:
+            notes[index] += f"\ntap {ratio:.4g}"
         if limit:
             _add_limit(notes, pieces, index, limit)
     return (_frame(None, notes, lines, pieces),), (), load_flow_phasors(result)
@@ -550,7 +557,7 @@ def _limit_text(component: SldComponent, limit: int) -> str:
 
 def _add_limit(notes: dict[int, str], pieces: dict[int, Pieces], place: int, limit: int) -> None:
     """The ampacity limit that is exceeded, in red below what the note has."""
-    own = [(line if number == 0 else f"\n{line}", "")
+    own = [(line if number == 0 else f"\n{line}", "own")
            for number, line in enumerate(notes.pop(place).split("\n") if place in notes else ())]
     pieces[place] = (*own, ("\n" * bool(own) + f"I > A{limit}", "first"))  # fmt: skip
 
