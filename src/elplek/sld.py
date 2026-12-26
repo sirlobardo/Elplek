@@ -240,6 +240,21 @@ class _Lines:
         self.number += 1
         return self._lines[self.number - 1]
 
+    def text_of_drawing(self) -> str:
+        """The text of a free drawing: the lines after its first one have no ``^``.
+
+        They end with a line feed alone in the file, so that they are one line for Elplek. The
+        font comes after them.
+        """
+        text = self.next()
+        for end in range(self.number, len(self._lines)):
+            if self._lines[end] == "^9":
+                text = "\n".join([text, *self._lines[self.number : end]])
+                self.number = end
+            if self._lines[end] in ("^9", "^10", "^1"):  # without a font, it is as it stands
+                break
+        return text
+
     def joined(self) -> str:
         """``ReadParameterLines``: a backslash continues on the next line."""
         line = self.next()
@@ -429,6 +444,10 @@ def parse_sld(text: str) -> SldDiagram:
             notes.append(line[1:])
         elif flag and flag in _UNINTERPRETED:
             other_lines.append(line)
+            # a drawing has pairs of lines, of which the first tells what the second is
+            drawn = [other for other in other_lines if other[0] == "^"] if line == "^8" else []
+            if len(drawn) % 2 and lines:
+                other_lines.append(lines.text_of_drawing())
         elif line.strip() != "2":  # a 2 ends the components written by Elplek
             ignored_lines.append((lines.number, line))
     return SldDiagram(

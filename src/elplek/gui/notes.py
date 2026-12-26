@@ -11,6 +11,7 @@ from html import escape
 from math import sqrt
 
 from ..sld import SldComponent, SldDiagram
+from ..sld_notes import relay_note
 from .language import tr
 from .phasors import Phasors
 from .settings import table, value, value_or_zero
@@ -225,6 +226,9 @@ def tip(diagram: SldDiagram, place: int, result: StudyResult | None, step: int =
         parts.append(_html_table(lines))
     if len(rows) > _TIP_ROWS:
         parts.append(tr(f"and {len(rows) - _TIP_ROWS} more in Properties"))
+    if note := relay_note(component):
+        lines = "<br>".join(map(escape, note.split("\n")))
+        parts.append(f"<b>{escape(tr('Notes'))}</b><br>{lines}")
     if result is not None and result.phasors is not None and component.in_use:
         phasors = result.phasors.at(place, step)
         if place == result.place and component.kind == "Short Circuit":

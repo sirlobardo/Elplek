@@ -38,6 +38,11 @@ Python functions may still change between minor versions.
   group (`with_relay_conditions`), the load and out-of-step zones of distance relays, points and
   lines of one's own in the R-X diagram (`with_distance_markers`), the relays that are saved to be
   shown together in a graph (`saved_graphs`), and own equations of PGQ relays (`with_equation`).
+- Free drawings behind the diagram in the window: rectangles, ellipses, lines, triangles, arrows and
+  texts, in the file of the diagram and in Elplek's `.grf` files (`drawings`, `with_drawings`).
+- Notes about the diagram, and about relays (`relay_note`, `with_relay_note`), which the box at the
+  pointer shows.
+- The labels of the diagram can be hidden, all or by the kind of the components.
 - Distance relays on both sides of an autotransformer can be in one R-X diagram.
 - The readings at the pointer follow it at once in the graphs, which are not drawn again for them.
 - The window shows the taps after a load flow with tap changers and the ampacity limits A1 to A4

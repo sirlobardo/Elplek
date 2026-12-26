@@ -79,6 +79,19 @@ from ..sld import SldDiagram, parse_sld
 from ..sld_atp import write_atp
 from ..sld_emtp import write_emtp
 from ..sld_distance_markers import with_distance_markers
+from ..sld_drawings import (
+    ARROW,
+    DIRECTIONS,
+    FLAG,
+    TEXT,
+    TRIANGLE,
+    SldDrawing,
+    drawing_lines,
+    drawings as free_drawings,
+    parse_drawings,
+    with_drawings,
+)
+from ..sld_notes import RELAYS_WITH_NOTE, relay_note
 from ..sld_own_equations import RELAY as EQUATION_RELAY
 from ..sld_own_equations import with_equation
 from ..sld_relay_groups import other_groups, with_relay_conditions
@@ -102,6 +115,8 @@ from .coordination_panel import CoordinationPanel
 from .curves import CurvePanel
 from .distance_chart import DistancePanel
 from .document import DocumentWidget
+from .drawings import TOOL as DRAWING_TOOL
+from .drawings import DrawingsPanel, brought, fitted
 from .edit import (
     BREAKERS,
     change_breaker,
@@ -117,6 +132,7 @@ from .edit import (
 )
 from .follow import follow, moved_alone
 from .equations import EquationDialog
+from .labels import Display, LabelsDialog
 from .language import LANGUAGES, chosen, tr, use
 from .language import current as current_language
 from .paper import DiagramPaper
@@ -133,6 +149,7 @@ from .symbols import drawings
 from .terminal import TerminalPanel
 from .theme import tone
 from .view import DiagramView
+from .written_notes import DiagramNotes, RelayNoteDialog
 
 _AT_SYMBOL = "Short circuit of the diagram"
 _EVERYWHERE = "Every bus"
@@ -240,6 +257,7 @@ QPlainTextEdit, QTextBrowser { background: white; color: #1E293B; border: 0; }
 _INK, _RED, _BLUE, _AMBER, _GRAY = "#1E293B", "#DC2626", "#2563EB", "#EAB308", "#94A3B8"
 # points in a square of 24 x 24, color, and width or 0 to fill
 _DIAGRAMS = "Elplek diagrams (*.sld)"
+_DRAWINGS = "Elplek drawings (*.grf)"
 _GRAPH_FILES = {
     ".png": "Image (*.png)",
     ".svg": "Vector drawing (*.svg)",
@@ -365,19 +383,32 @@ def _symbol_icon(symbol: str, number: int | None = None) -> QIcon:
 
 
 class _Change(QUndoCommand):
-    """The diagram before and after a change, and the components that it is about."""
+    """The diagram before and after a change, and the components and drawings that it is about.
+
+    Those of a ``kind`` from 0 on, one after the other, are undone together.
+    """
 
     def __init__(
         self,
         window: MainWindow,
         text: str,
         diagram: SldDiagram,
-        before: Sequence[int],
-        after: Sequence[int],
+        before: tuple[Sequence[int], Sequence[int]],
+        after: tuple[Sequence[int], Sequence[int]],
+        kind: int = -1,
     ) -> None:
         super().__init__(text)
         self.window = window
-        self.states = (window.diagram, before), (diagram, after)
+        self.kind = kind
+        self.states = (window.diagram, *before), (diagram, *after)
+
+    def id(self) -> int:
+        return self.kind
+
+    def mergeWith(self, other: QUndoCommand) -> bool:  # noqa: N802
+        """Notes that are typed one after the other are one change."""
+        self.states = self.states[0], other.states[1]
+        return True
 
     def undo(self) -> None:
         self.window.show_changed(*self.states[0])
@@ -532,6 +563,8 @@ class MainWindow(QMainWindow):
         self.view.tool_changed.connect(self._show_tool)
         self.view.opened.connect(self._open_component)
         self.view.label_moved.connect(self._move_label)
+        self.view.drawn.connect(self._add_drawing)
+        self.view.redrawn.connect(self._redraw)
         self.view.renamed.connect(self._rename)
         self.view.menu_wanted.connect(self._show_menu)
         self.find_bar = find.FindBar(self.view)
@@ -542,6 +575,12 @@ class MainWindow(QMainWindow):
         self.breaker_button.setMenu(self.breaker_menu)
         self.breaker_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.breaker_button.hide()
+        self.label_button = QToolButton(objectName="breakers", autoRaise=True)
+        self.label_button.setText(tr("Some labels are hidden"))
+        self.label_button.setToolTip(tr("Choose the labels that are shown"))
+        self.label_button.clicked.connect(self._choose_labels)
+        self.label_button.hide()
+        self.statusBar().addPermanentWidget(self.label_button)
         self.statusBar().addPermanentWidget(self.breaker_button)
         self.where = QLabel()
         self.statusBar().addPermanentWidget(self.where)
@@ -647,6 +686,20 @@ class MainWindow(QMainWindow):
         area.setWidget(panel)
         self.palette_tabs = QTabWidget()
         self.palette_tabs.addTab(area, tr("Components"))
+        self.drawings = DrawingsPanel()
+        self.drawings.tool_wanted.connect(
+            lambda shape: self.view.set_tool(DRAWING_TOOL + shape if shape else "")
+        )
+        self.drawings.changed.connect(self._change_drawings)
+        self.view.next_drawing = self.drawings.drawing
+        area = QScrollArea(widgetResizable=True)
+        area.setFrameShape(QScrollArea.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        area.setWidget(self.drawings)
+        self.palette_tabs.addTab(area, tr("Drawings"))
+        self.palette_tabs.currentChanged.connect(
+            lambda number: self.view.take_inside(number == 1)
+        )
         self.palette_tabs.setMinimumWidth(218)
         self.palette_dock = self._dock(
             "Components", self.palette_tabs, Qt.DockWidgetArea.LeftDockWidgetArea
@@ -666,6 +719,14 @@ class MainWindow(QMainWindow):
             button.setChecked(name == kind)
         self.select_action.setChecked(not tool and not self.view.hand)
         self.hand_action.setChecked(self.view.hand)
+        shape = tool.removeprefix(DRAWING_TOOL) if tool.startswith(DRAWING_TOOL) else ""
+        self.drawings.show_tool(shape)
+        if shape == TEXT:
+            self._tell("Click where the text goes; Esc cancels")
+            return
+        if shape:
+            self._tell("Drag from one corner to the other; Shift adds several, Esc cancels")
+            return
         texts = {
             "": "",
             "wire": "Click where the wire begins and at each corner; it ends at a connection or "
@@ -890,6 +951,10 @@ class MainWindow(QMainWindow):
         self.group_button.clicked.connect(self._choose_conditions)
         self.group_button.hide()
         layout.addWidget(self.group_button)
+        self.note_button = QToolButton(objectName="fill")
+        self.note_button.clicked.connect(self._write_relay_note)
+        self.note_button.hide()
+        layout.addWidget(self.note_button)
         self.group_note = QLabel(wordWrap=True)
         self.group_note.setContentsMargins(16, 0, 16, 0)
         self.group_note.linkActivated.connect(self._show_chosen_group)
@@ -904,6 +969,9 @@ class MainWindow(QMainWindow):
         self.side = QTabWidget()
         self.side.addTab(study, tr("Study"))
         self.side.addTab(properties, tr("Properties"))
+        self.notes = DiagramNotes()
+        self.notes.changed.connect(self._change_notes)
+        self.side.addTab(self.notes, tr("Notes"))
         self.side.setMinimumWidth(270)
         self.side_dock = self._dock("Panel", self.side, Qt.DockWidgetArea.RightDockWidgetArea)
 
@@ -1100,6 +1168,7 @@ class MainWindow(QMainWindow):
         self.view.viewport().update()
         self.curves.change_colors()
         self.distances.change_colors()
+        self.drawings.draw_icons()
         self._show_phasors()
         self.phasors.chart.update()
         self._write_messages(self._messages)
@@ -1152,6 +1221,14 @@ class MainWindow(QMainWindow):
             tr("Move the diagram, as the middle button or the space bar do")
         )
         self.edit_actions += [self.select_action, self.hand_action]
+        self.drawing_actions = [
+            self._action("Bring to &front", lambda: self._bring(True)),
+            self._action("Send to &back", lambda: self._bring(False)),
+        ]
+        self.drawing_files = [
+            self._action("&Open drawings...", self._open_drawings),
+            self._action("&Save drawings...", self._save_drawings),
+        ]
         for action in (self.select_action, self.hand_action):
             action.setCheckable(True)
         self.key_actions = [
@@ -1266,6 +1343,11 @@ class MainWindow(QMainWindow):
         menu.aboutToShow.connect(lambda: self._fill_colors(self.color_menu))
         self.symbol_menu = menu.addMenu(tr("&Symbol"))
         menu.aboutToShow.connect(lambda: self._fill_symbols(self.symbol_menu))
+        self.drawing_menu = menu.addMenu(tr("Dra&wings"))
+        self.drawing_menu.addActions(self.drawing_actions)
+        self.drawing_menu.addSeparator()
+        self.drawing_menu.addActions(self.drawing_files)
+        self.drawing_menu.aboutToShow.connect(self._show_drawing_actions)
         self.voltage_action = self._action("Color by &voltage", self._color_by_voltage)
         menu.addAction(self.voltage_action)
         self.separate_action = self._action("Se&parate overlapping components", self._separate)
@@ -1290,6 +1372,17 @@ class MainWindow(QMainWindow):
         self.view.tip = self._tip
         loose.triggered.connect(self._show_loose)
         menu.addAction(loose)
+        self.display = Display()
+        self.label_action = QAction(tr("Show la&bels"), self, checkable=True, checked=True)
+        self.label_action.triggered.connect(
+            lambda on: self._show_display(replace(self.display, labels=on))
+        )
+        self.labels_action = self._action("Labels by &kind...", self._choose_labels)
+        self.drawings_action = QAction(tr("Show dra&wings"), self, checkable=True, checked=True)
+        self.drawings_action.triggered.connect(
+            lambda on: self._show_display(replace(self.display, drawings=on))
+        )
+        menu.addActions([self.label_action, self.labels_action, self.drawings_action])
         menu.addSeparator()
         menu = menu.addMenu(tr("&Theme"))
         self.theme = "light"
@@ -1420,14 +1513,14 @@ class MainWindow(QMainWindow):
         for widget in (self.place, self.single_negative, self.tap_changers,
                        self.impedance_correction,
                        self.output_voltages, self.frequency,
-                       self.title_line, self.multiplier, self.scenario,
-                       *self.tools.values()):  # fmt: skip
+                       self.title_line, self.multiplier, self.scenario, self.drawings,
+                       self.notes, *self.tools.values()):  # fmt: skip
             widget.setEnabled(enabled)
         for action in (*self.study_actions, *self.edit_actions, *self.key_actions,
                        *self.data_actions, self.save_as_action, self.close_action,
                        self.curves_action,
                        self.phasors_action, self.export_action, self.print_action,
-                       self.report_action,
+                       self.report_action, *self.drawing_actions, *self.drawing_files,
                        self.voltage_action):  # fmt: skip
             action.setEnabled(enabled)
         self.find_bar.hide()
@@ -1522,7 +1615,7 @@ class MainWindow(QMainWindow):
             diagram = parse_sld(contents.decode("latin-1"))
             if not diagram.components:  # as any other text, whose lines are ignored
                 raise ValueError("The file has no components.")
-            scene = DiagramScene(diagram)
+            scene = DiagramScene(diagram, self.display)
         except (OSError, ValueError, NotImplementedError) as error:
             text = f"{path.name}\n\n{tr(str(error))}"
             QMessageBox.warning(self, tr("The diagram cannot be opened"), text)
@@ -1538,7 +1631,7 @@ class MainWindow(QMainWindow):
     def new_diagram(self) -> None:
         """An empty diagram, which has no file until it is saved."""
         diagram = draw.new_diagram()
-        self._begin(diagram, None, DiagramScene(diagram))
+        self._begin(diagram, None, DiagramScene(diagram, self.display))
         self.view.resetTransform()
         self.view.move_corner(QPointF(-32, -32))
         self._tell("Choose a component on the left and click where it goes")
@@ -1596,6 +1689,11 @@ class MainWindow(QMainWindow):
         self._pasted_at = None
         self.result = self.study = None
         self.view.set_tool("")
+        if not empty and one.scene.display != self.display:
+            shown = one.scene.shown
+            one.scene = DiagramScene(one.diagram, self.display)
+            one.scene.selectionChanged.connect(self._show_selected)
+            one.scene.show_notes(*shown)
         self.view.show_scene(DiagramScene() if empty else one.scene)
         self.view.scene().change_colors()  # the theme may be another one now
         self.curves.choose(None if empty else one.curves)
@@ -1613,6 +1711,7 @@ class MainWindow(QMainWindow):
             self._show_component(None)
             self.where.clear()
             self.title_line.clear()
+            self._show_written(())
             self.multiplier.clear()
             self.fill_button.hide()
             self._show_breakers()
@@ -1726,8 +1825,14 @@ class MainWindow(QMainWindow):
         self.title_line.setCursorPosition(0)
         self.title_line.setToolTip(diagram.title)
         self.multiplier.setText(f"{diagram.load_multiplier:g}")
+        self._show_written(diagram.notes)
         self._show_missing()
         self._show_breakers()
+
+    def _show_written(self, lines: tuple[str, ...]) -> None:
+        """The notes of the diagram, and on their tab whether there are any."""
+        self.notes.show_notes(lines)
+        self.side.setTabText(self.side.indexOf(self.notes), tr("Notes") + " •" * bool(lines))
 
     def _show_breakers(self) -> None:
         """How many breakers are open, if any."""
@@ -1820,7 +1925,8 @@ class MainWindow(QMainWindow):
         answer = box.clickedButton()
         if answer is yes:
             for copy in left.copies:
-                self._begin(copy.diagram, copy.path, DiagramScene(copy.diagram), copy.contents)
+                scene = DiagramScene(copy.diagram, self.display)
+                self._begin(copy.diagram, copy.path, scene, copy.contents)
                 self._losses = list(copy.losses)
                 self.changes.resetClean()  # so that it asks before it is closed
                 self.view.fit_legible()
@@ -1836,6 +1942,8 @@ class MainWindow(QMainWindow):
     def _finish_typing(self) -> None:
         """Take a value that is still being typed, as leaving its field does."""
         self.view.field.finish()
+        self.view.text_field.finish()
+        self.notes.take()
         focus = self.focusWidget()
         if focus is self.name:
             self._change_label()
@@ -1966,15 +2074,17 @@ class MainWindow(QMainWindow):
         change: Callable[[SldDiagram], SldDiagram],
         added: bool = False,
         selected: Sequence[int] | None = None,
+        drawn: Sequence[int] | None = None,
+        kind: int = -1,
     ) -> None:
         """Make a change that can be undone, or tell why it cannot be made.
 
         The selection stays, unless there are other components after it: new ones are
         selected, and of deleted ones nothing is left. ``selected`` tells which, if their
-        places are other ones after the change.
+        places are other ones after the change, and ``drawn`` is the same for the drawings.
         """
         self._explain("")
-        before = self.view.selected_places()
+        before, before_drawn = self.view.selected_places(), self.view.selected_drawings()
         try:
             diagram = change(self.diagram)
         except (ValueError, NotImplementedError) as error:
@@ -1986,7 +2096,11 @@ class MainWindow(QMainWindow):
             number, now = len(self.diagram.components), len(diagram.components)
             after = range(number, now) if added else before if number == now else ()
             after = after if selected is None else selected
-            self.changes.push(_Change(self, tr(text), diagram, before, after))
+            if drawn is None:  # they stay too, unless there are more or less of them
+                same = len(free_drawings(self.diagram)) == len(free_drawings(diagram))
+                drawn = before_drawn if same and not added else ()
+            states = (before, before_drawn), (after, drawn)
+            self.changes.push(_Change(self, tr(text), diagram, *states, kind))
         else:
             self._show_selection()
 
@@ -2025,6 +2139,138 @@ class MainWindow(QMainWindow):
 
     def _add_line(self, kind: str, points: list[draw.Point]) -> None:
         self._change(f"adding a {kind}", lambda d: draw.add_line(d, kind, points), added=True)
+
+    # -- the free drawings
+
+    def _drawn(self) -> tuple[SldDrawing, ...]:
+        return free_drawings(self.diagram)
+
+    def _change_drawn(
+        self, text: str, after: Sequence[SldDrawing], drawn: Sequence[int]
+    ) -> None:
+        if not self.display.drawings:  # what is changed must be seen
+            self._show_display(replace(self.display, drawings=True))
+        self._change(text, lambda d: with_drawings(d, after), drawn=drawn)
+
+    def _add_drawing(self, drawing: SldDrawing) -> None:
+        before = self._drawn()
+        self.view.scene().clearSelection()
+        self._change_drawn("adding a drawing", (*before, drawing), (len(before),))
+
+    def _redraw(self, place: int, drawing: SldDrawing) -> None:
+        """Give a drawing another size or text; without a text there is none left."""
+        after = list(self._drawn())
+        if drawing.shape == TEXT and not drawing.text:
+            del after[place]
+            self._change_drawn("deleting", after, ())
+            return
+        after[place] = drawing
+        self._change_drawn("changing a drawing", after, (place,))
+
+    def _change_drawings(self, values: dict) -> None:
+        """Another color, width, direction or font for the selected ones."""
+        after, places = list(self._drawn()), self.view.selected_drawings()
+        for place in places:
+            after[place] = fitted(replace(after[place], **values))
+        self._change_drawn("changing a drawing", after, places)
+
+    def _bring(self, front: bool) -> None:
+        if places := self.view.selected_drawings():
+            text = "bringing to the front" if front else "sending to the back"
+            self._change_drawn(text, *brought(self._drawn(), places, front))
+
+    def _show_drawing_actions(self) -> None:
+        for action in self.drawing_actions:
+            action.setEnabled(bool(self.view.selected_drawings()))
+        self.drawing_files[0].setEnabled(self.diagram is not None)
+        self.drawing_files[1].setEnabled(self.diagram is not None and bool(self._drawn()))
+
+    def _open_drawings(self) -> None:
+        """Add the drawings of a file, as Elplek writes them."""
+        name, _ = QFileDialog.getOpenFileName(
+            self, tr("Open drawings"), str(self._folder()), tr(_DRAWINGS)
+        )
+        if not name:
+            return
+        try:
+            text = Path(name).read_bytes().decode("latin-1")
+        except OSError as error:
+            QMessageBox.warning(self, tr("The drawings were not opened"), str(error))
+            return
+        more = parse_drawings(text.removesuffix("\r\n").split("\r\n"))
+        if not more:
+            self._tell("There are no drawings in this file")
+            return
+        before = self._drawn()
+        self.view.scene().clearSelection()
+        places = range(len(before), len(before) + len(more))
+        self._change_drawn("adding drawings", (*before, *more), places)
+
+    def _save_drawings(self) -> None:
+        name, _ = QFileDialog.getSaveFileName(
+            self, tr("Save the drawings"),
+            str(self._folder() / Path(self._file_name()).with_suffix(".grf")), tr(_DRAWINGS),
+        )  # fmt: skip
+        if not name:
+            return
+        text = "".join(f"{line}\r\n" for line in drawing_lines(self._drawn()))
+        try:
+            Path(name).write_bytes(text.encode("latin-1"))
+        except OSError as error:
+            QMessageBox.warning(self, tr("The drawings were not saved"), str(error))
+            return
+        self._tell(f"Saved {name}")
+
+    # -- notes and labels
+
+    def _change_notes(self, lines: tuple[str, ...]) -> None:
+        self._change("notes", lambda d: replace(d, notes=lines), kind=0)
+
+    def _write_relay_note(self) -> None:
+        if self.selected is None:
+            return
+        dialog = RelayNoteDialog(self.diagram.components[self.selected], self)
+        if dialog.exec():
+            self._use_relay_note(self.selected, dialog)
+
+    def _use_relay_note(self, place: int, dialog: RelayNoteDialog) -> None:
+        def change(diagram: SldDiagram) -> SldDiagram:
+            components = list(diagram.components)
+            components[place] = dialog.relay()
+            return replace(diagram, components=tuple(components))
+
+        self._change(f"notes about {self.diagram.components[place].label}", change)
+
+    def _choose_labels(self) -> None:
+        groups = {
+            group: [kind for kind in kinds if kind == settings.TEXT or _is_labelled(kind)]
+            for group, kinds in _GROUPS.items()
+        }
+        groups["Sources and loads"].append("Load (current drain)")
+        self.labels_dialog = LabelsDialog(
+            {group: kinds for group, kinds in groups.items() if kinds},
+            self.display, self._show_display, self,
+        )  # fmt: skip
+        self.labels_dialog.open()
+
+    def _show_display(self, display: Display) -> None:
+        """Show other labels, or the free drawings or not."""
+        self.display = display
+        self.label_action.setChecked(display.labels)
+        self.drawings_action.setChecked(display.drawings)
+        self.label_button.setVisible(display.is_partial)
+        if self.diagram is None:
+            return
+        old, look = self.view.scene(), self.view.look()
+        chosen = self.view.selected_places(), self.view.selected_drawings()
+        scene = DiagramScene(self.diagram, display)
+        scene.show_notes(*old.shown)
+        self._show_scene(scene)
+        scene.blockSignals(True)
+        self.view.select(chosen[0], chosen[1] if display.drawings else ())
+        scene.blockSignals(False)
+        self._show_selection()
+        self.view.look_again(look)
 
     # -- finding, the double click and the menu of the right button
 
@@ -2078,10 +2324,22 @@ class MainWindow(QMainWindow):
         cut, copy, _ = self.clipboard_actions
         paste = QAction(tr("&Paste here"), menu)
         paste.triggered.connect(lambda: self._paste(point))
-        if place is None:
+        if place is None and not self.view.selected_drawings():
             menu.addActions([paste, self.all_action, self.find_action, self.fit_action])
             menu.addSeparator()
             menu.addActions([self.image_action, self.export_action, self.print_action])
+            return menu
+        if place is None:  # a free drawing
+            chosen = self.view.selected_drawings()
+            if len(chosen) == 1 and (one := self._drawn()[chosen[0]]).shape == TEXT:
+                write = menu.addAction(tr("Edit the &text"))
+                write.triggered.connect(lambda: self.view.write_text(chosen[0], one))
+                menu.addSeparator()
+            for action in self.drawing_actions:
+                action.setEnabled(True)
+            menu.addActions(self.drawing_actions)
+            menu.addSeparator()
+            menu.addActions([cut, copy, paste, self.delete_action])
             return menu
         if self.selected is not None:
             self._add_component_items(menu, self.selected)
@@ -2281,18 +2539,18 @@ class MainWindow(QMainWindow):
 
     def _copy(self) -> bool:
         """Put the selected components on the clipboard, also for another window."""
-        places = self.view.selected_places()
-        if not places:
+        places, drawn = self.view.selected_places(), self.view.selected_drawings()
+        if not places and not drawn:
             return False
         try:
-            text = format_sld(draw.copy(self.diagram, places))
+            text = format_sld(draw.copy(self.diagram, places, drawn))
         except NotImplementedError as error:
             self.statusBar().showMessage(f"{tr(str(error))}.")
             return False
         # as text: PySide6 6.12 crashes at the end when a QMimeData made here is left there
         QGuiApplication.clipboard().setText(text)
         self._pasted, self._pasted_at = 0, None
-        self._tell(f"{len(places)} copied")
+        self._tell(f"{len(places) + len(drawn)} copied")
         return True
 
     def _cut(self) -> None:
@@ -2309,7 +2567,8 @@ class MainWindow(QMainWindow):
             copied = parse_sld(QGuiApplication.clipboard().text())
         except ValueError:  # it is some other text
             copied = None
-        if copied is None or not copied.components:
+        more = free_drawings(copied) if copied is not None else ()
+        if not more and (copied is None or not copied.components):
             self._tell("There are no copied components")
             return
         place = self.view.pointed() if place is None else place
@@ -2318,18 +2577,28 @@ class MainWindow(QMainWindow):
         dx = dy = 2 * draw.GRID * self._pasted
         if place is not None:
             points = [point for component in copied.components for point in component.points]
+            points += [point for one in more for point in (one.box[:2], one.box[2:])]
             xs, ys = zip(*points)
             dx += draw.nearest(place.x() - (min(xs) + max(xs)) / 2)
             dy += draw.nearest(place.y() - (min(ys) + max(ys)) / 2)
         self.view.set_tool("")
-        self._change("pasting", lambda d: draw.paste(d, copied, dx, dy), added=True)
+        first = len(self._drawn())
+        self._change("pasting", lambda d: draw.paste(d, copied, dx, dy), added=True,
+                     drawn=range(first, first + len(more)))  # fmt: skip
         self.view.show_selected()
 
     def _move(self, dx: int, dy: int, alone: bool = False) -> None:
         """Move the selected components, with their wires unless ``alone``."""
-        move = moved_alone if alone else follow
-        after = move(self.diagram, self.view.selected_places(), dx, dy)
-        self._change("moving", lambda _: after.diagram, selected=after.places)
+        places, chosen = self.view.selected_places(), self.view.selected_drawings()
+        move = moved_alone if alone or not places else follow
+        after = move(self.diagram, places, dx, dy)
+        diagram = after.diagram
+        if chosen:
+            drawn = list(self._drawn())
+            for place in chosen:
+                drawn[place] = drawn[place].moved(*after.shift)
+            diagram = with_drawings(diagram, drawn)
+        self._change("moving", lambda _: diagram, selected=after.places, drawn=chosen)
         if after.left:
             what = "A connection" if after.left == 1 else f"{after.left} connections"
             text = tr(f"{what} could not follow: connect it again, or undo the move.")
@@ -2340,9 +2609,9 @@ class MainWindow(QMainWindow):
         self._change("stretching", lambda d: draw.stretch(d, place, last, to))
 
     def _delete(self) -> None:
-        places = self.view.selected_places()
-        if places:
-            self._change("deleting", lambda d: draw.delete(d, places))
+        places, drawn = self.view.selected_places(), self.view.selected_drawings()
+        if places or drawn:
+            self._change("deleting", lambda d: draw.delete(d, places, drawn))
 
     def _turn(self) -> None:
         if self.view.tool:
@@ -2351,9 +2620,15 @@ class MainWindow(QMainWindow):
         elif self.selected is not None:
             place = self.selected
             self._change("turning", lambda d: draw.turn(d, place))
+        elif len(drawn := self.view.selected_drawings()) == 1:
+            one = self._drawn()[drawn[0]]
+            if one.shape in (TRIANGLE, ARROW, TEXT):
+                after = DIRECTIONS[(DIRECTIONS.index(one.direction) + 1) % len(DIRECTIONS)]
+                self._change_drawings({"direction": after})
 
     def _select_all(self) -> None:
-        self.view.select(range(len(self.diagram.components)))
+        drawn = range(len(self._drawn())) if self.display.drawings else ()
+        self.view.select(range(len(self.diagram.components)), drawn)
 
     def _escape(self) -> None:
         if self.view.escape():
@@ -2598,8 +2873,13 @@ class MainWindow(QMainWindow):
         text = "I2 or 3·I2 in relays"
         self._change(text, lambda d: replace(d, three_times_negative=not single))
 
-    def show_changed(self, diagram: SldDiagram, selected: Sequence[int]) -> None:
+    def show_changed(
+        self, diagram: SldDiagram, selected: Sequence[int], drawn: Sequence[int] = ()
+    ) -> None:
         """Show the diagram after a change, or before it, and calculate again."""
+        if _same_network(self.diagram, diagram):
+            self._show_changed_drawings(diagram, selected, drawn)
+            return
         corner, moment = self.view.corner(), self.time.currentIndex()
         chosen = self.place.currentIndex(), self.place.currentData()
         label, components = chosen[1], self.diagram.components
@@ -2614,7 +2894,7 @@ class MainWindow(QMainWindow):
         self.diagram = diagram
         self._show_offer()
         self._note_change()
-        self._show_scene(DiagramScene(diagram))
+        self._show_scene(DiagramScene(diagram, self.display))
         self._fill_places(diagram)
         if named and label in [c.label for c in diagram.components]:
             self.place.addItem(tr(f"{_AT_COMPONENT}{label}"), label)
@@ -2630,6 +2910,8 @@ class MainWindow(QMainWindow):
         scene.blockSignals(True)
         for place in selected:
             scene.items_by_index[place].setSelected(True)
+        for place in drawn if self.display.drawings else ():
+            scene.drawing_items[place].setSelected(True)
         scene.blockSignals(False)
         self._show_selection()
         self._fill_coordination()
@@ -2640,6 +2922,23 @@ class MainWindow(QMainWindow):
                 self.time.setCurrentIndex(moment)
         self._show_curves()
         self.view.move_corner(corner)
+
+    def _show_changed_drawings(
+        self, diagram: SldDiagram, selected: Sequence[int], drawn: Sequence[int]
+    ) -> None:
+        """Show other free drawings or notes. The results stay as they are."""
+        self.diagram = diagram
+        self._note_change()
+        scene = self.view.scene()
+        scene.blockSignals(True)
+        scene.show_drawings(diagram)
+        self.view.select(selected, drawn if self.display.drawings else ())
+        scene.blockSignals(False)
+        self.view.measure()
+        self._show_written(diagram.notes)
+        self._show_selection()
+        self._fill_coordination()
+        self.calculators.show_diagram(diagram)
 
     def _fill_places(self, diagram: SldDiagram) -> None:
         """The diagram's fault, if it has one, and the buses, whose label must be unique."""
@@ -2658,12 +2957,16 @@ class MainWindow(QMainWindow):
         self._show_selection()
         if self._shown_places:
             self.side.setCurrentIndex(1)
+        elif self.view.selected_drawings():
+            self.palette_tabs.setCurrentIndex(1)
         self._show_selected_curves()
         self._show_phasors()
 
     def _show_selection(self) -> None:
         places = self.view.selected_places()
         self._show_components(tuple(places))
+        drawn = free_drawings(self.diagram) if self.diagram is not None else ()
+        self.drawings.show_drawings([drawn[i] for i in self.view.selected_drawings()])
 
     def _show_component(self, place: int | None) -> None:
         self._show_components(() if place is None else (place,))
@@ -2706,6 +3009,11 @@ class MainWindow(QMainWindow):
         relays = (*settings.COMBINED, *settings.DISTANCE)
         self.equation_button.setVisible(single is not None and single.kind == EQUATION_RELAY)
         self.group_button.setVisible(single is not None and single.kind in relays)
+        self.note_button.setVisible(single is not None and single.kind in RELAYS_WITH_NOTE)
+        if single is not None and single.kind in RELAYS_WITH_NOTE:
+            note = relay_note(single)
+            self.note_button.setText(tr("Notes •" if note else "Notes..."))
+            self.note_button.setToolTip(note or tr("Write notes about the relay"))
         self._show_group(self.selected if single is not None and single.kind in relays else None)
         labelled = single is not None and SLD_SYMBOLS[single.symbol].has_label
         self.identity_form.setRowVisible(self.name, labelled)
@@ -3011,10 +3319,10 @@ class MainWindow(QMainWindow):
 
     def _paper(self) -> DiagramPaper | None:
         """The diagram for a document, with the results that are shown."""
-        if not self.diagram.components:
+        if not self.diagram.components and not self._drawn():
             self._tell("The diagram is empty")
             return None
-        return DiagramPaper(self.diagram, self.view.scene().shown)
+        return DiagramPaper(self.diagram, self.view.scene().shown, self.display)
 
     def _copy_diagram(self) -> None:
         if paper := self._paper():
@@ -3425,6 +3733,23 @@ def _check(box: QCheckBox, states: Sequence[bool]) -> None:
     box.setTristate(mixed)
     box.setCheckState(Qt.CheckState.PartiallyChecked if mixed
                       else Qt.CheckState.Checked if any(states) else Qt.CheckState.Unchecked)
+
+
+def _is_labelled(kind: str) -> bool:
+    return any(shape.kind == kind and shape.has_label for shape in SLD_SYMBOLS.values())
+
+
+def _same_network(before: SldDiagram | None, after: SldDiagram) -> bool:
+    """Whether only free drawings and notes are different."""
+    if before is None or before.components is not after.components:
+        return False
+    lines = [
+        [line for line in diagram.other_lines if not line.startswith(FLAG)]
+        for diagram in (before, after)
+    ]
+    return lines[0] == lines[1] and before == replace(
+        after, other_lines=before.other_lines, notes=before.notes
+    )
 
 
 def preferences() -> QSettings:

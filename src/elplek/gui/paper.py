@@ -8,6 +8,7 @@ from PySide6.QtPrintSupport import QPrinter
 
 from ..sld import SldDiagram
 from .document import DocumentWidget
+from .labels import Display
 from .scene import DiagramScene
 from .theme import on_paper, tone
 
@@ -24,10 +25,12 @@ class DiagramPaper(DocumentWidget):
     TITLE = "Diagram of pyplek"
     NAME = "diagram"
 
-    def __init__(self, diagram: SldDiagram, shown: tuple) -> None:
+    def __init__(
+        self, diagram: SldDiagram, shown: tuple, display: Display = Display()
+    ) -> None:
         super().__init__()
         with on_paper():
-            self._scene = DiagramScene(diagram)
+            self._scene = DiagramScene(diagram, display)
             self._scene.show_notes(*shown)
         self._scene.plain = True
         self._scene.setBackgroundBrush(Qt.GlobalColor.white)

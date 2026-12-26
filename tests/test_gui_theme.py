@@ -52,7 +52,8 @@ def test_every_color_has_a_dark_one() -> None:
     theme.use(True)
     try:
         for path in SOURCES.glob("*.py"):
-            if path.name in ("theme.py", "curves_page.py", "report.py"):  # pages are documents
+            # pages are documents, and the colors of drawings are those of the user
+            if path.name in ("theme.py", "curves_page.py", "report.py", "drawings.py"):
                 continue
             for color in re.findall(r"#[0-9A-Fa-f]{6}", path.read_text(encoding="utf-8")):
                 assert theme.tone(color).isValid()

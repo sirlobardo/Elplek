@@ -2415,6 +2415,16 @@ are written again as they were.
 that Elplek wrote, but for the place of the origin on the screen. The coordination lists come from
 the source only. A deleted relay goes out of the lists; Elplek leaves its identifier there.
 
+`src/elplek/sld_drawings.py` has the free drawings of `drawmenu.pas`: `OneElementToList` writes one,
+with the corners of `MemoBoxExit` for a text. A text can have line feeds alone inside a file with
+CR LF, which `parse_sld` keeps in one line of the drawing. No file with drawings was available, so
+that this comes from the source only.
+
+`src/elplek/sld_notes.py` has the notes of relays: those of distance relays are a text of the relay
+with a `£` after each line (`NotesMemoKeyUp`, `distance.pas`), which `distDemo.sld` has, and those of
+the others are the comment lines of the component. The window shows them always, for which Elplek
+has a choice of none, filtered or all.
+
 `src/elplek/sld_own_equations.py` changes the equations of PGQ relays, for which Elplek has the
 window of `Equation.pas`, `CollectPQEquations` (`pqrelay.pas`), `AddEquations` and
 `FindEquations` (`skemadef.pas`). Elplek saves the equations in use and keeps their old numbers; the

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QPainter, QPainterPath, QPen, QTransform
@@ -15,7 +16,17 @@ from PySide6.QtWidgets import (
 )
 
 from ..sld import SldComponent
+from ..sld_drawings import LINE, TEXT, SldDrawing
 from . import draw
+from .drawings import (
+    TOOL,
+    DrawingField,
+    DrawingItem,
+    fitted,
+    ordered,
+    snapped,
+    with_usual_size,
+)
 from .follow import Followed, follow, moved_alone
 from .layout import label_places
 from .problems import loose_ends
@@ -28,6 +39,7 @@ LEGIBLE = 1.0  # the least scale at which a diagram is opened
 _END = 7  # a wire is stretched when it is taken this near its end
 _STILL = 4  # a shorter drag is a click
 _TURN = 8  # how far the pointer goes, on the screen, before a wire goes on to it
+_HANDLE = 9  # pixels around a handle of a drawing
 _AROUND = 60  # what is found is not nearer to the edge, where the field to find is
 _NO_KEYS = Qt.KeyboardModifier.NoModifier
 _EDGE = 14  # the diagram moves while something is dragged this near the edge of the view
@@ -43,8 +55,8 @@ class DiagramView(QGraphicsView):
     The hand, the middle button and the space bar move the diagram; until then, or until the
     wheel turns, it stays fitted when the size of the view changes. Dragging a component, or
     the end of a wire or bus, and the tools only show what would change: the signals ask for
-    the change itself. ``tool`` is empty, "wire", "bus" or the symbol of the component that a
-    click adds.
+    the change itself. ``tool`` is empty, "wire", "bus", the symbol of the component that a
+    click adds, or "draw " with the shape of a free drawing.
     """
 
     moved = Signal(int, int, bool)  # the last: without the wires
@@ -54,16 +66,24 @@ class DiagramView(QGraphicsView):
     tool_changed = Signal(str)
     opened = Signal(int)  # with a double click
     label_moved = Signal(int, float, float)
+    drawn = Signal(object)  # a new drawing
+    redrawn = Signal(int, object)  # one that has another size or text now
     renamed = Signal(int, str)
     menu_wanted = Signal(object, QPointF, QPoint)  # component or None, its place, on the screen
 
     def __init__(self) -> None:
         super().__init__()
         self.tool = ""
-        self._ghost: ComponentItem | None = None
+        self._ghost: ComponentItem | DrawingItem | None = None
         self._line: QGraphicsPathItem | None = None
         self.points: list[draw.Point] = []  # of the wire that is being drawn
         self.tip: Callable[[int], str] = lambda place: ""  # what the pointer shows there
+        self.next_drawing: Callable[[str], SldDrawing] = lambda shape: SldDrawing(
+            shape, (0, 0), (0, 0)
+        )
+        self._from: tuple[int, int] | None = None  # where a drawing begins
+        self._sizing: tuple[DrawingItem, int, SldDrawing] | None = None  # with its handle
+        self.takes_inside = False  # whether a click inside a drawing takes it
         self.hand = False
         self.picker: Callable[[int], None] | None = None  # has the next clicks, if there is one
         self._space = False
@@ -97,6 +117,9 @@ class DiagramView(QGraphicsView):
         self.field = LabelField(self.viewport())
         self.field.left.connect(self._show_label)
         self.field.entered.connect(self.renamed)
+        self.text_field = DrawingField(self.viewport())
+        self.text_field.left.connect(self._show_text)
+        self.text_field.entered.connect(self._take_text)
         self.show_scene(DiagramScene())
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
@@ -110,13 +133,24 @@ class DiagramView(QGraphicsView):
     def show_scene(self, scene: DiagramScene) -> None:
         self._ghost = self._line = self._grip = None  # they are of the old scene
         self._dragged, self._new_wires, self._held_label = None, [], None
+        self._from = self._sizing = None
         self.field.finish(take=False)
+        self.text_field.finish(take=False)
         self._targets = draw.Targets(scene.components)
         self._loose, self._marked, self._added = loose_ends(scene.components), (), ()
         self._scene = scene  # the view of Qt does not keep it alive
-        self._area = scene.itemsBoundingRect().adjusted(-24, -24, 24, 24)
+        scene.inside_counts = self.takes_inside
         self.setScene(scene)
+        self.measure()
         self._show_ghost()
+
+    def measure(self) -> None:
+        """Take the size of what there is now, for `fit`."""
+        self._area = self._scene.itemsBoundingRect().adjusted(-24, -24, 24, 24)
+
+    def take_inside(self, inside: bool) -> None:
+        """Let a click inside a filled drawing take it, or only one at its lines."""
+        self.takes_inside = self._scene.inside_counts = inside
 
     def corner(self) -> QPointF:
         return self.mapToScene(0, 0)
@@ -142,6 +176,8 @@ class DiagramView(QGraphicsView):
         box = QRectF()
         for place in self.selected_places():
             box = box.united(self._scene.items_by_index[place].boundingRect())
+        for index in self.selected_drawings():
+            box = box.united(self._scene.drawing_items[index].frame())
         view = self.mapToScene(self.viewport().rect()).boundingRect()
         if not box.isEmpty() and not view.contains(box):
             self._fit = None
@@ -159,6 +195,7 @@ class DiagramView(QGraphicsView):
 
     def _scroll(self, distance: QPoint) -> None:
         self.field.finish()
+        self.text_field.finish()
         for bar, part in (
             (self.horizontalScrollBar(), distance.x()),
             (self.verticalScrollBar(), distance.y()),
@@ -205,9 +242,13 @@ class DiagramView(QGraphicsView):
     def selected_places(self) -> list[int]:
         return [item.index for item in self._scene.items_by_index if item.isSelected()]
 
+    def selected_drawings(self) -> list[int]:
+        return [item.index for item in self._scene.drawing_items if item.isSelected()]
+
     def set_tool(self, tool: str) -> None:
         """Take a tool, or none, which is to select and to move components."""
         self._end_line()  # what is drawn already stays
+        self._from = None
         self.tool, self.hand = tool, False
         self._changed_tool()
 
@@ -241,6 +282,10 @@ class DiagramView(QGraphicsView):
 
     def escape(self) -> bool:
         """End the wire that is being drawn or else leave the tool, if there is any."""
+        if self._from is not None:
+            self._from = None
+            self._show_ghost()
+            return True
         if self.points:
             self._end_line()
             return True
@@ -277,6 +322,10 @@ class DiagramView(QGraphicsView):
             self._line.setPen(QPen(tone(SELECTED), 4.6 if self.tool == "bus" else 1.7))
             self._line.setZValue(0.2)  # below the buses, as wires are
             self._scene.addItem(self._line)
+        elif self.tool.startswith(TOOL):
+            if self._from is not None:
+                self._ghost = DrawingItem(-1, self._new_drawing())
+                self._scene.addItem(self._ghost)
         elif self.tool:
             component = draw.at_point(self.tool, self._pointer.x(), self._pointer.y())
             self._contacts = self._targets.of_components([component])
@@ -286,6 +335,69 @@ class DiagramView(QGraphicsView):
             self._ghost.setZValue(5)
             self._scene.addItem(self._ghost)
         self.viewport().update()
+
+    def _new_drawing(self) -> SldDrawing:
+        """The one from where the button was pressed to the pointer."""
+        one = self.next_drawing(self.tool.removeprefix(TOOL))
+        return replace(one, start=self._from, end=snapped(self._pointer), origin=None)
+
+    def _press_drawing(self) -> None:
+        """Begin a drawing, or write a text there."""
+        self._from = snapped(self._pointer)
+        if self.tool == TOOL + TEXT:
+            one = self._new_drawing()
+            self._from = None
+            self.set_tool("")
+            self.write_text(None, one)
+        else:
+            self._show_ghost()
+
+    def _release_drawing(self, several: bool) -> None:
+        one, tool = self._new_drawing(), self.tool
+        (x1, y1), (x2, y2) = one.start, one.end
+        small = max(abs(x2 - x1), abs(y2 - y1)) <= 8
+        flat = one.shape != LINE and min(abs(x2 - x1), abs(y2 - y1)) == 0
+        one = with_usual_size(one) if small or flat else ordered(one)
+        self._from = None
+        self.set_tool(tool if several else "")
+        self.drawn.emit(one)
+
+    def write_text(self, index: int | None, one: SldDrawing) -> None:
+        """Let a text be written at its place: that of a drawing, or a new one."""
+        if index is not None:
+            self._scene.drawing_items[index].setVisible(False)
+        at = self.mapFromScene(QPointF(*one.anchor))
+        self.text_field.begin((index, one), one, at, self.transform().m11())
+
+    def _show_text(self, key: tuple[int | None, SldDrawing]) -> None:
+        if key[0] is not None:
+            self._scene.drawing_items[key[0]].setVisible(True)
+
+    def _take_text(self, key: tuple[int | None, SldDrawing], text: str) -> None:
+        index, one = key
+        after = fitted(replace(one, text=text.rstrip()))
+        if index is not None:
+            if after.text != one.text:
+                self.redrawn.emit(index, after)
+        elif after.text:
+            self.drawn.emit(after)
+
+    def _drawing_at(self, position) -> DrawingItem | None:
+        for item in self.items(position):
+            if isinstance(item, DrawingItem) and item.index >= 0:
+                return item
+        return None
+
+    def _handle_at(self, position: QPoint) -> tuple[DrawingItem, int] | None:
+        """The handle there, of the only drawing that is selected."""
+        chosen = self.selected_drawings()
+        if len(chosen) != 1:
+            return None
+        item = self._scene.drawing_items[chosen[0]]
+        for number, handle in enumerate(item.handles()):
+            if (self.mapFromScene(handle) - position).manhattanLength() <= _HANDLE:
+                return item, number
+        return None
 
     def drawForeground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802
         """Where a wire can be connected, and where what is being drawn or moved will be."""
@@ -433,6 +545,9 @@ class DiagramView(QGraphicsView):
         if self.tool in ("wire", "bus"):
             self._press_line()
             return
+        if self.tool.startswith(TOOL):
+            self._press_drawing()
+            return
         if self.tool:
             tool = self.tool
             if not event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
@@ -444,6 +559,10 @@ class DiagramView(QGraphicsView):
             if item is not None:
                 self.picker(item.index)
             return
+        if handle := self._handle_at(position):
+            self._sizing = *handle, handle[0].drawing
+            return
+        item = item or self._drawing_at(position)
         if item is None:
             self._band = QRubberBand(QRubberBand.Shape.Rectangle, self.viewport())
             self._band_start = point
@@ -453,6 +572,13 @@ class DiagramView(QGraphicsView):
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             item.setSelected(not item.isSelected())
             return
+        if isinstance(item, DrawingItem):
+            if not item.isSelected():
+                self.select([], [item.index])
+            self._held_label = None
+            self._grip = item, point, None
+            self._rest = draw.Targets(self._scene.components, self.selected_places())
+            return
         if not item.isSelected():
             self.select([item.index])
         places = self.selected_places()
@@ -460,7 +586,7 @@ class DiagramView(QGraphicsView):
         self._held_label = None
         if held is not None and len(places) == 1:  # the label goes alone
             self._held_label = held, self._scene.label_items[held].pos()
-        alone = len(places) == 1 and self._held_label is None
+        alone = len(places) == 1 and self._held_label is None and not self.selected_drawings()
         end = self._end_at(item, point) if alone else None
         self._grip = item, point, end
         self._rest = draw.Targets(self._scene.components, places)  # what stays
@@ -483,19 +609,25 @@ class DiagramView(QGraphicsView):
         if left_tool or self._grip is not None or self._band is not None:
             return
         item = self._component_at(event.pos())
-        if item is None:
+        drawing = self._drawing_at(event.pos()) if item is None else None
+        if item is None and drawing is None:
             self.select([])
+        elif item is None:
+            if not drawing.isSelected():
+                self.select([], [drawing.index])
         elif not item.isSelected():
             self.select([item.index])
         place = None if item is None else item.index
         self.menu_wanted.emit(place, self.mapToScene(event.pos()), event.globalPos())
 
-    def select(self, places: Sequence[int]) -> None:
-        """Select these components, with one signal of the scene."""
+    def select(self, places: Sequence[int], drawn: Sequence[int] = ()) -> None:
+        """Select these components and free drawings, with one signal of the scene."""
         self._scene.blockSignals(True)
         self._scene.clearSelection()
         for place in places:
             self._scene.items_by_index[place].setSelected(True)
+        for index in drawn:
+            self._scene.drawing_items[index].setSelected(True)
         self._scene.blockSignals(False)
         self._scene.selectionChanged.emit()
         self.viewport().update()
@@ -551,8 +683,9 @@ class DiagramView(QGraphicsView):
             return dx, dy
         self._show_as_it_is()
         if dx or dy:
-            change = moved_alone if self._alone else follow
-            after = change(self._scene.diagram, self.selected_places(), dx, dy)
+            places = self.selected_places()
+            change = moved_alone if self._alone or not places else follow
+            after = change(self._scene.diagram, places, dx, dy)
             self._dragged = wanted, after
             self._show_moved(after)
         self.viewport().update()
@@ -569,6 +702,8 @@ class DiagramView(QGraphicsView):
     def _show_moved(self, after: Followed) -> None:
         """Show how it would be after a move, with the wires that follow."""
         components = self._scene.components
+        for index in self.selected_drawings():
+            self._scene.drawing_items[index].setPos(*after.shift)
         for place in after.moved:
             for part in self._parts_of(place):
                 part.setData(0, part.pos())
@@ -597,6 +732,8 @@ class DiagramView(QGraphicsView):
         if self._dragged is not None:
             after, self._dragged = self._dragged[1], None
             self._loose = loose_ends(self._scene.components)
+            for item in self._scene.drawing_items:
+                item.setPos(0, 0)
             for place in after.moved:
                 for part in self._parts_of(place):
                     part.setPos(part.data(0))
@@ -616,7 +753,7 @@ class DiagramView(QGraphicsView):
         self._inside = self.viewport().rect().contains(self._last)
         self._alone = bool(event.modifiers() & Qt.KeyboardModifier.AltModifier)
         self._follow(self._last)
-        dragging = self._grip is not None or self._band is not None
+        dragging = any((self._grip, self._band, self._from, self._sizing))
         far = (self._last - self._pressed).manhattanLength() >= _STILL
         if (dragging or self.points) and far and not self._beyond_edge().isNull():
             if not self._edge_timer.isActive():
@@ -636,7 +773,8 @@ class DiagramView(QGraphicsView):
     def _move_at_edge(self) -> None:
         """Go on moving the diagram, so that what is dragged stays in the view."""
         beyond = self._beyond_edge()
-        if beyond.isNull() or not (self.points or self._grip or self._band):
+        held = self.points or self._grip or self._band or self._from or self._sizing
+        if beyond.isNull() or not held:
             self._edge_timer.stop()
             return
         self._fit = None
@@ -662,6 +800,9 @@ class DiagramView(QGraphicsView):
             self._scroll(-step)
         elif self.tool:
             self._show_ghost()
+        elif self._sizing is not None:
+            item, handle, _ = self._sizing
+            item.change(item.resized(handle, point))
         elif self._grip is not None:
             self._show_grip(point)
         elif self._band is not None:
@@ -673,7 +814,11 @@ class DiagramView(QGraphicsView):
     def _show_cursor(self, position, point: QPointF) -> None:
         item = self._component_at(position)
         shape = Qt.CursorShape.ArrowCursor
-        if item is not None:
+        if self._handle_at(position):
+            shape = Qt.CursorShape.CrossCursor
+        elif item is None and self._drawing_at(position):
+            shape = Qt.CursorShape.SizeAllCursor
+        elif item is not None:
             shape = Qt.CursorShape.SizeAllCursor
             if self._end_at(item, point) is not None:
                 wide = draw.direction(item.component) == "h"
@@ -696,6 +841,16 @@ class DiagramView(QGraphicsView):
             left = event.button() == Qt.MouseButton.LeftButton
             if left and self.points and self._next_point() != self.points[-1]:
                 self._press_line()  # it was drawn with the button held
+        elif self._from is not None:
+            several = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+            self._release_drawing(several)
+        elif self._sizing is not None:
+            item, _, before = self._sizing
+            self._sizing = None
+            after = ordered(item.drawing)
+            item.change(before)
+            if after != before:
+                self.redrawn.emit(item.index, after)
         elif self._grip is not None:
             self._release_grip(point)
         elif self._band is not None:
@@ -707,9 +862,11 @@ class DiagramView(QGraphicsView):
                 for item in self._scene.items_by_index
                 if box.contains(item.boundingRect())
             ]
+            drawn = [i.index for i in self._scene.drawing_items if box.contains(i.frame())]
             if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
                 places += self.selected_places()
-            self.select(places)
+                drawn += self.selected_drawings()
+            self.select(places, drawn)
 
     def _still(self, point: QPointF) -> bool:
         """Whether the pointer is still where the button was pressed."""
@@ -724,6 +881,11 @@ class DiagramView(QGraphicsView):
         double, self._double = self._double, False
         still = self._still(point)
         held, self._held_label = self._held_label, None
+        if double and still and isinstance(item, DrawingItem):
+            self.select([], [item.index])
+            if item.drawing.shape == TEXT:
+                self.write_text(item.index, item.drawing)
+            return
         if double and still:
             self.select([item.index])
             if held is not None:
@@ -749,7 +911,7 @@ class DiagramView(QGraphicsView):
     def keyPressEvent(self, event) -> None:  # noqa: N802
         steps = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0),
                  Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}  # fmt: skip
-        if event.key() in steps and self.selected_places():
+        if event.key() in steps and (self.selected_places() or self.selected_drawings()):
             dx, dy = steps[event.key()]
             alone = bool(event.modifiers() & Qt.KeyboardModifier.AltModifier)
             self.moved.emit(dx * draw.GRID, dy * draw.GRID, alone)

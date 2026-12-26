@@ -96,6 +96,23 @@ def tone(color: str, alpha: int = 255) -> QColor:
     return found
 
 
+def adapted(color: str, surface: bool = False) -> QColor:
+    """A color that the user chose, which a dark theme shows with as much contrast.
+
+    It keeps its hue; ``surface`` is for an area, on which there may be light texts.
+    """
+    found = QColor(color)
+    if not _dark:
+        return found
+    hue, saturation, light, _ = found.getHslF()
+    if surface:
+        light = min(light, 0.2) if light < 0.95 else 0.12
+        saturation *= 0.7
+    else:
+        light = max(light, 0.7) if saturation else 0.35 + 0.55 * abs(1 - light)
+    return QColor.fromHslF(max(hue, 0.0), saturation, light)
+
+
 def palette() -> QPalette:
     """The colors of what has no style of its own, as the lists and the dialogs."""
     found = QPalette()

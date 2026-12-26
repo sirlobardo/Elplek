@@ -27,7 +27,10 @@ from PySide6.QtWidgets import (
 )
 
 from ..sld import SldComponent, SldDiagram
+from ..sld_drawings import drawings as free_drawings
 from ..sld_symbols import SLD_SYMBOLS
+from .drawings import DrawingItem
+from .labels import Display
 from .layout import (
     TEXT,
     WIRE,
@@ -200,10 +203,15 @@ def _note_place(component: SldComponent, area: QRectF, text: QRectF) -> tuple[fl
 
 
 class DiagramScene(QGraphicsScene):
-    """The components, labels and results of a diagram."""
+    """The components, labels, results and free drawings of a diagram."""
 
-    def __init__(self, diagram: SldDiagram | None = None) -> None:
+    def __init__(
+        self, diagram: SldDiagram | None = None, display: Display = Display()
+    ) -> None:
         super().__init__()
+        self.display = display
+        self.drawing_items: list[DrawingItem] = []
+        self.inside_counts = False  # whether a click inside a drawing takes it
         self.items_by_index: list[ComponentItem] = []
         self.notes: dict[int, QGraphicsSimpleTextItem] = {}
         self.shown: tuple = ({}, None, None)  # as `show_notes` got them
@@ -213,6 +221,7 @@ class DiagramScene(QGraphicsScene):
         self.components = components = diagram.components if diagram else ()
         for index, (component, shapes) in enumerate(zip(components, drawings(components))):
             item = ComponentItem(index, component, shapes)
+            item.setVisible(display.shows(component))
             self.addItem(item)
             self.items_by_index.append(item)
         # the texts go last, because they give way to all the components
@@ -222,8 +231,19 @@ class DiagramScene(QGraphicsScene):
         self._labels: dict[int, Box] = {}
         self.label_items: dict[int, QGraphicsSimpleTextItem] = {}
         for index, place in enumerate(label_places(components)):
-            if components[index].label not in ("", "."):  # a period stands for none
+            if display.has_label(components[index]):
                 self._labels[index] = self._add_label(index, components[index], *place)
+        self.show_drawings(diagram)
+
+    def show_drawings(self, diagram: SldDiagram | None) -> None:
+        """Take the free drawings of this diagram, whose components are the same."""
+        self.diagram = diagram
+        for item in self.drawing_items:
+            self.removeItem(item)
+        drawn = free_drawings(diagram) if diagram and self.display.drawings else ()
+        self.drawing_items = [DrawingItem(index, one) for index, one in enumerate(drawn)]
+        for item in self.drawing_items:
+            self.addItem(item)
         self._update_extent()
 
     def _update_extent(self) -> None:

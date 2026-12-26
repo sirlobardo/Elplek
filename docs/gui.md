@@ -519,6 +519,16 @@ A text that would cover the drawing or another text there moves to the nearest f
 does not change the file. The times of the relays are the ones that Elplek shows; the texts of
 the other results were not compared with its screen.
 
+### Labels that are shown
+
+*View > Show labels* hides all labels and shows them again. *View > Labels by kind...* chooses the
+kinds of components that have theirs, or only the components that are in the
+[report](#reports). Texts are a kind too, which hides the texts themselves. *View > Show drawings*
+is for the [free drawings](#free-drawings). The images and prints are as the diagram on the screen.
+
+The status bar tells when some labels are hidden, and a click there opens the choice. It is for all
+open diagrams, changes no file, and is not kept when the program ends, as in Elplek.
+
 ## Drawing
 
 New (Ctrl+N) starts an empty diagram, whose frequency is in the Study panel. The Components panel
@@ -598,6 +608,37 @@ Everything stays connected as it was, each relay keeps its current transformer, 
 goes around one. Ctrl+Z takes it back, and the file changes only when it is saved. What belongs on
 another component stays there, such as a short circuit or what earths a neutral. If the wires have no
 way for some components, they stay too, and the status bar says so.
+
+### Free drawings
+
+The *Drawings* tab on the left has rectangles, ellipses, lines, triangles, arrows and texts. They
+are behind the components and change no result.
+
+| To | Do |
+|---|---|
+| draw one | choose it and drag from one corner to the other; a click gives it a usual size, and with Shift the tool stays for the next one |
+| write a text | choose the T, click on its place and type; Enter begins another line, a click elsewhere takes the text and Esc does not |
+| change a text | double click on it |
+| change the size | select it and drag one of its handles |
+| change how it looks | select it and choose the colors, the width of the line, the direction or the font in the tab; with nothing selected these are for the next one |
+| put it in front of or behind another one | the menu of the right button, or *Edit > Drawings* |
+
+Drawings are moved, copied, pasted and deleted as components are, also together with them, and undo
+takes every change back. While another tab than *Drawings* is open, a click inside a filled one goes
+through it to what is there; a click at its line selects it.
+
+The file of the diagram has them as Elplek does. *Edit > Drawings* also opens and saves Elplek's
+files with only drawings (`.grf`). The format was taken from the source of Elplek: no file with
+drawings that Elplek itself wrote was available to compare. In the dark colors a drawing is shown
+lighter or darker than its own color, which the file and the documents have.
+
+### Notes
+
+The *Notes* tab on the right has a text about the whole diagram. A dot at its name tells that there
+is one. Relays that Elplek has notes for, which are the distance, PGQ, electromechanical, recloser
+and user defined ones, have a *Notes...* button in their properties, and the box at the pointer
+shows them. Notes are saved in the file, which can hold only the characters of Western European
+languages; the window says so when there is another one.
 
 ## What is not connected
 
@@ -858,5 +899,4 @@ It runs only these commands, not those of the system.
 
 ## Not there yet
 
-The notes of a diagram and of relays, free drawings, hiding labels by their kind, and some options
-of the commands, which the [terminal](#terminal) has.
+Some options of the commands, which the [terminal](#terminal) has.

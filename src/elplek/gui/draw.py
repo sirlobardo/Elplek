@@ -14,6 +14,7 @@ from datetime import datetime
 from math import hypot
 
 from ..sld import SldComponent, SldDiagram
+from ..sld_drawings import FLAG, drawings, with_drawings
 from ..sld_load_flow import _NEW_LOAD_SCENARIO
 from ..sld_own_equations import equations_of, with_equations_of
 from ..sld_relays import _current_point
@@ -188,11 +189,16 @@ def shown_in_elplek(diagram: SldDiagram) -> SldDiagram:
         begin = next((b for b in begins if b + high - low <= last), begins[-1])
         hidden = low < first or (high > last and low > begin)
         away.append(nearest(begin - low) if hidden else 0)
-    return move(diagram, range(len(components)), *away) if any(away) else diagram
+    if not any(away):
+        return diagram
+    diagram = with_drawings(diagram, [one.moved(*away) for one in drawings(diagram)])
+    return move(diagram, range(len(components)), *away)
 
 
-def delete(diagram: SldDiagram, places: Collection[int]) -> SldDiagram:
-    """Take components away, with the conditions of the relays among them, and out of the graphs
+def delete(
+    diagram: SldDiagram, places: Collection[int], drawn: Collection[int] = ()
+) -> SldDiagram:
+    """Take components and free drawings away, with the conditions of the relays among them, and out of the graphs
     that are saved.
 
     One that another relay or current transformer refers to stays: without it the file would
@@ -203,7 +209,13 @@ def delete(diagram: SldDiagram, places: Collection[int]) -> SldDiagram:
     identifiers = {c.identifier: c for c in removed if c.identifier}
     diagram = without_components(diagram, identifiers)
     lines, dropping = [], False
+    if drawn:
+        left = [one for place, one in enumerate(drawings(diagram)) if place not in set(drawn)]
+        diagram = with_drawings(diagram, left)
     for line in diagram.other_lines:
+        if line.startswith(FLAG):  # a drawing, whose text says nothing about components
+            lines.append(line)
+            continue
         if line.startswith(_CONDITION + "0"):  # the conditions of a relay begin
             dropping = line[3:] in identifiers
         if line.startswith(_CONDITION) and dropping:
@@ -219,8 +231,11 @@ def delete(diagram: SldDiagram, places: Collection[int]) -> SldDiagram:
     return replace(diagram, components=tuple(kept), other_lines=tuple(lines))
 
 
-def copy(diagram: SldDiagram, places: Iterable[int]) -> SldDiagram:
-    """A diagram of only these components, with the conditions and equations of their relays."""
+def copy(
+    diagram: SldDiagram, places: Iterable[int], drawn: Iterable[int] = ()
+) -> SldDiagram:
+    """A diagram of only these components, with the conditions and equations of their relays, and
+    of these free drawings."""
     places = sorted(places)
     components = tuple(diagram.components[place] for place in places)
     identifiers = {component.identifier for component in components}
@@ -231,7 +246,11 @@ def copy(diagram: SldDiagram, places: Iterable[int]) -> SldDiagram:
         if line.startswith(_CONDITION) and taking:
             lines.append(line)
     lines += equations_of(diagram, tuple(places))
-    return replace(diagram, components=components, other_lines=tuple(lines), ignored_lines=())
+    chosen = [one for place, one in enumerate(drawings(diagram)) if place in set(drawn)]
+    diagram = replace(
+        diagram, components=components, other_lines=tuple(lines), notes=(), ignored_lines=()
+    )
+    return with_drawings(diagram, chosen)
 
 
 def paste(diagram: SldDiagram, copied: SldDiagram, dx: int, dy: int) -> SldDiagram:
@@ -239,6 +258,10 @@ def paste(diagram: SldDiagram, copied: SldDiagram, dx: int, dy: int) -> SldDiagr
 
     What copied components say about each other is then about the new ones.
     """
+    more = [one.moved(nearest(dx), nearest(dy)) for one in drawings(copied)]
+    if more:
+        diagram = with_drawings(diagram, (*drawings(diagram), *more))
+        copied = with_drawings(copied, ())
     diagram, copied = with_equations_of(diagram, copied)
     number = len(copied.components)
     fresh = _identifiers(diagram, number)
