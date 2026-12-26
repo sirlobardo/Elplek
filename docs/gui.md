@@ -54,6 +54,8 @@ it has changes that are not saved.
 
 The window has the size, the place and the panels that it had when it was closed. The results, the
 curves and the phasors come back only when they are asked for.
+The panel on the right keeps its width until the line beside it is dragged; the diagram takes the
+place of a panel that is closed.
 
 ## When the program does not end well
 

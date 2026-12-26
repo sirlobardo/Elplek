@@ -194,3 +194,42 @@ def test_other_windows_keep_nothing(application) -> None:
 
     MainWindow().close()
     assert preferences().value("window") is None
+
+
+def test_the_diagram_has_the_place_of_a_closed_panel(application, monkeypatch, tmp_path) -> None:
+    from PySide6.QtCore import QSettings
+    from PySide6.QtTest import QTest
+
+    from elplek.gui import window as module
+
+    file = str(tmp_path / "kept.ini")
+    monkeypatch.setattr(module, "preferences", lambda: QSettings(file, QSettings.Format.IniFormat))
+
+    def side(window) -> int:
+        QTest.qWait(50)
+        return window.side_dock.width()
+
+    first = MainWindow()
+    first.take_place()
+    first.resize(1700, 900)
+    first.show()
+    assert first.open_file(RELAYS)
+    usual = side(first)
+    assert usual < 1700 / 4
+    for action in (first.curves_action, first.phasors_action):
+        action.trigger()
+        assert side(first) <= usual  # less if the graph needs more than there is
+        action.trigger()
+        assert side(first) == usual
+    first.curves_action.trigger()  # it is open when the window is closed
+    side(first)
+    first._side_width = usual + 60  # as after dragging the line between the panels
+    first.close()
+    second = MainWindow()
+    second.take_place()
+    second.show()
+    assert second.width() < 1000  # the screen of the tests is small, so a third is the limit
+    assert second.curves_dock.isHidden() and side(second) <= max(second.width() // 3, 270)
+    second.resize(1700, 900)
+    assert side(second) == usual + 60
+    second.close()

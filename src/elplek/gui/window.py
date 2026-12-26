@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from PySide6.QtCore import (
     QByteArray,
+    QEvent,
     QLibraryInfo,
     QLocale,
     QPoint,
@@ -121,6 +122,7 @@ from .view import DiagramView
 _AT_SYMBOL = "Short circuit of the diagram"
 _EVERYWHERE = "Every bus"
 _KEEP_AFTER = 2000  # ms from a change to its copy, which has those in between too
+_SIDE_WIDTH = 300  # of the study and the properties, until it is dragged
 _PANELS = 3  # changes when the panels are other ones, whose old places do not fit
 _SHORT_TIME = 4000  # ms that the status bar tells what has been done
 _RECENT = 10  # diagrams in the menu
@@ -947,6 +949,44 @@ class MainWindow(QMainWindow):
         for left, right in zip(beside, beside[1:]):
             self.splitDockWidget(left, right, Qt.Orientation.Horizontal)
         self.splitDockWidget(self.curves_dock, self.phasors_dock, Qt.Orientation.Vertical)
+        self._side_width = _SIDE_WIDTH
+        self._widths_timer = QTimer(self, singleShot=True, interval=0)
+        self._widths_timer.timeout.connect(self._keep_side_width)
+        for dock in (*beside, self.phasors_dock):
+            dock.visibilityChanged.connect(self._panel_changed)
+
+    def _panel_changed(self, shown: bool) -> None:
+        if not shown:
+            self._widths_timer.start()
+
+    def _keep_side_width(self) -> None:
+        """The diagram takes the place of a panel that is closed, not the panel beside it."""
+        self.layout().activate()  # Qt gives that place away only then
+        others = (self.curves_dock, self.phasors_dock, self.coordination_dock,
+                  self.calculators_dock)  # fmt: skip
+        self._resize_beside({dock: dock.width() for dock in others if not dock.isHidden()})
+
+    def _resize_beside(self, widths: dict[QDockWidget, int]) -> None:
+        """Give these panels their widths, and the one on the right its own."""
+        if not self.side_dock.isHidden():
+            most = max(self.width() // 3, self.side.minimumWidth())
+            widths = {**widths, self.side_dock: min(self._side_width, most)}
+        self.resizeDocks([*widths], [*widths.values()], Qt.Orientation.Horizontal)
+
+    def event(self, event) -> bool:
+        done = super().event(event)
+        # the lines between the panels belong to the window, so this ends their dragging
+        if event.type() == QEvent.Type.MouseButtonRelease and not self.side_dock.isHidden():
+            self._side_width = self.side_dock.width()
+        return done
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        super().showEvent(event)
+        self._keep_side_width()  # now, so that the diagram does not move after it is seen
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._widths_timer.start()
 
     def _make_phasors(self) -> None:
         self.phasors = PhasorPanel()
@@ -1778,6 +1818,7 @@ class MainWindow(QMainWindow):
             kept = preferences()
             kept.setValue("window", self.saveGeometry())
             kept.setValue("panels", self.saveState(_PANELS))
+            kept.setValue("side", self._side_width)
         self.recovery.close()
         self.terminal.close_process()
         for one in self.open:
@@ -1800,6 +1841,10 @@ class MainWindow(QMainWindow):
                          self.coordination_dock, self.calculators_dock):  # fmt: skip
                 dock.hide()
             self.findChild(QToolBar, "Tools").show()
+        try:
+            self._side_width = max(int(kept.value("side", _SIDE_WIDTH)), self.side.minimumWidth())
+        except (TypeError, ValueError):
+            pass
 
     def save(self) -> bool:
         """Write the diagram to its file, and ask before anything else in it is lost."""
@@ -2583,7 +2628,7 @@ class MainWindow(QMainWindow):
     def _curves_toggled(self, shown: bool) -> None:
         if shown:
             width = min(max(self.width() * 2 // 5, 420), 620)
-            self.resizeDocks([self.curves_dock], [width], Qt.Orientation.Horizontal)
+            self._resize_beside({self.curves_dock: width})
             self._show_curves()
             if not self._show_selected_curves() and self.distances.has_relays():
                 if not self.curves.has_relays():
@@ -2640,7 +2685,7 @@ class MainWindow(QMainWindow):
         self.calculators_dock.hide()
         if self.coordination_dock.isHidden():
             self.coordination_dock.show()
-            self.resizeDocks([self.coordination_dock], [310], Qt.Orientation.Horizontal)
+            self._resize_beside({self.coordination_dock: 310})
         self._fill_coordination()
         self.coordination_dock.raise_()
 
@@ -2687,7 +2732,7 @@ class MainWindow(QMainWindow):
         self.coordination_dock.hide()
         if self.calculators_dock.isHidden():
             self.calculators_dock.show()
-            self.resizeDocks([self.calculators_dock], [370], Qt.Orientation.Horizontal)
+            self._resize_beside({self.calculators_dock: 370})
         self.calculators.setCurrentIndex(page)
         self.calculators_dock.raise_()
 
@@ -2733,7 +2778,7 @@ class MainWindow(QMainWindow):
         if shown:
             if self.curves_dock.isHidden():
                 width = min(max(self.width() * 2 // 5, 420), 620)
-                self.resizeDocks([self.phasors_dock], [width], Qt.Orientation.Horizontal)
+                self._resize_beside({self.phasors_dock: width})
             self._show_phasors()
 
     def _show_phasors(self) -> None:

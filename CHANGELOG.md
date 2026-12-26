@@ -30,6 +30,8 @@ Python functions may still change between minor versions.
 - Beside the relays, the time-current graph shows what transformers and cables withstand and how
   motors start. A user defined relay can take the curve of a fuse, from Elplek's 128 or from a CSV
   file. In Python these are `sld_equipment_curves`, `fuse_curves` and `read_curve_table`.
+- The panel on the right of the window keeps its width when the graphs beside it are closed or the
+  program starts again; the diagram takes their place.
 - The window has Elplek's relay coordination calculator: the fault at the end of the zone of a relay,
   on a line or between two buses, with the current to set the next relay with.
 - The window has Elplek's calculators for the sum of impedances, k0, capacitor banks and per unit

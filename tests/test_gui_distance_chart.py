@@ -18,7 +18,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QPoint, QPointF, Qt  # noqa: E402
 from PySide6.QtGui import QGuiApplication, QImage  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
-from PySide6.QtWidgets import QFileDialog  # noqa: E402
+from PySide6.QtWidgets import QApplication, QFileDialog  # noqa: E402
 
 from elplek.gui.distance_chart import DistanceChart, Placed, outline  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
@@ -148,6 +148,7 @@ def test_the_scale(window, application) -> None:
 def test_the_pointer_reads_the_zone(window) -> None:
     window.curves_action.trigger()
     _select(window, "zm6")
+    QApplication.processEvents()  # the graph has its size then
     chart = window.distances.chart
     for impedance, number in ((0.4j, 1), (1.5j, 2), (-1j, 3), (3j, 4), (3 + 0j, None)):
         chart.pointer = chart.place(impedance)
