@@ -1,0 +1,39 @@
+ 
+      14.12.2026   5:16:27 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title:  Calpos Beispiel
+      Comments: 
+      No of components: 108
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                              Ia   phase          Ib   phase          Ic   phase   
+                          7787.5   -80.5      7787.5   159.5      7787.5    39.5
+ 
+ Peak current     Ip =  1.771E4
+ Breaking current Ib =     7395
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                              Ia   phase          Ib   phase          Ic   phase   
+CT1                        11164  -120.0       11164   120.0       11164     0.0
+CT2                       1460.8   -90.0      1460.8   150.0      1460.8    30.0
+CT3                       972.51    73.3      972.51   -46.7      972.51  -166.7
+CT4                       1127.2    72.9      1127.2   -47.1      1127.2  -167.1
+CT5                       705.81    73.2      705.81   -46.8      705.81  -166.8
+CT6                       1806.4   -78.4      1806.4   161.6      1806.4    41.6
+CT7                       1839.2   101.0      1839.2   -19.0      1839.2  -139.0
+CT8                       522.13   100.7      522.13   -19.3      522.13  -139.3
+CT9                       6114.8   101.6      6114.8   -18.4      6114.8  -138.4
+CT10                      972.51    73.3      972.51   -46.7      972.51  -166.7
+CT11                      1127.2    72.9      1127.2   -47.1      1127.2  -167.1
+CT12                      7787.5   -80.5      7787.5   159.5      7787.5    39.5
+CT13                      1806.4   -78.4      1806.4   161.6      1806.4    41.6
+CT14                      3231.8   -77.8      3231.8   162.2      3231.8    42.2
+CT32                      82.631   103.3      82.631   -16.7      82.631  -136.7
+CT118                     82.631   103.3      82.631   -16.7      82.631  -136.7
+ 
+ initial Phase impedance of distance relays
+ 
+                     dir      Zab   phase        Zbc   phase        Zca   phase
+zm11                  F     326.7  -107.4      326.7  -107.4      326.7  -107.4  
+

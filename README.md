@@ -7,12 +7,46 @@ This program is written in Delphi 2 and with minor editions can be compiled in D
 
 Read the preserved original description of the program in the Wiki: https://github.com/Sibiriak/Elplek/wiki
 
+## Python port: pyplek
 
+[![Python tests](https://github.com/sirlobardo/Elplek/actions/workflows/python-tests.yml/badge.svg?branch=python-port)](https://github.com/sirlobardo/Elplek/actions/workflows/python-tests.yml)
+[![Documentation](https://github.com/sirlobardo/Elplek/actions/workflows/docs.yml/badge.svg?branch=python-port)](https://github.com/sirlobardo/Elplek/actions/workflows/docs.yml)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green)
 
-Сохраненная копия бесплатной программы Elplek версии 0.995 для расчета токов короткого замыкания и перетоков мощности.
+pyplek is a Python port of Elplek 0.995's calculations. It reads Elplek's single-line
+diagrams (`.sld` files) and gives the results that Elplek gives: load flows, dynamic and IEC 60909 faults, faults at all buses, sequence
+impedances, open lines, overcurrent and distance relays, Elplek's calculators and its ATP
+and EMTP exports. It is checked calculation by calculation against Elplek itself; it is
+not a certified engineering tool. It is alpha: its graphical interface shows
+diagrams and results and draws new ones, but does not have all of Elplek's calculations yet.
 
-Это не официальный репозиторий программы и этот аккаунт никак не связан с её оригинальными авторами. Цель репозитория - сохранить уникальную  бесплатную программу для скачивания и возможного дальнейшего развития, т.к. исходный код программы был опубликован автором на официальном сайте, после того как развитие проекта прекратилось. Если Вы используете любые части исходного кода Elplek, пожалуйста, указывайте её автора: Ilkka Leikkonen, Kokkola, Finland.
+![A load flow in the window of pyplek](docs/images/gui-load-flow.png)
 
-Программа написана на Delphi 2 и с минимальными изменениями может быть скомпилирована в Delphi 3й версии. Если у Вас есть идеи как усовершенствовать исходный код для компиляции в Lazarus или в Delphi более свежих версии, пишите Ваши предложения.
+```powershell
+python -m pip install "git+https://github.com/sirlobardo/Elplek@python-port"
+pyplek load-flow network.sld
+pyplek iec network.sld --type 3ph --at B2
+pyplek fault network.sld --type le --ct
+```
 
-Перевод оригинального описания программы можно прочесть здесь: https://github.com/Sibiriak/Elplek/wiki/%D0%9E%D0%BF%D0%B8%D1%81%D0%B0%D0%BD%D0%B8%D0%B5-%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D1%8B-%D0%BD%D0%B0-%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%BE%D0%BC
+```python
+from elplek.sld import read_sld
+from elplek.sld_iec60909 import solve_sld_iec_fault
+
+fault = solve_sld_iec_fault(read_sld("network.sld"), "three_phase", fault_at="B2")
+print(fault.solution.fault.phase_currents, fault.solution.peak_current)
+```
+
+The documentation is in `docs/` and is built with MkDocs (`mkdocs serve`):
+
+- `docs/getting-started.md`, `docs/command-line.md` and `docs/python.md`: how to use it;
+- `docs/gui.md`: the graphical interface, `pyplek-gui`;
+- `docs/calculations.md`: the models and how each was compared with Elplek;
+- `python-port/VALIDATION.md`: what was compared with Elplek, the differences that remain,
+  what follows the source only and what the port refuses;
+- `python-port/SOURCE_MAP.md`: the Delphi routine behind each rule;
+- `python-port/SLD_FORMAT.md`: the diagram file format;
+- `CHANGELOG.md`: what changed.
+
+Run the tests with `python -m pip install -e ".[test]"` and `python -m pytest`.

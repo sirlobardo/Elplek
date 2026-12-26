@@ -1,0 +1,180 @@
+== three_phase at 0 s
+ 
+      22.12.2026   8:01:38 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary breakers and relays - IEC 60909
+      Comments: 
+      No of components: 42
+      Three phase fault
+ 
+OPEN BREAKERS:  Q3  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                      -4.614E4  -1.005E5  -6.395E4    9.02E4   1.101E5   1.028E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CA3                          0         0         0         0         0         0      -
+CA4                      574.5     988.5     568.9    -991.8     -1143     3.252      -
+CA2                      574.5     988.5     568.8    -991.8     -1143     3.273      -
+CT                       166.7     -3425     -3050      1568      2883      1857      -
+CA1                      574.5     988.6     568.9    -991.8     -1143     3.266      -
+
+== three_phase at 0.1 s
+ 
+      22.12.2026   8:02:19 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary breakers and relays - IEC 60909
+      Comments: 
+      No of components: 42
+      Three phase fault
+ 
+OPEN BREAKERS:  Q3  
+OPEN BREAKER-2: 
+ 
+ 
+      The currents at time = 0.1 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CA3                          0         0         0         0         0         0      -
+CA4                      144.4     113.8     26.34    -181.9    -170.7     68.15      -
+CA2                      144.4     113.8     26.34    -181.9    -170.7     68.15      -
+CT                       166.7     -3425     -3050      1568      2883      1857      -
+CA1                      144.4     113.8     26.34    -181.9    -170.7     68.15      -
+
+== line_to_line_ab at 0 s
+ 
+      22.12.2026   8:02:49 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary breakers and relays - IEC 60909
+      Comments: 
+      No of components: 42
+      Line to line fault
+ 
+OPEN BREAKERS:  Q3  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          8947  -9.535E4     -8947   9.535E4         0         0
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                      -2.305E4  -5.026E4     3.2E4  -4.509E4         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CA3                          0         0         0         0         0         0      -
+CA4                     -73.78     856.6    -51.12     -1113     124.9     256.5      -
+CA2                     -73.76     856.6    -51.14     -1113     124.9     256.5      -
+CT                       166.7     -3425    -166.7      1856         0      1569      -
+CA1                     -73.76     856.7    -51.13     -1113     124.9     256.5      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                      0.3077     -1761     166.4     -1664         0         0
+CA1                      358.5     377.5    -432.3     479.2         0         0
+CA2                      358.5     377.5    -432.3     479.1         0         0
+CA3                          0         0         0         0         0         0
+CA4                      358.5     377.5    -432.3     479.1         0         0
+
+== line_to_line_ab at 0.1 s
+ 
+      22.12.2026   8:03:00 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary breakers and relays - IEC 60909
+      Comments: 
+      No of components: 42
+      Line to line fault
+ 
+OPEN BREAKERS:  Q3  
+OPEN BREAKER-2: 
+ 
+ 
+ 
+      The currents at time = 0.1 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CA3                          0         0         0         0         0         0      -
+CA4                     -192.2     381.4    -253.5    -639.4     444.4     258.2      -
+CA2                     -192.2     381.4    -253.5    -639.4     444.4     258.2      -
+CT                       166.7     -3425    -687.8      1809       521      1618      -
+CA1                     -192.2     381.4    -253.5    -639.4     444.5     258.2      -
+ 
+      The sequence currents at time 0.1 s
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                       28.13     -2062     138.6     -1364  -0.05532    0.4763
+CA1                      163.2    -10.81      -355     392.1   -0.4264   0.08051
+CA2                      163.2    -10.81      -355     392.1   -0.4265   0.08053
+CA3                          0         0         0         0         0         0
+CA4                      163.2     -10.8      -355     392.1   -0.4265   0.08051
+
+== single_line_to_ground at 0 s
+ 
+      22.12.2026   8:03:11 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary breakers and relays - IEC 60909
+      Comments: 
+      No of components: 42
+      Line to earth fault
+ 
+OPEN BREAKERS:  Q3  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                         -5890  -1.483E4         0         0         0         0
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         -1963     -4945     -1963     -4945     -1963     -4945
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CA3                          0         0         0         0         0         0      -
+CA4                       2139      4828      1670      4879      2081      5127      -
+CA2                      175.4    -117.1      -293    -65.57     117.6     182.7      -
+CT                      -268.7    -356.8   -0.4162     193.5     269.1     163.3      -
+CA1                      175.4    -117.1      -293    -65.57     117.6     182.7      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                      -143.1    -256.2    -125.6    -100.6         0         0
+CA1                      159.4    -177.1     16.03     59.99         0         0
+CA2                      159.4    -177.1     16.03     59.99         0         0
+CA3                          0         0         0         0         0         0
+CA4                      159.4    -177.1     16.03     59.99      1963      4945
+
+== single_line_to_ground at 0.1 s
+ 
+      22.12.2026   8:03:22 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary breakers and relays - IEC 60909
+      Comments: 
+      No of components: 42
+      Line to earth fault
+ 
+OPEN BREAKERS:  Q3  
+OPEN BREAKER-2: 
+ 
+ 
+ 
+      The currents at time = 0.1 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CA3                          0         0         0         0         0         0      -
+CA4                       2093      4700      1619      4809      2080      5035      -
+CA2                      162.2    -148.4    -311.5    -38.96     149.3     187.4      -
+CT                      -257.5    -415.3    -60.13     217.1     317.7     198.3      -
+CA1                      162.2    -148.4    -311.5    -38.96     149.3     187.4      -
+ 
+ 
+      The sequence currents at time 0.1 s
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                      -134.2    -316.7    -123.3     -98.6    0.0136   0.03158
+CA1                      146.5    -207.2     15.78     58.82         0         0
+CA2                      146.5    -207.2     15.78     58.82         0         0
+CA3                          0         0         0         0         0         0
+CA4                      146.5    -207.2     15.78     58.82      1931      4848

@@ -1,0 +1,223 @@
+"""Dynamic faults of diagrams with motors and loads that have no supply.
+
+In iec_auxiliary_breakers.sld the motor MA3 and its transformer are behind the open breaker
+Q3. Elplek 0.9945 calculated three dynamic faults from the nominal state, with the short
+circuit dragged to the far side of the relay R4 and the file not saved.
+`exports/dynamic_auxiliary_breakers_reports.txt` has its reports at 0 and 0.1 s, copied from
+its report window.
+
+The motor has neither voltage nor current, before or during the fault, and changes nothing
+for the others (``IsFaultFeltHere``). The port's values, written down before they were read,
+agree within half a unit of the last digit shown and 1e-4 of the largest current in the row.
+
+dynamic_unsupplied_loads.sld has a synchronous motor and a load behind a closed breaker and
+the same two behind an open one. Elplek 0.9945 calculated three faults from the nominal state
+and three from its load flow ("use old initial state"), in
+`exports/dynamic_unsupplied_loads_reports.txt`. The port's values, also written down first,
+agree within half a unit of the last digit and 2e-6.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import re
+import sys
+import warnings
+from cmath import rect
+from math import pi, radians
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
+sys.path.insert(0, str(CASES))
+from compare_sld_dynamic_ex3 import _at  # noqa: E402
+
+from elplek import (  # noqa: E402
+    elplek_nominal_load_admittance,
+    solve_sld_dynamic_fault,
+    solve_sld_load_flow,
+)
+from elplek.sld import read_sld  # noqa: E402
+
+REPORTS = CASES / "exports" / "dynamic_auxiliary_breakers_reports.txt"
+UNSUPPLIED = CASES / "sld" / "dynamic_unsupplied_loads.sld"
+UNSUPPLIED_REPORTS = CASES / "exports" / "dynamic_unsupplied_loads_reports.txt"
+CURRENT_TRANSFORMERS = ("CT", "CA1", "CA2", "CA3", "CA4")
+FAULTS = ("three_phase", "line_to_line_ab", "single_line_to_ground")
+BEHIND_R4 = (832, 240)
+NUMBER = re.compile(r"-?(\d+)(?:\.(\d+))?(?:E([-+]?\d+))?$")
+RELATIVE = 1e-4
+
+
+def _reports() -> dict[tuple[str, float], str]:
+    # Git may check the file out with CRLF
+    text = REPORTS.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    parts = re.split(r"^== (\w+) at (\S+) s\n", text, flags=re.MULTILINE)
+    keys = zip(parts[1::3], map(float, parts[2::3]))
+    return dict(zip(keys, parts[3::3], strict=True))
+
+
+REPORTED = _reports()
+
+
+def _half_unit(shown: str) -> float:
+    match = NUMBER.match(shown)
+    assert match, shown
+    return 10.0 ** (int(match.group(3) or 0) - len(match.group(2) or "")) / 2
+
+
+@pytest.fixture(scope="module")
+def diagram():
+    diagram = read_sld(CASES / "sld" / "iec_auxiliary_breakers.sld")
+    short = next(item for item in diagram.components if item.kind == "Short Circuit")
+    (x, y), (to_x, to_y) = short.points[0], BEHIND_R4
+    moved = dataclasses.replace(short, left=short.left + to_x - x, top=short.top + to_y - y)
+    components = tuple(moved if item is short else item for item in diagram.components)
+    return dataclasses.replace(diagram, components=components)
+
+
+@pytest.fixture(scope="module")
+def without_the_motor(diagram):
+    """The diagram without the breaker Q3 and everything behind it."""
+    return _without(diagram, {"Q3", "CA3", "TA3", "MA3"})
+
+
+def _solve(diagram, fault_type, **options):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        return solve_sld_dynamic_fault(diagram, fault_type, **options)
+
+
+def _sequences(phases):
+    turn = rect(1, 2 * pi / 3)
+    a, b, c = phases
+    return (
+        (a + turn * b + turn**2 * c) / 3,
+        (a + turn**2 * b + turn * c) / 3,
+        (a + b + c) / 3,
+    )
+
+
+def _assert_row(values, shown, relative=RELATIVE):
+    largest = max(map(abs, values))
+    parts = [part for value in values for part in (value.real, value.imag)]
+    for part, digits in zip(parts, shown, strict=True):
+        assert abs(part - float(digits)) <= _half_unit(digits) + relative * largest, shown
+
+
+def test_the_reports_are_those_expected():
+    assert sorted(REPORTED) == sorted((name, time) for name in FAULTS for time in (0.0, 0.1))
+
+
+def _assert_agrees(result, time, report, transformers, relative=RELATIVE):
+    phases, sequences = set(), set()
+    lines = report.splitlines()
+    for number, line in enumerate(lines):
+        words = line.split()
+        if "of the short circuit(s)" in line:
+            _assert_row(result.fault_currents[0], lines[number + 2].split(), relative)
+        if not words or words[0] not in transformers:
+            continue
+        own = [
+            rect(size, radians(angle))
+            for size, angle in _at(result.times, result.currents(words[0]), time)
+        ]
+        if len(words) == 8:
+            phases.add(words[0])
+            _assert_row(own, words[1:7], relative)
+        else:
+            # Elplek takes them from the phase currents that it has interpolated
+            sequences.add(words[0])
+            _assert_row(_sequences(own), words[1:], relative)
+    assert phases == set(transformers)
+    assert sequences == (set() if result.fault_type == "three_phase" else phases)
+
+
+@pytest.mark.parametrize("key", sorted(REPORTED), ids=lambda key: f"{key[0]} {key[1]}")
+def test_the_currents_are_those_of_elplek(diagram, key):
+    fault_type, time = key
+    _assert_agrees(_solve(diagram, fault_type), time, REPORTED[key], CURRENT_TRANSFORMERS)
+
+
+@pytest.mark.parametrize("from_load_flow", [False, True])
+@pytest.mark.parametrize("fault_type", FAULTS)
+def test_the_motor_has_no_current_and_changes_nothing(
+    diagram, without_the_motor, fault_type, from_load_flow
+):
+    def solve(drawing):
+        flow = {"load_flow": solve_sld_load_flow(drawing)} if from_load_flow else {}
+        return _solve(drawing, fault_type, **flow)
+
+    result, other = solve(diagram), solve(without_the_motor)
+    for label in ("MA3", "CA3"):
+        assert not np.any(result.currents(label))
+    assert not np.any(result.voltages("MA3"))
+    np.testing.assert_allclose(result.fault_currents, other.fault_currents, rtol=1e-9, atol=1e-6)
+    for label in ("CT", "MA1", "MA2", "MA4", "G1", "G2"):
+        np.testing.assert_allclose(
+            result.currents(label), other.currents(label), rtol=1e-9, atol=1e-6
+        )
+
+
+def _unsupplied_reports() -> dict[str, str]:
+    text = UNSUPPLIED_REPORTS.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    parts = re.split(r"^== (.+)\n", text, flags=re.MULTILINE)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+@pytest.fixture(scope="module")
+def unsupplied():
+    return read_sld(UNSUPPLIED)
+
+
+def _without(diagram, labels):
+    assert labels <= {item.label for item in diagram.components}
+    components = tuple(item for item in diagram.components if item.label not in labels)
+    return dataclasses.replace(diagram, components=components)
+
+
+@pytest.mark.parametrize("time", ["0", "0.1"])
+@pytest.mark.parametrize("fault_type", FAULTS)
+@pytest.mark.parametrize("state", ["nominal", "load_flow"])
+def test_a_synchronous_motor_and_a_load_without_supply(unsupplied, state, fault_type, time):
+    reports = _unsupplied_reports()
+    assert len(reports) == 13
+    flow = {"load_flow": solve_sld_load_flow(unsupplied)} if state == "load_flow" else {}
+    result = _solve(unsupplied, fault_type, **flow)
+    transformers = ("CT", "CB1", "CL1", "CM1", "CB2", "CL2", "CM2")
+    report = reports[f"{state} {fault_type} at {time} s"]
+    _assert_agrees(result, float(time), report, transformers, 2e-6)
+    for label in ("CB2", "L2", "M2"):
+        assert not np.any(result.currents(label))
+    assert not np.any(result.voltages("L2"))
+
+
+def test_the_load_flow_before_the_faults(unsupplied):
+    flow = solve_sld_load_flow(unsupplied)
+    turn = rect(1, 2 * pi / 3)
+    rows = [line.split() for line in _unsupplied_reports()["load flow"].splitlines()]
+    shown = {words[0]: words[1:7] for words in rows if len(words) == 8}
+    for transformer, label in {"CL1": "L1", "CM1": "M1", "CL2": "L2", "CM2": "M2"}.items():
+        current = flow[label].currents[0]
+        _assert_row([current, current * turn**2, current * turn], shown[transformer], 2e-6)
+
+
+@pytest.mark.parametrize("fault_type", [*FAULTS, "double_line_to_ground_ab"])
+def test_the_branch_without_supply_changes_nothing(unsupplied, fault_type):
+    other = _without(unsupplied, {"Q2", "CB2", "D2", "CL2", "L2", "CM2", "M2"})
+    result, expected = _solve(unsupplied, fault_type), _solve(other, fault_type)
+    np.testing.assert_allclose(
+        result.fault_currents, expected.fault_currents, rtol=1e-9, atol=1e-6
+    )
+
+
+def test_a_load_without_current_has_its_nominal_admittance(unsupplied):
+    """``LoadImped``; both loads have the same data."""
+    flow = solve_sld_load_flow(unsupplied)
+    supplied, dead = flow.load_admittances
+    nominal = [elplek_nominal_load_admittance(load) for load in flow.data.loads]
+    assert dead == nominal[1]
+    assert supplied == pytest.approx(nominal[0], rel=1e-6)
+    assert flow.load_flow.load_currents[1] == 0

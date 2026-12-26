@@ -1,0 +1,222 @@
+== fault on B3: three_phase
+ 
+      22.12.2026   7:01:37 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Power stations with Y-Y, D-D and Y-D - IEC 60909
+      Comments: 
+      No of components: 24
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1803  -2.167E4  -1.967E4      9272   1.786E4    1.24E4
+ 
+ Peak current     Ip =  5.464E4
+ Breaking current Ib =  2.107E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                     -66.91      1978      1746    -931.1     -1680     -1047      -
+CTB                      -66.9      1978      1746    -931.1     -1680     -1047      -
+CTA                     -97.45      1991      1773      -911     -1675     -1080      -
+
+== fault on B3: single_line_to_ground
+ 
+      22.12.2026   7:01:47 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Power stations with Y-Y, D-D and Y-D - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          2369  -1.924E4         0         0         0         0
+ 
+ Peak current     Ip =  4.872E4
+ Breaking current Ib =  1.939E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         789.5     -6414     789.5     -6414     789.5     -6414
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                     -64.18      3189     65.96      1429     65.83      1430      -
+CTB                     -86.73      1173     43.39    -587.2     43.26    -586.1      -
+CTA                     -328.4      1399    -169.6    -372.5    -169.9    -370.4      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                     -52.28     590.1    -53.44       590    -222.7     218.6
+CTB                     -43.05     586.7    -43.65     586.6  -0.02832  0.001953
+CTC                     -43.06     586.7    -43.65     586.6     22.54      2016
+
+== fault on BA: three_phase
+ 
+      22.12.2026   7:02:18 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Power stations with Y-Y, D-D and Y-D - IEC 60909
+      Comments: 
+      No of components: 24
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          4198  -8.012E4  -7.149E4   3.642E4   6.729E4    4.37E4
+ 
+ Peak current     Ip =  2.094E5
+ Breaking current Ib =   6.81E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                      3.071     404.6     348.8    -204.9    -351.9    -199.6      -
+CTB                      3.123     411.4     354.7    -208.4    -357.8      -203      -
+CTA                      172.3     -3876     -3443      1789      3271      2087      -
+
+== fault on BA: single_line_to_ground
+ 
+      22.12.2026   7:02:29 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Power stations with Y-Y, D-D and Y-D - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          8441  -6.522E4         0         0         0         0
+ 
+ Peak current     Ip =  1.716E5
+ Breaking current Ib =  6.576E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          2814  -2.174E4      2814  -2.174E4      2814  -2.174E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                      59.16     841.5     81.99     510.6     81.99     510.7      -
+CTB                     -15.42     224.3     7.691    -112.1     7.701    -112.2      -
+CTA                      219.3     -3934      -163    -777.4    -163.2    -776.3      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                      127.7     -1052     127.2     -1052    -35.64     -1829
+CTB                     -7.724     112.1    -7.685     112.1         0         0
+CTC                     -7.596     110.3    -7.623     110.3     74.38     620.9
+
+== fault on BB: three_phase
+ 
+      22.12.2026   7:02:56 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Power stations with Y-Y, D-D and Y-D - IEC 60909
+      Comments: 
+      No of components: 24
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3138  -8.022E4  -7.105E4   3.739E4   6.791E4   4.283E4
+ 
+ Peak current     Ip =  2.123E5
+ Breaking current Ib =  6.809E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                      3.597     404.6     348.6    -205.4    -352.2    -199.2      -
+CTB                      173.6     -3877     -3444      1788      3270      2089      -
+CTA                     -2.608     411.1     357.3    -203.3    -354.7    -207.8      -
+
+== fault on BB: line_to_line
+ 
+      22.12.2026   7:03:07 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Power stations with Y-Y, D-D and Y-D - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to line fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                        3.71E4   -5.88E4   -3.71E4    5.88E4         0         0
+ 
+ Peak current     Ip =  1.838E5
+ Breaking current Ib =  6.953E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          1576  -4.011E4   3.553E4  -1.869E4         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                     -172.6     304.9     172.6      -305         0         0      -
+CTB                       1809     -2832     -1809      2832   -0.3342    0.4869      -
+CTA                       -180     307.1     180.1    -307.2         0         0      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                     -1.339     205.6    -178.7     101.6         0         0
+CTB                      87.12     -1938      1722    -894.2         0         0
+CTC                      1.764     202.3    -174.4     102.6         0         0
+
+== fault on BC: three_phase
+ 
+      22.12.2026   7:03:32 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Power stations with Y-Y, D-D and Y-D - IEC 60909
+      Comments: 
+      No of components: 24
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3099  -7.908E4  -7.004E4   3.686E4   6.694E4   4.223E4
+ 
+ Peak current     Ip =  2.066E5
+ Breaking current Ib =  6.521E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                      -2089      3272      3878     173.5     -1789     -3445      -
+CTB                      202.3    -357.6    -410.8     3.626     208.6       354      -
+CTA                      207.6    -354.2    -410.6     -2.63       203     356.9      -
+
+== fault on BC: line_to_line
+ 
+      22.12.2026   7:03:43 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Power stations with Y-Y, D-D and Y-D - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to line fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       3.659E4  -5.796E4  -3.659E4   5.796E4         0         0
+ 
+ Peak current     Ip =  1.789E5
+ Breaking current Ib =  6.854E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          1566  -3.954E4   3.503E4  -1.841E4         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                      -2089      3272      1044     -1635      1045     -1637      -
+CTB                      202.3    -357.6    -101.1     178.7    -101.2     178.9      -
+CTA                      207.7    -354.2    -103.8       177    -103.8     177.1      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                      103.9    -177.1     103.8    -177.1         0         0
+CTB                      101.2    -178.8     101.1    -178.8         0         0
+CTC                      -1045      1635     -1044      1636         0         0
+

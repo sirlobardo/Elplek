@@ -1,0 +1,144 @@
+== fault on line 1: single_line_to_ground
+ 
+      22.12.2026   1:11:26 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Four mutually coupled lines - IEC 60909
+      Comments: 
+      No of components: 8
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1618     -9402         0         0         0         0
+ 
+ Peak current     Ip =  2.325E4
+ Breaking current Ib =     9540
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         539.2     -3134     539.2     -3134     539.2     -3134
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT9                     -357.9      2265    -92.39     435.3    -92.39     435.3      -
+CT8                       1263     -7232    -90.47     393.3    -90.47     393.3      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT8                      451.2     -2542     451.2     -2542     360.8     -2148
+CT9                     -88.51       610    -88.51       610    -180.9      1045
+== fault on line 4: single_line_to_ground
+ 
+      22.12.2026   1:11:52 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Four mutually coupled lines - IEC 60909
+      Comments: 
+      No of components: 8
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1476     -6844         0         0         0         0
+ 
+ Peak current     Ip =  1.684E4
+ Breaking current Ib =     7001
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         491.9     -2281     491.9     -2281     491.9     -2281
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT9                     -332.2      1650    -81.11     316.5    -81.11     316.5      -
+CT8                       1149     -5263    -78.52     285.2    -78.52     285.2      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT8                      409.1     -1850     409.1     -1850     330.6     -1564
+CT9                     -83.69     444.5    -83.69     444.5    -164.8       761
+== fault on line 4: three_phase
+ 
+      22.12.2026   1:12:06 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Four mutually coupled lines - IEC 60909
+      Comments: 
+      No of components: 8
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          2812  -1.182E4  -1.165E4      3476      8833      8347
+ 
+ Peak current     Ip =  2.923E4
+ Breaking current Ib =  1.215E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT9                     -484.6      2305      2239    -732.9     -1754     -1572      -
+CT8                       2334     -9584     -9467      2771      7133      6813      -
+== fault on line 3: double_line_to_ground
+ 
+      22.12.2026   1:14:16 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Four mutually coupled lines - IEC 60909
+      Comments: 
+      No of components: 8
+      Line to line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          5628     -8425     -9304      5104         0         0
+ 
+ Peak current     Ip =  2.321E4
+ Breaking current Ib =  1.013E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          1953     -6345      4900    -973.3     -1225     -1107
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT9                     -882.1      1822      1941    -874.7     165.2     161.3      -
+CT8                       4751     -6662     -7424      4250     147.5     148.9      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT8                       1612     -5140      3980    -768.3    -841.8    -754.5
+CT9                       -346      1239    -944.2     213.4     408.1     369.5
+== fault on F9's bus: single_line_to_ground
+ 
+      22.12.2026   1:14:52 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Four mutually coupled lines - IEC 60909
+      Comments: 
+      No of components: 8
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1619  -1.042E4         0         0         0         0
+ 
+ Peak current     Ip =  2.556E4
+ Breaking current Ib =  1.055E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         539.8     -3474     539.8     -3474     539.8     -3474
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT9                     -428.6      4586    -214.7      1099    -214.7      1099      -
+CT8                       1193     -5937    -212.2      1062    -212.2      1062      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT8                      468.5     -2333     468.5     -2333     256.3     -1271
+CT9                     -71.32      1162    -71.32      1162      -286      2261

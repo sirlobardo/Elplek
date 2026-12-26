@@ -1,0 +1,161 @@
+== fault on B1: three_phase
+ 
+      22.12.2026   12:58:48 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Three-winding transformer with a Vs1 of 1000 V - IEC 60909
+      Comments: 
+      No of components: 19
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1942  -2.492E4  -2.255E4   1.078E4   2.061E4   1.414E4
+ 
+ Peak current     Ip =  6.361E4
+ Breaking current Ib =  2.497E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT3                     -8.236    -77.67    -63.14     45.97     71.38      31.7      -
+CT2                     -41.48     566.9     511.7    -247.5    -470.2    -319.4      -
+CT1                     -512.5   1.062E4      9457     -4868     -8945     -5756      -
+== fault on B1: single_line_to_ground
+ 
+      22.12.2026   12:59:03 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Three-winding transformer with a Vs1 of 1000 V - IEC 60909
+      Comments: 
+      No of components: 19
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1684  -2.229E4         0         0         0         0
+ 
+ Peak current     Ip =   5.69E4
+ Breaking current Ib =  2.235E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         561.2     -7430     561.2     -7430     561.2     -7430
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT3                      16.28     -36.9    -16.28      36.9         0         0      -
+CT2                     -49.48     339.9    -13.58    -167.3    -13.58    -167.3      -
+CT1                     -453.6      9922    -17.81     417.5    -17.81     417.5      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT1                     -145.3      3168    -145.3      3168    -163.1      3586
+CT2                     -11.96     169.1    -11.96     169.1    -25.55     1.774
+CT3                     -2.511    -23.15     18.79    -13.75         0         0
+== fault on B2: three_phase
+ 
+      22.12.2026   12:59:30 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Three-winding transformer with a Vs1 of 1000 V - IEC 60909
+      Comments: 
+      No of components: 19
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                         675.9     -6607     -6060      2718      5384      3889
+ 
+ Peak current     Ip =  1.645E4
+ Breaking current Ib =     6345
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT3                      382.9     926.5     610.9    -794.9    -993.8    -131.6      -
+CT2                      104.2    -890.7    -823.5     355.1     719.3     535.6      -
+CT1                      767.9     -7876     -7204      3273      6436      4603      -
+== fault on B2: single_line_to_ground
+ 
+      22.12.2026   12:59:44 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Three-winding transformer with a Vs1 of 1000 V - IEC 60909
+      Comments: 
+      No of components: 19
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                         761.8     -5321         0         0         0         0
+ 
+ Peak current     Ip =  1.332E4
+ Breaking current Ib =     5375
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         253.9     -1774     253.9     -1774     253.9     -1774
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT3                     -80.16     461.5     80.16    -461.5         0         0      -
+CT2                      236.6    -486.6     123.3     230.2     123.3     230.2      -
+CT1                      907.6     -4230        30      2114        30      2114      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT1                      292.5     -2114     292.5     -2114     322.5   -0.8073
+CT2                      37.77    -238.9     37.77    -238.9     161.1    -8.743
+CT3                      93.15     253.9    -173.3     207.6         0         0
+== fault on B3: three_phase
+ 
+      22.12.2026   1:00:10 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Three-winding transformer with a Vs1 of 1000 V - IEC 60909
+      Comments: 
+      No of components: 19
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1955     -9055     -8819      2834      6864      6220
+ 
+ Peak current     Ip =  2.015E4
+ Breaking current Ib =     8775
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT3                       1864     -8148     -7988      2459      6124      5688      -
+CT2                      -3054      3175      4277      1058     -1223     -4233      -
+CT1                      -4206      2267      4066      2509     139.6     -4776      -
+== fault on B3: line_to_line
+ 
+      22.12.2026   1:00:24 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Three-winding transformer with a Vs1 of 1000 V - IEC 60909
+      Comments: 
+      No of components: 19
+      Line to line fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          5387     -5944     -5387      5944         0         0
+ 
+ Peak current     Ip =  1.745E4
+ Breaking current Ib =     8022
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         977.5     -4527      4410     -1417         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT3                       4926     -5303     -4926      5303         0         0      -
+CT2                      -3054      3175      1527     -1588      1527     -1588      -
+CT1                      -4206      2267      2103     -1134      2103     -1134      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT1                      -2103      1134     -2103      1134         0         0
+CT2                      -1527      1588     -1527      1588         0         0
+CT3                      932.1     -4074      3994     -1230         0         0

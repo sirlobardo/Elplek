@@ -1,0 +1,229 @@
+# Changelog
+
+All notable changes to pyplek, the Python port of Elplek 0.995, are recorded here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1.0 the
+Python functions may still change between minor versions.
+
+## [Unreleased]
+
+### Added
+
+- The first stages of the graphical interface, `pyplek-gui`: it opens a diagram, shows it,
+  calculates its faults and load flow and shows the results at the components. It changes
+  parameters, labels, breakers and what is in use, draws new diagrams, moves, turns, copies and
+  deletes components, all with undo, and saves the diagram. Relays of all types, current
+  transformers, mutual impedances and texts can be added and changed too. F10 shows the
+  time-current curves of the relays, at a common voltage, and where they act in a fault; the
+  graph can be copied and exported, also as a web page that reads the times. F11 shows
+  the currents and voltages of the selected components as phasors, by phase or by sequence. Letters
+  choose the component to add. Several diagrams can be open, each in a tab, and the last ones are
+  in a menu. A terminal runs the commands of `pyplek` for the diagram that is shown, where their
+  faults and load flows appear too. The colors are light or dark, as those of the system or as
+  chosen in the View menu. It needs PySide6 (`pip install "pyplek[gui]"`); the calculations still
+  need numpy only.
+- The R-X diagram of the distance relays, beside their time-current curves: the zones, the
+  impedance of the line and those that the relay measures in a fault. The pointer reads the zone
+  of any impedance, and the diagram can be copied and exported. Up to five relays can be in it to
+  coordinate them, each at the impedance of the lines and transformers that lead to it. In Python
+  `sld_distance_characteristics` gives the zones and `sld_distance_paths` those impedances.
+- Reports of the results and of the parameters, in the window (*File > Report...*) as PDF, text or a
+  web page, and in the terminal as `pyplek report`. Components can be marked to be the only ones
+  there; files keep the mark as Elplek's filter (`SldComponent.marked`), and a `¤` at the end
+  of a label is no longer read as part of it.
+- The window shows the taps after a load flow with tap changers and the ampacity limits A1 to A4
+  that are exceeded (`exceeded_ampacity` in Python), can leave out the impedance correction of
+  IEC 60909, and gives small impedances in milliohm.
+- Beside the relays, the time-current graph shows what transformers and cables withstand and how
+  motors start. A user defined relay can take the curve of a fuse, from Elplek's 128 or from a CSV
+  file. In Python these are `sld_equipment_curves`, `fuse_curves` and `read_curve_table`.
+- The panel on the right of the window keeps its width when the graphs beside it are closed or the
+  program starts again; the diagram takes their place.
+- The window has Elplek's relay coordination calculator: the fault at the end of the zone of a relay,
+  on a line or between two buses, with the current to set the next relay with.
+- The window has Elplek's calculators for the sum of impedances, k0, capacitor banks and per unit
+  values, which take lines, transformers and capacitors from the diagram. It calculates the network
+  with given terminal voltages too, and writes the files for ATP and EMTP and those of the currents
+  and impedances with time.
+- *Separate overlapping components* in the window takes apart what a file has drawn on top of each
+  other, with everything still connected. A bar offers it when such a file is opened.
+  In the terminal it is `pyplek write --separate`, and `pyplek info` counts them. Curves that lie
+  on each other are both visible.
+- In the window, the diagram can be copied, exported and printed, the table of results copied and
+  saved for a spreadsheet, and components found with Ctrl+F. A double click opens or closes a
+  breaker, and the right button has a menu. Components can have Elplek's six colors, chosen or by
+  their voltage.
+- Wires follow a component that is moved in the window: they get longer, shorter or a corner,
+  go around what they are not connected to, and stay behind when Alt is held. Relays go along
+  with their current transformer. A label is dragged by itself, and changed at its place with
+  a double click or F2.
+- The window marks what is not connected: loose ends while drawing, and the components without a
+  source, which a study leaves out. An error shows the components that it is about, and the
+  labels in the messages lead to them.
+- The results in the diagram can be those of a phase or a sequence, the power or power factor at
+  current transformers, and the voltage of the buses during a fault too, in V or per unit.
+  The pointer shows the parameters and the results of a component.
+- The window is also in Brazilian Portuguese, if that is the language of the system or the one
+  chosen in **View > Language**. Its technical terms are the usual ones of Brazilian texts on
+  protection and short circuits, which the documentation lists.
+- Several selected components can be changed together in the window: a parameter, whether they are in
+  use, and whether breakers are closed. The parameters of a component can be copied to others.
+- Wires, transmission lines and breakers can have the other symbols of Elplek, which are also drawn
+  now for the diagrams that have them.
+- The window shows and changes the title of the diagram and the multiplier of all its loads, and
+  lists the open breakers. Files can be dragged into it, and it keeps its size and its place.
+- The window calculates a fault at every bus and the load scenarios A, B and C, whose values can be
+  changed in the properties of the loads.
+- The window shows the zone and the time of the distance relays after a fault, and calculates the
+  sequence impedances, the network without a fault and open phases.
+- The line of a current transformer reaches the combined and distance relays that lie beside it. The
+  place where they get their current is drawn where it is, also for relays that are turned.
+- Changes that were not saved can be recovered after the computer went off or the program was
+  ended, and a file is on the disk before it takes the place of the old one.
+- Installers of the window for Windows, macOS and Linux, which need no Python.
+- An icon for the program, after that of Elplek.
+- `elplek.sld_load_flow_currents.sld_load_flow_current`, the current of a current transformer in
+  a load flow.
+- `sld_relay_characteristics`, the time-current curves of the overcurrent relays of a diagram,
+  and `sld_voltage_levels`, the nominal voltage of each component.
+
+## [0.2.0] - 2026-12-23
+
+Still alpha, without the graphical interface. Most of this version is comparisons with
+Elplek of cases that followed only its source before, and the corrections that came out of
+them. They were read in Elplek 0.9945, unless an entry says otherwise. What is left without a
+reference is in `python-port/VALIDATION.md` and `python-port/SOURCE_MAP.md`.
+
+### Added
+
+- A comparison with Elplek of IEC 60909 faults beside a three-winding transformer whose
+  system voltages differ from its rated ones, on all three sides.
+- A comparison with Elplek of IEC 60909 faults beside synchronous motors of 120 and
+  50 MVA, whose peak currents use 0.05 and 0.07 Xd''.
+- A comparison with Elplek of IEC 60909 faults with a synchronous motor on a power
+  station's generator bus, which ends that station.
+- A comparison with Elplek of IEC 60909 faults beside synchronous motors whose
+  transformers have system voltages on the motors' side.
+- A comparison with Elplek of IEC 60909 faults with an earthed feeder on the delta side
+  of a three-winding transformer.
+- A comparison with Elplek 0.995 of IEC 60909 faults with nothing connected to an
+  autotransformer's tertiary, and Elplek 0.9945's different values for them.
+- A comparison with Elplek of IEC 60909 faults beside a three-winding transformer whose
+  primary system voltage of 1000 V sets the low-voltage c of its correction factor, with a
+  feeder at 1000 V.
+- A comparison with Elplek of IEC 60909 faults on four mutually coupled lines.
+- A comparison with Elplek of IEC 60909 faults on mutually coupled lines with negative
+  mutual impedances.
+- A comparison with Elplek of IEC 60909 faults on mutually coupled lines of different
+  voltages. Elplek, and the port with it, calculates all of them with the voltage of the
+  first source found.
+- `SourceVoltageWarning`: an IEC 60909 fault of a diagram warns when feeders and generators
+  of one voltage level differ by more than 1 %. The results are not changed.
+- A comparison with Elplek of IEC 60909 faults with a 1:1 ideal transformer on a power
+  station's generator bus, and of power stations with the button "ideal transformer" down.
+- A comparison with Elplek of IEC 60909 faults with power stations behind Y-Y, D-D and Y-D
+  transformers, the last with "+30?" = 5.
+- A comparison with Elplek of IEC 60909 faults with parallel transformers and the button
+  "ideal transformer" down, D-Y transformers of a power station included.
+- A comparison with Elplek of IEC 60909 faults at power stations with several auxiliary
+  transformers, and of a fault on such a branch when there are other stations.
+- A comparison with Elplek of IEC 60909 faults with the other odd values of "+30?" of Y-D and
+  D-Y transformers.
+- `SldLoadFlowResult.load_admittances`: the loads as a fault from that load flow has them.
+- `mixed_machine_fault_at`: the currents of a `MixedMachineFault` at any times, in Elplek's
+  steps.
+- A comparison with Elplek of IEC 60909 faults behind breakers and relays on the branches
+  from a power station with two generators to its auxiliary transformers.
+- A comparison with Elplek of IEC 60909 faults, "Z012" and the faults at all buses with a load
+  and a synchronous motor behind an open breaker.
+- A comparison with Elplek of distance relays beside open breakers, and of dynamic faults at a
+  bus without supply.
+- A comparison with Elplek of dynamic faults with two synchronous motors, one of them behind a
+  Y-D transformer.
+- A comparison with Elplek of dynamic and IEC 60909 faults on eight mutually coupled lines, the
+  most Elplek has, with the current of each line.
+- A comparison with Elplek of the load flow with isolated generators and loads and with parallel
+  tap changers at their limits.
+- A comparison with Elplek of IEC 60909 faults on a ring of wires and on crossing wires at a
+  power station with auxiliary transformers.
+- A comparison with Elplek of dynamic faults with transformers of different phase shifts in one
+  loop and a motor alone behind an open breaker.
+- A comparison with Elplek of tap changers that leave their limits again.
+- A comparison with Elplek of all recloser curves, of relays with a current below the start of
+  their curve, and of several `.equ` files.
+
+### Fixed
+
+- Dynamic faults with transformers of different phase shifts in one loop follow the order of the
+  file, as Elplek does. Currents after the first instant differed by up to 5.8 %.
+- A dynamic fault was refused if a motor was alone behind an open breaker.
+- An IEC 60909 fault on a ring of wires at a power station with an auxiliary transformer could
+  get the wrong correction factor (76.6 instead of 81.2 kA in the reference case).
+- IEC 60909 faults at all buses were refused if one bus has no voltage level, such as one with
+  only a motor. That bus now has 0 A, as in Elplek, with a `NoVoltageLevelWarning`.
+- The load flow of a diagram with tap changers now has Elplek's 0.001j ohm behind the sources in
+  the calculation of the tap derivatives. A tap that follows one at its limit moves by a few
+  0.0001 %, and its currents are closer to Elplek's.
+- A dynamic fault of a diagram with an induction motor that has no supply, as behind an open
+  breaker, stopped with "D/Q voltage changes must be finite". The motor now has no current and
+  changes nothing for the others, as in Elplek.
+- Dynamic faults at times given with `times=` or `--times` could be far off when the first
+  interval was long: 13 % in the fault current of `earth_fault_base.sld` at 0.1 s. The
+  calculation now always steps through Elplek's times, whose first steps are of 1 ms. Results
+  at Elplek's times, the default, are the same as before.
+- Dynamic faults of a diagram with a synchronous motor without supply, earth faults with a
+  load or a synchronous motor without supply, and faults from a load flow with such a load
+  stopped with an error. They now give the currents of Elplek.
+- IEC 60909 faults, sequence impedances and faults at all buses of a diagram with a load or a
+  synchronous motor without supply stopped with an error. They now give Elplek's values. A bus
+  behind an open breaker has the voltage level of the bus before it, as in Elplek.
+- Distance relays after an IEC 60909 fault of a diagram with a relay behind an open breaker
+  stopped with an error. Elplek's voltage before the fault also reaches across open breakers,
+  which can change the impedance at relays with supply; the port now does the same.
+- A dynamic line-to-earth or line-line-earth fault at a bus without supply stopped with
+  "Singular zero-sequence network". It now has no current, as in Elplek.
+- A distance relay with neither voltage nor current showed zone 1. It now has no zone, as in
+  Elplek.
+
+## [0.1.0] - 2026-12-21
+
+The first release, alpha: the calculations without the graphical interface. The port was
+developed on the branch `python-port` from 2026-10-24, and everything below is new in it.
+What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
+
+### Added
+
+- Reading Elplek's single-line diagrams (`.sld`), and writing them as Elplek 0.995 saves
+  them; Elplek's warnings about the parameters it replaces.
+- Elplek's load flow, with tap changers, parallel transformers, load scenarios, the load
+  multiplier and given generator output voltages; the network without a fault, also with
+  unsymmetrical loads.
+- Dynamic faults of all four types, from the nominal state or from a load flow, with
+  synchronous generators and motors, induction machines, two- and three-winding
+  transformers, autotransformers, mutually coupled lines and terminating stars.
+- IEC 60909 faults with Elplek's correction factors, power stations and auxiliary
+  transformers, low-voltage rules, parallel units and ideal transformers; Ip and Ib.
+- Faults at all buses (IEC 60909, superposition and Z012), sequence impedances at a fault,
+  and one or two open phases of a line.
+- Overcurrent relays (simple, combined, directional, user defined, with Elplek's
+  equations and parameter groups), summing current transformers, distance relays and the
+  relay coordination calculator.
+- Elplek's calculators: shunt capacitor, impedance sum, k0 with its complex calculator,
+  and per unit.
+- ATP and EMTP exports, also after a load flow, and "Save Currents" and "Save Impedances
+  with Time".
+- The `pyplek` command (`python -m elplek`) for all of the above, with `bench` to time
+  the calculations and `check` to run the comparisons with Elplek.
+- Comparisons with Elplek 0.995 kept in `python-port/reference-cases/`, a test suite run
+  by GitHub Actions on Python 3.10 and 3.14, and a documentation site built with MkDocs.
+
+### Changed
+
+- The distribution is named `pyplek`, like its command; it was `elplek-python`. The
+  Python package is still imported as `elplek`. It is marked alpha: it has no graphical
+  interface yet.
+- The README is short; the notes on the port moved to the documentation site.
+
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.2.0...python-port
+[0.2.0]: https://github.com/sirlobardo/Elplek/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/sirlobardo/Elplek/releases/tag/v0.1.0

@@ -1,0 +1,30 @@
+ 
+      21.12.2026   2:41:41 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Earth fault - reference
+      Comments: 
+      No of components: 22
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia) 
+                        -466.2     -1011
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                        -155.4      -337    -155.4      -337    -155.4      -337
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia) 
+CT1                     -458.7     -1032
+CT7                      -5046  -1.135E4
+ 
+Sum current transformers
+ST1                      -5128  -1.112E4
+ST5                      -5128  -1.112E4
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT1                     -121.6    -436.6    -181.7      -258    -155.4      -337
+CT7                      -1338     -4802     -1999     -2838     -1709     -3707

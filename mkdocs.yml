@@ -1,0 +1,84 @@
+site_name: pyplek
+site_description: A Python port of Elplek 0.995, short-circuit and load-flow calculations
+site_url: https://sirlobardo.github.io/Elplek/
+repo_url: https://github.com/sirlobardo/Elplek
+repo_name: sirlobardo/Elplek
+edit_uri: edit/python-port/docs/
+copyright: >-
+  Elplek by Ilkka Leikkonen, Kokkola, Finland. Python port under the Apache License 2.0.
+
+theme:
+  name: material
+  logo: images/icon.svg
+  favicon: images/icon.svg
+  features:
+    - content.code.copy
+    - navigation.indexes
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Graphical interface: gui.md
+  - Command line: command-line.md
+  - Using it from Python: python.md
+  - Calculations: calculations.md
+  - Validation: validation.md
+  - Diagram file format: sld-format.md
+  - Source map: source-map.md
+  - API reference:
+      - reference/index.md
+      - Diagrams: reference/diagrams.md
+      - Load flow and initial state: reference/load-flow.md
+      - Faults: reference/faults.md
+      - Relays: reference/relays.md
+      - Calculators: reference/calculators.md
+      - Exports: reference/exports.md
+  - Development: development.md
+  - Changelog: changelog.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: google
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: false
+            members_order: source
+            filters: ["!^_"]
+            heading_level: 2

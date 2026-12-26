@@ -1,0 +1,325 @@
+== fault on B3: three_phase
+ 
+      22.12.2026   7:35:52 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Phase shifts of the transformers - IEC 60909
+      Comments: 
+      No of components: 64
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          2241   -3.55E4  -3.186E4   1.581E4   2.962E4   1.969E4
+ 
+ Peak current     Ip =  9.154E4
+ Breaking current Ib =  3.377E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CD5                      -9741  -1.827E4  -1.095E4   1.757E4   2.069E4     700.5      -
+CD3                   -2.069E4    -700.5      9741   1.827E4   1.095E4  -1.757E4      -
+CD7                    1.095E4  -1.757E4  -2.069E4    -700.5      9741   1.827E4      -
+CD11                      9741   1.827E4   1.095E4  -1.757E4  -2.069E4    -700.5      -
+CD9                    2.069E4     700.5     -9741  -1.827E4  -1.095E4   1.757E4      -
+CY3                   -2.069E4    -700.7      9740   1.827E4   1.095E4  -1.757E4      -
+CY1                   -1.095E4   1.757E4   2.069E4     700.7     -9740  -1.827E4      -
+CY7                    1.095E4  -1.757E4  -2.069E4    -700.7      9740   1.827E4      -
+CY11                      9740   1.827E4   1.095E4  -1.757E4  -2.069E4    -700.7      -
+CY9                    2.069E4     700.7     -9740  -1.827E4  -1.095E4   1.757E4      -
+
+== fault on B3: line_to_line
+ 
+      22.12.2026   7:36:03 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Phase shifts of the transformers - IEC 60909
+      Comments: 
+      No of components: 64
+      Line to line fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       1.706E4  -2.565E4  -1.706E4   2.565E4         0         0
+ 
+ Peak current     Ip =  7.928E4
+ Breaking current Ib =   3.08E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          1128  -1.775E4   1.594E4     -7898         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CD5                       5480     -8776  -1.097E4   1.756E4      5487     -8786      -
+CD3                      -5487      8786     -5480      8776   1.097E4  -1.756E4      -
+CD7                    1.097E4  -1.756E4     -5487      8786     -5480      8776      -
+CD11                     -5480      8776   1.097E4  -1.756E4     -5487      8786      -
+CD9                       5487     -8786      5480     -8776  -1.097E4   1.756E4      -
+CY3                      -5487      8786     -5480      8776   1.097E4  -1.756E4      -
+CY1                   -1.097E4   1.756E4      5487     -8786      5480     -8776      -
+CY7                    1.097E4  -1.756E4     -5487      8786     -5480      8776      -
+CY11                     -5480      8776   1.097E4  -1.756E4     -5487      8786      -
+CY9                       5487     -8786      5480     -8776  -1.097E4   1.756E4      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CY1                      -5481      8783     -5486      8779         0         0
+CY3                   -1.035E4    -354.8      4860      9141         0         0
+CY7                       5481     -8783      5486     -8779         0         0
+CY9                    1.035E4     354.8     -4860     -9141         0         0
+CY11                      4866      9138  -1.035E4    -361.8         0         0
+CD3                   -1.035E4    -354.6      4860      9141         0         0
+CD5                      -4866     -9138   1.035E4     361.7         0         0
+CD7                       5481     -8784      5486     -8779         0         0
+CD9                    1.035E4     354.6     -4860     -9141         0         0
+CD11                      4866      9138  -1.035E4    -361.7         0         0
+
+== fault on B3: single_line_to_ground
+ 
+      22.12.2026   7:36:14 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Phase shifts of the transformers - IEC 60909
+      Comments: 
+      No of components: 64
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          2570  -3.532E4         0         0         0         0
+ 
+ Peak current     Ip =  9.113E4
+ Breaking current Ib =  3.541E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         856.6  -1.177E4     856.6  -1.177E4     856.6  -1.177E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CD5                      520.5  -1.189E4      -521   1.189E4    0.5371    -4.662      -
+CD3                    -0.5361     4.664    -520.5   1.189E4       521  -1.189E4      -
+CD7                        521  -1.189E4   -0.5337     4.662    -520.5   1.189E4      -
+CD11                    -520.5   1.189E4       521  -1.189E4   -0.5366     4.662      -
+CD9                     0.5366    -4.663     520.5  -1.189E4      -521   1.189E4      -
+CY3                    -0.5352     4.664    -520.6   1.189E4     521.2  -1.189E4      -
+CY1                     -521.2   1.189E4    0.5361    -4.664     520.6  -1.189E4      -
+CY7                      521.2  -1.189E4   -0.5356     4.663    -520.6   1.189E4      -
+CY11                    -520.6   1.189E4     521.2  -1.189E4   -0.5366     4.662      -
+CY9                     0.5347    -4.663     520.6  -1.189E4    -521.2   1.189E4      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CY1                      -3691      5795      3169      6096         0         0
+CY3                      -6864    -298.4      6864     303.1         0         0
+CY7                       3691     -5795     -3169     -6096         0         0
+CY9                       6864     298.4     -6864    -303.1         0         0
+CY11                      3174      6094     -3694      5793         0         0
+CD3                      -6864    -298.3      6864       303         0         0
+CD5                      -3174     -6094      3694     -5793         0         0
+CD7                       3691     -5796     -3170     -6096         0         0
+CD9                       6864     298.3     -6864      -303         0         0
+CD11                      3174      6094     -3694      5793         0         0
+
+== fault on BY9: three_phase
+ 
+      22.12.2026   7:36:39 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Phase shifts of the transformers - IEC 60909
+      Comments: 
+      No of components: 64
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3003   -8.39E4  -7.416E4   3.935E4   7.115E4   4.455E4
+ 
+ Peak current     Ip =  2.231E5
+ Breaking current Ib =  7.175E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CD5                       2342     -1327     -2320     -1365    -22.09      2692      -
+CD3                      22.09     -2692     -2342      1327      2320      1365      -
+CD7                       2320      1365     22.09     -2692     -2342      1327      -
+CD11                     -2342      1327      2320      1365     22.09     -2692      -
+CD9                     -22.09      2692      2342     -1327     -2320     -1365      -
+CY3                      22.12     -2692     -2342      1327      2320      1365      -
+CY1                      -2320     -1365    -22.12      2692      2342     -1327      -
+CY7                       2320      1365     22.12     -2692     -2342      1327      -
+CY11                     -2342      1327      2320      1365     22.12     -2692      -
+CY9                       1684   -4.43E4  -3.921E4   2.069E4   3.752E4   2.361E4      -
+
+== fault on BY9: line_to_line
+ 
+      22.12.2026   7:36:50 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Phase shifts of the transformers - IEC 60909
+      Comments: 
+      No of components: 64
+      Line to line fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       3.859E4  -6.161E4  -3.859E4   6.161E4         0         0
+ 
+ Peak current     Ip =  1.932E5
+ Breaking current Ib =   7.27E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          1508  -4.195E4   3.708E4  -1.967E4         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CD5                       1182     -2009         0   -0.1512     -1182      2009      -
+CD3                       1182     -2009     -1182      2009         0    0.1514      -
+CD7                          0    0.1514      1182     -2009     -1182      2009      -
+CD11                     -1182      2009         0    0.1514      1182     -2009      -
+CD9                      -1182      2009      1182     -2009         0   -0.1518      -
+CY3                       1182     -2009     -1182      2009         0    0.1512      -
+CY1                          0   -0.1511     -1182      2009      1182     -2009      -
+CY7                          0    0.1513      1182     -2009     -1182      2009      -
+CY11                     -1182      2009         0    0.1516      1182     -2009      -
+CY9                    2.045E4   -3.25E4  -2.044E4   3.249E4    -3.684     5.428      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CY1                      -1160    -682.7      1160     682.5         0         0
+CY3                      11.28     -1346      1171    -663.3         0         0
+CY7                       1160     682.7     -1160    -682.5         0         0
+CY9                      845.3  -2.215E4    1.96E4  -1.035E4         0         0
+CY11                     -1171     663.1     -11.1      1346         0         0
+CD3                      11.26     -1346      1171    -663.3         0         0
+CD5                       1171    -663.2     11.09     -1346         0         0
+CD7                       1160     682.7     -1160    -682.5         0         0
+CD9                     -11.26      1346     -1171     663.3         0         0
+CD11                     -1171     663.2    -11.09      1346         0         0
+
+== fault on BD3: three_phase
+ 
+      22.12.2026   7:37:21 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Phase shifts of the transformers - IEC 60909
+      Comments: 
+      No of components: 64
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3005   -8.39E4  -7.416E4   3.935E4   7.115E4   4.455E4
+ 
+ Peak current     Ip =  2.231E5
+ Breaking current Ib =  7.175E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CD5                      -2342      1327      2320      1365     22.16     -2692      -
+CD3                       1685   -4.43E4  -3.921E4   2.069E4   3.753E4   2.361E4      -
+CD7                      -2320     -1365    -22.16      2692      2342     -1327      -
+CD11                      2342     -1327     -2320     -1365    -22.16      2692      -
+CD9                      22.16     -2692     -2342      1327      2320      1365      -
+CY3                     -22.19      2692      2342     -1327     -2320     -1365      -
+CY1                       2320      1365     22.19     -2692     -2342      1327      -
+CY7                      -2320     -1365    -22.19      2692      2342     -1327      -
+CY11                      2342     -1327     -2320     -1365    -22.19      2692      -
+CY9                      22.19     -2692     -2342      1327      2320      1365      -
+
+== fault on BD3: single_line_to_ground
+ 
+      22.12.2026   7:37:32 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Phase shifts of the transformers - IEC 60909
+      Comments: 
+      No of components: 64
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          2906  -7.205E4         0         0         0         0
+ 
+ Peak current     Ip =  1.916E5
+ Breaking current Ib =  7.211E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         968.6  -2.402E4     968.6  -2.402E4     968.6  -2.402E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CD5                     -9.768     770.6    -9.768     770.8     19.54     -1541      -
+CD3                       2044  -4.939E4     431.1  -1.134E4     430.6  -1.133E4      -
+CD7                      9.768    -770.8    -19.54      1541     9.768    -770.6      -
+CD11                     9.768    -770.6     9.768    -770.8    -19.54      1541      -
+CD9                      19.54     -1541    -9.768     770.6    -9.768     770.8      -
+CY3                     -19.56      1541     9.777    -770.6     9.778    -770.8      -
+CY1                     -9.778     770.8     19.56     -1541    -9.777     770.6      -
+CY7                      9.777    -770.8    -19.55      1541     9.778    -770.6      -
+CY11                     9.778    -770.6     9.778    -770.8    -19.56      1541      -
+CY9                      19.56     -1541    -9.778     770.6    -9.777     770.8      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CY1                      662.5     393.9    -672.3     376.9         0         0
+CY3                     -9.828     770.7    -9.727     770.7         0         0
+CY7                     -662.5    -393.9     672.3    -376.9         0         0
+CY9                      9.828    -770.7     9.727    -770.7         0         0
+CY11                     672.4    -376.8    -662.6    -393.8         0         0
+CD3                      539.6  -1.268E4     535.8  -1.268E4     968.6  -2.402E4
+CD5                     -672.4     376.9     662.6     393.8         0         0
+CD7                     -662.6    -393.9     672.3    -376.9         0         0
+CD9                      9.819    -770.7     9.718    -770.7         0         0
+CD11                     672.4    -376.9    -662.6    -393.8         0         0
+
+== fault on BD3: double_line_to_ground
+ 
+      22.12.2026   7:37:43 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Phase shifts of the transformers - IEC 60909
+      Comments: 
+      No of components: 64
+      Line to line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       1.193E4  -7.859E4  -6.524E4   4.464E4         0         0
+ 
+ Peak current     Ip =  2.112E5
+ Breaking current Ib =  7.949E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          1965  -5.247E4   2.774E4   -1.48E4  -1.777E4  -1.132E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CD5                      -1472      1836     579.5     347.1     892.6     -2183      -
+CD3                      -2007  -4.681E4   -4.29E4   1.818E4     -8401     -5315      -
+CD7                     -579.5    -347.1    -892.6      2183      1472     -1836      -
+CD11                      1472     -1836    -579.5    -347.1    -892.6      2183      -
+CD9                      892.6     -2183     -1472      1836     579.5     347.1      -
+CY3                     -892.6      2183      1472     -1836    -579.5    -347.1      -
+CY1                      579.5     347.1     892.6     -2183     -1472      1836      -
+CY7                     -579.5    -347.1    -892.6      2183      1472     -1836      -
+CY11                      1472     -1836    -579.5    -347.1    -892.6      2183      -
+CY9                      892.6     -2183     -1472      1836     579.5     347.1      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CY1                       1450     856.2    -870.2    -509.1         0         0
+CY3                     -16.61      1684      -876     499.1         0         0
+CY7                      -1450    -856.2     870.2     509.1         0         0
+CY9                      16.61     -1684       876    -499.1         0         0
+CY11                      1466    -827.4     5.767     -1008         0         0
+CD3                       1099  -2.771E4   1.466E4     -7790  -1.777E4  -1.132E4
+CD5                      -1466     827.4    -5.754      1008         0         0
+CD7                      -1450    -856.2     870.2     509.1         0         0
+CD9                      16.59     -1684       876    -499.1         0         0
+CD11                      1466    -827.4     5.754     -1008         0         0
+

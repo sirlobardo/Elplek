@@ -1,0 +1,163 @@
+"""Changes to a diagram, each of which gives a new one.
+
+This does not use Qt. A diagram is never changed itself, so that undoing a change is to show
+the diagram from before it. Every change is written and read back once: what Elplek's file
+format cannot hold is refused here and not when the diagram is saved.
+"""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from dataclasses import replace
+from pathlib import Path
+
+from ..delphi_format import remove_spaces
+from ..sld import SldComponent, SldDiagram, parse_sld
+from ..sld_symbols import SLD_SYMBOLS
+from ..sld_write import VERSION, format_sld
+from .settings import changed, number
+
+BREAKERS = ("Breaker", "breaker-2")
+
+
+def losses(diagram: SldDiagram) -> list[str]:
+    """What saving over the file that was read would change besides the user's changes."""
+    found = []
+    if f"{diagram.version:g}" != VERSION:
+        found.append(f"The file will be of version {VERSION}, not {diagram.version:g}.")
+    if diagram.ignored_lines:
+        number = len(diagram.ignored_lines)
+        found.append(f"Lines that Elplek does not read will be left out: {number}.")
+    numbers = (v for c in diagram.components for v in c.parameters if not isinstance(v, str))
+    if any(float(remove_spaces(value)) != value for value in numbers):
+        found.append("Numbers will be rounded to six digits, as Elplek does.")
+    return found
+
+
+def save_diagram(diagram: SldDiagram, path: Path) -> bytes:
+    """Write the file, as Elplek 0.995 does, and give its contents.
+
+    The text is read back before anything is written, and the old file is there until the
+    new one is complete.
+    """
+    text = format_sld(diagram)
+    try:
+        contents = text.encode("latin-1")
+    except UnicodeEncodeError:
+        raise ValueError("The diagram has characters that Elplek's file cannot hold") from None
+    back = parse_sld(text)
+    if len(back.components) != len(diagram.components) or format_sld(back) != text:
+        raise ValueError("The diagram would not be the same when it is read again")
+    path = path.resolve()  # a link stays a link
+    handle, name = tempfile.mkstemp(".tmp", path.name + ".", path.parent)
+    try:
+        with os.fdopen(handle, "wb") as file:
+            file.write(contents)
+            file.flush()
+            os.fsync(file.fileno())  # or a computer that goes off could leave it empty
+        if path.exists():
+            os.chmod(name, path.stat().st_mode)
+        elif os.name != "nt":  # a temporary file is private; a saved one is as any new file
+            mask = os.umask(0)
+            os.umask(mask)
+            os.chmod(name, 0o666 & ~mask)
+        os.replace(name, path)
+    except BaseException:
+        Path(name).unlink(missing_ok=True)
+        raise
+    return contents
+
+
+def change_title(diagram: SldDiagram, title: str) -> SldDiagram:
+    """Give the diagram a title, which is one line of the file."""
+    title = title.strip()
+    try:
+        title.encode("latin-1")
+    except UnicodeEncodeError:
+        raise ValueError("Elplek's file format cannot hold this title") from None
+    if any(character in title for character in "\r\n"):
+        raise ValueError("The title is one line")
+    return replace(diagram, title=title)
+
+
+def change_load_multiplier(diagram: SldDiagram, text: str) -> SldDiagram:
+    """The factor of all the loads. Elplek takes any number, also zero or a negative one."""
+    return replace(diagram, load_multiplier=number(text))
+
+
+def open_breakers(diagram: SldDiagram) -> list[int]:
+    """The places of the breakers that are open."""
+    components = enumerate(diagram.components)
+    return [i for i, c in components if c.kind in BREAKERS and not is_closed(c)]
+
+
+def is_closed(component: SldComponent) -> bool:
+    if component.kind == "Breaker":
+        return component.status in ("wire", "nowire")
+    return component.status != "open"
+
+
+def _changed(diagram: SldDiagram, place: int, component: SldComponent) -> SldDiagram:
+    """The diagram with another component at this place, if a file can hold it."""
+    try:
+        text = format_sld(replace(diagram, components=(component,), other_lines=()))
+        (back,) = parse_sld(text.encode("latin-1").decode("latin-1")).components
+        same = (
+            back.label == component.label
+            and back.descriptions == component.descriptions
+            and back.status == component.status
+            and back.in_use == component.in_use
+            and len(back.parameters) == len(component.parameters)
+            and [v for v in back.parameters if isinstance(v, str)]
+            == [v for v in component.parameters if isinstance(v, str)]
+        )
+    except (UnicodeEncodeError, ValueError):
+        same = False
+    if not same:
+        raise ValueError("Elplek's file format cannot hold this text")
+    components = list(diagram.components)
+    components[place] = component
+    return replace(diagram, components=tuple(components))
+
+
+def change_parameter(diagram: SldDiagram, place: int, key: str, text: str) -> SldDiagram:
+    """Give a parameter, or another cell of `settings.table`, the value of ``text``."""
+    result = changed(diagram, place, key, text)
+    return _changed(result, place, result.components[place])
+
+
+def change_label(diagram: SldDiagram, place: int, label: str) -> SldDiagram:
+    """Rename a component. One without a name has a period, as in Elplek."""
+    label = label.strip() or "."
+    return _changed(diagram, place, replace(diagram.components[place], label=label))
+
+
+def change_use(diagram: SldDiagram, place: int, in_use: bool) -> SldDiagram:
+    """Take a component into the calculations or out of them (``ChangeInUseState``)."""
+    component = diagram.components[place]
+    status = component.status
+    if status in ("wire", "nowire"):  # also a closed breaker
+        status = "wire" if in_use else "nowire"
+    return _changed(diagram, place, replace(component, in_use=in_use, status=status))
+
+
+def change_marked(diagram: SldDiagram, place: int, marked: bool) -> SldDiagram:
+    """Put a component in the reports, which is Elplek's filter with the flag in the label."""
+    component = diagram.components[place]
+    if not SLD_SYMBOLS[component.symbol].has_label:
+        return diagram
+    return _changed(diagram, place, replace(component, marked=marked))
+
+
+def change_breaker(diagram: SldDiagram, place: int, closed: bool) -> SldDiagram:
+    """Open or close a breaker (``Breaker_open_close``)."""
+    component = diagram.components[place]
+    if component.kind not in BREAKERS:
+        raise ValueError(f"A {component.kind} cannot be opened")
+    if component.kind == "Breaker":
+        closed_status = "wire" if component.in_use else "nowire"
+        status = closed_status if closed else "Breaker"
+    else:
+        status = "breaker-2" if closed else "open"
+    return _changed(diagram, place, replace(component, status=status))
