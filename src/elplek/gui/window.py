@@ -146,6 +146,7 @@ from .fuses import FuseDialog
 from .settings import CURRENT_TRANSFORMERS, DISTANCE, SCENARIOS, fill_scenario, loads_without
 from .study import ALL_BUSES, FAULT_NAMES, NO_LABEL, Study, StudyResult, run_study
 from .symbols import drawings
+from .tabs import PanelTabs
 from .terminal import TerminalPanel
 from .theme import tone
 from .view import DiagramView
@@ -450,18 +451,6 @@ class _Open:
         return self.path is None and self.changes.isClean() and not self.diagram.components
 
 
-class _Tabs(QTabWidget):
-    """The tabs of a panel, which is never so narrow that their names are cut."""
-
-    def __init__(self, least: int) -> None:
-        super().__init__()
-        self.least = least
-
-    def minimumSizeHint(self) -> QSize:  # noqa: N802
-        names = self.tabBar().sizeHint().width() + self.cornerWidget().sizeHint().width()
-        return QSize(max(self.least, names + 8), super().minimumSizeHint().height())
-
-
 class _Dock(QDockWidget):
     """A dock that remembers that the user closed it."""
 
@@ -696,7 +685,7 @@ class MainWindow(QMainWindow):
         area.setFrameShape(QScrollArea.Shape.NoFrame)
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         area.setWidget(panel)
-        self.palette_tabs = _Tabs(218)
+        self.palette_tabs = PanelTabs(218)
         self.palette_tabs.addTab(area, tr("Components"))
         self.drawings = DrawingsPanel()
         self.drawings.tool_wanted.connect(
@@ -977,7 +966,7 @@ class MainWindow(QMainWindow):
         self.meaning.setContentsMargins(16, 0, 16, 12)
         layout.addWidget(self.meaning)
         layout.addStretch()
-        self.side = _Tabs(270)
+        self.side = PanelTabs(270)
         self.side.addTab(study, tr("Study"))
         self.side.addTab(properties, tr("Properties"))
         self.notes = DiagramNotes()
@@ -1060,7 +1049,7 @@ class MainWindow(QMainWindow):
             panel.saved_button.removed.connect(self._remove_graph)
         self.distances.copy_button.clicked.connect(lambda: self._copy_graph(zones))
         self.distances.export_button.clicked.connect(lambda: self._export_graph(zones, "R-X"))
-        tabs = self.curve_tabs = QTabWidget()
+        tabs = self.curve_tabs = PanelTabs()
         tabs.addTab(self.curves, tr("Relay curves"))
         tabs.addTab(self.distances, tr("R-X diagram"))
         tabs.setTabToolTip(1, tr("The zones of the distance relays and what they measure"))
@@ -1124,7 +1113,7 @@ class MainWindow(QMainWindow):
         chart = self.phasors.chart
         self.phasors.copy_button.clicked.connect(lambda: self._copy_graph(chart))
         self.phasors.export_button.clicked.connect(lambda: self._export_graph(chart, tr("phasors")))
-        tabs = QTabWidget()
+        tabs = PanelTabs()
         tabs.addTab(self.phasors, tr("Phasors"))
         area = Qt.DockWidgetArea.RightDockWidgetArea
         self.phasors_dock = self._dock("Phasors", tabs, area)
@@ -1642,8 +1631,7 @@ class MainWindow(QMainWindow):
         """An empty diagram, which has no file until it is saved."""
         diagram = draw.new_diagram()
         self._begin(diagram, None, DiagramScene(diagram, self.display))
-        self.view.resetTransform()
-        self.view.move_corner(QPointF(-32, -32))
+        self.view.begin_at(-32, -32)
         self._tell("Choose a component on the left and click where it goes")
 
     def _begin(
@@ -3154,20 +3142,30 @@ class MainWindow(QMainWindow):
         panel.wanted.connect(self.run_coordination)
         panel.curves_wanted.connect(self._show_both_curves)
         panel.picking_changed.connect(self._picking_changed)
-        tabs = QTabWidget()
+        tabs = PanelTabs()
         tabs.addTab(panel.scrolled(), tr("Relay coordination"))
         area = Qt.DockWidgetArea.RightDockWidgetArea
         self.coordination_dock = self._dock("Relay coordination", tabs, area)
         self.coordination_dock.hide()
         self.coordination_dock.visibilityChanged.connect(lambda _: self._fill_coordination())
+        self.coordination_dock.toggleViewAction().triggered.connect(
+            lambda on: self._give_place(self.coordination_dock) if on else None
+        )
 
     def show_coordination(self) -> None:
-        self.calculators_dock.hide()
         if self.coordination_dock.isHidden():
             self.coordination_dock.show()
-            self._resize_beside({self.coordination_dock: 310})
+            self._give_place(self.coordination_dock)
         self._fill_coordination()
         self.coordination_dock.raise_()
+
+    def _give_place(self, dock: _Dock) -> None:
+        """Give the relay coordination or the calculators their width, in place of the other."""
+        widths = {self.coordination_dock: 310, self.calculators_dock: 370}
+        for other in widths:
+            if other is not dock:
+                other.hide()
+        self._resize_beside({dock: widths[dock]})
 
     def _fill_coordination(self) -> None:
         if self.coordination_dock.isHidden():
@@ -3207,12 +3205,14 @@ class MainWindow(QMainWindow):
         self.calculators_dock = self._dock("Calculators", panel, area)
         self.calculators_dock.hide()
         self.calculators_dock.visibilityChanged.connect(lambda _: self._show_added())
+        self.calculators_dock.toggleViewAction().triggered.connect(
+            lambda on: self._give_place(self.calculators_dock) if on else None
+        )
 
     def show_calculator(self, page: int) -> None:
-        self.coordination_dock.hide()
         if self.calculators_dock.isHidden():
             self.calculators_dock.show()
-            self._resize_beside({self.calculators_dock: 370})
+            self._give_place(self.calculators_dock)
         self.calculators.setCurrentIndex(page)
         self.calculators_dock.raise_()
 

@@ -351,3 +351,26 @@ def test_the_names_of_the_tabs_are_never_cut(application, language) -> None:
         window.close()
     finally:
         use("en")
+
+
+def test_a_panel_opened_in_the_view_menu_has_the_width_of_its_pages(window) -> None:
+    window.resize(1900, 980)
+    for dock, least in ((window.coordination_dock, 310), (window.calculators_dock, 370)):
+        dock.toggleViewAction().trigger()
+        QApplication.processEvents()
+        assert dock.width() >= least
+    assert window.coordination_dock.isHidden()  # the other one took its place
+    tabs = window.calculators
+    window.resizeDocks([window.calculators_dock], [10], Qt.Orientation.Horizontal)
+    for number in range(tabs.count()):
+        tabs.setCurrentIndex(number)
+        QApplication.processEvents()
+        area = tabs.widget(number)
+        assert area.viewport().width() >= area.widget().minimumSizeHint().width()
+
+
+def test_an_empty_diagram_stays_when_the_window_changes(window) -> None:
+    corner = window.view.corner()
+    window.resize(1200, 800)
+    QApplication.processEvents()
+    assert window.view.corner() == corner

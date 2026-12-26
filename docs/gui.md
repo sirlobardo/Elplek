@@ -628,8 +628,8 @@ takes every change back. While another tab than *Drawings* is open, a click insi
 through it to what is there; a click at its line selects it.
 
 The file of the diagram has them as Elplek does. *Edit > Drawings* also opens and saves Elplek's
-files with only drawings (`.grf`). The format was taken from the source of Elplek: no file with
-drawings that Elplek itself wrote was available to compare. In the dark colors a drawing is shown
+files with only drawings (`.grf`). Elplek 0.9945 shows the drawings and the notes of a file that
+pyplek wrote as they are here. No file with drawings that Elplek itself wrote was available. In the dark colors a drawing is shown
 lighter or darker than its own color, which the file and the documents have.
 
 ### Notes

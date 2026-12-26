@@ -159,6 +159,15 @@ class DiagramView(QGraphicsView):
         """Bring the point of the diagram that was in the corner back to it."""
         self._scroll(self.mapFromScene(corner))
 
+    def begin_at(self, x: float, y: float) -> None:
+        """Have this point in the corner, also when the view gets another size.
+
+        It is for an empty diagram, which cannot be fitted, until it is moved or zoomed.
+        """
+        self.resetTransform()
+        self._fit = lambda: self.move_corner(QPointF(x, y))
+        self._fit()
+
     def look(self) -> tuple:
         """The part of the diagram that is shown, for `look_again`."""
         return self.transform(), self.corner(), self._fit

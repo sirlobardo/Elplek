@@ -16,7 +16,6 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QTableWidget,
     QTableWidgetItem,
-    QTabWidget,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -29,6 +28,7 @@ from . import calculators
 from .calculators import CHOICES, CONNECTIONS, OPERATIONS, QUANTITIES, Rows
 from .language import tr
 from .settings import number
+from .tabs import PanelTabs
 
 SUM, K0, CAPACITORS, PER_UNIT = range(4)
 _ADD, _PUT, _LINE, _CAPACITOR = "add", "put", "line", "capacitor"  # what a click is for
@@ -52,7 +52,7 @@ def _short(text: float) -> str:
     return f"{text:.6g}"
 
 
-class CalculatorsPanel(QTabWidget):
+class CalculatorsPanel(PanelTabs):
     """Each calculator has a page, and calculates while one types."""
 
     picking_changed = Signal(str)  # what to click in the diagram, or nothing

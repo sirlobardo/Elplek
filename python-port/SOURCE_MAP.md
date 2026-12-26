@@ -2417,8 +2417,9 @@ the source only. A deleted relay goes out of the lists; Elplek leaves its identi
 
 `src/elplek/sld_drawings.py` has the free drawings of `drawmenu.pas`: `OneElementToList` writes one,
 with the corners of `MemoBoxExit` for a text. A text can have line feeds alone inside a file with
-CR LF, which `parse_sld` keeps in one line of the drawing. No file with drawings was available, so
-that this comes from the source only.
+CR LF, which `parse_sld` keeps in one line of the drawing. This comes from the source,
+as no file with drawings was available; Elplek 0.9945 shows those of a file written here, with all
+shapes and directions, as the window does.
 
 `src/elplek/sld_notes.py` has the notes of relays: those of distance relays are a text of the relay
 with a `£` after each line (`NotesMemoKeyUp`, `distance.pas`), which `distDemo.sld` has, and those of
