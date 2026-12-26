@@ -220,11 +220,11 @@ class CurveChart(DocumentWidget):
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
         self.pointer = event.position()
-        self.update()
+        self.follow_pointer()
 
     def leaveEvent(self, event) -> None:  # noqa: N802
         self.pointer = None
-        self.update()
+        self.follow_pointer()
 
     # -- drawing
 
@@ -256,7 +256,6 @@ class CurveChart(DocumentWidget):
                 self._draw_line(painter, shown.frequent(), area)
         self._draw_names(painter)
         self._draw_actions(painter)
-        self._draw_readings(painter)
         if self.legend:
             self._draw_legend(painter)
 
@@ -451,7 +450,7 @@ class CurveChart(DocumentWidget):
             painter.setPen(tone(_INK))
             painter.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
 
-    def _draw_readings(self, painter: QPainter) -> None:
+    def draw_pointer(self, painter: QPainter) -> None:
         found = self.readings()
         if found is None:
             return

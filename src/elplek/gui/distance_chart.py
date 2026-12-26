@@ -183,6 +183,7 @@ class DistanceChart(DocumentWidget):
         self.values = False  # below the diagram, where there is no table
         self.view: tuple[complex, float] | None = None  # the middle and the ohm of a pixel
         self.pointer: QPointF | None = None
+        self._fitted: tuple | None = None  # the size of the area, and what then shows everything
         self._dragged: QPointF | None = None
         self.setMouseTracking(True)
         self.setMinimumSize(260, 220)
@@ -276,6 +277,16 @@ class DistanceChart(DocumentWidget):
         """The middle and the ohm of a pixel, chosen or so that everything is there."""
         if self.view is not None:
             return self.view
+        size = self.area().size()
+        if self._fitted is None or self._fitted[0] != size:
+            self._fitted = size, self._everything()
+        return self._fitted[1]
+
+    def update(self, *args) -> None:
+        self._fitted = None
+        super().update(*args)
+
+    def _everything(self) -> tuple[complex, float]:
         points = [0j]
         for one, zone in self.zones():
             points += map(one.at, outline(zone))
@@ -337,7 +348,9 @@ class DistanceChart(DocumentWidget):
             self.view = middle - scale * complex(moved.x(), -moved.y()), scale
             self._dragged = self.pointer
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
-        self.update()
+            self.update()
+        else:
+            self.follow_pointer()
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
         self._dragged = None
@@ -358,7 +371,7 @@ class DistanceChart(DocumentWidget):
 
     def leaveEvent(self, event) -> None:  # noqa: N802
         self.pointer = None
-        self.update()
+        self.follow_pointer()
 
     # -- the drawing
 
@@ -399,7 +412,6 @@ class DistanceChart(DocumentWidget):
         self._draw_names(painter, area, taken)
         if self.values:
             self._draw_values(painter, area)
-        self._draw_reading(painter, area)
 
     def _draw_heading(self, painter: QPainter) -> None:
         """The heading, after the names of several relays with their colors."""
@@ -694,10 +706,11 @@ class DistanceChart(DocumentWidget):
         impedance = self.impedance_at(self.pointer)
         return impedance, [one.zone_at(impedance) for one in self.relays]
 
-    def _draw_reading(self, painter: QPainter, area: QRectF) -> None:
+    def draw_pointer(self, painter: QPainter) -> None:
         found = self.reading()
         if found is None:
             return
+        area = self.area()
         impedance, zones = found
         r, x, size, angle = _texts(impedance)
         lines = [f"R {r}   X {x}", f"{size} ∠ {angle}"]

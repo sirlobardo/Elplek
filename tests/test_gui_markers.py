@@ -14,6 +14,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QPointF  # noqa: E402
 
 from elplek.gui.distance_chart import MarkerDialog  # noqa: E402
+from elplek.gui.settings import with_group  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
 from elplek.sld import parse_sld, read_sld  # noqa: E402
 from elplek.sld_distance_markers import (  # noqa: E402
@@ -167,3 +168,32 @@ def test_the_properties_tell_of_another_group(window) -> None:
     window.group_note.linkActivated.emit("2")
     assert window.diagram.components[place]["p58"] == 2
     assert not window.group_note.isVisibleTo(window)
+
+
+def test_only_the_reading_is_drawn_when_the_pointer_moves(window, monkeypatch) -> None:
+    window.open_file(CASE)
+    window.curves_dock.show()
+    place = [c.label for c in window.diagram.components].index("Mho")
+    window._change("group", lambda d: with_group(d, place, 2))
+    window._show_curves()
+    window.distances.show_only([place])
+    for panel in (window.distances, window.curves):
+        window.curve_tabs.setCurrentWidget(panel)
+        if panel is window.curves:
+            panel._check_all(True)
+        chart, drawn = panel.chart, []
+        chart.grab()
+        draw = chart.draw
+        monkeypatch.setattr(chart, "draw", lambda painter: (drawn.append(1), draw(painter)))
+        assert not chart.message or panel is window.curves
+        without = chart.grab().toImage()
+        middle = chart.area().center().toPoint()
+        chart.pointer = QPointF(middle)
+        chart.follow_pointer()
+        assert chart.grab().toImage() != without and not drawn
+        chart.pointer = None
+        chart.follow_pointer()
+        assert chart.grab().toImage() == without and not drawn
+        chart.update()  # as after any change
+        chart.grab()
+        assert drawn

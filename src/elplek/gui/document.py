@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from math import sqrt
+from math import ceil, sqrt
 from pathlib import Path
 
-from PySide6.QtCore import QMarginsF, QSizeF
-from PySide6.QtGui import QColor, QFont, QImage, QPageSize, QPainter, QPdfWriter
+from PySide6.QtCore import QMarginsF, QSize, QSizeF, Qt
+from PySide6.QtGui import QColor, QFont, QImage, QPageSize, QPainter, QPdfWriter, QPixmap
 from PySide6.QtWidgets import QWidget
 
 from .language import tr
@@ -18,11 +18,16 @@ _EXACT = QPageSize.SizeMatchPolicy.ExactMatch
 
 
 class DocumentWidget(QWidget):
-    """A widget that paints itself with `draw`, on the screen or for a document."""
+    """A widget that paints itself with `draw`, on the screen or for a document.
+
+    What follows the pointer is in `draw_pointer`. While only the pointer moves, the rest is not
+    drawn again: `follow_pointer` asks for that, and `update` for a new drawing.
+    """
 
     TITLE = ""
     NAME = "graph"  # for the messages
     FORMATS = (".png", ".svg", ".pdf")
+    _drawn: QPixmap | None = None  # the drawing without the pointer
 
     def draw(self, painter: QPainter) -> None:
         raise NotImplementedError
@@ -31,8 +36,34 @@ class DocumentWidget(QWidget):
         """The same drawing as it is in a document."""
         raise NotImplementedError
 
+    def draw_pointer(self, painter: QPainter) -> None:
+        """What is over the drawing at the pointer, on the screen only."""
+
+    def update(self, *args) -> None:
+        self._drawn = None
+        super().update(*args)
+
+    def follow_pointer(self) -> None:
+        super().update()
+
+    def changeEvent(self, event) -> None:  # noqa: N802
+        self._drawn = None  # another font, for example
+        super().changeEvent(event)
+
     def paintEvent(self, event) -> None:  # noqa: N802
-        self.draw(QPainter(self))
+        ratio = self.devicePixelRatioF()
+        size = QSize(ceil(self.width() * ratio), ceil(self.height() * ratio))
+        if self._drawn is None or self._drawn.size() != size:
+            self._drawn = QPixmap(size)
+            self._drawn.setDevicePixelRatio(ratio)
+            self._drawn.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(self._drawn)
+            self.draw(painter)
+            painter.end()
+        painter = QPainter(self)
+        painter.drawPixmap(0, 0, self._drawn)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.draw_pointer(painter)
 
     def _font(self, size: int = 11, bold: bool = False) -> QFont:
         font = QFont(self.font())

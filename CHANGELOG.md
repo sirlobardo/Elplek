@@ -39,6 +39,7 @@ Python functions may still change between minor versions.
   lines of one's own in the R-X diagram (`with_distance_markers`), the relays that are saved to be
   shown together in a graph (`saved_graphs`), and own equations of PGQ relays (`with_equation`).
 - Distance relays on both sides of an autotransformer can be in one R-X diagram.
+- The readings at the pointer follow it at once in the graphs, which are not drawn again for them.
 - The window shows the taps after a load flow with tap changers and the ampacity limits A1 to A4
   that are exceeded (`exceeded_ampacity` in Python), can leave out the impedance correction of
   IEC 60909, and gives small impedances in milliohm.
