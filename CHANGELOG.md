@@ -31,6 +31,8 @@ Python functions may still change between minor versions.
   web page, and in the terminal as `pyplek report`. Components can be marked to be the only ones
   there; files keep the mark as Elplek's filter (`SldComponent.marked`), and a `¤` at the end
   of a label is no longer read as part of it.
+- The results in the diagram find their places together: beside their own component, not nearer to
+  another one, and never over each other or a label where there is room.
 - The window shows the taps after a load flow with tap changers and the ampacity limits A1 to A4
   that are exceeded (`exceeded_ampacity` in Python), can leave out the impedance correction of
   IEC 60909, and gives small impedances in milliohm.

@@ -7,13 +7,17 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from math import hypot
+
+import numpy as np
 
 from ..sld import SldComponent
 from .symbols import Shape
 
 Box = tuple[float, float, float, float]
 Taken = tuple[Box, float]  # with how much it counts to cover it
+WIRE = 0.5  # for a result, which may cover a wire rather than a symbol
 TEXT = 4.0  # against 1 for the drawing: a wire is still clear when a text covers a part of it
 _STEP = 4
 _REACH = (44, 32)  # farther away a text would seem to belong to another component
@@ -99,3 +103,211 @@ def free_place(box: Box, taken: Sequence[Taken]) -> Box:
         if cost < least:
             best, least = moved, cost
     return best
+
+
+# -- the results at the components
+
+_GAPS = (3, 10, 18, 28, 40)  # between a result and its component; the first one is the usual
+_ROUNDS = 6
+_KEPT = 60  # the cheapest places of a result, among which it chooses
+_TRIED = 5  # of them, for one that asks others to move
+# what a place costs, against 1 for each unit of distance from the component
+_COVERS_TEXT, _COVERS_DRAWING = 300.0, 70.0  # and more for each unit of the area
+_CROSSES = 60.0  # the line to the component goes over something
+_NEARER = 50.0  # it seems to belong to another component that has a result
+_BESIDE = 12.0  # or to one that has none
+_TOUCHES, _MARGIN = 12.0, 3  # two results so near that they seem to be one
+_FROM_WANTED = 0.4  # for each unit of distance from the wanted place, up to 40
+
+
+@dataclass(frozen=True)
+class Note:
+    """A result: the component that it is about, the place that is wanted, and its size there."""
+
+    area: Box
+    wanted: Box
+
+
+def _around(note: Note) -> np.ndarray:
+    """The places for a result: the wanted one, and others on the four sides of the component."""
+    left, top, right, bottom = note.area
+    width, height = note.wanted[2] - note.wanted[0], note.wanted[3] - note.wanted[1]
+    corners = [note.wanted[:2]]
+    middle_x, middle_y = (left + right - width) / 2, (top + bottom - height) / 2
+    for number, gap in enumerate(_GAPS):
+        step = _STEP if number < 2 else 2 * _STEP
+        ys = [middle_y, *np.arange(top - height - gap, bottom + gap + 1, step)]
+        xs = [middle_x, *np.arange(left - width - gap, right + gap + 1, step)]
+        corners += [(x, y) for x in (left - width - gap, right + gap) for y in ys]
+        corners += [(x, y) for y in (top - height - gap, bottom + gap) for x in xs]
+    start = np.array(corners, dtype=float)
+    return np.hstack([start, start + (width, height)])
+
+
+def _covered(places: np.ndarray, boxes: np.ndarray) -> np.ndarray:
+    """The area that each place covers of each box."""
+    low = np.maximum(places[:, None, :2], boxes[None, :, :2])
+    high = np.minimum(places[:, None, 2:], boxes[None, :, 2:])
+    return np.prod(np.clip(high - low, 0, None), axis=2)
+
+
+def _gaps(places: np.ndarray, boxes: np.ndarray) -> np.ndarray:
+    """The distance of each place from each box."""
+    apart = np.maximum(places[:, None, :2] - boxes[None, :, 2:],
+                       boxes[None, :, :2] - places[:, None, 2:])  # fmt: skip
+    return np.hypot(*np.moveaxis(np.clip(apart, 0, None), 2, 0))
+
+
+def _links(places: np.ndarray, area: Box) -> tuple[np.ndarray, np.ndarray]:
+    """The ends of the shortest line from each place to the component."""
+    low, high = np.array(area[:2]), np.array(area[2:])
+    ends = np.clip((places[:, :2] + places[:, 2:]) / 2, low, high)
+    return np.clip(ends, places[:, :2], places[:, 2:]), ends
+
+
+def _crossed(starts: np.ndarray, ends: np.ndarray, boxes: np.ndarray) -> np.ndarray:
+    """Whether each line goes through each box."""
+    way = ends - starts
+    way = np.where(np.abs(way) < 1e-9, 1e-9, way)[:, None, :]
+    first = (boxes[None, :, :2] - starts[:, None, :]) / way
+    second = (boxes[None, :, 2:] - starts[:, None, :]) / way
+    enters = np.minimum(first, second).max(axis=2)
+    leaves = np.maximum(first, second).min(axis=2)
+    return (np.maximum(enters, 0.0) < np.minimum(leaves, 1.0)) & (leaves - enters > 1e-6)
+
+
+class _Choice:
+    """The places of one result, the cheapest first, with what they cost by themselves."""
+
+    def __init__(
+        self, note: Note, others: np.ndarray, boxes: np.ndarray, weight: np.ndarray
+    ) -> None:
+        texts = weight == TEXT
+        places = _around(note)
+        own = _gaps(places, np.array([note.area]))[:, 0]
+        moved = np.hypot(*(places[:, :2] - note.wanted[:2]).T)
+        cost = own + _FROM_WANTED * np.minimum(moved, 40)
+        self.starts, self.ends = _links(places, note.area)
+        far = own > _GAPS[0] + 1
+        if len(boxes):
+            covered = _covered(places, boxes)
+            each = np.where(texts, _COVERS_TEXT, _COVERS_DRAWING * weight)
+            cost += ((covered > 0.5) * each + covered * weight).sum(axis=1)
+            # one that it ends at is the component itself, or touches it
+            inside = _covered(np.array([note.area]), boxes)[0] > 0
+            crossed = _crossed(self.starts, self.ends, boxes) & (texts | ~inside)
+            cost += _CROSSES * crossed.any(axis=1) * far
+            symbols = (weight == 1.0) & ~inside
+            if symbols.any():
+                cost += _BESIDE * (_gaps(places, boxes[symbols]) <= own[:, None]).any(axis=1)
+        if len(others):
+            cost += _NEARER * (_gaps(places, others) <= own[:, None]).any(axis=1)
+        order = np.argsort(cost, kind="stable")[:_KEPT]
+        self.places, self.cost = places[order], cost[order]
+        self.starts, self.ends, self.far = self.starts[order], self.ends[order], far[order]
+
+
+def _together(places: np.ndarray, others: np.ndarray) -> np.ndarray:
+    """What it costs that results cover or touch each other."""
+    covered = _covered(places, others)
+    grown = others + (-_MARGIN, -_MARGIN, _MARGIN, _MARGIN)
+    touched = _covered(places, grown) > 0
+    return (covered > 0.5) * _COVERS_TEXT + covered * TEXT + touched * _TOUCHES
+
+
+class _Places:
+    """The places that are chosen for the results."""
+
+    def __init__(self, choices: Sequence[_Choice]) -> None:
+        self.choices = choices
+        self.chosen = [0] * len(choices)
+        self.box = np.array([choice.places[0] for choice in choices])
+        self.start = np.array([choice.starts[0] for choice in choices])
+        self.end = np.array([choice.ends[0] for choice in choices])
+        self.far = np.array([choice.far[0] for choice in choices])
+
+    def put(self, number: int, place: int) -> None:
+        choice = self.choices[number]
+        self.chosen[number] = place
+        self.box[number], self.far[number] = choice.places[place], choice.far[place]
+        self.start[number], self.end[number] = choice.starts[place], choice.ends[place]
+
+    def best(self, number: int) -> int:
+        """The place of a result among the others and the lines to them."""
+        choice = self.choices[number]
+        rest = np.arange(len(self.chosen)) != number
+        cost = choice.cost + _together(choice.places, self.box[rest]).sum(axis=1)
+        if choice.far.any():
+            crossed = _crossed(choice.starts, choice.ends, self.box[rest]).any(axis=1)
+            cost += _CROSSES * crossed * choice.far
+        lines = rest & self.far
+        if lines.any():
+            crossed = _crossed(self.start[lines], self.end[lines], choice.places)
+            cost += _CROSSES * crossed.sum(axis=0)
+        return int(np.argmin(cost))
+
+    def cost(self) -> float:
+        own = sum(choice.cost[place] for choice, place in zip(self.choices, self.chosen))
+        pairs = np.triu(_together(self.box, self.box), 1).sum()
+        crossed = _crossed(self.start[self.far], self.end[self.far], self.box)
+        return float(own + pairs + _CROSSES * (crossed.sum() - self.far.sum()))
+
+    def settle(self, order: Sequence[int]) -> None:
+        """Each one takes its best place, until none wants another one."""
+        for _ in range(_ROUNDS):
+            changed = False
+            for number in order:
+                best = self.best(number)
+                if best != self.chosen[number]:
+                    changed = True
+                    self.put(number, best)
+            if not changed:
+                break
+
+    def ask(self, number: int) -> None:
+        """Try better places of a result, from which those that are there go away."""
+        least = self.cost()
+        for place in range(min(_TRIED, self.chosen[number])):
+            before = list(self.chosen)
+            self.put(number, place)
+            there = _together(self.box[[number]], self.box)[0] > 0
+            there[number] = False
+            for other in np.flatnonzero(there):
+                self.put(other, self.best(other))
+            cost = self.cost()
+            if cost < least - 1e-6:
+                return
+            for other in (number, *np.flatnonzero(there)):
+                self.put(other, before[other])
+
+
+def note_places(notes: Sequence[Note], taken: Sequence[Taken]) -> list[Box]:
+    """Places for all the results together, so that one does not push another one away.
+
+    Each result is beside its own component and not nearer to another one that has a result.
+    It covers no text and, where there is room, nothing of the drawing. ``taken`` has `TEXT` for
+    a label, `WIRE` for a wire and 1 for a symbol.
+    """
+    if not notes:
+        return []
+    areas = np.array([note.area for note in notes])
+    boxes = np.array([box for box, _ in taken]).reshape(-1, 4)
+    weights = np.array([weight for _, weight in taken])
+    choices = []
+    for number, note in enumerate(notes):
+        width, height = note.wanted[2] - note.wanted[0], note.wanted[3] - note.wanted[1]
+        reach = np.array([width + _GAPS[-1], height + _GAPS[-1]])
+        window = np.array([[*(note.area[:2] - reach), *(note.area[2:] + reach)]])
+        near = _covered(window, boxes)[0] > 0
+        around = _covered(window, areas)[0] > 0
+        around[number] = False
+        choices.append(_Choice(note, areas[around], boxes[near], weights[near]))
+    places = _Places(choices)
+    # those that lose most if they do not get one of their first places choose first
+    order = sorted(range(len(notes)), key=lambda i: -choices[i].cost[:10].mean())
+    places.settle(order)
+    for number in order:
+        if places.chosen[number]:
+            places.ask(number)
+    places.settle(order)
+    return [tuple(map(float, box)) for box in places.box]

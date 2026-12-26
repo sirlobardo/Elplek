@@ -28,7 +28,17 @@ from PySide6.QtWidgets import (
 
 from ..sld import SldComponent, SldDiagram
 from ..sld_symbols import SLD_SYMBOLS
-from .layout import TEXT, Box, Taken, free_place, label_places, obstacles
+from .layout import (
+    TEXT,
+    WIRE,
+    Box,
+    Note,
+    Taken,
+    free_place,
+    label_places,
+    note_places,
+    obstacles,
+)
 from .study import Pieces
 from .symbols import Shape, bounds, drawings
 from .theme import is_dark, tone
@@ -315,19 +325,28 @@ class DiagramScene(QGraphicsScene):
         for note in self.notes.values():
             self.removeItem(note)
         self.notes = {}
-        taken = list(self._taken)
+        wanted = []
         for index, text in notes.items():
             item = self.items_by_index[index]
-            component = item.component
-            note = self.addSimpleText(text, _font(10, bold=True))
+            note = self.notes[index] = self.addSimpleText(text, _font(10, bold=True))
+            box, area = note.boundingRect(), item.boundingRect()
+            x, y = _note_place(item.component, area, box)
+            # a font has some room above and below its letters, and an item around its lines
+            wanted.append(Note((area.left() + 3, area.top() + 3, area.right() - 3,
+                                area.bottom() - 3),
+                               (x - 2, y + 2, x + box.width() + 2, y + box.height() - 2)))
+        taken = [(box, WIRE if item.component.kind in ("wire", "bus") else 1.0)
+                 for item in self.items_by_index for box in obstacles(item.shapes)]  # fmt: skip
+        taken += [(box, TEXT) for box in self._labels.values()]
+        for (index, note), place in zip(self.notes.items(), note_places(wanted, taken)):
+            item = self.items_by_index[index]
+            note.setPos(place[0] + 2, place[1] - 2)
             ink, paper, border = map(tone, _FAULT_RESULT if index == fault else _RESULT)
             note.setBrush(ink)
             box = note.boundingRect()
-            x, y = _note_place(component, item.boundingRect(), box)
-            taken.append(self._place(note, x, y, taken))
             note.setZValue(4)  # above the labels, for a place without room
             label = self._labels.get(index)
-            self._add_leader(note, taken[-1][0], item.boundingRect(), border, label)
+            self._add_leader(note, place, item.boundingRect(), border, label)
             tag = QPainterPath()
             tag.addRoundedRect(box.adjusted(-2.5, 1, 2.5, -1), 2.5, 2.5)
             back = QGraphicsPathItem(tag, note)
@@ -336,7 +355,6 @@ class DiagramScene(QGraphicsScene):
             back.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent)
             if pieces and index in pieces:
                 self._add_pieces(note, pieces[index])
-            self.notes[index] = note
         self._update_extent()
 
     def change_colors(self) -> None:
