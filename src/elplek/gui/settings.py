@@ -25,9 +25,11 @@ from math import isfinite, sqrt
 
 from ..delphi_format import remove_spaces
 from ..fuse_curves import FuseCurve, fuse_curve
-from ..relay_curves import USER_POINTS
+from ..relay_curves import USER_EQUATIONS, USER_POINTS
 from ..sld import SldComponent, SldDiagram
 from ..sld_load_flow import _NEW_LOAD_SCENARIO
+from ..sld_own_equations import RELAY as EQUATION_RELAY
+from ..sld_own_equations import module_equation, with_named_equations
 from ..sld_relay_characteristics import _primary_ratio
 from ..sld_relay_groups import (
     _CURVES,
@@ -60,6 +62,8 @@ MUTUAL_FIRST_LINE = 91  # gMutuStrt
 MUTUAL_LINE_VALUES = 7  # gMutuNpar
 _LARGEST = 3.4e38  # of the single precision numbers of Elplek
 _ADDED, _POINTS, _LINE, _SCENARIO = "added", "points", "line", "scenario"  # no parameters
+_EQUATION = "equation"  # the name of an equation
+_OF_CURVES = tuple(f"p{number}" for number in range(1, 7))  # the groups and numbers of curves
 _FUSE, _OWN = "fuse", "own"  # the name of a fuse, and the points of a transformer
 _OWN_POINTS = 50  # of a transformer (``DmgGrid``)
 _OF_FILE = 5001  # what Elplek writes for a curve from a file
@@ -175,6 +179,10 @@ def _combined_table(component: SldComponent) -> Table:
                 rows.append(Row("Fuse", names, "", "fuse that the points are of", fixed=True))
         else:
             rows.append(Row(name, keys(row + shift), unit, meaning))
+        if component.kind == EQUATION_RELAY and row == 0:
+            if USER_EQUATIONS in [round(value_or_zero(component, key)) for key in keys(0)]:
+                names = tuple(f"{_EQUATION} {module}" for module in range(width))
+                rows.append(Row("Equation", names, "", "own equation of the curve", fixed=True))
     place = _RECLOSER_GROUP if recloser else _PGQ_GROUP
     rows.append(Row("Settings group", (f"p{place}",), "", _GROUP_IN_USE))
     rows.append(Row("Automatic", (f"p{place + 1}",), "", _AUTOMATIC))
@@ -213,6 +221,7 @@ def _distance_rows(kind: str) -> list[Row]:
         Row("φ line", (f"p{number + 1}",), "°", "angle of the impedance of the line"),
         Row("Options", (f"p{group - 1}",), "", "a sum, in which 1 turns the zones around"),
         Row("Settings group", (f"p{group}",), "", _GROUP_IN_USE),
+        *_shown_zones(kind),
     ]
 
 
@@ -288,6 +297,44 @@ def table(diagram: SldDiagram, place: int, scenario: str | None = None) -> Table
     return _table(_ONE, rows)
 
 
+def _shown_zones(kind: str) -> list[Row]:
+    """The load zones and the out-of-step zones, which are only for the graph."""
+    rows = []
+    forward, reverse, *swings = _DISTANCE_ROWS[kind][1]
+    for index, title, side in (
+        (forward, "Forward load zone", "from -90 to 90"),
+        (reverse, "Reverse load zone", "from 90 to 270"),
+    ):
+        rows += [
+            Row(title, (), "", "where the impedance of the load is in the R-X diagram. It has no "
+                "effect on the relay, and is drawn when its power and its angles are given",
+                fixed=True),
+            Row("Name", (f"p{index + 1}",), "", "name of the zone in the R-X diagram"),
+            Row("Largest load", (f"p{index + 2}",), "MVA",
+                "largest apparent power; the zone begins at the impedance that it has at the "
+                "nominal voltage"),
+            Row("Angle +", (f"p{index + 3}",), "°", f"first angle of the load, {side}"),
+            Row("Angle -", (f"p{index + 4}",), "°", f"second angle of the load, {side}"),
+        ]  # fmt: skip
+    for index, number in zip(swings, (1, 2)):
+        rows += [
+            Row(f"Out-of-step zone {number}", (), "", "rectangle for power swings in the R-X "
+                "diagram, tilted like the impedance of the line. It has no effect on the relay, "
+                "and is drawn when its four sides and the angle of the line are given",
+                fixed=True),
+            Row("Name", (f"p{index + 1}",), "", "name of the zone in the R-X diagram"),
+            Row("X top", (f"p{index + 2}",), "Ω", "where the upper side crosses the X axis"),
+            Row("X bottom", (f"p{index + 3}",), "Ω", "where the lower side crosses the X axis"),
+            Row("R right", (f"p{index + 4}",), "Ω", "where the right side crosses the R axis"),
+            Row("R left", (f"p{index + 5}",), "Ω", "where the left side crosses the R axis"),
+        ]  # fmt: skip
+    return rows
+
+
+def _is_zone_name(component: SldComponent, index: int) -> bool:
+    return component.kind in DISTANCE and index in _DISTANCE_ROWS[component.kind][1]
+
+
 def value(diagram: SldDiagram, place: int, key: str) -> str:
     """The text of a cell."""
     component = diagram.components[place]
@@ -300,6 +347,9 @@ def value(diagram: SldDiagram, place: int, key: str) -> str:
     if what == _FUSE:
         fuse = fuse_curve(component[f"p{int(number) + 1}"])
         return fuse_name(fuse) if fuse is not None else ""
+    if what == _EQUATION:
+        equation = module_equation(diagram, place, int(number))
+        return "" if equation is None else equation.name
     if what == _OWN:
         section = component.sections[int(number)] if component.sections else ""
         return " ".join(part.replace(",", ".") for part in _without_zeros(section.split()))
@@ -313,6 +363,9 @@ def value(diagram: SldDiagram, place: int, key: str) -> str:
         except ValueError:
             return text
     found = component[key]
+    if component.kind in DISTANCE and not isinstance(found, str):
+        if _is_zone_name(component, int(key[1:]) - 1):
+            return ""
     return found if isinstance(found, str) else f"{found:g}"
 
 
@@ -609,11 +662,21 @@ def _in_group(relay: SldComponent, group: int) -> SldComponent:
     return relay
 
 
+def with_group(diagram: SldDiagram, place: int, group: int) -> SldDiagram:
+    """The diagram with another group of settings in use in the relay at this place."""
+    return _replaced(diagram, place, _in_group(diagram.components[place], group))
+
+
 def _with_relay_setting(relay: SldComponent, index: int, text: str) -> SldComponent:
     place, _ = _group(relay)
     if index == place:
         return _in_group(relay, int(_whole(text, "group", 1, _PARAMETER_SETS)))
     old = relay.parameters[index]
+    if _is_zone_name(relay, index):
+        if ";" in text or "\xa4" in text:  # they separate the names in Elplek
+            raise ValueError("The name of a zone cannot have this character")
+        name = text.strip()
+        return _kept_in_group(_with(relay, {index: name or 0.0}), [index])
     return _kept_in_group(
         _with(relay, {index: text if isinstance(old, str) else number(text)}), [index]
     )
@@ -675,7 +738,10 @@ def changed(diagram: SldDiagram, place: int, key: str, text: str) -> SldDiagram:
         else:
             old = component.parameters[index]
             component = _with(component, {index: text if isinstance(old, str) else number(text)})
-    return _replaced(diagram, place, component)
+    diagram = _replaced(diagram, place, component)
+    if kind == EQUATION_RELAY and key in _OF_CURVES:
+        diagram = with_named_equations(diagram, place)
+    return diagram
 
 
 def initial(kind: str) -> dict:

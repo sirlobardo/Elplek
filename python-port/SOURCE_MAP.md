@@ -2400,6 +2400,26 @@ has `AddImpedance`, `ImpedImgClick` and `CharMovedBy` (`distance.pas`). It is no
 them: it finds the path, refers the impedances to one voltage and turns the relays that look the
 other way. The tests check it with the impedances that the relays measure in a fault.
 
+An autotransformer is in the path with the impedances and ratios of `AutoTrafoeqD` and
+`AutoTrafoeqY` for no current in the third terminal, which `AddImpedance` does not have. A relay at a
+current transformer beside its secondary shows Elplek's reversed current (`AutoTrafoRes`), so that
+its mark is not at the place of the others.
+
+`src/elplek/sld_distance_markers.py` reads and writes the points and lines that the user adds
+(texts G3 and Q1 of the relay), also in the older forms. `distDemo.sld` of Elplek has some, which
+are written again as they were.
+
+`src/elplek/sld_saved_graphs.py` has the saved lists of relays: `TRelayCurr.SaveButClick` and
+`RecallButClick` (`relcurr.pas`), `TDist.SaveButClick` and `RecallButClick` (`distance.pas`), and
+`ReadDistRelays` (`skemproc.pas`). For the relays of a graph of `distDemo.sld` it gives the lines
+that Elplek wrote, but for the place of the origin on the screen. The coordination lists come from
+the source only. A deleted relay goes out of the lists; Elplek leaves its identifier there.
+
+`src/elplek/sld_own_equations.py` changes the equations of PGQ relays, for which Elplek has the
+window of `Equation.pas`, `CollectPQEquations` (`pqrelay.pas`), `AddEquations` and
+`FindEquations` (`skemadef.pas`). Elplek saves the equations in use and keeps their old numbers; the
+port gives the numbers of the list that is saved. The result was not opened in Elplek.
+
 One result depends on what the user did before. With a delta of 0, `BluntDelta` reads beta
 from the window of the polygonal relays instead of the relay. A relay with a negative beta
 gave the zones 2, 2, 2 and 1 in the four faults, and none, 4, 2 and 1 after its window had

@@ -14,6 +14,9 @@ things that Elplek leaves to the user:
 * A relay that looks the other way, by the arrows of the current transformers, is turned
   around. Elplek has a button for this.
 
+An autotransformer has the impedances and ratios that its equations in the calculations give, with
+nothing at the third terminal. Elplek cannot add one to the graph.
+
 These are impedances alone. The first relay measures others if there is a source or a load
 between it and the fault.
 """
@@ -25,9 +28,11 @@ from dataclasses import dataclass
 from heapq import heappop, heappush
 from itertools import count
 
+import numpy as np
+
 from .impedance_sum import _THREE_WINDING, _TWO_WINDING, _transformer
 from .sld import SldComponent, SldDiagram, connect_sld
-from .sld_load_flow import _coupled_lines, _line_impedance
+from .sld_load_flow import _AUTOTRANSFORMER, _autotransformer, _coupled_lines, _line_impedance
 from .sld_relays import _current_point, _current_sources
 
 _MAIN_TRANSFORMERS = ("Current Transformer", "Sum Current Transformer")
@@ -69,6 +74,31 @@ class _Edge:
     ratio: float = 1.0
 
 
+def _autotransformer_pairs(component: SldComponent) -> list[tuple[int, int, complex, float]]:
+    """The impedance between two terminals, at the voltage of the first one, and their ratio."""
+    try:
+        currents, voltages = _autotransformer(component, (1, 2, 3)).equations("positive")
+    except ValueError:  # its voltages are not those of an autotransformer
+        return []
+    equations = np.hstack([currents, voltages])  # of three currents and three voltages
+
+    def voltage(one: int, two: int, *given: tuple[int, float]) -> complex:
+        """That of a terminal over what is given as 1; the third terminal has no current."""
+        rows, values = [*equations], [0.0] * 3
+        for unknown, value in ((3 - one - two, 0.0), *given):
+            row = np.zeros(6)
+            row[unknown] = 1
+            rows.append(row)
+            values.append(value)
+        return np.linalg.solve(np.array(rows), np.array(values))[3 + one]
+
+    return [
+        (one, two, complex(voltage(one, two, (3 + two, 0.0), (one, 1.0))),
+         abs(voltage(one, two, (3 + two, 1.0), (one, 0.0))))
+        for one, two in ((0, 1), (0, 2), (1, 2))
+    ]  # fmt: skip
+
+
 def _pairs(component: SldComponent, nodes: Sequence[int | None]) -> list[_Edge]:
     """The edges of a component from its first terminals; their place is not given yet."""
     if component.kind == "Transmission line/km":
@@ -86,6 +116,8 @@ def _pairs(component: SldComponent, nodes: Sequence[int | None]) -> list[_Edge]:
             if high > 0 and low > 0:
                 impedance = _transformer(component, 10 * (one + 1) + two + 1, False)[0]
                 found.append((one, two, impedance, high / low))
+    elif component.kind == _AUTOTRANSFORMER:
+        found = _autotransformer_pairs(component)
     else:
         return []
     return [
@@ -102,6 +134,10 @@ class _Network:
         self.diagram = diagram
         self.nodes = connect_sld(diagram, through_current_transformers=False)
         self.edges: dict[int, list[_Edge]] = {}
+        self.windings = {
+            place for place, component in enumerate(diagram.components)
+            if component.kind in (_THREE_WINDING, _AUTOTRANSFORMER)
+        }  # fmt: skip
         for place, component in enumerate(diagram.components):
             if not component.in_use:
                 continue
@@ -129,8 +165,11 @@ class _Network:
             if node in found:
                 continue
             found[node] = size, way
+            # an impedance between two windings holds without a current in the third one, so
+            # that no way goes from one to another by the third
+            inside = way[-1].place if way and way[-1].place in self.windings else -1
             for edge in self.edges.get(node, ()):
-                if edge.end not in found and edge.place != without:
+                if edge.end not in found and edge.place not in (without, inside):
                     more = size + abs(edge.impedance) * scale
                     ratio = scale * edge.ratio**2
                     heappush(waiting, (more, next(order), edge.end, ratio, [*way, edge]))

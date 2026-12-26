@@ -388,8 +388,11 @@ def _relay_tables(
             components[place] = settings._in_group(relay, group)
             there = replace(diagram, components=tuple(components))
         cells = settings.table(there, place)
-        lines, has_settings = [], False
+        lines, has_settings, part = [], False, ""
         for row in cells.rows:
+            if not row.keys:  # the title of the lines after it
+                part = row.name
+                continue
             texts = [settings.value(there, place, key) for key in row.keys]
             used = any(text not in ("", "0") for text in texts)
             common = row.name in (tr("Settings group"), tr("Automatic"))
@@ -397,6 +400,9 @@ def _relay_tables(
             if common and group != in_use or not (used or zeros):
                 continue
             texts += [""] * (len(cells.columns) - len(texts))
+            if part:
+                lines.append((part, *[""] * (len(cells.columns) + 1 + meanings)))
+                part = ""
             lines.append((row.name, *texts, row.unit, *([row.meaning] if meanings else [])))
         if not has_settings and group != in_use:
             empty.append(str(group))

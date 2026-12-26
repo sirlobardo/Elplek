@@ -475,8 +475,9 @@ reaches into those of the next relay, and which of them is faster.
 
 The relay that was there first is at the origin. pyplek does by itself what Elplek leaves to clicks:
 
-- It takes the way with the least impedance through lines, impedances and transformers, but not
-  through autotransformers.
+- It takes the way with the least impedance through lines, impedances and transformers.
+  An autotransformer has the impedance that its equations in the calculations give, with nothing at
+  the third terminal; Elplek cannot add one.
 - Impedances at another voltage are referred to that of the first relay, with the nominal ratios of
   the transformers. Elplek adds the ohms as they are, so that its graph is another there. The table
   below has what each relay measures at its own voltage.
@@ -485,6 +486,18 @@ The relay that was there first is at the origin. pyplek does by itself what Elpl
 
 In a three-phase fault, the marks of all the relays are then at one place. They are apart if a source
 or a load is between the relays, or after a line-to-earth fault, because each relay has its own k0.
+
+A right click in the diagram puts a point or a vertical or horizontal line of your own there, with a
+name, a symbol or a color, and for one function of the relay or for both. A double click on one
+changes it, and *Markers* has them all. They are in the file as Elplek writes them, which reads
+those of pyplek and the other way round.
+
+*Saved graphs* keeps the relays that are shown under a name, in the diagram, and shows them together
+again. The time-current graph has the same menu, for its relays. These are Elplek's *Save Relay List*
+and *Save/Recall/Delete*, and the lists of its files are there too. The curves of transformers, cables
+and motors are not in such a list and stay as they are. When a relay is deleted, it goes out of the
+lists. Elplek adds the lines of a list only in the forward direction and at most six of them, so
+that a graph with relays behind the first one is another there.
 
 The zones decide as those that were compared with Elplek; the graph itself was not compared.
 From Python, `elplek.sld_distance_relays.sld_distance_characteristics` gives the zones, and
@@ -571,7 +584,7 @@ transmission line are all zero, and so are the settings of a relay, which then d
 the coupling of a mutual impedance is another one than Elplek's, 0.5 and not 1 Ω/km, with which
 the lines cannot be calculated.
 
-A breaker that chooses the parameter group of a relay, or a current transformer that is added by a
+A breaker that chooses the settings group of a relay, or a current transformer that is added by a
 summing one, cannot be deleted without it, because the file would then mean something else.
 
 ### Components on top of each other
@@ -744,14 +757,27 @@ Some components have more than one value in a line, or values that belong togeth
 - **Groups of settings.** What is typed goes to the group in use. Another number in *Settings
   group* brings the settings of that group, and those of the old one are kept in it. The
   groups of a new relay are empty.
+- **Group by breakers.** The button *Group by breakers...* has, for each of the six groups, the
+  breakers that must be open or closed. The first group whose conditions hold is taken, and the first
+  one of all if none does. The window tells which one that is with the breakers as they are.
+  In automatic mode the calculations use this group; when Properties shows another one, a line there
+  says so and changes to it.
+- **Load and out-of-step zones.** They are the last rows of a distance relay and are only drawn in the
+  R-X diagram; they do not decide anything. Their colors are kept but not shown.
+- **Own equations.** *Own equation...* gives a module of a PGQ relay an equation for its time. The
+  names in the text come into a table, where each one is a number, the current I/Is, or the
+  multiplier or the adder of the relay, and the times at 2, 5 and 10 times the set current are shown
+  at once. The text has the rules of Elplek's equations: `TM*A/(M^P-1)+K`. An equation
+  is saved with the diagram, can be read from and written to an `.equ` file, and a changed one
+  changes all relays that have it. The relays have the number of the equation in Elplek's list,
+  so that Elplek finds the right one only if its folder has no `.equ` files besides its own
+  `InverseEPAC.equ`.
 - **Mutual impedances.** *Lines* is the number of lines, from 2 to 8. The parameters of each line
   begin with its number, and those between two lines with both, such as `1-2 Xm`.
 - **Texts.** They have three lines.
 
-These changes follow Elplek's source. Not shown are
-the load and out-of-step zones of distance relays and the colors of curves, which are only for
-Elplek's graphs. The breakers that choose the group of a relay in automatic mode, and user
-defined equations, are kept but cannot be changed.
+These changes follow Elplek's source. The colors of curves are not shown, which are only for
+Elplek's graphs.
 
 Elplek's option to use I2 in the relays is kept in the file, as Elplek does, so it is also a
 change.
@@ -832,5 +858,5 @@ It runs only these commands, not those of the system.
 
 ## Not there yet
 
-The conditions for the groups of settings of relays, user defined equations and some options of
-the commands, which the [terminal](#terminal) has.
+The notes of a diagram and of relays, free drawings, hiding labels by their kind, and some options
+of the commands, which the [terminal](#terminal) has.

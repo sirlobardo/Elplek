@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from math import ceil, cos, degrees, floor, hypot, log10, pi, radians, sin
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QFontMetricsF, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -33,6 +33,12 @@ from PySide6.QtWidgets import (
 
 from ..sld import SldDiagram
 from ..sld_distance_coordination import SldPathStep, sld_distance_paths
+from ..sld_distance_markers import (
+    DistanceLine,
+    DistancePoint,
+    Marker,
+    distance_markers,
+)
 from ..sld_distance_relays import (
     SldDistanceCharacteristic,
     SldDistanceMeasurement,
@@ -40,9 +46,12 @@ from ..sld_distance_relays import (
     SldDistanceZone,
     sld_distance_characteristics,
 )
-from ..sld_relay_groups import _DISTANCE_ROWS, sld_relay_parameter_groups
+from ..sld_relay_groups import other_groups
+from ..sld_saved_graphs import COORDINATION, saved_graphs
 from .document import DocumentWidget
 from .language import tr
+from .markers import LINE_COLORS, MarkerDialog, draw_symbol
+from .saved_graphs import SavedGraphsButton
 from .theme import tone
 
 _INK, _QUIET, _GRID, _MINOR = "#191919", "#666666", "#D5DAE1", "#EEF0F4"
@@ -161,10 +170,14 @@ class DistanceChart(DocumentWidget):
 
     TITLE = "R-X diagram"
 
+    asked = Signal(QPointF, object)  # a right click, here and on the screen
+    marker_chosen = Signal(int)
+
     def __init__(self) -> None:
         super().__init__()
         self.relays: tuple[Placed, ...] = ()
         self.steps: tuple[SldPathStep, ...] = ()  # from the first relay to the others
+        self.all_markers: tuple[Marker, ...] = ()  # of the first relay
         self.hidden: frozenset[int] = frozenset()  # numbers of zones
         self.heading = self.message = ""
         self.values = False  # below the diagram, where there is no table
@@ -193,6 +206,7 @@ class DistanceChart(DocumentWidget):
         hidden: Sequence[int] = (),
         heading: str = "",
         message: str = "",
+        markers: Sequence[Marker] = (),
     ) -> None:
         """The part that is seen stays the same until other relays or functions are shown."""
         before, now = (
@@ -202,6 +216,7 @@ class DistanceChart(DocumentWidget):
         if before != now:
             self.view = None
         self.relays, self.steps = tuple(relays), tuple(steps)
+        self.all_markers = tuple(markers)
         self.hidden, self.heading, self.message = frozenset(hidden), heading, message
         self.update()
 
@@ -219,6 +234,32 @@ class DistanceChart(DocumentWidget):
             for zone in one.characteristic.zones
             if zone.number not in self.hidden
         ]
+
+    def markers(self) -> list[tuple[int, Marker]]:
+        """Those of the function that is shown, with their number among all of the relay."""
+        if self.characteristic is None:
+            return []
+        own = "21N" if self.characteristic.function == "ground" else "21"
+        return [
+            (number, marker) for number, marker in enumerate(self.all_markers)
+            if marker.function in ("both", own)
+        ]  # fmt: skip
+
+    def marker_at(self, at: QPointF) -> int | None:
+        """The number of the marker at a place of the widget."""
+        near: tuple[float, int] | None = None
+        for number, marker in self.markers():
+            if isinstance(marker, DistancePoint):
+                away = at - self.place(marker.impedance)
+                distance = hypot(away.x(), away.y()) - 4  # it is above a line
+            else:
+                start, end = map(self.place, marker.ends)
+                x = min(max(at.x(), min(start.x(), end.x())), max(start.x(), end.x()))
+                y = min(max(at.y(), min(start.y(), end.y())), max(start.y(), end.y()))
+                distance = hypot(at.x() - x, at.y() - y)
+            if distance <= 6 and (near is None or distance < near[0]):
+                near = distance, number
+        return None if near is None else near[1]
 
     def impedances(self) -> list[Measured]:
         """What the relays measure."""
@@ -250,6 +291,11 @@ class DistanceChart(DocumentWidget):
                 more += [
                     load.radius * complex(cos(radians(a)), sin(radians(a))) for a in load.angles
                 ]
+        for _, marker in self.markers():
+            if isinstance(marker, DistancePoint):
+                more.append(marker.impedance)
+            else:
+                more.append(complex(marker.at, 0) if marker.vertical else complex(0, marker.at))
         points += [value for value in more if abs(value) <= _AWAY * reach or not reach]
         right, left = max(p.real for p in points), min(p.real for p in points)
         top, bottom = max(p.imag for p in points), min(p.imag for p in points)
@@ -298,7 +344,17 @@ class DistanceChart(DocumentWidget):
         self.unsetCursor()
 
     def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
-        self.fit()
+        number = self.marker_at(event.position())
+        if number is None:
+            self.fit()
+        else:
+            self._dragged = None
+            self.marker_chosen.emit(number)
+
+    def contextMenuEvent(self, event) -> None:  # noqa: N802
+        at = QPointF(event.pos())
+        if self.characteristic is not None and not self.message and self.area().contains(at):
+            self.asked.emit(at, event.globalPos())
 
     def leaveEvent(self, event) -> None:  # noqa: N802
         self.pointer = None
@@ -311,7 +367,8 @@ class DistanceChart(DocumentWidget):
         chart = DistanceChart()
         chart.setFont(self.font())
         chart.values = True
-        chart.show_relays(self.relays, self.steps, tuple(self.hidden), self.heading, self.message)
+        chart.show_relays(self.relays, self.steps, tuple(self.hidden), self.heading, self.message,
+                          self.all_markers)  # fmt: skip
         chart.resize(600, 580 + _ROW * len(self.impedances()) + 12)
         if self.view is not None:
             (middle, scale), old, new = self.view, self.area(), chart.area()
@@ -336,8 +393,9 @@ class DistanceChart(DocumentWidget):
         self._draw_other_zones(painter, area)
         self._draw_zones(painter)
         self._draw_line(painter)
+        names = self._draw_markers(painter, area)
         painter.restore()
-        taken = self._draw_impedances(painter, area)
+        taken = names + self._draw_impedances(painter, area)
         self._draw_names(painter, area, taken)
         if self.values:
             self._draw_values(painter, area)
@@ -455,6 +513,38 @@ class DistanceChart(DocumentWidget):
         for end in {0j, *(step.end for step in self.steps)} if self.steps else ():
             painter.drawEllipse(self.place(end), 3.6, 3.6)
         painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    def _draw_markers(self, painter: QPainter, area: QRectF) -> list[QRectF]:
+        """The markers and their names, whose places it gives."""
+        font = self._font()
+        painter.setFont(font)
+        width_of = QFontMetricsF(font).horizontalAdvance
+        taken = []
+        shown = sorted((m for _, m in self.markers()), key=lambda m: isinstance(m, DistancePoint))
+        for marker in shown:
+            width = width_of(marker.name) + 4
+            if isinstance(marker, DistanceLine):
+                start, end = map(self.place, marker.ends)
+                painter.setPen(QPen(tone(LINE_COLORS[marker.color - 1]), marker.width * 0.8))
+                painter.drawLine(start, end)
+                if marker.vertical:  # the name at its lower end
+                    low = min(max(start.y(), end.y()), area.bottom() - 2)
+                    box = QRectF(start.x() + 4, low - 16, width, 14)
+                else:
+                    right = min(max(start.x(), end.x()), area.right() - 2)
+                    box = QRectF(right - width, start.y() + 2, width, 14)
+            else:
+                at = self.place(marker.impedance)
+                draw_symbol(painter, at, marker.symbol)
+                box = QRectF(at.x() + 9, at.y() - 7, width, 14)
+                if box.right() > area.right():
+                    box.moveRight(at.x() - 9)
+                taken.append(QRectF(at.x() - 7, at.y() - 7, 14, 14))
+            if marker.name:
+                painter.setPen(tone(_INK))
+                painter.drawText(box, _MIDDLE, marker.name)
+                taken.append(box)
+        return taken
 
     def _draw_impedances(self, painter: QPainter, area: QRectF) -> list[QRectF]:
         """Their marks, or an arrow at the border to one that is farther away."""
@@ -662,21 +752,11 @@ def _sample(measured: Measured) -> QIcon:
     return QIcon(pixmap)
 
 
-def _other_groups(diagram: SldDiagram) -> dict[int, int]:
-    """The groups of settings of the relays for which breakers choose another one."""
-    found = {}
-    relays = zip(diagram.components, sld_relay_parameter_groups(diagram).components)
-    for place, (own, chosen) in enumerate(relays):
-        if own.kind in _DISTANCE_ROWS:
-            row = _DISTANCE_ROWS[own.kind][0]
-            if own.parameters[row] != chosen.parameters[row]:
-                found[place] = round(chosen.parameters[row])
-    return found
-
-
 class DistancePanel(QWidget):
     """The R-X diagram, the choice of the relay and the impedances."""
 
+    markers_changed = Signal(int, object, str)  # of the relay at a place, and what was done
+    graph_saved = Signal(str, object, object)  # the name, the places of the relays, the old one
     NO_RELAY = "The diagram has no distance relay in use."
 
     def __init__(self) -> None:
@@ -731,7 +811,26 @@ class DistancePanel(QWidget):
             box.clicked.connect(lambda _: self._update())
             below.addWidget(box)
         below.addStretch()
+        self.markers_menu = QMenu(self)
+        self.markers_menu.aboutToShow.connect(self._fill_markers)
+        self.markers_button = QToolButton(text=tr("Markers"))
+        self.markers_button.setToolTip(
+            tr("Points and lines of your own in the diagram. A right click in it adds one there.")
+        )
+        self.markers_button.setMenu(self.markers_menu)
+        self.markers_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.saved_button = SavedGraphsButton()
+        self.saved_button.chosen.connect(lambda graph: self.show_only(graph.relays))
+        self.saved_button.saved.connect(
+            lambda name, old: self.graph_saved.emit(
+                name, tuple(one.characteristic.place for one in self.chart.relays), old
+            )
+        )
+        below.addWidget(self.saved_button)
+        below.addWidget(self.markers_button)
         below.addWidget(self.fit_button)
+        self.chart.asked.connect(self._show_menu)
+        self.chart.marker_chosen.connect(self._edit_marker)
         self.table = QTableWidget(0, 5)
         headers = "Impedance", "R", "X", "|Z|", "Angle"
         self.table.setHorizontalHeaderLabels([tr(headers[0]), *headers[1:4], tr(headers[4])])
@@ -792,7 +891,7 @@ class DistancePanel(QWidget):
                         function: sld_distance_characteristics(diagram, function)
                         for function in ("phase", "ground")
                     }
-                    self._groups = _other_groups(diagram)
+                    self._groups = other_groups(diagram)
             except (ArithmeticError, LookupError, ValueError) as error:
                 self._all, self._problem = {}, str(error)
             relays = self._all.get("phase", ())
@@ -819,6 +918,15 @@ class DistancePanel(QWidget):
         self._update()
         return True
 
+    def show_only(self, places: Sequence[int]) -> None:
+        """These relays, with the first one of them as the one that the others are seen from."""
+        rows = [row for place in places if (row := self.relays.findData(place)) >= 0]
+        if rows:
+            self._wanted, *others = (self.relays.itemText(row) for row in rows)
+            self._others = tuple(others)
+            self.chart.view = None
+            self._update()
+
     def _others_chosen(self) -> None:
         chosen = [a.data() for a in self.others_menu.actions() if a.isChecked()]
         kept = [label for label in self._others if label in chosen]
@@ -837,6 +945,78 @@ class DistancePanel(QWidget):
         function = self.function.currentData() or automatic
         measurement = getattr(measured, function) if measured is not None else None
         return Placed(self._all[function][row], measurement)
+
+    # -- the markers of the first relay
+
+    def _fill_markers(self) -> None:
+        self.markers_menu.clear()
+        add = self.markers_menu.addAction
+        add(tr("Add a point...")).triggered.connect(
+            lambda: self._add_marker(DistancePoint("", (0.0, 0.0)))
+        )
+        add(tr("Add a line...")).triggered.connect(
+            lambda: self._add_marker(DistanceLine("", True, 0.0))
+        )
+        if self.chart.all_markers:
+            self.markers_menu.addSeparator()
+        for number, marker in enumerate(self.chart.all_markers):
+            name = (marker.name or tr("(no name)")).replace("&", "&&")
+            add(tr(f"Change {name}...")).triggered.connect(
+                lambda _=False, number=number: self._edit_marker(number)
+            )
+
+    def _show_menu(self, at: QPointF, point) -> None:
+        menu = self.menu_at(at)
+        menu.exec(point)
+        menu.deleteLater()
+
+    def menu_at(self, at: QPointF) -> QMenu:
+        """What can be done at a place of the diagram: with its marker, or with none there."""
+        menu = QMenu(self)
+        number = self.chart.marker_at(at)
+        if number is not None:
+            name = self.chart.all_markers[number].name.replace("&", "&&") or tr("(no name)")
+            menu.addAction(tr(f"Change {name}...")).triggered.connect(
+                lambda: self._edit_marker(number)
+            )
+            menu.addAction(tr(f"Remove {name}")).triggered.connect(
+                lambda: self._put_marker(number, None)
+            )
+            return menu
+        where, (_, scale) = self.chart.impedance_at(at), self.chart._seen()
+        digits = max(0, 1 - floor(log10(scale)))  # as fine as the pointer
+        r, x = (round(part, digits) + 0.0 for part in (where.real, where.imag))
+        for text, marker in (
+            (f"Point here (R = {r:.6g}, X = {x:.6g} Ω)...", DistancePoint("", (r, x))),
+            (f"Vertical line here (R = {r:.6g} Ω)...", DistanceLine("", True, r)),
+            (f"Horizontal line here (X = {x:.6g} Ω)...", DistanceLine("", False, x)),
+        ):
+            menu.addAction(tr(text)).triggered.connect(
+                lambda _=False, marker=marker: self._add_marker(marker)
+            )
+        return menu
+
+    def _add_marker(self, marker: Marker) -> None:
+        dialog = MarkerDialog(marker, True, self)
+        if dialog.exec():
+            self._put_marker(None, dialog.marker())
+
+    def _edit_marker(self, number: int) -> None:
+        dialog = MarkerDialog(self.chart.all_markers[number], False, self)
+        if dialog.exec():
+            self._put_marker(number, None if dialog.removed else dialog.marker())
+
+    def _put_marker(self, number: int | None, marker: Marker | None) -> None:
+        """Add a marker, or change or remove the one with this number."""
+        markers = list(self.chart.all_markers)
+        if number is None:
+            markers.append(marker)
+        elif marker is None:
+            del markers[number]
+        else:
+            markers[number] = marker
+        what = "add" if number is None else "remove" if marker is None else "change"
+        self.markers_changed.emit(self.relays.currentData(), tuple(markers), f"{what} marker")
 
     def _with_others(self, first: Placed) -> tuple[list[Placed], list[SldPathStep], str]:
         """The relays with the first one, what leads to them, and which ones cannot be there."""
@@ -887,7 +1067,8 @@ class DistancePanel(QWidget):
         note = message = ""
         if row >= 0:
             placed, steps, note = self._with_others(self._placed(row))
-        for widget in (self.relays, self.function, self.zones_label, self.fit_button):
+        for widget in (self.relays, self.function, self.zones_label, self.fit_button,
+                       self.markers_button, self.saved_button):  # fmt: skip
             widget.setVisible(count > 0)
         self.others_button.setVisible(count > 1)
         self._show_others(self.relays.currentText())
@@ -901,7 +1082,17 @@ class DistancePanel(QWidget):
         elif not used and placed[0].measurement is None:
             names = ", ".join(one.characteristic.relay for one in placed)
             message = tr(f"No zone is set in {names}.")
-        self.chart.show_relays(placed, steps, self._hidden(), self._heading(placed), message)
+        markers: Sequence[Marker] = ()
+        if placed and self._diagram is not None:
+            relay = self._diagram.components[placed[0].characteristic.place]
+            markers = distance_markers(relay)
+        self.chart.show_relays(
+            placed, steps, self._hidden(), self._heading(placed), message, markers
+        )
+        saved = () if self._diagram is None else saved_graphs(self._diagram)
+        self.saved_button.show_graphs(
+            [graph for graph in saved if graph.kind != COORDINATION], bool(placed)
+        )
         self._fill_table()
         for button in (self.copy_button, self.export_button, self.fit_button):
             button.setEnabled(bool(placed) and not message)

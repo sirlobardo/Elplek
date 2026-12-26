@@ -277,7 +277,8 @@ on a line of a mutual impedance, and `solve_sld_relay_coordination_between_buses
 take Elplek's "use old initial state" as `old_initial_state`.
 `sld_relay_parameter_groups(diagram)` (`elplek.sld_relay_groups`) puts relays in automatic
 mode in the group of settings that the breakers choose, as Elplek does after reading a file;
-the relay calculations use it.
+the relay calculations use it. `relay_conditions` gives the conditions of a relay and
+`with_relay_conditions` changes them.
 `write_atp(diagram, path)` (`elplek.sld_atp`) writes the ATP input file that Elplek's
 "Export diagram" writes after "Yv=i", and `write_emtp(diagram, path)` (`elplek.sld_emtp`)
 its EMTP input file. `write_currents_with_time(result, path)` (`elplek.sld_results_export`)
@@ -443,6 +444,8 @@ it from Elplek's list: the `.equ` files of Elplek's folder, then the new equatio
 file. `sld_relay_activations(result, folder_equations=...)` takes the folder's equations, by
 default `InverseEPAC.equ` of Elplek 0.995, and
 `elplek.relay_equations.read_relay_equation(path)` reads others.
+`elplek.sld_own_equations.with_equation(diagram, place, module, equation)` gives a relay
+another one.
 `elplek.relay_equations` calculates an equation with the rules of Elplek's parser. A
 remainder of a division by zero (`MOD`) stops Elplek's whole calculation, and the port then
 raises `SldError`. Elplek keeps the equations of every file it opened until it is closed;

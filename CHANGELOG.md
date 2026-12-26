@@ -34,6 +34,11 @@ Python functions may still change between minor versions.
 - The results in the diagram find their places together: beside their own component, not nearer to
   another one, and never over each other or a label where there is room.
 - Transformers show in the diagram the power that goes into them, as lines do.
+- For relays, the window changes what it only kept before: the breakers that choose the settings
+  group (`with_relay_conditions`), the load and out-of-step zones of distance relays, points and
+  lines of one's own in the R-X diagram (`with_distance_markers`), the relays that are saved to be
+  shown together in a graph (`saved_graphs`), and own equations of PGQ relays (`with_equation`).
+- Distance relays on both sides of an autotransformer can be in one R-X diagram.
 - The window shows the taps after a load flow with tap changers and the ampacity limits A1 to A4
   that are exceeded (`exceeded_ampacity` in Python), can leave out the impedance correction of
   IEC 60909, and gives small impedances in milliohm.

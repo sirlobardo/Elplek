@@ -887,6 +887,35 @@ _GRAPHS = {
     "starting curve of {}": "curva de partida de {}",
     "withstand curve of {}": "curva de suportabilidade de {}",
     "Fuse curve...": "Curva de fusível...",
+    "Group by breakers...": "Grupo pelos disjuntores...",
+    "Let open and closed breakers choose the group of settings of the relay":
+        "Deixar que disjuntores abertos e fechados escolham o grupo de ajustes do relé",
+    "groups of {}": "grupos de {}",
+    "Groups of settings of {}": "Grupos de ajustes de {}",
+    "The breakers choose the group": "Os disjuntores escolhem o grupo",
+    "The first group whose conditions are met is in use, and group 1 if none is.":
+        "É usado o primeiro grupo cujas condições são atendidas, e o grupo 1 se nenhum for.",
+    "No breaker of the diagram has a label. Give it one to choose it here.":
+        "Nenhum disjuntor do diagrama tem rótulo. Dê um rótulo a ele para escolhê-lo aqui.",
+    "closed": "fechado",
+    "open": "aberto",
+    "(none)": "(nenhum)",
+    "and": "e",
+    "or": "ou",
+    "Counts": "Considerar",
+    "A condition that does not count stays in the file":
+        "Uma condição que não é considerada continua no arquivo",
+    "Whether the two conditions above and the two below are both needed":
+        "Se as duas condições de cima e as duas de baixo são necessárias juntas",
+    "met now": "atendida agora",
+    "not met now": "não atendida agora",
+    "Group {}": "Grupo {}",
+    "With the breakers as they are now: group {}":
+        "Com os disjuntores como estão agora: grupo {}",
+    "The group is the one that is chosen in the properties":
+        "O grupo é o escolhido nas propriedades",
+    "{~} has no identifier of its own in the file":
+        "{~} não tem um identificador próprio no arquivo",
     "Give the relay the time-current curve of a fuse, from a list or a file":
         "Dar ao relé a curva tempo-corrente de um fusível, de uma lista ou de um arquivo",
     "Fuse curve for {}": "Curva de fusível para {}",
@@ -901,6 +930,67 @@ _GRAPHS = {
     "total clearing": "total de interrupção",
     "Nominal current": "Corrente nominal",
     "Column of the relay": "Coluna do relé",
+    "Own equation...": "Equação própria...",
+    "Give a curve of the relay an equation of your own":
+        "Dar a uma curva do relé uma equação sua",
+    "Equation": "Equação",
+    "own equation of the curve": "equação própria da curva",
+    "Equation for {}": "Equação de {}",
+    "equation of {}": "equação de {}",
+    "P is the phase, G the earth and Q the negative sequence current":
+        "P é a corrente de fase, G a de terra e Q a de sequência negativa",
+    "A name for the equation": "Um nome para a equação",
+    "The time in seconds. Signs: + - * / ^ and parentheses. Functions: ABS, ATAN, COS, "
+    "EXP, LN, ROUND, SIN, SQR, SQRT, TRUNC and MOD.":
+        "O tempo em segundos. Sinais: + - * / ^ e parênteses. Funções: ABS, ATAN, COS, "
+        "EXP, LN, ROUND, SIN, SQR, SQRT, TRUNC e MOD.",
+    "What it is": "O que é",
+    "Number": "Número",
+    "Current I/Is": "Múltiplo da corrente I/Is",
+    "Multiplier B of the relay": "Multiplicador B do relé",
+    "Adder C of the relay": "Tempo adicional C do relé",
+    "New equation": "Nova equação",
+    "Read an equation file of Elplek (*.equ)": "Ler um arquivo de equação do Elplek (*.equ)",
+    "Save to a file...": "Salvar em arquivo...",
+    "Write an equation file of Elplek (*.equ), to use it in other diagrams":
+        "Gravar um arquivo de equação do Elplek (*.equ), para usar em outros diagramas",
+    "Open an equation": "Abrir uma equação",
+    "Save the equation": "Salvar a equação",
+    "Equations (*.equ)": "Equações (*.equ)",
+    "{~} has no equation": "{~} não tem uma equação",
+    "with B = {} and C = {}": "com B = {} e C = {}",
+    "The equation has no value: {~}": "A equação não tem valor: {~}",
+    "This replaces the equation {~} of the diagram.": "Isto substitui a equação {~} do diagrama.",
+    "This replaces the equation {~}, also in {~}.":
+        "Isto substitui a equação {~}, também em {~}.",
+    "{~} is an equation of Elplek; another one needs a new name":
+        "{~} é uma equação do Elplek; outra precisa de um nome novo",
+    "The value of {~} is not a number": "O valor de {~} não é um número",
+    "The name of an equation needs a letter": "O nome de uma equação precisa de uma letra",
+    "The equation is empty": "A equação está vazia",
+    "An equation cannot have {~}": "Uma equação não pode ter {~}",
+    "An equation has at most {} names": "Uma equação tem no máximo {} nomes",
+    "One of the names must be the current I/Is":
+        "Um dos nomes precisa ser o múltiplo da corrente I/Is",
+    "{~} cannot have an equation": "{~} não pode ter uma equação",
+    "The equation has characters that Elplek's file cannot hold":
+        "A equação tem caracteres que o arquivo do Elplek não aceita",
+    "an exponent is too large": "um expoente é grande demais",
+    "a logarithm of a number that is not positive":
+        "um logaritmo de um número que não é positivo",
+    "a square root of a negative number": "uma raiz quadrada de um número negativo",
+    "a number is too large for an integer": "um número é grande demais para um inteiro",
+    "an angle is too large": "um ângulo é grande demais",
+    "cannot read {~}": "não é possível ler {~}",
+    "{~} is not a number": "{~} não é um número",
+    "too many levels": "níveis demais",
+    "{~} is missing": "falta {~}",
+    "an operator is missing before {~}": "falta um operador antes de {~}",
+    "a division by zero": "uma divisão por zero",
+    "a remainder of a division by zero": "o resto de uma divisão por zero",
+    "a power of a number that is not positive": "uma potência de um número que não é positivo",
+    "{~} is not known": "{~} não é conhecido",
+    "the value is too large": "o valor é grande demais",
     "P is the phase, G the earth and Q the negative sequence current; each has two "
     "curves, for example for both times of a fuse":
         "P é a corrente de fase, G a de terra e Q a de sequência negativa; cada uma tem duas "
@@ -1238,6 +1328,93 @@ _SETTINGS = {
     "time of zone {}": "temporização da zona {}",
     "impedance of the line": "impedância da linha",
     "angle of the impedance of the line": "ângulo da impedância da linha",
+    "Forward load zone": "Área de carga direta",
+    "Reverse load zone": "Área de carga reversa",
+    "where the impedance of the load is in the R-X diagram. It has no effect on the relay, and "
+    "is drawn when its power and its angles are given":
+        "onde fica a impedância da carga no diagrama R-X. Não influi na atuação do relé, e é "
+        "desenhada quando a potência e os ângulos são dados",
+    "Name": "Nome",
+    "name of the zone in the R-X diagram": "nome da área no diagrama R-X",
+    "Largest load": "Carga máxima",
+    "largest apparent power; the zone begins at the impedance that it has at the nominal voltage":
+        "maior potência aparente; a área começa na impedância que ela tem na tensão nominal",
+    "Angle +": "Ângulo +",
+    "Angle -": "Ângulo -",
+    "first angle of the load, from {} to {}": "primeiro ângulo da carga, de {} a {}",
+    "second angle of the load, from {} to {}": "segundo ângulo da carga, de {} a {}",
+    "Out-of-step zone {}": "Perda de sincronismo {}",
+    "rectangle for power swings in the R-X diagram, tilted like the impedance of the line. It has "
+    "no effect on the relay, and is drawn when its four sides and the angle of the line are given":
+        "retângulo para oscilações de potência no diagrama R-X, inclinado como a impedância da "
+        "linha. Não influi na atuação do relé, e é desenhado quando os quatro lados e o ângulo "
+        "da linha são dados",
+    "X top": "X superior",
+    "X bottom": "X inferior",
+    "R right": "R direito",
+    "R left": "R esquerdo",
+    "where the upper side crosses the X axis": "onde o lado de cima cruza o eixo X",
+    "where the lower side crosses the X axis": "onde o lado de baixo cruza o eixo X",
+    "where the right side crosses the R axis": "onde o lado direito cruza o eixo R",
+    "where the left side crosses the R axis": "onde o lado esquerdo cruza o eixo R",
+    "The breakers choose group {} now. Below are the settings of another group.":
+        "Os disjuntores escolhem agora o grupo {}. Abaixo estão os ajustes de outro grupo.",
+    "Show group {}": "Mostrar o grupo {}",
+    "Markers": "Marcadores",
+    "Saved graphs": "Gráficos salvos",
+    "Relays to show together again, which are saved with the diagram":
+        "Relés para mostrar juntos de novo, salvos com o diagrama",
+    "Save this graph": "Salvar este gráfico",
+    "Save this graph...": "Salvar este gráfico...",
+    "The relays that are shown are kept in the diagram under this name, "
+    "to show them together again.":
+        "Os relés mostrados ficam guardados no diagrama com este nome, "
+        "para mostrá-los juntos de novo.",
+    "Replace": "Substituir",
+    "{~} (1 relay is no longer in the diagram)": "{~} (1 relé não está mais no diagrama)",
+    "{~} ({} relays are no longer in the diagram)": "{~} ({} relés não estão mais no diagrama)",
+    "saving a graph": "salvar um gráfico",
+    "removing a graph": "remover um gráfico",
+    "A graph needs a name": "Um gráfico precisa de um nome",
+    "The name of a graph cannot begin with {~}": "O nome de um gráfico não pode começar com {~}",
+    "No relay is shown": "Nenhum relé está sendo mostrado",
+    "{~} is not at a current transformer": "{~} não está em um transformador de corrente",
+    "Elplek has at most {} relays in a graph": "O Elplek tem no máximo {} relés em um gráfico",
+    "No line or transformer leads from {~} to {~}":
+        "Nenhuma linha ou transformador leva de {~} a {~}",
+    "Points and lines of your own in the diagram. A right click in it adds one there.":
+        "Pontos e linhas seus no diagrama. Um clique direito nele adiciona um ali.",
+    "Add a point...": "Adicionar um ponto...",
+    "Add a line...": "Adicionar uma linha...",
+    "(no name)": "(sem nome)",
+    "Change {}...": "Alterar {}...",
+    "Remove {}": "Remover {}",
+    "Point here (R = {}, X = {} Ω)...": "Ponto aqui (R = {}, X = {} Ω)...",
+    "Vertical line here (R = {} Ω)...": "Linha vertical aqui (R = {} Ω)...",
+    "Horizontal line here (X = {} Ω)...": "Linha horizontal aqui (X = {} Ω)...",
+    "add marker": "adicionar marcador",
+    "change marker": "alterar marcador",
+    "remove marker": "remover marcador",
+    "New point": "Novo ponto",
+    "New line": "Nova linha",
+    "Change the point": "Alterar o ponto",
+    "Change the line": "Alterar a linha",
+    "No name": "Sem nome",
+    "Angle (°)": "Ângulo (°)",
+    "Symbol": "Símbolo",
+    "Vertical, at a resistance": "Vertical, em uma resistência",
+    "Horizontal, at a reactance": "Horizontal, em uma reatância",
+    "Color": "Cor",
+    "Thickness": "Espessura",
+    "Phase and ground": "Fase e terra",
+    "Shown with": "Mostrar com",
+    "Add": "Adicionar",
+    "Remove": "Remover",
+    "From {} (Ω)": "De {} (Ω)",
+    "To {} (Ω)": "Até {} (Ω)",
+    "The name of a marker cannot have \\ or ;": "O nome de um marcador não pode ter \\ nem ;",
+    "The line has no length": "A linha não tem comprimento",
+    "The name of a zone cannot have this character": "O nome da área não pode ter este caractere",
     "Options": "Opções",
     "a sum, in which 1 turns the zones around": "uma soma, em que 1 inverte as zonas",
     "Lines": "Linhas",

@@ -274,6 +274,18 @@ def _relay_groups(diagram: SldDiagram) -> list[tuple[int, list[SldComponent]]]:
     return sorted(result, key=lambda entry: entry[0])
 
 
+def relays_at_transformers(diagram: SldDiagram) -> tuple[tuple[int, tuple[int, ...]], ...]:
+    """The current transformers and the relays in use at each, by their places.
+
+    The simple relays of a transformer are together, and each combined relay is alone.
+    """
+    places = {id(component): place for place, component in enumerate(diagram.components)}
+    return tuple(
+        (transformer, tuple(places[id(relay)] for relay in relays))
+        for transformer, relays in _relay_groups(diagram)
+    )
+
+
 def _current_point(relay: SldComponent) -> tuple[int, int]:
     """Where a combined or a distance relay gets its current (``FindCTcurr``, ``elplex.pas``).
 

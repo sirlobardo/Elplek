@@ -15,7 +15,9 @@ from math import hypot
 
 from ..sld import SldComponent, SldDiagram
 from ..sld_load_flow import _NEW_LOAD_SCENARIO
+from ..sld_own_equations import equations_of, with_equations_of
 from ..sld_relays import _current_point
+from ..sld_saved_graphs import without_components
 from ..sld_symbols import SLD_PARAMETERS, SLD_SYMBOLS
 from .settings import (
     COMBINED,
@@ -190,7 +192,8 @@ def shown_in_elplek(diagram: SldDiagram) -> SldDiagram:
 
 
 def delete(diagram: SldDiagram, places: Collection[int]) -> SldDiagram:
-    """Take components away, with the conditions of the relays among them.
+    """Take components away, with the conditions of the relays among them, and out of the graphs
+    that are saved.
 
     One that another relay or current transformer refers to stays: without it the file would
     mean something else.
@@ -198,6 +201,7 @@ def delete(diagram: SldDiagram, places: Collection[int]) -> SldDiagram:
     removed = [diagram.components[place] for place in places]
     kept = [c for place, c in enumerate(diagram.components) if place not in set(places)]
     identifiers = {c.identifier: c for c in removed if c.identifier}
+    diagram = without_components(diagram, identifiers)
     lines, dropping = [], False
     for line in diagram.other_lines:
         if line.startswith(_CONDITION + "0"):  # the conditions of a relay begin
@@ -216,8 +220,9 @@ def delete(diagram: SldDiagram, places: Collection[int]) -> SldDiagram:
 
 
 def copy(diagram: SldDiagram, places: Iterable[int]) -> SldDiagram:
-    """A diagram of only these components, with the conditions of their relays."""
-    components = tuple(diagram.components[place] for place in sorted(places))
+    """A diagram of only these components, with the conditions and equations of their relays."""
+    places = sorted(places)
+    components = tuple(diagram.components[place] for place in places)
     identifiers = {component.identifier for component in components}
     lines, taking = [], False
     for line in diagram.other_lines:
@@ -225,6 +230,7 @@ def copy(diagram: SldDiagram, places: Iterable[int]) -> SldDiagram:
             taking = line[3:] in identifiers
         if line.startswith(_CONDITION) and taking:
             lines.append(line)
+    lines += equations_of(diagram, tuple(places))
     return replace(diagram, components=components, other_lines=tuple(lines), ignored_lines=())
 
 
@@ -233,6 +239,7 @@ def paste(diagram: SldDiagram, copied: SldDiagram, dx: int, dy: int) -> SldDiagr
 
     What copied components say about each other is then about the new ones.
     """
+    diagram, copied = with_equations_of(diagram, copied)
     number = len(copied.components)
     fresh = _identifiers(diagram, number)
     new = {old.identifier: i for old, i in zip(copied.components, fresh) if old.identifier}

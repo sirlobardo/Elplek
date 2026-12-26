@@ -34,9 +34,12 @@ from ..relay_curves import MAX_TIME
 from ..sld import SldDiagram
 from ..sld_equipment_curves import SldEquipmentCurve, sld_equipment_curves
 from ..sld_relay_characteristics import SldRelayCharacteristic, sld_relay_characteristics
+from ..sld_relays import relays_at_transformers
+from ..sld_saved_graphs import COORDINATION, SavedGraph, saved_graphs
 from .curves_page import curves_page
 from .document import DocumentWidget
 from .language import tr
+from .saved_graphs import SavedGraphsButton
 from .study import RelayTrace, quantity
 from .theme import tone
 
@@ -521,6 +524,7 @@ class CurvePanel(QWidget):
         "Ctrl+click adds others."
     )
     changed = Signal()
+    graph_saved = Signal(str, object, object)  # the name, the places of the relays, the old one
 
     def __init__(self) -> None:
         super().__init__()
@@ -560,12 +564,19 @@ class CurvePanel(QWidget):
         document.addWidget(self.export_button)
         document.addStretch()
         beside.addLayout(document)
+        self.saved_button = SavedGraphsButton()
+        self.saved_button.chosen.connect(self._show_saved)
+        self.saved_button.saved.connect(
+            lambda name, old: self.graph_saved.emit(name, self.shown_relays(), old)
+        )
+        beside.addWidget(self.saved_button)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addWidget(self.chart, 1)
         layout.addLayout(beside)
         self._all: list[tuple[str, Curve]] = []  # those of the relays first
+        self._diagram: SldDiagram | None = None
         self._traces: tuple[RelayTrace, ...] = ()
         self._visible: set[str] = set()  # the names of the curves that are shown
         self._slots: dict[tuple, int] = {}  # the relays shown and their colors
@@ -589,6 +600,7 @@ class CurvePanel(QWidget):
     def show_diagram(self, diagram: SldDiagram | None, traces: Sequence[RelayTrace] = ()) -> None:
         """The curves of a diagram, and the currents of the fault if there are any."""
         self._all, self._traces, self._message = [], (), self.HINT
+        self._diagram = diagram
         if diagram is not None:
             try:
                 curves = sld_relay_characteristics(diagram)
@@ -637,6 +649,38 @@ class CurvePanel(QWidget):
         self._message = f"No curve is set in {', '.join(relays)}."
         self._update()
         return True
+
+    def shown_relays(self) -> tuple[int, ...]:
+        """The places of the relays whose curves are shown, those of a transformer together."""
+        shown = {
+            (curve.current_transformer, curve.relays) for name, curve in self._all
+            if name in self._visible and isinstance(curve, SldRelayCharacteristic)
+        }  # fmt: skip
+        if not shown or self._diagram is None:
+            return ()
+        return tuple(
+            place for transformer, relays in relays_at_transformers(self._diagram)
+            if (self._diagram.components[transformer].label,
+                tuple(self._diagram.components[place].label for place in relays)) in shown
+            for place in relays
+        )  # fmt: skip
+
+    def _show_saved(self, graph: SavedGraph) -> None:
+        """The curves of these relays only. Those of equipment are not in Elplek's list, and
+        stay as they are."""
+        chosen = {
+            (self._diagram.components[transformer].label,
+             tuple(self._diagram.components[place].label for place in relays))
+            for transformer, relays in relays_at_transformers(self._diagram)
+            if {*relays} & {*graph.relays}
+        }  # fmt: skip
+        self._set_visible(
+            name for name, curve in self._all
+            if curve.points and (
+                (curve.current_transformer, curve.relays) in chosen
+                if isinstance(curve, SldRelayCharacteristic) else name in self._visible
+            )
+        )  # fmt: skip
 
     def has_relays(self, labels: Collection[str] | None = None) -> bool:
         """Whether there are curves of relays, or those of one with one of these labels."""
@@ -725,6 +769,11 @@ class CurvePanel(QWidget):
                 shown.append(entry)
         self.list.blockSignals(False)
         self.chart.show_curves(shown, tr(self._message), at_voltage)
+        saved = () if self._diagram is None else saved_graphs(self._diagram)
+        self.saved_button.show_graphs(
+            [graph for graph in saved if graph.kind == COORDINATION], bool(self.shown_relays())
+        )
+        self.saved_button.setEnabled(self.has_relays())
         self.copy_button.setEnabled(bool(shown))
         self.export_button.setEnabled(bool(shown))
         self.changed.emit()

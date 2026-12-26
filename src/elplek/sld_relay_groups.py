@@ -31,6 +31,8 @@ them.
   Their relay and breaker are found by identifier. As in Elplek, the indices of the group
   and of the condition are one digit, and the lines of a relay that is not found go to the
   relay before.
+* `relay_conditions` and `with_relay_conditions` read and change them; ``SaveRelConditions``
+  gives the lines.
 """
 
 from __future__ import annotations
@@ -62,8 +64,14 @@ _IMPROBABLE = 1.015625  # Improbg
 
 
 @dataclass
-class _Conditions:
-    """``TGroupChanger``: by group, the breaker, its position and whether it is active."""
+class GroupConditions:
+    """``TGroupChanger``: the conditions of a relay.
+
+    ``breakers`` has for each of the six groups its four conditions, which are None or the
+    place of the breaker among the components, whether it is to be closed, and whether the
+    condition is active. ``either`` has for each group whether its first two or its last two
+    conditions are enough.
+    """
 
     breakers: list[list[tuple[int, bool, bool] | None]] = field(
         default_factory=lambda: [[None] * _CONDITIONS for _ in range(_PARAMETER_SETS)]
@@ -90,6 +98,85 @@ class _Conditions:
         return 1
 
 
+def relay_conditions(diagram: SldDiagram, place: int) -> GroupConditions:
+    """The conditions of the relay at this place among the components, maybe none."""
+    return _conditions(diagram).get(place) or GroupConditions()
+
+
+def is_automatic(relay: SldComponent) -> bool:
+    """Whether the breakers choose the group of this relay."""
+    return relay.kind in _RELAYS and _automatic(relay)
+
+
+def other_groups(diagram: SldDiagram) -> dict[int, int]:
+    """The groups that the breakers choose for relays that have another one in the diagram,
+    by the place of the relay."""
+    relays = zip(diagram.components, sld_relay_parameter_groups(diagram).components)
+    return {
+        place: round(_in_use(chosen))
+        for place, (own, chosen) in enumerate(relays)
+        if own.kind in _RELAYS and _in_use(own) != _in_use(chosen)
+    }
+
+
+def with_relay_conditions(
+    diagram: SldDiagram, place: int, conditions: GroupConditions, automatic: bool
+) -> SldDiagram:
+    """The diagram with these conditions for the relay at this place, and with the relay in
+    automatic mode or not. Its group in use stays until the breakers choose another one."""
+    components = list(diagram.components)
+    relay = components[place]
+    if relay.kind not in _RELAYS:
+        raise ValueError(f"{relay.label} is not a relay with groups of settings")
+    if automatic != _automatic(relay):
+        if relay.kind in (_MHO, _POLYGONAL):
+            relay = replace(relay, extra_parameter=_AUTOMATIC_DISTANCE if automatic else 0)
+        else:
+            parameters = list(relay.parameters)
+            index = _PGQ_GROUP if relay.kind in _PGQ else _RECLOSER_GROUP
+            parameters[index] = float(automatic)
+            relay = replace(relay, parameters=tuple(parameters))
+        components[place] = relay
+    own = []
+    if any(condition for group in conditions.breakers for condition in group):
+        own = _lines(components, relay, conditions)
+    # the lines of a relay that is not there go to the one before, so they leave with it
+    known = {c.identifier for c in components if c.kind in _RELAYS} - {relay.identifier}
+    lines, dropping = [], False
+    for line in diagram.other_lines:
+        if line.startswith(_CONDITION_FLAG + "0"):
+            dropping = line[3:] not in known
+        if not (dropping and line.startswith(_CONDITION_FLAG)):
+            lines.append(line)
+    return replace(diagram, components=tuple(components), other_lines=(*lines, *own))
+
+
+def _lines(
+    components: list[SldComponent], relay: SldComponent, conditions: GroupConditions
+) -> list[str]:
+    """``SaveRelConditions``: the lines of the conditions of a relay."""
+
+    def identifier(component: SldComponent) -> str:
+        found = component.identifier
+        # Elplek takes shorter ones for none, and finds the first component with it
+        if len(found) <= 12 or sum(c.identifier == found for c in components) > 1:
+            raise ValueError(
+                f"{component.label or component.kind} has no identifier of its own in the file"
+            )
+        return found
+
+    lines = [f"0 {identifier(relay)}"]
+    for number, group in enumerate(conditions.breakers):
+        lines.append(f"1 {number + 1}")
+        for index, condition in enumerate(group, 1):
+            if condition is not None:
+                breaker, closed, active = condition
+                lines += [f"2 {identifier(components[breaker])}", f"3 {index}",
+                          f"4 {int(closed)}", f"5 {int(active)}"]  # fmt: skip
+        lines.append(f"6 {int(conditions.either[number])}")
+    return [_CONDITION_FLAG + line for line in lines]
+
+
 def _both(one: int, two: int) -> int:
     """Two conditions with AND, or the one that is active, or -1 for none."""
     if one >= 0 and two >= 0:
@@ -102,11 +189,11 @@ def _digit(line: str) -> int:
     return int(line[3]) if len(line) >= 4 and line[3].isdigit() else 0
 
 
-def _conditions(diagram: SldDiagram) -> dict[int, _Conditions]:
+def _conditions(diagram: SldDiagram) -> dict[int, GroupConditions]:
     """``RestoreRelConditions``: the conditions of the file, by the place of the relay."""
     components = diagram.components
-    found: dict[int, _Conditions] = {}
-    current: _Conditions | None = None
+    found: dict[int, GroupConditions] = {}
+    current: GroupConditions | None = None
     group = condition = 0
     closed, breaker = True, None
     for line in diagram.other_lines:
@@ -123,7 +210,7 @@ def _conditions(diagram: SldDiagram) -> dict[int, _Conditions]:
                 None,
             )
             if place is not None:
-                current = found.setdefault(place, _Conditions())
+                current = found.setdefault(place, GroupConditions())
         elif flag == "1":
             group = _digit(line)
         elif flag == "2" and len(line) > 15:

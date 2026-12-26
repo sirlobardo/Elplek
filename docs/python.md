@@ -64,7 +64,10 @@ volts. Without `fault_at` a fault is at the diagram's short circuit in use.
 | Several of them in one R-X diagram | `elplek.sld_distance_coordination.sld_distance_paths` |
 | Their zones in the R-X diagram | `elplek.sld_distance_relays.sld_distance_characteristics` |
 | Relay coordination | `elplek.sld_relay_coordination.solve_sld_relay_coordination`, `elplek.sld_relay_between_buses.solve_sld_relay_coordination_between_buses` |
-| Parameter groups of relays | `elplek.sld_relay_groups.sld_relay_parameter_groups` |
+| Parameter groups of relays, and the breakers that choose them | `elplek.sld_relay_groups.sld_relay_parameter_groups`, `elplek.sld_relay_groups.with_relay_conditions` |
+| Points and lines in the R-X diagram of a relay | `elplek.sld_distance_markers.distance_markers`, `elplek.sld_distance_markers.with_distance_markers` |
+| Relays that are saved to be shown together | `elplek.sld_saved_graphs.saved_graphs`, `elplek.sld_saved_graphs.with_saved_graph` |
+| Own equations of relays | `elplek.sld_own_equations.with_equation` |
 | ATP and EMTP files | `elplek.sld_atp.write_atp`, `elplek.sld_emtp.write_emtp` |
 | "Save Currents with Time" | `elplek.sld_results_export.write_currents_with_time` |
 | Calculators | `elplek.capacitor_bank`, `elplek.impedance_sum`, `elplek.k0_calculator`, `elplek.per_unit` |

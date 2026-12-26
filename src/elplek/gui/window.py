@@ -78,7 +78,18 @@ from PySide6.QtWidgets import (
 from ..sld import SldDiagram, parse_sld
 from ..sld_atp import write_atp
 from ..sld_emtp import write_emtp
+from ..sld_distance_markers import with_distance_markers
+from ..sld_own_equations import RELAY as EQUATION_RELAY
+from ..sld_own_equations import with_equation
+from ..sld_relay_groups import other_groups, with_relay_conditions
 from ..sld_results_export import write_currents_with_time, write_impedances_with_time
+from ..sld_saved_graphs import (
+    COORDINATION,
+    SavedGraph,
+    distance_graph_kind,
+    with_saved_graph,
+    without_saved_graph,
+)
 from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import format_sld
 from . import draw, find, notes, problems, settings, several, sheet, theme
@@ -86,6 +97,7 @@ from .calculators import put_sum
 from .calculators_panel import CAPACITORS, K0, PER_UNIT, SUM, CalculatorsPanel
 from .colors import NAMES as COLOR_NAMES
 from .colors import change_color, color_by_voltage
+from .conditions import ConditionsDialog
 from .coordination_panel import CoordinationPanel
 from .curves import CurvePanel
 from .distance_chart import DistancePanel
@@ -104,6 +116,7 @@ from .edit import (
     save_diagram,
 )
 from .follow import follow, moved_alone
+from .equations import EquationDialog
 from .language import LANGUAGES, chosen, tr, use
 from .language import current as current_language
 from .paper import DiagramPaper
@@ -863,6 +876,25 @@ class MainWindow(QMainWindow):
         self.fuse_button.clicked.connect(self._choose_fuse)
         self.fuse_button.hide()
         layout.addWidget(self.fuse_button)
+        self.equation_button = QToolButton(text=tr("Own equation..."), objectName="fill")
+        self.equation_button.setToolTip(
+            tr("Give a curve of the relay an equation of your own")
+        )
+        self.equation_button.clicked.connect(self._choose_equation)
+        self.equation_button.hide()
+        layout.addWidget(self.equation_button)
+        self.group_button = QToolButton(text=tr("Group by breakers..."), objectName="fill")
+        self.group_button.setToolTip(
+            tr("Let open and closed breakers choose the group of settings of the relay")
+        )
+        self.group_button.clicked.connect(self._choose_conditions)
+        self.group_button.hide()
+        layout.addWidget(self.group_button)
+        self.group_note = QLabel(wordWrap=True)
+        self.group_note.setContentsMargins(16, 0, 16, 0)
+        self.group_note.linkActivated.connect(self._show_chosen_group)
+        self.group_note.hide()
+        layout.addWidget(self.group_note)
         self.problem.setContentsMargins(16, 0, 16, 0)
         layout.addWidget(self.problem)
         layout.addWidget(self.properties, 1)
@@ -944,6 +976,10 @@ class MainWindow(QMainWindow):
         self.curves.export_button.clicked.connect(lambda: self._export_graph(chart, "curves"))
         self.distances = DistancePanel()
         zones = self.distances.chart
+        self.distances.markers_changed.connect(self._change_markers)
+        for panel in (self.curves, self.distances):
+            panel.graph_saved.connect(self._save_graph)
+            panel.saved_button.removed.connect(self._remove_graph)
         self.distances.copy_button.clicked.connect(lambda: self._copy_graph(zones))
         self.distances.export_button.clicked.connect(lambda: self._export_graph(zones, "R-X"))
         tabs = self.curve_tabs = QTabWidget()
@@ -2428,6 +2464,81 @@ class MainWindow(QMainWindow):
             lambda d: settings.with_fuse(d, place, module, points, **given),
         )
 
+    def _choose_equation(self) -> None:
+        if self.selected is None:
+            return
+        folder = self.path.parent if self.path else self._folder()
+        dialog = EquationDialog(self.diagram, self.selected, folder, self)
+        if dialog.exec():
+            self._use_equation(self.selected, dialog)
+
+    def _use_equation(self, place: int, dialog: EquationDialog) -> None:
+        label = self.diagram.components[place].label
+        given = dialog.module.currentIndex(), dialog.equation()
+        self._change(f"equation of {label}", lambda d: with_equation(d, place, *given))
+
+    def _choose_conditions(self) -> None:
+        if self.selected is None:
+            return
+        dialog = ConditionsDialog(self.diagram, self.selected, self)
+        if dialog.exec():
+            self._use_conditions(self.selected, dialog)
+
+    def _use_conditions(self, place: int, dialog: ConditionsDialog) -> None:
+        label = self.diagram.components[place].label
+        given = dialog.conditions(), dialog.automatic.isChecked()
+        self._change(
+            f"groups of {label}", lambda d: with_relay_conditions(d, place, *given)
+        )
+
+    def _show_group(self, place: int | None) -> None:
+        """Tell when the breakers choose another group than the one in the properties."""
+        group = None if place is None else other_groups(self.diagram).get(place)
+        self.group_note.setVisible(group is not None)
+        if group is not None:
+            color = tone("#1D4ED8").name()
+            self.group_note.setText(
+                tr(f"The breakers choose group {group} now. Below are the settings of "
+                   "another group.")
+                + f" <a href='{group}' style='color: {color}'>{tr(f'Show group {group}')}</a>"
+            )  # fmt: skip
+
+    def _show_chosen_group(self, group: str) -> None:
+        place = self.selected
+        if place is not None:
+            label = self.diagram.components[place].label
+            self._change(
+                f"groups of {label}", lambda d: settings.with_group(d, place, int(group))
+            )
+
+    def _change_markers(self, place: int, markers: tuple, text: str) -> None:
+        def change(diagram: SldDiagram) -> SldDiagram:
+            components = list(diagram.components)
+            components[place] = with_distance_markers(components[place], markers)
+            return replace(diagram, components=tuple(components))
+
+        self._change(text, change)
+
+    def _save_graph(self, name: str, relays: tuple[int, ...], old: SavedGraph | None) -> None:
+        """Keep the relays of the graph in the diagram, instead of a graph with that name."""
+        def change(diagram: SldDiagram) -> SldDiagram:
+            kind = COORDINATION
+            if self.sender() is self.distances and relays:
+                kind = distance_graph_kind(diagram.components[relays[0]])
+            number = None
+            if old is not None and old.kind == kind:
+                number = old.number
+            elif old is not None:  # the first relay is of the other kind now
+                diagram = without_saved_graph(diagram, old.kind, old.number)
+            return with_saved_graph(diagram, kind, name, relays, number)
+
+        self._change("saving a graph", change)
+
+    def _remove_graph(self, graph: SavedGraph) -> None:
+        self._change(
+            "removing a graph", lambda d: without_saved_graph(d, graph.kind, graph.number)
+        )
+
     def _change_label(self) -> None:
         if self.selected is None:
             return
@@ -2592,6 +2703,10 @@ class MainWindow(QMainWindow):
             self.heading.setText(tr(single.kind))
             self.name.setText(single.label)
         self.fuse_button.setVisible(single is not None and single.kind == "User defined relay")
+        relays = (*settings.COMBINED, *settings.DISTANCE)
+        self.equation_button.setVisible(single is not None and single.kind == EQUATION_RELAY)
+        self.group_button.setVisible(single is not None and single.kind in relays)
+        self._show_group(self.selected if single is not None and single.kind in relays else None)
         labelled = single is not None and SLD_SYMBOLS[single.symbol].has_label
         self.identity_form.setRowVisible(self.name, labelled)
         _check(self.in_use, [component.in_use for component in components])
@@ -2619,6 +2734,10 @@ class MainWindow(QMainWindow):
         self._set_columns(cells.columns)
         self.properties.setRowCount(len(cells.rows))
         texts = self.diagram.components[places[0]].kind == settings.TEXT
+        self.properties.clearSpans()
+        for row, line in enumerate(cells.rows):
+            if not line.keys:
+                self.properties.setSpan(row, 0, 1, len(cells.columns) + 2)
         for row, line in enumerate(cells.rows):
             for column in range(len(cells.columns) + 2):
                 key = line.keys[column - 1] if 0 < column <= len(line.keys) else None
@@ -2630,6 +2749,14 @@ class MainWindow(QMainWindow):
                 item.setTextAlignment(_NAMES if key is None or texts else _VALUES)
                 item.setToolTip(line.meaning)
                 item.setData(Qt.ItemDataRole.UserRole, key)
+                if key is not None and key.startswith("equation "):  # it does not widen the columns
+                    item.setSizeHint(QSize(1, 1))
+                    item.setToolTip(text or line.meaning)
+                if not line.keys:  # a title, over the whole line
+                    font = item.font()
+                    font.setBold(True)
+                    item.setFont(font)
+                    item.setSizeHint(QSize(1, 1))
                 if key is None or line.fixed:
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.properties.setItem(row, column, item)
