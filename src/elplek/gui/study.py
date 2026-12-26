@@ -115,7 +115,8 @@ class Frame:
     empty text where it has no value for one of the ``columns``. ``pieces`` has the notes of
     the relays in pieces with what each one is: "P", "G", "Q", "" for a simple relay, or
     "first" for the module that acts before all the others. ``places`` are the components of
-    the rows, if their names do not tell them.
+    the rows, if their names do not tell them. ``distances`` is what the distance relays
+    measure.
     """
 
     time: float | None
@@ -124,6 +125,7 @@ class Frame:
     rows: tuple[tuple[str, ...], ...] = ()
     pieces: dict[int, Pieces] = field(default_factory=dict)
     places: tuple[int, ...] = ()
+    distances: tuple[SldDistanceRelay, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -376,14 +378,14 @@ def _relays(
     fault: SldDynamicFault | SldIecFault,
     activations: Sequence[SldRelayActivation],
     time: float = 0.0,
-) -> tuple[dict[int, Pieces], list[dict[str, str]]]:
+) -> tuple[dict[int, Pieces], list[dict[str, str]], tuple[SldDistanceRelay, ...]]:
     """Those of the overcurrent relays, and what the distance relays measure at a time."""
     diagram, distance = fault.data.diagram, _distance_relays(fault, time)
     times = [a.time_s for a in activations if a.time_s is not None and a.relay is not None]
     zones = [r.shown.time_s for r in distance if r.shown.time_s is not None]
     notes, lines = _relay_times(diagram, activations, min(zones, default=inf))
     more, distances = _distance(diagram, distance, min(times, default=inf))
-    return notes | more, lines + distances
+    return notes | more, lines + distances, distance
 
 
 def _traces(
@@ -427,9 +429,10 @@ def _dynamic(
             notes[place] = quantity(_largest(fault.fault_currents[step]), "A")
         # they are given up to the last time, but not at it
         at = min(time, nextafter(fault.times[-1], 0)) if step else 0.0
-        relay_notes, relay_lines = _relays(fault, activations, at)
+        relay_notes, relay_lines, distances = _relays(fault, activations, at)
         lines += relay_lines + _bus_voltages(diagram, source, step)
-        frames.append(_frame(time, notes, lines, relay_notes))
+        frame = _frame(time, notes, lines, relay_notes)
+        frames.append(replace(frame, distances=distances))
     return tuple(frames), _traces(fault, activations), source, fault
 
 
@@ -437,7 +440,7 @@ def _iec(diagram: SldDiagram, study: Study) -> _Results:
     fault = solve_sld_iec_fault(diagram, _FAULT_TYPES[study.fault], fault_at=study.fault_at)
     solution = fault.solution
     activations = sld_relay_activations(fault)
-    relay_notes, relay_lines = _relays(fault, activations)
+    relay_notes, relay_lines, distances = _relays(fault, activations)
     notes = {}
     lines = [_phases("Fault", solution.fault.phase_currents, "I″")]
     lines[0]["Peak ip"] = quantity(solution.peak_current, "A")
@@ -453,7 +456,7 @@ def _iec(diagram: SldDiagram, study: Study) -> _Results:
         notes[place] = f"I″ {quantity(_largest(solution.fault.phase_currents), 'A')}"
     source = iec_phasors(fault)
     lines += relay_lines + _bus_voltages(diagram, source, 0)
-    frame = _frame(None, notes, lines, relay_notes)
+    frame = replace(_frame(None, notes, lines, relay_notes), distances=distances)
     return (frame,), _traces(fault, activations), source
 
 

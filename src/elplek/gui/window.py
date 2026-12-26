@@ -87,6 +87,7 @@ from .colors import NAMES as COLOR_NAMES
 from .colors import change_color, color_by_voltage
 from .coordination_panel import CoordinationPanel
 from .curves import CurvePanel
+from .distance_chart import DistancePanel
 from .document import DocumentWidget
 from .edit import (
     BREAKERS,
@@ -119,7 +120,7 @@ from .view import DiagramView
 _AT_SYMBOL = "Short circuit of the diagram"
 _EVERYWHERE = "Every bus"
 _KEEP_AFTER = 2000  # ms from a change to its copy, which has those in between too
-_PANELS = 2  # changes when the panels are other ones, whose old places do not fit
+_PANELS = 3  # changes when the panels are other ones, whose old places do not fit
 _SHORT_TIME = 4000  # ms that the status bar tells what has been done
 _RECENT = 10  # diagrams in the menu
 _AT_COMPONENT = "At "  # one that the terminal has named
@@ -389,6 +390,7 @@ class _Open:
     moment: int = 0
     phasor_places: tuple[int, ...] = ()
     curves: tuple | None = None
+    distances: tuple | None = None
     coordination: tuple | None = None  # what is chosen in its panel
     summed: dict[str, str] = field(default_factory=dict)  # in the sum of impedances
     untidy: bool = False  # whether to offer to take overlapping components apart
@@ -504,6 +506,7 @@ class MainWindow(QMainWindow):
         self._make_phasors()
         self._make_coordination()
         self._make_calculators()
+        self._place_docks()
         self.view.moved.connect(self._move)
         self.view.stretched.connect(self._stretch)
         self.view.placed.connect(self._add)
@@ -913,17 +916,29 @@ class MainWindow(QMainWindow):
         chart = self.curves.chart
         self.curves.copy_button.clicked.connect(lambda: self._copy_graph(chart))
         self.curves.export_button.clicked.connect(lambda: self._export_graph(chart, "curves"))
-        tabs = QTabWidget()
+        self.distances = DistancePanel()
+        zones = self.distances.chart
+        self.distances.copy_button.clicked.connect(lambda: self._copy_graph(zones))
+        self.distances.export_button.clicked.connect(lambda: self._export_graph(zones, "R-X"))
+        tabs = self.curve_tabs = QTabWidget()
         tabs.addTab(self.curves, tr("Relay curves"))
+        tabs.addTab(self.distances, tr("R-X diagram"))
+        tabs.setTabToolTip(1, tr("The zones of the distance relays and what they measure"))
         area = Qt.DockWidgetArea.RightDockWidgetArea
         self.curves_dock = self._dock("Relay curves", tabs, area)
-        self.splitDockWidget(self.curves_dock, self.side_dock, Qt.Orientation.Horizontal)
         self.curves_dock.hide()
         action = self.curves_action = self.curves_dock.toggleViewAction()
         action.setShortcut("F10")
         self._draw_icon(action, _curves_icon)
         action.setToolTip(tr("Time-current curves of the relays"))
         action.triggered.connect(self._curves_toggled)
+
+    def _place_docks(self) -> None:
+        """Those on the right are side by side, and the phasors are below the curves."""
+        beside = (self.curves_dock, self.coordination_dock, self.calculators_dock, self.side_dock)
+        for left, right in zip(beside, beside[1:]):
+            self.splitDockWidget(left, right, Qt.Orientation.Horizontal)
+        self.splitDockWidget(self.curves_dock, self.phasors_dock, Qt.Orientation.Vertical)
 
     def _make_phasors(self) -> None:
         self.phasors = PhasorPanel()
@@ -935,7 +950,6 @@ class MainWindow(QMainWindow):
         tabs.addTab(self.phasors, tr("Phasors"))
         area = Qt.DockWidgetArea.RightDockWidgetArea
         self.phasors_dock = self._dock("Phasors", tabs, area)
-        self.splitDockWidget(self.curves_dock, self.phasors_dock, Qt.Orientation.Vertical)
         self.phasors_dock.hide()
         action = self.phasors_action = self.phasors_dock.toggleViewAction()
         action.setShortcut("F11")
@@ -985,6 +999,7 @@ class MainWindow(QMainWindow):
         self.view.scene().change_colors()
         self.view.viewport().update()
         self.curves.change_colors()
+        self.distances.change_colors()
         self._show_phasors()
         self.phasors.chart.update()
         self._write_messages(self._messages)
@@ -1462,6 +1477,7 @@ class MainWindow(QMainWindow):
         one.scenario = self.scenario.currentData()
         one.moment = self.time.currentIndex()
         one.phasor_places, one.curves = self._phasor_places, self.curves.choice()
+        one.distances = self.distances.choice(), self.curve_tabs.currentIndex()
         one.coordination = self.coordination.state()
         one.summed = self.calculators.chosen
 
@@ -1480,6 +1496,9 @@ class MainWindow(QMainWindow):
         self.view.show_scene(DiagramScene() if empty else one.scene)
         self.view.scene().change_colors()  # the theme may be another one now
         self.curves.choose(None if empty else one.curves)
+        zones, tab = (None, 0) if empty or one.distances is None else one.distances
+        self.distances.choose(zones)
+        self.curve_tabs.setCurrentIndex(tab)
         self.coordination.restore(self.diagram, None if empty else one.coordination)
         self.calculators.stop_picking()
         self.calculators.show_diagram(self.diagram, {} if empty else one.summed)
@@ -2539,19 +2558,40 @@ class MainWindow(QMainWindow):
             width = min(max(self.width() * 2 // 5, 420), 620)
             self.resizeDocks([self.curves_dock], [width], Qt.Orientation.Horizontal)
             self._show_curves()
-            self._show_selected_curves()
+            if not self._show_selected_curves() and self.distances.has_relays():
+                if not self.curves.has_curves():
+                    self.curve_tabs.setCurrentWidget(self.distances)
 
     def _show_curves(self) -> None:
         """Those of the diagram as it is now, with the currents of the fault that is shown."""
         if not self.curves_dock.isHidden():
             traces = self.result.traces if self.result is not None else ()
             self.curves.show_diagram(self.diagram, traces)
+            self._show_distances()
 
-    def _show_selected_curves(self) -> None:
-        if not self.curves_dock.isHidden():
-            components = self.diagram.components
-            places = self.view.selected_places()
-            self.curves.show_labels({components[place].label for place in places})
+    def _show_distances(self) -> None:
+        """The zones of the distance relays, with what they measure at the time that is shown."""
+        if self.curves_dock.isHidden():
+            return
+        if self.result is None:
+            self.distances.show_diagram(self.diagram)
+            return
+        frame = self.result.frames[max(self.time.currentIndex(), 0)]
+        self.distances.show_diagram(self.diagram, frame.distances, self._moment())
+
+    def _show_selected_curves(self) -> bool:
+        """The curves or the zones of what is selected, if it has any."""
+        if self.curves_dock.isHidden():
+            return False
+        components = self.diagram.components
+        places = self.view.selected_places()
+        if self.curves.show_labels({components[place].label for place in places}):
+            self.curve_tabs.setCurrentWidget(self.curves)
+        elif self.distances.show_places(places):
+            self.curve_tabs.setCurrentWidget(self.distances)
+        else:
+            return False
+        return True
 
     # -- the coordination of relays
 
@@ -2564,7 +2604,6 @@ class MainWindow(QMainWindow):
         tabs.addTab(panel.scrolled(), tr("Relay coordination"))
         area = Qt.DockWidgetArea.RightDockWidgetArea
         self.coordination_dock = self._dock("Relay coordination", tabs, area)
-        self.splitDockWidget(self.coordination_dock, self.side_dock, Qt.Orientation.Horizontal)
         self.coordination_dock.hide()
         self.coordination_dock.visibilityChanged.connect(lambda _: self._fill_coordination())
 
@@ -2600,6 +2639,7 @@ class MainWindow(QMainWindow):
         if self.curves_dock.isHidden():
             self.curves_action.trigger()
         self.curves.show_labels({wanted.downstream, wanted.upstream})
+        self.curve_tabs.setCurrentWidget(self.curves)
 
     # -- the calculators
 
@@ -2611,7 +2651,6 @@ class MainWindow(QMainWindow):
         panel.place_wanted.connect(self.view.show_place)
         area = Qt.DockWidgetArea.RightDockWidgetArea
         self.calculators_dock = self._dock("Calculators", panel, area)
-        self.splitDockWidget(self.calculators_dock, self.side_dock, Qt.Orientation.Horizontal)
         self.calculators_dock.hide()
         self.calculators_dock.visibilityChanged.connect(lambda _: self._show_added())
 
@@ -2967,6 +3006,7 @@ class MainWindow(QMainWindow):
         warning = f" · {problems.no_source(self.diagram, apart)}" if apart else ""
         self.statusBar().showMessage(tr(self.result.title) + self._moment() + warning)
         self._show_phasors()
+        self._show_distances()
 
     def _moment(self) -> str:
         """The time of the results that are shown, if they have one."""

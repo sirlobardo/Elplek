@@ -2390,6 +2390,11 @@ not suggest, and the port does the same:
   in `distance_open_breakers.sld`.
 - A relay with neither voltage nor current shows no impedance and no zone (`ImpedanceBox`).
 
+`sld_distance_characteristics` gives the shapes of the zones for a graph. The load zones and
+the out-of-step zones follow `DrawLoadZones` and `DrawOutOfStepChar` (`distance.pas`) and were
+not compared with the screen. The impedance of the line is read from where it is now, as
+Elplek does for its graph, and not from the old places above.
+
 One result depends on what the user did before. With a delta of 0, `BluntDelta` reads beta
 from the window of the polygonal relays instead of the relay. A relay with a negative beta
 gave the zones 2, 2, 2 and 1 in the four faults, and none, 4, 2 and 1 after its window had

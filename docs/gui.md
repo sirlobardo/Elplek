@@ -103,6 +103,10 @@ something else. The numbers are those of the texts that have each term:
 | *normalmente inversa* | 3 | *normal inversa* 3, less often in them; *inversa padrão* 1 |
 | *coordenograma* | 5 | *curva tempo-corrente* 1 |
 | *quadrilateral* | 4 | *poligonal* 0 |
+| *diagrama R-X* | 4 | *plano R-X* 3 |
+| *unidade de fase*, *unidade de terra* | 2, 3 | *elemento de fase* 3, *de terra* 2 |
+| *impedância da linha* | 6 | |
+| *perda de sincronismo* | 1 | *oscilação de potência* 3, which is not always one |
 | *fator de compensação de sequência zero* | 3 | *residual* 1, *de terra* 1 |
 | *alcance resistivo*, *alcance de reatância* | 4, 1 | |
 | *ângulo de torque máximo* | 1 | |
@@ -270,6 +274,7 @@ nothing. The table has the three impedances in primary ohm: those to earth (Za, 
 line-to-earth fault and those between phases (Zab, Zbc and Zca) after the others, as Elplek shows
 them. The zone is that of the chosen time, and changes when the impedance does. The time of the
 relay that acts before all the others is red, whether it is a distance or an overcurrent relay.
+F10 shows the zones and the impedances in the [R-X diagram](#r-x-diagram).
 
 ### Calculators
 
@@ -361,9 +366,38 @@ A definite time with a larger current goes before the others and before the inve
 Elplek. The curve ends at the relay's *Drawn up to*, if it is not 0. Elplek's settings that hide a
 curve or give its color and thickness are not used. The curves are calculated with the functions that
 give the times of the relays, which were compared with Elplek; the graph itself was not. The curves
-of distance relays, and those for the damage of lines and transformers, are not there yet.
+for the damage of lines and transformers are not there yet.
 
 From Python, `elplek.sld_relay_characteristics.sld_relay_characteristics` gives the points.
+
+### R-X diagram
+
+The second tab of the curves has the zones of a distance relay, circles or polygons, with
+resistance and reactance in primary ohm. A click on a distance relay in the diagram shows its
+zones, and the box on the left has the relays too.
+
+![The zones of a distance relay and the impedances after a fault](images/gui-r-x-diagram.png)
+
+- Each zone has its number and its time on its line. The boxes *Zones* hide some of them.
+- The thick black line is the impedance of the protected line, from the settings of the relay.
+- After a fault, a circle, a square and a triangle are the impedances of the three phases, and the
+  table below has their values. The zone that they activate is filled. They move when another time
+  is chosen. An arrow at the border is an impedance that is farther away; without current there is
+  none.
+- *Automatic* takes the settings and impedances to ground (21N) after a line-to-earth fault and
+  those between phases (21) after the others, as Elplek does. The other two always show one of them.
+- The pointer reads an impedance and the zone that it would be in, which is Elplek's activation test.
+- The wheel zooms at the pointer, dragging moves the diagram, and *Show all* or a double click
+  shows all of it again.
+- *Copy* and *Export...* give the part that is seen, with the values below it.
+- If breakers choose another group of settings than that of the properties, the title has its number.
+
+The load zones and the out-of-step zones of a file are dashed lines. As in Elplek, they have no
+effect on the relay. They cannot be changed in the window yet, and neither several relays nor the
+impedances of the lines behind each other can be in one diagram, nor Elplek's markers.
+
+The zones decide as those that were compared with Elplek; the graph itself was not compared.
+From Python, `elplek.sld_distance_relays.sld_distance_characteristics` gives the zones.
 
 ## Diagram
 

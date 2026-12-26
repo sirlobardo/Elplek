@@ -6,10 +6,11 @@ from dataclasses import replace
 from math import degrees, radians, sqrt, tan
 from pathlib import Path
 from random import Random
+from zipfile import ZipFile
 
 import pytest
 
-from elplek.sld import SldComponent, SldDiagram, SldError, connect_sld
+from elplek.sld import SldComponent, SldDiagram, SldError, connect_sld, parse_sld, read_sld
 from elplek.sld_distance_relays import (
     SldDistanceMeasurement,
     SldDistanceRelay,
@@ -21,6 +22,7 @@ from elplek.sld_distance_relays import (
     _measurement,
     _Measured,
     _polygonal_zones,
+    sld_distance_characteristics,
     sld_distance_relays,
 )
 from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
@@ -174,7 +176,7 @@ def test_polygonal_settings_out_of_range() -> None:
             assert contains(angles, point) == contains((90, 0, 0, 90), point)
     # a zone needs both R and X
     relay = _drawn("polyg_l", "relay", (0, 0), polygonal((90, 0, 0, 90), 0, zones, ()))
-    assert [zone.size for zone in _polygonal_zones(relay, False)] == [13**0.5, 0, 0, 0, 0]
+    assert [zone.reach for zone in _polygonal_zones(relay, False)] == [13**0.5, 0, 0, 0, 0]
 
 
 def test_both_functions() -> None:
@@ -268,3 +270,79 @@ def test_voltages_before_the_fault_have_the_rated_ratio() -> None:
         for node in (bus, open_side)
     )
     assert behind / before == pytest.approx(0.25 * rect(1, radians(-30)))
+
+
+def test_the_shapes_of_the_zones() -> None:
+    """The outline of a polygon has the same inside as the zone, and circles go through 0."""
+    diagram = read_sld(REFERENCE_CASES / "sld" / "distance_open_breakers.sld")
+    random = Random(5)
+
+    def is_in(corners: tuple[complex, ...], z: complex) -> bool:
+        crossings = 0
+        for a, b in zip(corners, (*corners[1:], corners[0])):
+            if (a.imag > z.imag) != (b.imag > z.imag):
+                at = a.real + (b.real - a.real) * (z.imag - a.imag) / (b.imag - a.imag)
+                crossings += z.real < at
+        return crossings % 2 == 1
+
+    checked = 0
+    for function in ("phase", "ground"):
+        for relay in sld_distance_characteristics(diagram, function):
+            sizes = [abs(zone.reach) for zone in relay.zones]
+            assert sizes == sorted(sizes) and all(sizes)
+            for zone in relay.zones:
+                if zone.radius:
+                    assert abs(zone.center) == pytest.approx(zone.radius)
+                    assert (zone.center.imag < 0) == (zone.reach < 0)
+                    assert zone.contains(1.99 * zone.center)
+                    assert not zone.contains(2.01 * zone.center)
+                elif any(zone.corners):
+                    for _ in range(300):
+                        point = complex(random.uniform(-1.5, 1.5), random.uniform(-1.5, 1.5))
+                        point *= abs(zone.reach)
+                        assert zone.contains(point) == is_in(zone.corners, point)
+                        checked += 1
+    assert checked == 9 * 300
+    mho = sld_distance_characteristics(diagram)[0]
+    assert mho.line == pytest.approx(rect(10, radians(70)))  # not from the old places
+    assert mho.zone_at(rect(4, radians(75))).number == 1
+    assert mho.zone_at(rect(40, radians(75))) is None and mho.zone_at(0j) is None
+    with pytest.raises(ValueError, match="ground or phase"):
+        sld_distance_characteristics(diagram, "earth")
+
+
+def test_load_zones_and_out_of_step_zones() -> None:
+    with ZipFile(REFERENCE_CASES.parents[1] / "elplek_0995.zip") as archive:
+        diagram = parse_sld(archive.read("ELPLEK/distDemo.sld").decode("latin-1"))
+    place = next(i for i, c in enumerate(diagram.components) if c.label == "zm6")
+
+    def zm6(**changes: float | str):
+        parameters = list(diagram.components[place].parameters)
+        for name, value in changes.items():
+            parameters[int(name[1:]) - 1] = value
+        relay = replace(diagram.components[place], parameters=tuple(parameters))
+        components = (*diagram.components[:place], relay, *diagram.components[place + 1 :])
+        found = sld_distance_characteristics(replace(diagram, components=components))
+        return next(relay for relay in found if relay.relay == "zm6")
+
+    (load,) = zm6().load_zones  # 1 MVA at 1 kV
+    assert (load.name, load.radius, load.angles) == ("xxx", pytest.approx(1), (50, 70))
+    forward, reverse = zm6(p31=340.0, p36=0.5, p37=150.0, p38=-160.0).load_zones
+    assert forward.angles == (-20, 70)
+    assert (reverse.radius, reverse.angles) == (pytest.approx(2), (150, 200))
+    assert zm6(p30=100.0).load_zones == ()  # on the wrong side
+
+    sides = dict(p42="swing", p43=5.0, p44=-2.0, p45=3.0, p46=-1.0)
+    (zone,) = zm6(**sides).out_of_step_zones  # tilted by the 30 degrees of the line
+    assert zone.name == "swing"
+    one, two, three, four = zone.corners
+    assert phase(one - four) == pytest.approx(radians(30))
+    assert phase(one - two) == pytest.approx(radians(-60))
+    # the sides cross the axes where the settings say
+    assert (one.real - one.imag / tan(radians(30))) == pytest.approx(3)
+    assert (three.imag + three.real / tan(radians(30))) == pytest.approx(-2)
+    assert zm6(**sides, p25=90.0).out_of_step_zones[0].corners == pytest.approx(
+        (3 + 5j, -1 + 5j, -1 - 2j, 3 - 2j)
+    )
+    assert zm6(**sides, p25=0.0).out_of_step_zones == ()
+    assert zm6(p43=5.0, p44=-2.0, p45=3.0).out_of_step_zones == ()

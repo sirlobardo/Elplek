@@ -838,6 +838,26 @@ _GRAPHS = {
     "Copy the diagram as an image, for a document or a message":
         "Copiar o diagrama como imagem, para um documento ou uma mensagem",
     "Save the diagram as PNG, SVG or PDF": "Salvar o diagrama como PNG, SVG ou PDF",
+    "R-X diagram": "Diagrama R-X",
+    "The zones of the distance relays and what they measure":
+        "As zonas dos relés de distância e o que eles medem",
+    "The distance relay, which a click in the diagram chooses too":
+        "O relé de distância, que um clique no diagrama também escolhe",
+    "Phase element (21)": "Unidade de fase (21)",
+    "Ground element (21N)": "Unidade de terra (21N)",
+    "The settings and impedances for faults between phases or to ground. "
+    "Automatic takes those of the calculated fault.":
+        "Os ajustes e as impedâncias para faltas entre fases ou à terra. "
+        "Automático usa os do curto-circuito calculado.",
+    "Zones": "Zonas",
+    "Show all": "Mostrar tudo",
+    "Show all zones again. The wheel zooms, and dragging moves the diagram.":
+        "Mostrar de novo todas as zonas. A roda do mouse aproxima e afasta, e arrastar move o "
+        "diagrama.",
+    "The diagram has no distance relay in use.": "O diagrama não tem relé de distância em uso.",
+    "No zone is set in {}.": "Nenhuma zona está ajustada em {}.",
+    "Out of step": "Perda de sincronismo",
+    "settings group {}": "grupo de ajustes {}",
     "Phasor": "Fasor",
     "Size (rms)": "Módulo (eficaz)",
     "Angle": "Ângulo",

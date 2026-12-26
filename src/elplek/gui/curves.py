@@ -561,7 +561,7 @@ class CurvePanel(QWidget):
         self._visible &= {name for name, curve in self._all if curve.points}
         self._update()
 
-    def show_labels(self, labels: Collection[str]) -> None:
+    def show_labels(self, labels: Collection[str]) -> bool:
         """Only the curves of these relays or current transformers, if they are any."""
         labels = {label for label in labels if label}
         chosen = [
@@ -569,11 +569,15 @@ class CurvePanel(QWidget):
             if labels & {*curve.relays, curve.current_transformer}
         ]  # fmt: skip
         if not chosen:
-            return
+            return False
         self._visible = {name for name, curve in chosen if curve.points}
         relays = dict.fromkeys(label for _, curve in chosen for label in curve.relays)
         self._message = f"No curve is set in {', '.join(relays)}."
         self._update()
+        return True
+
+    def has_curves(self) -> bool:
+        return bool(self._all)
 
     def _voltage_chosen(self, place: int) -> None:
         self._voltage, self._chosen = self.voltages.itemData(place), True

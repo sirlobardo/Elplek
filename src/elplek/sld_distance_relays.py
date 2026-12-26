@@ -40,13 +40,17 @@ what Elplek does while that window has not shown a negative beta.
 
 Only the main group of a relay's settings is used. A relay that is not connected to a
 current transformer is left out.
+
+`sld_distance_characteristics` gives what Elplek draws in the impedance plane of a relay,
+without a fault: its zones, the impedance of its line, and the load zones and out-of-step
+zones, which have no effect on the relay (``DrawLoadZones``, ``DrawOutOfStepChar``).
 """
 
 from __future__ import annotations
 
 from cmath import exp, phase, rect
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import pi, radians, tan
 from typing import Literal
 
@@ -64,7 +68,7 @@ from .sld_iec60909 import (
     _with_open_breakers,
 )
 from .sld_load_flow import _terminal_nodes
-from .sld_relay_groups import sld_relay_parameter_groups
+from .sld_relay_groups import _DISTANCE_ROWS, sld_relay_parameter_groups
 from .sld_relays import (
     _SUM_TRANSFORMER,
     _TURN,
@@ -74,6 +78,7 @@ from .sld_relays import (
     _Measured,
     _setting,
 )
+from .sld_voltage_levels import sld_voltage_levels
 from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
 
 _MHO = "Mho distance relay"
@@ -116,6 +121,66 @@ class SldDistanceRelay:
     @property
     def shown(self) -> SldDistanceMeasurement:
         return self.ground if self.function == "ground" else self.phase
+
+
+@dataclass(frozen=True)
+class SldDistanceZone:
+    """A zone in the impedance plane, in ohm: a circle or a polygon.
+
+    A circle has a ``center`` and a ``radius``, and a polygon has ``corners``. ``reach`` is the
+    diameter of the circle or |R + jX|, and negative for a zone that looks backwards.
+    """
+
+    number: int
+    reach: float
+    time_s: float
+    contains: Callable[[complex], bool] = field(repr=False, compare=False)
+    center: complex = 0j
+    radius: float = 0.0
+    corners: tuple[complex, ...] = ()
+
+
+@dataclass(frozen=True)
+class SldLoadZone:
+    """Where the impedance of the load is: beyond ``radius``, in ohm, between two angles."""
+
+    name: str
+    radius: float
+    angles: tuple[float, float]  # degrees, the smaller one first
+
+
+@dataclass(frozen=True)
+class SldOutOfStepZone:
+    """A rectangle that is tilted like the impedance of the line."""
+
+    name: str
+    corners: tuple[complex, complex, complex, complex]
+
+
+@dataclass(frozen=True)
+class SldDistanceCharacteristic:
+    """What a distance relay has in the impedance plane, for one of its two functions.
+
+    ``zones`` are those in use, in the order in which the relay examines them. ``place`` is
+    that of the relay in the diagram.
+    """
+
+    relay: str
+    place: int
+    function: Literal["ground", "phase"]
+    zones: tuple[SldDistanceZone, ...]
+    line: complex
+    load_zones: tuple[SldLoadZone, ...] = ()
+    out_of_step_zones: tuple[SldOutOfStepZone, ...] = ()
+
+    def zone_at(self, impedance: complex) -> SldDistanceZone | None:
+        """The zone that an impedance is in, which decides the time of the relay.
+
+        An impedance of nearly zero has no direction, so that it needs the fault to tell.
+        """
+        if abs(impedance) <= _SMALL_IMPEDANCE:
+            return None
+        return next((zone for zone in self.zones if zone.contains(impedance)), None)
 
 
 def _single(value: float) -> float:
@@ -275,15 +340,7 @@ def _inside(corners: Sequence[complex], x: float, impedance: complex) -> bool:
     return False
 
 
-@dataclass(frozen=True)
-class _Zone:
-    number: int
-    size: float  # the diameter or |R + jX|, negative for a zone that looks backwards
-    time_s: float
-    contains: Callable[[complex], bool]
-
-
-def _mho_zones(relay: SldComponent, ground: bool) -> list[_Zone]:
+def _mho_zones(relay: SldComponent, ground: bool) -> list[SldDistanceZone]:
     direction = rect(1.0, radians(_setting(relay, "p3")))
     backwards = round(_setting(relay, "p57")) & 1
     first = 14 if ground else 4
@@ -297,11 +354,14 @@ def _mho_zones(relay: SldComponent, ground: bool) -> list[_Zone]:
     for number in range(_ZONES):
         diameter = _setting(relay, f"p{first + number}") * (-1 if backwards else 1)
         time = _setting(relay, f"p{first + _ZONES + number}")
-        zones.append(_Zone(number + 1, diameter, time, circle(diameter)))
+        center, radius = diameter / 2 * direction, abs(diameter) / 2
+        zones.append(
+            SldDistanceZone(number + 1, diameter, time, circle(diameter), center, radius)
+        )
     return zones
 
 
-def _polygonal_zones(relay: SldComponent, ground: bool) -> list[_Zone]:
+def _polygonal_zones(relay: SldComponent, ground: bool) -> list[SldDistanceZone]:
     alpha, beta, gamma, delta, ratio = (_setting(relay, f"p{n}") for n in range(3, 8))
     blunt = delta > 90  # with a delta of 0 Elplek asks its window of the relay
     if 0 < alpha < 180 and -90 < beta < 90:
@@ -317,8 +377,7 @@ def _polygonal_zones(relay: SldComponent, ground: bool) -> list[_Zone]:
     backwards = round(_setting(relay, "p71")) & 1
     first = 23 if ground else 8
 
-    def polygon(r: float, x: float) -> Callable[[complex], bool]:
-        corners = _corners(r, x, *tangents, line_angle, ratio, delta, blunt)
+    def polygon(corners: Sequence[complex], x: float) -> Callable[[complex], bool]:
         return lambda impedance: _inside(corners, x, impedance)
 
     zones = []
@@ -327,11 +386,24 @@ def _polygonal_zones(relay: SldComponent, ground: bool) -> list[_Zone]:
         x = _setting(relay, f"p{first + 2 * number + 1}") * (-1 if backwards else 1)
         time = _setting(relay, f"p{first + 2 * _ZONES + number}")
         if r == 0 or x == 0:
-            zones.append(_Zone(number + 1, 0.0, time, lambda _: False))
+            zones.append(SldDistanceZone(number + 1, 0.0, time, lambda _: False))
             continue
         size = abs(complex(r, x)) * (-1 if x < 0 else 1)
-        zones.append(_Zone(number + 1, size, time, polygon(r, x)))
+        one, two, three, four = _corners(r, x, *tangents, line_angle, ratio, delta, blunt)
+        inside = polygon((one, two, three, four), x)
+        outline = one, two, three, 0j, four
+        zones.append(SldDistanceZone(number + 1, size, time, inside, corners=outline))
     return zones
+
+
+def _zones_in_use(relay: SldComponent, ground: bool) -> list[SldDistanceZone]:
+    """In the order in which they are examined."""
+    zones = (_mho_zones if relay.kind == _MHO else _polygonal_zones)(relay, ground)
+    # of zones of the same size Elplek examines the last one first
+    return sorted(
+        (zone for zone in zones if zone.reach != 0),
+        key=lambda zone: (abs(zone.reach), -zone.number),
+    )
 
 
 def _looks_forward(relay: SldComponent, size: float) -> tuple[bool, float]:
@@ -382,20 +454,15 @@ def _measurement(
     zero_voltage: str,
 ) -> SldDistanceMeasurement:
     """``BothImpedanceZones``, for one of the two functions."""
-    zones = (_mho_zones if relay.kind == _MHO else _polygonal_zones)(relay, ground)
-    # of zones of the same size Elplek examines the last one first
-    zones = sorted(
-        (zone for zone in zones if zone.size != 0),
-        key=lambda zone: (abs(zone.size), -zone.number),
-    )
+    zones = _zones_in_use(relay, ground)
     small = [own for own in range(3) if abs(impedances[own]) <= _SMALL_IMPEDANCE]
 
-    def is_active(zone: _Zone) -> bool:
+    def is_active(zone: SldDistanceZone) -> bool:
         if not small:
             return any(zone.contains(impedance) for impedance in impedances)
         if zero_voltage == "sequence":
-            return _by_sequences(relay, zone.size, measured)
-        return any(_by_phases(relay, zone.size, measured, own, ground) for own in small)
+            return _by_sequences(relay, zone.reach, measured)
+        return any(_by_phases(relay, zone.reach, measured, own, ground) for own in small)
 
     active = next((zone for zone in zones if is_active(zone)), None)
     a, b, c = (None if value == _UNDEFINED else complex(value) for value in impedances)
@@ -404,6 +471,84 @@ def _measurement(
     return SldDistanceMeasurement(
         (a, b, c), active.number if active else None, active.time_s if active else None
     )
+
+
+def _name(relay: SldComponent, index: int) -> str:
+    """One of the names between the parameters; a group of settings has none."""
+    value = relay.parameters[index] if index < len(relay.parameters) else ""
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _line(relay: SldComponent) -> tuple[float, float]:
+    """The impedance of the line and its angle in radians, from where they are now."""
+    size, angle = ("p24", "p25") if relay.kind == _MHO else ("p38", "p39")
+    return _setting(relay, size), radians(_setting(relay, angle))
+
+
+def _load_zones(relay: SldComponent, voltage: float | None) -> tuple[SldLoadZone, ...]:
+    """Those with a power and with angles on their side of the reactance axis."""
+    zones = []
+    for index, middle in zip(_DISTANCE_ROWS[relay.kind][1][:2], (0, 180)):
+        power, *angles = (_setting(relay, f"p{index + n}") for n in (2, 3, 4))
+        if middle == 0 and angles[1] > 180:
+            angles[1] -= 360
+        elif middle == 180 and angles[1] < 0:
+            angles[1] += 360
+        if voltage and power > 0 and all(abs(angle - middle) <= 90 for angle in angles):
+            first, last = sorted(angles)
+            radius = voltage**2 / (power * 1e6)
+            zones.append(SldLoadZone(_name(relay, index), radius, (first, last)))
+    return tuple(zones)
+
+
+def _out_of_step_zones(relay: SldComponent) -> tuple[SldOutOfStepZone, ...]:
+    """Those with four sides, given by where they cross the axes."""
+    angle = _line(relay)[1]
+    if -0.1 <= angle <= 0.1 or pi - 0.1 <= angle <= pi + 0.1:
+        return ()
+    slope = 1 / tan(angle)
+    zones = []
+    for index in _DISTANCE_ROWS[relay.kind][1][2:]:
+        top, bottom, right, left = (_setting(relay, f"p{index + n}") for n in (2, 3, 4, 5))
+        if 0 in (top, bottom, right, left):
+            continue
+        sides = (right, top), (left, top), (left, bottom), (right, bottom)
+        one, two, three, four = (
+            complex(r + slope * x, x - slope * r) / (1 + slope**2) for r, x in sides
+        )
+        zones.append(SldOutOfStepZone(_name(relay, index), (one, two, three, four)))
+    return tuple(zones)
+
+
+def sld_distance_characteristics(
+    diagram: SldDiagram, function: Literal["ground", "phase"] = "phase"
+) -> tuple[SldDistanceCharacteristic, ...]:
+    """The zones of the distance relays in use in the impedance plane, in the order of the file.
+
+    ``function`` chooses the settings for faults to ground or between phases.
+    """
+    if function not in ("ground", "phase"):
+        raise ValueError("function must be ground or phase")
+    grouped = sld_relay_parameter_groups(diagram).components
+    voltages: Sequence[float | None] | None = None
+    found = []
+    for place, relay in enumerate(grouped):
+        if relay.kind not in (_MHO, _POLYGONAL) or not relay.in_use:
+            continue
+        if voltages is None:
+            voltages = sld_voltage_levels(diagram)
+        found.append(
+            SldDistanceCharacteristic(
+                relay.label,
+                place,
+                function,
+                tuple(_zones_in_use(relay, function == "ground")),
+                rect(*_line(relay)),
+                _load_zones(relay, voltages[place]),
+                _out_of_step_zones(relay),
+            )
+        )
+    return tuple(found)
 
 
 def _iec_voltages(fault: SldIecFault, node: int) -> PhaseCurrents:

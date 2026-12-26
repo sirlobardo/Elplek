@@ -490,6 +490,18 @@ settings that have nothing to do with it, and the port follows them; they are li
 `python-port/SOURCE_MAP.md`. `compare_sld_distance_relays.py` compares 106 zones and 201
 magnitudes and angles of impedances with Elplek.
 
+`sld_distance_characteristics(diagram, "phase")` gives the zones themselves, as circles or
+corners in the impedance plane, with the impedance of the line, the load zones and the
+out-of-step zones. `zone_at(impedance)` of a relay's characteristic is the zone that an
+impedance is in:
+
+```python
+from elplek import sld_distance_characteristics
+
+for relay in sld_distance_characteristics(result.data.diagram, "phase"):
+    print(relay.relay, [zone.reach for zone in relay.zones], relay.zone_at(0.5 + 1.2j))
+```
+
 `python-port/reference-cases/compare_sld_belyaeva_example6.py` compares a calculation with
 Elplek that was published in 2009: example 6 of E. N. Belyaeva's book on short-circuit
 currents, as shown on the wiki relayprotection.pbworks.com, and the same network calculated
