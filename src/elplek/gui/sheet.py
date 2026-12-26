@@ -9,9 +9,9 @@ from collections.abc import Sequence
 
 from .language import tr
 
-_FACTORS = {"": 1.0, "k": 1e3, "M": 1e6, "G": 1e9}
+_FACTORS = {"": 1.0, "k": 1e3, "M": 1e6, "G": 1e9, "m": 1e-3}
 # as `study.quantity` writes a value, with the angle of a phasor
-_VALUE = re.compile(r"(-?[\d.]+(?:e[+-]?\d+)?) ([kMG]?)(\w+)(?: ∠ (-?[\d.]+)°)?")
+_VALUE = re.compile(r"(-?[\d.]+(?:e[+-]?\d+)?) ([kMGm]?)(\w+)(?: ∠ (-?[\d.]+)°)?")
 
 Rows = Sequence[Sequence[str]]
 

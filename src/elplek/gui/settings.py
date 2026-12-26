@@ -316,6 +316,11 @@ def value(diagram: SldDiagram, place: int, key: str) -> str:
     return found if isinstance(found, str) else f"{found:g}"
 
 
+def value_or_zero(component: SldComponent, name: str) -> float:
+    found = component[name]
+    return found if isinstance(found, (int, float)) else 0.0
+
+
 def number(text: str) -> float:
     """A number as Elplek keeps it in the file, with six digits."""
     try:

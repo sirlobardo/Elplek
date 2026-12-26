@@ -13,7 +13,7 @@ from math import sqrt
 from ..sld import SldComponent, SldDiagram
 from .language import tr
 from .phasors import Phasors
-from .settings import table, value
+from .settings import table, value, value_or_zero
 from .study import Pieces, StudyResult, quantity
 
 WORST, ZERO = "worst", "0"
@@ -66,11 +66,6 @@ def _current_text(values: Phasors, phase: str) -> str:
     return f"I{phase} {quantity(abs(_one(values, phase)), 'A')}"
 
 
-def _nominal(component: SldComponent) -> float:
-    found = component["Vn"]
-    return found if isinstance(found, (int, float)) else 0.0
-
-
 def _voltage_text(component: SldComponent, values: Phasors, shown: Shown) -> tuple[str, bool]:
     """The voltage, and whether it is outside the limits of the bus.
 
@@ -78,7 +73,7 @@ def _voltage_text(component: SldComponent, values: Phasors, shown: Shown) -> tup
     zero sequence.
     """
     phase, form = shown.phase, shown.voltage
-    nominal = _nominal(component)
+    nominal = value_or_zero(component, "Vn")
     if form == "pu" and nominal <= 0:
         form = "between"
     if phase == WORST:

@@ -54,6 +54,7 @@ KINDS = {
 
 # -- the menus and the buttons; the letter after & is the one of the keyboard
 _MENUS = {
+    "&Report...": "Re&latório...",
     "&File": "&Arquivo",
     "&Edit": "&Editar",
     "&View": "E&xibir",
@@ -388,6 +389,16 @@ _PANELS = {
     "Unit": "Unidade",
     "Label": "Rótulo",
     "In use": "Em uso",
+    "Include in the report": "Incluir no relatório",
+    "A report can have all the components or only those that are marked here. The file "
+    "keeps the marks, as Elplek's filter":
+        "Um relatório pode ter todos os componentes ou só os marcados aqui. O arquivo guarda as "
+        "marcas, como o filtro do Elplek",
+    "IEC impedance correction": "Correção de impedância da IEC",
+    "The factors of IEC 60909 for generators, transformers and power stations. Without "
+    "them the impedances are those of the diagram":
+        "Os fatores da IEC 60909 para geradores, transformadores e unidades geradoras. Sem eles "
+        "as impedâncias são as do diagrama",
     "Closed": "Fechado",
     "Breakers closed": "Disjuntores fechados",
     "Select a component": "Selecione um componente",
@@ -628,12 +639,75 @@ _TOLD = {
     "parameters of {k}": "parâmetros de {k}",
     "label": "rótulo",
     "use": "uso",
+    "report mark": "marca do relatório",
     "position": "posição",
     "{~} of {k} {}": "{~} de {k} {}",
     "{~} of {} components": "{~} de {} componentes",
 }
 
 # -- the studies and their results
+_REPORTS = {
+    "Report": "Relatório",
+    "Report of results": "Relatório de resultados",
+    "Report of parameters": "Relatório de parâmetros",
+    "Results": "Resultados",
+    "results": "resultados",
+    "Parameters": "Parâmetros",
+    "All components": "Todos os componentes",
+    "Only the {} marked ones": "Só os {} marcados",
+    "To choose components, select them in the diagram and check \"Include in the "
+    "report\" in Properties":
+        "Para escolher componentes, selecione-os no diagrama e marque \"Incluir no relatório\" "
+        "em Propriedades",
+    "All groups of settings of the relays": "Todos os grupos de ajustes dos relés",
+    "What each parameter is": "O que é cada parâmetro",
+    "Also parameters that are zero": "Também os parâmetros iguais a zero",
+    "Parameters that are zero are left out": "Os parâmetros iguais a zero não aparecem",
+    "Comments": "Comentários",
+    "Comments, written below the title": "Comentários, escritos abaixo do título",
+    "Copy the text": "Copiar o texto",
+    "The text was copied": "O texto foi copiado",
+    "Print...": "Imprimir...",
+    "Save...": "Salvar...",
+    "Save the report": "Salvar o relatório",
+    "The report was not saved": "O relatório não foi salvo",
+    "Text (*.txt)": "Texto (*.txt)",
+    "Web page (*.html)": "Página da web (*.html)",
+    "A report can be saved as {}, not as {}":
+        "Um relatório pode ser salvo como {}, não como {}",
+    "File": "Arquivo",
+    "Date": "Data",
+    "Calculation": "Cálculo",
+    "At the symbol in the diagram": "No símbolo do diagrama",
+    "Place of the fault": "Local do curto-circuito",
+    "Open breakers": "Disjuntores abertos",
+    "None": "Nenhum",
+    "Current of the fault": "Corrente de curto-circuito",
+    "Fault currents": "Correntes de curto-circuito",
+    "Currents of the current transformers": "Correntes nos transformadores de corrente",
+    "Activation times of the relays": "Tempos de atuação dos relés",
+    "Distance relays": "Relés de distância",
+    "Voltages of the buses": "Tensões nas barras",
+    "Symmetrical components of the currents": "Componentes simétricas das correntes",
+    "Symmetrical components of the voltages": "Componentes simétricas das tensões",
+    "Positive (1), negative (2) and zero (0) sequence":
+        "Sequência positiva (1), negativa (2) e zero (0)",
+    "Per unit": "Por unidade",
+    "Limits": "Limites",
+    "Limit": "Limite",
+    "outside the limits": "fora dos limites",
+    "Kind": "Tipo",
+    "Number": "Quantidade",
+    "State": "Estado",
+    "Open": "Aberto",
+    "not in use": "fora de uso",
+    "Meaning": "Significado",
+    "Group {}, in use": "Grupo {}, em uso",
+    "Group {}": "Grupo {}",
+    "Groups without settings: {}": "Grupos sem ajustes: {}",
+    "{}, without impedance correction": "{~}, sem correção de impedância",
+}
+
 _STUDIES = {
     "Three-phase": "Trifásico",
     "Line-to-line": "Bifásico",
@@ -1448,6 +1522,6 @@ _CALCULATIONS = {
 
 TEXTS = {
     **_MENUS, **_CALCULATORS, **_PANELS,
-    **_SYMBOLS, **_KEYS, **_TOLD, **_STUDIES, **_GRAPHS, **_PARAMETERS,
+    **_SYMBOLS, **_KEYS, **_TOLD, **_REPORTS, **_STUDIES, **_GRAPHS, **_PARAMETERS,
     **_SETTINGS, **_REFUSED, **_CALCULATIONS,
 }  # fmt: skip

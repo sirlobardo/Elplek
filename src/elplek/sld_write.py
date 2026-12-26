@@ -19,7 +19,7 @@ from os import PathLike
 from pathlib import Path
 
 from .delphi_format import eng_format, remove_spaces
-from .sld import SldComponent, SldDiagram
+from .sld import MARK, SldComponent, SldDiagram
 from .sld_load_flow import _NEW_LOAD_SCENARIO
 
 VERSION = "0.995"
@@ -102,7 +102,7 @@ def _component(component: SldComponent) -> list[str]:
     descriptions = list(component.descriptions[:_DESCRIPTIONS])
     descriptions += [""] * (_DESCRIPTIONS - len(descriptions))
     lines += [
-        ";".join([component.label or ".", *descriptions]),
+        ";".join([(component.label or ".") + MARK * component.marked, *descriptions]),
         f"{component.label_position[0]} {component.label_position[1]}",
         f"{component.status};{component.identifier}",
         *("&" + comment for comment in component.comments),

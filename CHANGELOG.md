@@ -27,6 +27,13 @@ Python functions may still change between minor versions.
   of any impedance, and the diagram can be copied and exported. Up to five relays can be in it to
   coordinate them, each at the impedance of the lines and transformers that lead to it. In Python
   `sld_distance_characteristics` gives the zones and `sld_distance_paths` those impedances.
+- Reports of the results and of the parameters, in the window (*File > Report...*) as PDF, text or a
+  web page, and in the terminal as `pyplek report`. Components can be marked to be the only ones
+  there; files keep the mark as Elplek's filter (`SldComponent.marked`), and a `¤` at the end
+  of a label is no longer read as part of it.
+- The window shows the taps after a load flow with tap changers and the ampacity limits A1 to A4
+  that are exceeded (`exceeded_ampacity` in Python), can leave out the impedance correction of
+  IEC 60909, and gives small impedances in milliohm.
 - Beside the relays, the time-current graph shows what transformers and cables withstand and how
   motors start. A user defined relay can take the curve of a fuse, from Elplek's 128 or from a CSV
   file. In Python these are `sld_equipment_curves`, `fuse_curves` and `read_curve_table`.

@@ -21,6 +21,8 @@ pyplek coordination network.sld --reference CT9 --measurement CT6 --setting 1600
 pyplek impedance-sum network.sld TL1 TL2
 pyplek k0 network.sld TL1
 pyplek complex div 0.1+0.4j 2@30                     # the k0 window's complex calculator
+pyplek report network.sld --of load-flow --tap-changers   # Elplek's report of the results
+pyplek report network.sld --of parameters --output data.html
 pyplek write network.sld copy.sld                    # as Elplek 0.995 saves it
 pyplek write network.sld tidy.sld --separate         # no components on top of each other
 pyplek capacitor --reactive-power 300000             # shunt capacitor calculator
@@ -28,6 +30,10 @@ pyplek per-unit --base-kv 20 --base-mva 100 --first 8
 pyplek bench diagrams/ --calc fault,iec --repeat 10   # time the calculations
 pyplek check                                         # compare the port with Elplek
 ```
+
+`pyplek report` writes the [reports of the window](gui.md#reports) on the screen or, with
+`--output`, into a `.txt` or `.html` file; PDF needs the window. `--marked` takes only the
+components that are marked for the reports.
 
 `pyplek bench` reads each diagram, and each `.sld` file of a folder, and runs each
 calculation (`load-flow`, `initial-state`, `fault`, `iec`, `z012`, `all-buses`, `relays`,

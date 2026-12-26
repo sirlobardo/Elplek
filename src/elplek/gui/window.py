@@ -93,6 +93,7 @@ from .document import DocumentWidget
 from .edit import (
     BREAKERS,
     change_breaker,
+    change_marked,
     change_label,
     change_load_multiplier,
     change_title,
@@ -110,6 +111,7 @@ from .phasor_chart import PhasorPanel
 from .phasors import Phasors, measuring_places
 from .recovery import Left, Recovery
 from .scene import COLORS, ComponentItem, DiagramScene
+from .report_dialog import ReportDialog
 from .separate import overlaps, separate
 from .fuses import FuseDialog
 from .settings import CURRENT_TRANSFORMERS, DISTANCE, SCENARIOS, fill_scenario, loads_without
@@ -738,6 +740,12 @@ class MainWindow(QMainWindow):
         self.output_voltages.clicked.connect(lambda _: self._recalculate_load_flow())
         self.single_negative = QCheckBox(tr("Use I2 (not 3·I2) in relays"))  # as Elplek has it
         self.single_negative.clicked.connect(self._change_negative)
+        self.impedance_correction = QCheckBox(tr("IEC impedance correction"), checked=True)
+        self.impedance_correction.setToolTip(
+            tr("The factors of IEC 60909 for generators, transformers and power stations. Without "
+               "them the impedances are those of the diagram")
+        )  # fmt: skip
+        self.impedance_correction.clicked.connect(lambda _: self._change_correction())
         self.form = form = QFormLayout()
         form.setHorizontalSpacing(14)
         form.setVerticalSpacing(8)
@@ -751,6 +759,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(_section("Short circuit"))
         layout.addLayout(form)
         layout.addWidget(self.single_negative)
+        layout.addWidget(self.impedance_correction)
         layout.addSpacing(16)
         layout.addWidget(_section("Load flow"))
         layout.addWidget(self.tap_changers)
@@ -815,6 +824,12 @@ class MainWindow(QMainWindow):
         self.name.editingFinished.connect(self._change_label)
         self.in_use = QCheckBox(tr("In use"))
         self.in_use.clicked.connect(self._change_use)
+        self.marked = QCheckBox(tr("Include in the report"))
+        self.marked.setToolTip(
+            tr("A report can have all the components or only those that are marked here. The file "
+               "keeps the marks, as Elplek's filter")
+        )  # fmt: skip
+        self.marked.clicked.connect(self._change_marked)
         self.closed = QCheckBox(tr("Closed"))
         self.closed.clicked.connect(self._change_breaker)
         self.problem = QLabel(objectName="problem", wordWrap=True)
@@ -838,6 +853,7 @@ class MainWindow(QMainWindow):
         form.addRow(tr("Label"), self.name)
         form.addRow("", self.in_use)
         form.addRow("", self.closed)
+        form.addRow("", self.marked)
         self.identity_form = form
         layout.addWidget(self.identity)
         self.fuse_button = QToolButton(text=tr("Fuse curve..."), objectName="fill")
@@ -1073,6 +1089,7 @@ class MainWindow(QMainWindow):
         self.image_action = self._action("Copy as &image", self._copy_diagram, "Ctrl+Shift+C")
         self.export_action = self._action("&Export diagram...", self._export_diagram, "Ctrl+E")
         self.print_action = self._action("&Print...", self._print, keys.Print)
+        self.report_action = self._action("&Report...", self._show_report, "Ctrl+Shift+R")
         self.clipboard_actions = [cut, copy, paste]
         self.parameter_actions = [
             self._action("Copy para&meters", self._copy_parameters, "Ctrl+Alt+C"),
@@ -1197,7 +1214,7 @@ class MainWindow(QMainWindow):
         self._fill_recent()
         menu.addActions([self.save_action, self.save_as_action])
         menu.addSeparator()
-        menu.addActions([self.export_action, self.print_action])
+        menu.addActions([self.export_action, self.print_action, self.report_action])
         self.data_menu = menu.addMenu(tr("Export &data"))
         self.data_menu.addActions(self.data_actions[:2])
         self.data_menu.addSeparator()
@@ -1365,6 +1382,7 @@ class MainWindow(QMainWindow):
 
     def _set_enabled(self, enabled: bool) -> None:
         for widget in (self.place, self.single_negative, self.tap_changers,
+                       self.impedance_correction,
                        self.output_voltages, self.frequency,
                        self.title_line, self.multiplier, self.scenario,
                        *self.tools.values()):  # fmt: skip
@@ -1373,6 +1391,7 @@ class MainWindow(QMainWindow):
                        *self.data_actions, self.save_as_action, self.close_action,
                        self.curves_action,
                        self.phasors_action, self.export_action, self.print_action,
+                       self.report_action,
                        self.voltage_action):  # fmt: skip
             action.setEnabled(enabled)
         self.find_bar.hide()
@@ -1588,6 +1607,8 @@ class MainWindow(QMainWindow):
         elif one.study.is_fault:
             for action in self.method_actions.actions():
                 action.setChecked(action.data() == one.study.method)
+            if one.study.method == "iec":
+                self.impedance_correction.setChecked(one.study.impedance_correction)
         if one.result is None:
             self._show_error(one.problem, one.study)
         else:
@@ -2441,6 +2462,16 @@ class MainWindow(QMainWindow):
 
         self._change(self._named("use"), change)
 
+    def _change_marked(self, included: bool) -> None:
+        places = self.view.selected_places()
+
+        def change(diagram: SldDiagram) -> SldDiagram:
+            for place in places:
+                diagram = change_marked(diagram, place, included)
+            return diagram
+
+        self._change(self._named("report mark"), change)
+
     def _change_breaker(self, closed: bool) -> None:
         places = self._selected_breakers()
 
@@ -2568,6 +2599,9 @@ class MainWindow(QMainWindow):
         self.identity_form.setRowVisible(self.closed, bool(breakers))
         self.closed.setText(tr("Closed" if single is not None else "Breakers closed"))
         _check(self.closed, breakers)
+        marks = [c.marked for c in components if SLD_SYMBOLS[c.symbol].has_label]
+        self.identity_form.setRowVisible(self.marked, bool(marks))
+        _check(self.marked, marks)
 
     def _fill_properties(self, places: tuple[int, ...], same: bool) -> None:
         if not places:
@@ -2924,6 +2958,17 @@ class MainWindow(QMainWindow):
         dialog.exec()
         dialog.deleteLater()
 
+    def _show_report(self) -> None:
+        """Elplek's reports of the results that are shown and of the parameters."""
+        if not self.diagram.components:
+            self._tell("The diagram is empty")
+            return
+        path = self.path or self._folder() / self._file_name()
+        dialog = ReportDialog(self.diagram, self.result, self.study,
+                              max(self.time.currentIndex(), 0), path, self)  # fmt: skip
+        dialog.exec()
+        dialog.deleteLater()
+
     def _table_text(self, separator: str, decimal: str, rows: Sequence[int]) -> str:
         columns = range(self.table.columnCount())
         return sheet.text(
@@ -2969,7 +3014,8 @@ class MainWindow(QMainWindow):
         method = self.method_actions.checkedAction().data()
         triple = not self.single_negative.isChecked()
         study = Study(method, fault, self.place.currentData(), three_times_negative=triple,
-                      scenario=self.scenario.currentData())  # fmt: skip
+                      scenario=self.scenario.currentData(),
+                      impedance_correction=self.impedance_correction.isChecked())  # fmt: skip
         self._run_at_place(study)
 
     def run_sequence_impedances(self) -> None:
@@ -3016,6 +3062,10 @@ class MainWindow(QMainWindow):
     def _recalculate_fault(self) -> None:
         """After another method or place, when a fault or the impedances there are shown."""
         if self.study is not None and self.study.has_place:
+            self._run_again(self.study)
+
+    def _change_correction(self) -> None:
+        if self.study is not None and self.study.method == "iec":
             self._run_again(self.study)
 
     def _recalculate_load_flow(self) -> None:

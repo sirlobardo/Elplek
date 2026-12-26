@@ -179,7 +179,8 @@ Some of the texts, which can be read on the Internet:
 The fault is at the short circuit of the diagram or at the bus that is chosen in the panel. A
 dynamic fault starts from the nominal state and has results at 28 times; the panel chooses the
 one that is shown. The panel also has Elplek's option to use I2 instead of 3·I2 in the relays, which
-starts as the file has it. Another method, place or option calculates the study that is shown
+starts as the file has it, and *IEC impedance correction*: without it, IEC 60909 uses the
+impedances of generators and transformers as they are in the diagram. Another method, place or option calculates the study that is shown
 again.
 
 The diagram shows:
@@ -192,7 +193,15 @@ The diagram shows:
   relay follows the first one, and R means that the fault is behind a directional relay.
   The colors are Elplek's: pink, green and blue, and red for the module that acts first of all;
 - after a load flow, the voltage between phases of the buses, the active and reactive power of
-  feeders, generators, loads, motors and lines, and the current of current transformers.
+  feeders, generators, loads, motors and lines, and the current of current transformers;
+- after a load flow with tap changers, the tap at the transformers: the factor of V1/V2, as in
+  Elplek. The table has also the change of the secondary voltage in percent;
+- without a short circuit, in red, the ampacity limit that a line, transformer, generator or
+  capacitor exceeds, such as `I > A2`. The limits A1 to A4 are in its properties, in rising order,
+  and zero is no limit. They are compared with the largest phase current at the first terminal,
+  divided by the number of parallel ones.
+
+Impedances below 0.1 Ω are in mΩ.
 
 *Results in the diagram*, in the *Study* panel, chooses what is shown, as three buttons of Elplek
 do, without another calculation:
@@ -629,6 +638,32 @@ Undo brings the old colors back. What is drawn afterwards is black until it is c
 
 They have the results that are shown, in light colors and without the grid and the selection. The
 diagram is fitted to one sheet, and below it are the name of the file, the study and the date.
+
+### Reports
+
+*File > Report...* (Ctrl+Shift+R) shows Elplek's two reports, as they will be on paper:
+
+![The report of a line-to-earth fault](images/gui-report.png)
+
+- **Results**, of the study that is shown: the title, the date, the open breakers and the place of
+  the fault, and tables with the current of the fault, the current transformers, the relays in the
+  order in which they act, the distance relays, the voltages, the other components by kind and, if
+  the fault is not balanced, the symmetrical components. After a load flow they have the powers, the
+  taps, the limits that are exceeded and the voltages per unit, which are marked outside the limits
+  of the bus. A dynamic fault has the results of one time, which can be chosen.
+- **Parameters**: how many components of each kind there are, and their data. Relays have all their
+  groups of settings, or only the one in use. What each parameter is and those that are zero can be
+  added; how withstand curves are drawn is then in it too.
+
+A comment can be written below the title. *Save...* writes PDF, text or a web page, and *Copy the
+text* puts it on the clipboard.
+
+A report has all the components, or only those with *Include in the report* in their properties.
+The mark can be given to several selected components at once. It is Elplek's filter for reports: the
+file has it as a `¤` at the end of the label, which is not shown here. The current of the
+fault is always in the report.
+
+### Tables and data
 
 *Copy* and *Save CSV...*, beside the table of results, are for spreadsheets. Each value is a number
 in a cell of its own, in A, V, W or var, with the unit in the header and the angle in the next

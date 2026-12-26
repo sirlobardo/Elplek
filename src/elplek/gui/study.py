@@ -14,6 +14,7 @@ from math import degrees, inf, nextafter
 import numpy as np
 
 from ..sld import SldComponent, SldDiagram, SldError, connect_sld
+from ..sld_ampacity import exceeded_ampacity
 from ..sld_all_buses import solve_sld_superposition_all_buses
 from ..sld_distance_relays import SldDistanceRelay, sld_distance_relays
 from ..sld_dynamic_fault import SldDynamicFault, solve_sld_dynamic_fault
@@ -68,7 +69,9 @@ _POWERS = (
 Pieces = tuple[tuple[str, str], ...]
 ALL_BUSES = "\0all"  # in place of a label: a fault at every bus, one after another
 NO_LABEL = "(no label)"
+_AT = "\0at"  # the place of a line of the table, among its columns
 _NO_CURRENT = 0.999e6  # ohm
+_MILLIOHM = 0.1  # ohm, below which impedances are in milliohm
 _NOISE = 1e-4  # A, V, W or var: what the calculation leaves of a value that is zero
 
 
@@ -84,7 +87,8 @@ class Study:
     circuit of the diagram, or `ALL_BUSES`. ``three_times_negative`` tells whether the relays
     use 3*I2 or I2, and ``None`` leaves it to the file. ``scenario`` is "A", "B" or "C", or
     ``None`` for the loads' own values. IEC 60909 has no loads. With ``output_voltages`` the load
-    flow is Elplek's "Solve net with given generator OUTPUT voltage".
+    flow is Elplek's "Solve net with given generator OUTPUT voltage". IEC 60909 corrects the
+    impedances of generators and transformers, unless ``impedance_correction`` is off.
     """
 
     method: str
@@ -96,6 +100,7 @@ class Study:
     open_phases: int = 1
     coordination: Coordination | None = None
     output_voltages: bool = False
+    impedance_correction: bool = True
 
     @property
     def is_fault(self) -> bool:
@@ -115,8 +120,8 @@ class Frame:
     empty text where it has no value for one of the ``columns``. ``pieces`` has the notes of
     the relays in pieces with what each one is: "P", "G", "Q", "" for a simple relay, or
     "first" for the module that acts before all the others. ``places`` are the components of
-    the rows, if their names do not tell them. ``distances`` is what the distance relays
-    measure.
+    the rows, if their names do not tell them. ``row_places`` are those of every row, with
+    ``None`` for the fault. ``distances`` is what the distance relays measure.
     """
 
     time: float | None
@@ -126,6 +131,7 @@ class Frame:
     pieces: dict[int, Pieces] = field(default_factory=dict)
     places: tuple[int, ...] = ()
     distances: tuple[SldDistanceRelay, ...] = ()
+    row_places: tuple[int | None, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -206,11 +212,12 @@ def _frame(
     relays: dict[int, Pieces] | None = None,
 ) -> Frame:
     """A frame whose table has the columns of the lines, in the order of their appearance."""
-    columns = tuple(dict.fromkeys(name for line in lines for name in line))
+    columns = tuple(dict.fromkeys(name for line in lines for name in line if name != _AT))
     relays = relays or {}
     notes = {i: "".join(text for text, _ in pieces) for i, pieces in relays.items()} | notes
     rows = tuple(tuple(line.get(column, "") for column in columns) for line in lines)
-    return Frame(time, notes, columns, rows, relays)
+    at = tuple(line.get(_AT) for line in lines)
+    return Frame(time, notes, columns, rows, relays, row_places=at)
 
 
 def _phases(label: str, values: Sequence[complex], letter: str) -> dict[str, str]:
@@ -233,7 +240,7 @@ def _bus_voltages(diagram: SldDiagram, source: PhasorSource, step: int) -> list[
             continue
         for entry in source.at(place, step):
             line = {f"U{name}": _polar(v, "V") for name, v in zip("abc", entry.phases)}
-            lines.append({"Component": component.label, **line})
+            lines.append({"Component": component.label, _AT: place, **line})
     return lines
 
 
@@ -301,9 +308,15 @@ def _relay_times(
         for unit in (1, 2)
         if any((name, unit) in modules for modules in times.values())
     ]
+    at = {
+        component.label: index
+        for index, component in enumerate(diagram.components)
+        if "elay" in component.kind
+    }
     lines = [
         {
             "Component": label,
+            _AT: at.get(label),
             **{
                 f"t{name}" + (" (2)" if unit == 2 else ""): modules.get((name, unit), ("", ""))[1]
                 for name, unit in columns
@@ -314,17 +327,24 @@ def _relay_times(
     return notes, lines
 
 
+def _in_ohm(value: complex) -> tuple[complex, str]:
+    """A small impedance, as at low voltage, is in milliohm (Elplek has a button for that)."""
+    return (value * 1e3, "mΩ") if 0 < abs(value) < _MILLIOHM else (value, "Ω")
+
+
 def _ohm(value: complex) -> str:
     """R + jX, where a part that is only the rounding of the other one is zero."""
+    value, unit = _in_ohm(value)
     parts = [0.0 if abs(x) < 1e-9 * abs(value) else x for x in (value.real, value.imag)]
-    return f"{parts[0]:.4g} {'-' if parts[1] < 0 else '+'} j{abs(parts[1]):.4g} Ω"
+    return f"{parts[0]:.4g} {'-' if parts[1] < 0 else '+'} j{abs(parts[1]):.4g} {unit}"
 
 
 def _measured_impedance(value: complex | None) -> str:
     """1e6 ohm stands for a current of nearly zero, as in Elplek."""
     if value is None or abs(value) >= _NO_CURRENT:
         return "–"
-    return f"{abs(value):.4g} Ω ∠ {degrees(phase(value)):.1f}°"
+    value, unit = _in_ohm(value)
+    return f"{abs(value):.4g} {unit} ∠ {degrees(phase(value)):.1f}°"
 
 
 def _distance_relays(
@@ -363,6 +383,9 @@ def _distance(
                 line["t"] = f"{shown.time_s:.4g} s"
         elif any(z is not None and abs(z) < _NO_CURRENT for z in shown.impedances):
             text = tr("outside the zones")
+        found = (i for i, c in enumerate(diagram.components)
+                 if c.label == relay.relay and "distance relay" in c.kind)  # fmt: skip
+        line[_AT] = next(found, None)
         lines.append(line)
         if text:
             kind = "first" if shown.time_s is not None and shown.time_s <= shortest else ""
@@ -424,7 +447,7 @@ def _dynamic(
         lines = [_phases("Fault", fault.fault_currents[step], "I")]
         for index, (component, values) in currents.items():
             notes[index] = _measured(component, values[step])
-            lines.append(_measured_line(component, values[step], "I"))
+            lines.append(_measured_line(component, values[step], "I") | {_AT: index})
         if place is not None:
             notes[place] = quantity(_largest(fault.fault_currents[step]), "A")
         # they are given up to the last time, but not at it
@@ -437,7 +460,10 @@ def _dynamic(
 
 
 def _iec(diagram: SldDiagram, study: Study) -> _Results:
-    fault = solve_sld_iec_fault(diagram, _FAULT_TYPES[study.fault], fault_at=study.fault_at)
+    fault = solve_sld_iec_fault(
+        diagram, _FAULT_TYPES[study.fault], fault_at=study.fault_at,
+        impedance_correction=study.impedance_correction,
+    )  # fmt: skip
     solution = fault.solution
     activations = sld_relay_activations(fault)
     relay_notes, relay_lines, distances = _relays(fault, activations)
@@ -450,7 +476,7 @@ def _iec(diagram: SldDiagram, study: Study) -> _Results:
         values = _available(lambda c=component: fault[c.label])
         if values is not None:
             notes[index] = _measured(component, values[0])
-            lines.append(_measured_line(component, values[0], "I″"))
+            lines.append(_measured_line(component, values[0], "I″") | {_AT: index})
     place = _fault_place(diagram, study)
     if place is not None:
         notes[place] = f"I″ {quantity(_largest(solution.fault.phase_currents), 'A')}"
@@ -466,6 +492,8 @@ def _load_flow(diagram: SldDiagram, study: Study) -> _Results:
         calculation="output_voltages" if study.output_voltages else "load_flow",
     )  # fmt: skip
     notes: dict[int, str] = {}
+    pieces: dict[int, Pieces] = {}
+    taps = dict(zip(result.data.transformer_indices, result.taps)) if study.tap_changers else {}
     lines = []
     for index, (component, state) in enumerate(zip(diagram.components, result.states)):
         label = component.label
@@ -473,7 +501,9 @@ def _load_flow(diagram: SldDiagram, study: Study) -> _Results:
             voltage = result.load_flow.bus_voltages.get(result.data.nodes[index][0])
             if voltage is not None:  # phase to phase, as the others
                 notes[index] = quantity(abs(voltage * _LINE), "V")
-                lines.append({"Component": label, "U": _polar(voltage * _LINE, "V")})
+                lines.append(
+                    {"Component": label, _AT: index, "U": _polar(voltage * _LINE, "V")}
+                )
             continue
         if component.kind in _CURRENT_TRANSFORMERS and component.in_use and label:
             try:
@@ -481,25 +511,48 @@ def _load_flow(diagram: SldDiagram, study: Study) -> _Results:
             except (KeyError, ValueError):  # the label is not unique, or it is bridged
                 continue
             notes[index] = _measured(component, balanced(current))
-            lines.append({"Component": label, "I": _polar(current, "A")})
+            lines.append({"Component": label, _AT: index, "I": _polar(current, "A")})
             continue
         if state is None or not label:
             continue
+        limit = exceeded_ampacity(component, state.currents[:1])
+        others = {}
+        if index in taps:
+            ratio, change = 1 / (1 + taps[index]), 100 * taps[index]
+            others["Tap"] = f"{ratio:.4g} ({change:+.2f} %)"
+            notes[index] = f"tap {ratio:.4g}"
+        if limit:
+            others["Limit"] = _limit_text(component, limit)
         values = zip(state.voltages, state.currents, state.powers)
         for end, (voltage, current, power) in enumerate(values, start=1):
             lines.append(
                 {
                     "Component": label if len(state.voltages) == 1 else f"{label} ({end})",
+                    _AT: index,
                     "U": _polar(voltage, "V"),
                     "I": _polar(current, "A"),
                     "P": quantity(power.real, "W"),
                     "Q": quantity(power.imag, "var"),
+                    **(others if end == 1 else {}),
                 }
             )
         if component.kind in _POWERS and state.powers:
             power = state.powers[0]
             notes[index] = f"{quantity(power.real, 'W')}\n{quantity(power.imag, 'var')}"
-    return (_frame(None, notes, lines),), (), load_flow_phasors(result)
+        if limit:
+            _add_limit(notes, pieces, index, limit)
+    return (_frame(None, notes, lines, pieces),), (), load_flow_phasors(result)
+
+
+def _limit_text(component: SldComponent, limit: int) -> str:
+    return f"I > A{limit} = {quantity(float(component[f'A{limit}']), 'A')}"
+
+
+def _add_limit(notes: dict[int, str], pieces: dict[int, Pieces], place: int, limit: int) -> None:
+    """The ampacity limit that is exceeded, in red below what the note has."""
+    own = [(line if number == 0 else f"\n{line}", "")
+           for number, line in enumerate(notes.pop(place).split("\n") if place in notes else ())]
+    pieces[place] = (*own, ("\n" * bool(own) + f"I > A{limit}", "first"))  # fmt: skip
 
 
 def _label(component: SldComponent) -> str:
@@ -512,7 +565,9 @@ def _all_buses(diagram: SldDiagram, study: Study) -> _Results:
     places there; here it is left out if it is at a bus, which has the same current."""
     kind = _FAULT_TYPES[study.fault]
     if study.method == "iec":
-        currents = solve_sld_iec_all_buses(diagram, kind).currents
+        currents = solve_sld_iec_all_buses(
+            diagram, kind, impedance_correction=study.impedance_correction
+        ).currents
     else:
         currents = solve_sld_superposition_all_buses(
             diagram, kind, scenario=study.scenario
@@ -531,7 +586,7 @@ def _all_buses(diagram: SldDiagram, study: Study) -> _Results:
             line |= {f"I″{p}": quantity(v, "A") for p, v in zip("abc", values)}
         else:
             line |= {f"I{p}": _polar(v, "A") for p, v in zip("abc", values)}
-        lines.append(line)
+        lines.append(line | {_AT: place})
         places.append(place)
     return (replace(_frame(None, notes, lines), places=tuple(places)),), (), None
 
@@ -551,17 +606,22 @@ def _steady(diagram: SldDiagram, study: Study) -> _Results:
         state = solve_sld_open_line_fault(diagram, study.open_phases, scenario=study.scenario)
     source = steady_phasors(state)
     notes, lines = {}, []
+    pieces: dict[int, Pieces] = {}
     for index, component in enumerate(diagram.components):
         if not component.label:
             continue
         found: dict[str, dict[str, str]] = {}
         entries = source.at(index)
         for entry in entries:
-            line = found.setdefault(entry.name, {"Component": entry.name})
+            line = found.setdefault(entry.name, {"Component": entry.name, _AT: index})
             letter = "I" if entry.unit == "A" else "U"
             line |= {
                 f"{letter}{p}": _polar(v, entry.unit) for p, v in zip("abc", entry.phases)
             }
+        limit = 0
+        if current := next((e for e in entries if e.unit == "A"), None):
+            if limit := exceeded_ampacity(component, current.phases):
+                next(iter(found.values()))["Limit"] = _limit_text(component, limit)
         lines += found.values()
         current = next((e.phases for e in entries if e.unit == "A"), None)
         voltage = next((e.phases for e in entries if e.unit == "V"), None)
@@ -572,7 +632,9 @@ def _steady(diagram: SldDiagram, study: Study) -> _Results:
         elif component.kind in _POWERS and voltage is not None:
             power = sum(u * i.conjugate() for u, i in zip(voltage, current))
             notes[index] = f"{quantity(power.real, 'W')}\n{quantity(power.imag, 'var')}"
-    return (_frame(None, notes, lines),), (), source
+        if limit:
+            _add_limit(notes, pieces, index, limit)
+    return (_frame(None, notes, lines, pieces),), (), source
 
 
 def _sequence_impedances(diagram: SldDiagram, study: Study) -> _Results:
@@ -606,10 +668,12 @@ def _sequence_impedances(diagram: SldDiagram, study: Study) -> _Results:
                 "Z1 (X′)": _ohm(found.transient),
                 "Z2 (X′)": _ohm(found.transient_negative),
                 "Z1 (Xd)": _ohm(found.thevenin),
+                _AT: place,
             }
         )
         if study.fault_at == ALL_BUSES:  # the others are in the table
-            notes[place] = f"Z1 {abs(found.positive):.4g} Ω"
+            size, unit = _in_ohm(abs(found.positive))
+            notes[place] = f"Z1 {size:.4g} {unit}"
         else:
             notes[place] = "\n".join(
                 f"Z{n} {_ohm(z)}"
@@ -721,6 +785,8 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
             title += " at every bus"
             method = method if study.method == "iec" else "superposition"
         title += f", {method}"
+        if study.method == "iec" and not study.impedance_correction:
+            title += ", without impedance correction"
     title += scenario
     return StudyResult(title, frames, tuple(dict.fromkeys(messages)), place, traces, phasors,
                        apart, fault=others[0] if others else None)  # fmt: skip

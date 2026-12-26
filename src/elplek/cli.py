@@ -678,6 +678,48 @@ def _export(arguments: argparse.Namespace, out: _Output) -> None:
         write_emtp(diagram, arguments.emtp, scenario=arguments.scenario)
 
 
+_REPORTS = ("dynamic", "iec", "load-flow", "initial-state", "z012", "parameters")
+
+
+def _report(arguments: argparse.Namespace, out: _Output) -> None:
+    # these do not need the packages of the window
+    from .gui.report import as_html, as_text, marked, parameter_report, results_report
+    from .gui.study import Study, run_study
+
+    diagram, target = _diagram(arguments), arguments.output
+    if target is not None and target.suffix.lower() not in (".txt", ".html"):
+        raise SystemExit("--output needs a name that ends with .txt or .html")
+    places = marked(diagram) if arguments.marked else None
+    if places == ():
+        raise SystemExit("no component of the diagram is marked for the report")
+    common = {"places": places, "file": arguments.file.name, "comments": arguments.comments}
+    if arguments.of == "parameters":
+        report = parameter_report(diagram, all_groups=not arguments.group_in_use,
+                                  meanings=arguments.explain, zeros=arguments.zeros,
+                                  **common)  # fmt: skip
+    else:
+        study = Study(arguments.of, arguments.type, arguments.at,
+                      tap_changers=arguments.tap_changers, scenario=arguments.scenario,
+                      impedance_correction=not arguments.no_correction)  # fmt: skip
+        result = run_study(diagram, study)
+        times = [frame.time for frame in result.frames]
+        step = 0
+        if arguments.time is not None:
+            if arguments.time not in times:
+                known = ", ".join(f"{time:g}" for time in times if time is not None)
+                raise SystemExit(f"--time must be one of {known}" if known
+                                 else "this calculation has no times")  # fmt: skip
+            step = times.index(arguments.time)
+        report = results_report(diagram, result, study, step=step, **common)
+    if target is not None:
+        text = as_html(report) if target.suffix.lower() == ".html" else as_text(report)
+        target.write_text(text, encoding="utf-8")
+        return
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")  # for the angles, also into a file
+    sys.stdout.write(as_text(report))
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pyplek", description="Calculate Elplek diagrams (.sld files)."
@@ -790,6 +832,25 @@ def _parser() -> argparse.ArgumentParser:
                      help="A, and B or the factor: R+Xj, or MAG@DEG in degrees")
     sub.add_argument("--result", metavar="NUMBER",
                      help="the window's result R, for add-result and mulconj-result")
+    sub = command("report", _report, "Elplek's report of the results, or of the parameters")
+    sub.add_argument("--of", choices=_REPORTS, default="dynamic",
+                     help="a calculation, or the parameters of the components")
+    fault_options(sub, dynamic=False)
+    sub.add_argument("--time", type=float, metavar="S",
+                     help="one of the times of a dynamic fault, in seconds")
+    sub.add_argument("--scenario", choices=("A", "B", "C"), help="load scenario")
+    sub.add_argument("--tap-changers", action="store_true", help="load flow with tap changers")
+    sub.add_argument("--no-correction", action="store_true",
+                     help="without the impedance correction of IEC 60909")
+    sub.add_argument("--marked", action="store_true",
+                     help="only the components that are marked for the reports (Elplek's filter)")
+    sub.add_argument("--comments", default="", metavar="TEXT", help="a comment for the report")
+    sub.add_argument("--group-in-use", action="store_true",
+                     help="parameters: only the group of settings that each relay uses")
+    sub.add_argument("--explain", action="store_true", help="parameters: what each one is")
+    sub.add_argument("--zeros", action="store_true", help="parameters: also those that are zero")
+    sub.add_argument("--output", type=Path, metavar="FILE",
+                     help="write a .txt or .html file, not on the screen")
     sub = command("write", _write, "write the diagram as Elplek 0.995 saves it")
     sub.add_argument("target", type=Path, metavar="TARGET", help="the new .sld file")
     sub.add_argument("--separate", action="store_true",

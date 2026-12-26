@@ -2994,6 +2994,9 @@ is 0.2470 from the rounded 0.1235, not 0.2469. All texts agree.
    ``DrawTrafoStdCurve``, ``CableDamageCurve`` and ``MotorStartCurve``, ``relcurr.pas``), and the
    fuses in `src/elplek/fuse_curves.py` (``Fusedata.pas``, ``userdef.pas``; ``morefuses.pas``
    for the CSV files), which `fuses.py` puts in a user defined relay.
+   `report.py` makes the reports of ``tab.pas`` and ``Paramrep.pas`` in its own arrangement. The
+   ampacity limits are in `src/elplek/sld_ampacity.py` (``AmpageLimits``, ``elplex.pas``), and the
+   filter is `SldComponent.marked` (``gFiltChar``, ``utildef.pas``).
    `phasors.py` has the phase currents and voltages that ``GetCurrents``, ``GetVoltages`` and
    ``GetCompCurrents`` (``currphas.pas``) read for the forms of ``phasor.pas``, ``voltphas.pas``
    and ``CompPhas.pas``, and `phasor_chart.py` draws them. The winding currents

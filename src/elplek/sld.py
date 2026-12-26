@@ -60,6 +60,7 @@ _MUTUAL_NODES = 5  # ``gMutu_nOne``: upstream, downstream, middle, two for curre
 _MUTUAL_INTERNAL = (1, 2, 3, 4, 6, 7, 100, 9)  # places of the last two
 # Lines that this reader keeps without interpreting them: coordination lists of
 # relays, conditions for their parameter groups, drawing elements, equations.
+MARK = "\xa4"  # gFiltChar, at the end of the label of a component for the reports
 _UNINTERPRETED = "}\xa4\x80]^\xbd"
 
 
@@ -92,6 +93,7 @@ class SldComponent:
     types only: load scenarios, user defined damage curves and the parameter
     groups of relays. ``image_offset`` is the position of the additional image of
     some symbols, such as the arrow of a tap changer, relative to the component's.
+    ``marked`` is Elplek's filter for reports, which files have as a "¤" at the end of the label.
     """
 
     symbol: str
@@ -114,6 +116,7 @@ class SldComponent:
     in_use: bool
     sections: tuple[str, ...]
     image_offset: tuple[int, int] | None = None
+    marked: bool = False
 
     def __getitem__(self, name: str) -> float | str:
         names = SLD_PARAMETERS[self.kind][0]
@@ -368,7 +371,7 @@ def _read_component(lines: _Lines, version: int) -> SldComponent:
         kind=shape.kind,
         status=status or shape.kind,
         identifier=identifier,
-        label=label if shape.has_label else "",
+        label=label.removesuffix(MARK) if shape.has_label else "",
         descriptions=tuple(descriptions),
         comments=tuple(comments),
         left=place[0],
@@ -384,6 +387,7 @@ def _read_component(lines: _Lines, version: int) -> SldComponent:
         in_use=len(last) < 4 or last[3] == 0,
         sections=sections,
         image_offset=(place[5], place[6]) if len(place) > 6 else None,
+        marked=shape.has_label and label.endswith(MARK),
     )
 
 

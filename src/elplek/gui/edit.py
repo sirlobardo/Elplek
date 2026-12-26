@@ -14,6 +14,7 @@ from pathlib import Path
 
 from ..delphi_format import remove_spaces
 from ..sld import SldComponent, SldDiagram, parse_sld
+from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import VERSION, format_sld
 from .settings import changed, number
 
@@ -139,6 +140,14 @@ def change_use(diagram: SldDiagram, place: int, in_use: bool) -> SldDiagram:
     if status in ("wire", "nowire"):  # also a closed breaker
         status = "wire" if in_use else "nowire"
     return _changed(diagram, place, replace(component, in_use=in_use, status=status))
+
+
+def change_marked(diagram: SldDiagram, place: int, marked: bool) -> SldDiagram:
+    """Put a component in the reports, which is Elplek's filter with the flag in the label."""
+    component = diagram.components[place]
+    if not SLD_SYMBOLS[component.symbol].has_label:
+        return diagram
+    return _changed(diagram, place, replace(component, marked=marked))
 
 
 def change_breaker(diagram: SldDiagram, place: int, closed: bool) -> SldDiagram:
