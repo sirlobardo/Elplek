@@ -110,6 +110,7 @@ from .phasors import Phasors, measuring_places
 from .recovery import Left, Recovery
 from .scene import COLORS, ComponentItem, DiagramScene
 from .separate import overlaps, separate
+from .fuses import FuseDialog
 from .settings import CURRENT_TRANSFORMERS, DISTANCE, SCENARIOS, fill_scenario, loads_without
 from .study import ALL_BUSES, FAULT_NAMES, NO_LABEL, Study, StudyResult, run_study
 from .symbols import drawings
@@ -837,6 +838,13 @@ class MainWindow(QMainWindow):
         form.addRow("", self.closed)
         self.identity_form = form
         layout.addWidget(self.identity)
+        self.fuse_button = QToolButton(text=tr("Fuse curve..."), objectName="fill")
+        self.fuse_button.setToolTip(
+            tr("Give the relay the time-current curve of a fuse, from a list or a file")
+        )
+        self.fuse_button.clicked.connect(self._choose_fuse)
+        self.fuse_button.hide()
+        layout.addWidget(self.fuse_button)
         self.problem.setContentsMargins(16, 0, 16, 0)
         layout.addWidget(self.problem)
         layout.addWidget(self.properties, 1)
@@ -2336,6 +2344,24 @@ class MainWindow(QMainWindow):
                 self._named(name), lambda d: several.change_parameters(d, places, key, text)
             )
 
+    def _choose_fuse(self) -> None:
+        place = self.selected
+        if place is None:
+            return
+        dialog = FuseDialog(self.diagram.components[place].label, self)
+        if dialog.exec():
+            self._use_fuse(place, dialog)
+
+    def _use_fuse(self, place: int, dialog: FuseDialog) -> None:
+        _, points, number = dialog.chosen()
+        module = dialog.module.currentIndex()
+        given = {} if number is None else {"curve": number}
+        label = self.diagram.components[place].label
+        self._change(
+            f"fuse curve of {label}",
+            lambda d: settings.with_fuse(d, place, module, points, **given),
+        )
+
     def _change_label(self) -> None:
         if self.selected is None:
             return
@@ -2489,6 +2515,7 @@ class MainWindow(QMainWindow):
         else:
             self.heading.setText(tr(single.kind))
             self.name.setText(single.label)
+        self.fuse_button.setVisible(single is not None and single.kind == "User defined relay")
         labelled = single is not None and SLD_SYMBOLS[single.symbol].has_label
         self.identity_form.setRowVisible(self.name, labelled)
         _check(self.in_use, [component.in_use for component in components])
@@ -2559,7 +2586,7 @@ class MainWindow(QMainWindow):
             self.resizeDocks([self.curves_dock], [width], Qt.Orientation.Horizontal)
             self._show_curves()
             if not self._show_selected_curves() and self.distances.has_relays():
-                if not self.curves.has_curves():
+                if not self.curves.has_relays():
                     self.curve_tabs.setCurrentWidget(self.distances)
 
     def _show_curves(self) -> None:
@@ -2585,12 +2612,14 @@ class MainWindow(QMainWindow):
             return False
         components = self.diagram.components
         places = self.view.selected_places()
-        if self.curves.show_labels({components[place].label for place in places}):
+        labels = {components[place].label for place in places} - {""}
+        if self.curves.has_relays(labels):
+            self.curves.show_labels(labels)
             self.curve_tabs.setCurrentWidget(self.curves)
         elif self.distances.show_places(places):
             self.curve_tabs.setCurrentWidget(self.distances)
-        else:
-            return False
+        else:  # a transformer, line or motor; it does not hide the R-X diagram
+            return self.curves.show_labels(labels)
         return True
 
     # -- the coordination of relays

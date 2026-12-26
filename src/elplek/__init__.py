@@ -91,6 +91,7 @@ from .sld_initial_state import (
     solve_sld_initial_state,
 )
 from .sld_open_line import SldOpenLineFault, solve_sld_open_line_fault
+from .fuse_curves import FuseCurve, fuse_curve, fuse_curves, read_curve_table
 from .sld_distance_coordination import SldDistancePath, SldPathStep, sld_distance_paths
 from .sld_distance_relays import (
     SldDistanceCharacteristic,
@@ -104,6 +105,7 @@ from .sld_distance_relays import (
 )
 from .sld_relays import SldRelayActivation, sld_relay_activations
 from .sld_warnings import sld_warning_kinds, sld_warnings
+from .sld_equipment_curves import SldEquipmentCurve, sld_equipment_curves
 from .sld_iec60909 import (
     SldIecFault,
     NoVoltageLevelWarning,
@@ -327,6 +329,12 @@ __all__ = [
     "solve_sld_initial_state",
     "SldOpenLineFault",
     "solve_sld_open_line_fault",
+    "FuseCurve",
+    "fuse_curve",
+    "fuse_curves",
+    "read_curve_table",
+    "SldEquipmentCurve",
+    "sld_equipment_curves",
     "SldDistancePath",
     "SldPathStep",
     "sld_distance_paths",

@@ -55,6 +55,8 @@ volts. Without `fault_at` a fault is at the diagram's short circuit in use.
 | Open lines | `elplek.sld_open_line.solve_sld_open_line_fault` |
 | Overcurrent relays | `elplek.sld_relays.sld_relay_activations` |
 | Their time-current curves | `elplek.sld_relay_characteristics.sld_relay_characteristics` |
+| What transformers and lines withstand, and how motors start | `elplek.sld_equipment_curves.sld_equipment_curves` |
+| Curves of fuses, and those in a CSV file | `elplek.fuse_curves.fuse_curves`, `elplek.fuse_curves.read_curve_table` |
 | Nominal voltage levels | `elplek.sld_voltage_levels.sld_voltage_levels` |
 | Current of a current transformer in a load flow | `elplek.sld_load_flow_currents.sld_load_flow_current` |
 | Distance relays | `elplek.sld_distance_relays.sld_distance_relays` |

@@ -27,6 +27,9 @@ Python functions may still change between minor versions.
   of any impedance, and the diagram can be copied and exported. Up to five relays can be in it to
   coordinate them, each at the impedance of the lines and transformers that lead to it. In Python
   `sld_distance_characteristics` gives the zones and `sld_distance_paths` those impedances.
+- Beside the relays, the time-current graph shows what transformers and cables withstand and how
+  motors start. A user defined relay can take the curve of a fuse, from Elplek's 128 or from a CSV
+  file. In Python these are `sld_equipment_curves`, `fuse_curves` and `read_curve_table`.
 - The window has Elplek's relay coordination calculator: the fault at the end of the zone of a relay,
   on a line or between two buses, with the current to set the next relay with.
 - The window has Elplek's calculators for the sum of impedances, k0, capacitor banks and per unit

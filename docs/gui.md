@@ -102,6 +102,8 @@ something else. The numbers are those of the texts that have each term:
 | *multiplicador de tempo* | 3 | *dial de tempo* 1 |
 | *normalmente inversa* | 3 | *normal inversa* 3, less often in them; *inversa padrão* 1 |
 | *coordenograma* | 5 | *curva tempo-corrente* 1 |
+| *curva de suportabilidade*, of a transformer or cable | 2 | *curva térmica* 1, *curva de dano* 0 |
+| *curva de partida*, of a motor | 3 | |
 | *quadrilateral* | 4 | *poligonal* 0 |
 | *diagrama R-X* | 4 | *plano R-X* 3 |
 | *unidade de fase*, *unidade de terra* | 2, 3 | *elemento de fase* 3, *de terra* 2 |
@@ -127,7 +129,10 @@ something else. The numbers are those of the texts that have each term:
 
 *Dupla estrela* and the current between its neutrals are the words of a
 [work of the UFMG](https://repositorio.ufmg.br/bitstream/1843/BUOS-8D8GDH/1/89m.pdf) on the
-protection of capacitor banks. No text has a name for the adder of a curve (*tempo adicional*), for a group of settings (*grupo de
+protection of capacitor banks. The two times of a fuse, *mínimo de fusão* and *total de
+interrupção*, are the words of an
+[article of the SBSE](https://sba.org.br/open_journal_systems/index.php/sbse/article/download/2237/2050).
+No text has a name for the adder of a curve (*tempo adicional*), for a group of settings (*grupo de
 ajustes*), for a current transformer at a neutral or for Elplek's own components, such as the
 terminating star: those are translations.
 
@@ -360,15 +365,66 @@ is right for a three-phase fault. In an unsymmetrical fault the phase currents a
 a delta-star transformer have another ratio, so read the times there from the dots, which use the
 current that each relay measures.
 
+### Transformers, cables and motors
+
+A relay has to act before the equipment is damaged, but not while a motor starts. For that the graph
+can have the curves of the equipment too: click a transformer, a line or a motor, or Ctrl+click it
+after the relay, or check it in the list, where it comes after the relays.
+
+![The curves of a relay and of the motor that it protects](images/gui-equipment-curves.png)
+
+- **Transformers** with two windings have a withstand curve, with dashes and dots: how long they
+  bear a multiple of the nominal current. It needs the nominal power and voltage only. Above 500 kVA
+  there is a thinner second line for faults that happen often, which depends on the impedance;
+  the relay should stay to the left of it then.
+- **Lines and cables** have one with constant I²t. It needs a current in `curr` and how long
+  the line bears that in `time`. It goes from `min_time` to `max_time`. A line with the values of a
+  new one, 100 A or 1 A for 1 s, has none.
+- **Induction motors** have a starting curve, with two dots between the dashes: the starting current
+  during the starting time, and then the nominal current. The relay should stay to the right of it.
+
+In the properties a transformer can be dry instead of in oil (`oil_air_1`), and the currents and
+times can have factors. It can also have own points: with `std_user_1` at 1 the line `points_1`
+takes them as multiples of the nominal current and times in seconds. There are three such curves;
+the second and third are in the list if `in_use_2` and `in_use_3` are 1. The curves that Elplek has
+on its graph are checked when a file is opened. Checking them here does not change the file.
+
+These curves are calculated as Elplek's source does it, but no file with them was compared with
+Elplek's screen. Elplek shows one transformer, one line and one motor at a time, here there can be
+several, with the colors of the graph instead of those of the file. The standard curves are
+simplified; for a real transformer or cable use those of its manufacturer.
+
+### Fuses
+
+A fuse is a *User defined relay* at a current transformer. Select that relay and click
+*Fuse curve...* in the properties:
+
+![The window for the curve of a fuse](images/gui-fuse.png)
+
+- The fuses are the 128 curves of Elplek, by type, nominal current and, for some, the minimum
+  melting or the total clearing time. *From a file...* reads others from a table in CSV format, as
+  manufacturers give them: a line with *Current* and *Time* for each curve, and the names in the line
+  above.
+- The curve goes to one column of the relay, P1 at first. The relay is set so that the curve is in
+  primary amperes, whatever the ratio of the current transformer is, without definite times or
+  direction. In Elplek these settings are made by hand. Undo takes all of it back at once.
+- For both times of a fuse, use P1 for one and P2 for the other.
+
+The fuse is written in the file as Elplek does, and the properties show its name. In eight of
+Elplek's curves two neighboring points are in the wrong order, where the curve is nearly vertical;
+their values are sorted here. As in Elplek, a curve of a user that ends below 0.011 s is
+moved up until it ends there, which is 0.001 s for some of the fuses.
+
 ### What the curves are
 
 A definite time with a larger current goes before the others and before the inverse time, as in
 Elplek. The curve ends at the relay's *Drawn up to*, if it is not 0. Elplek's settings that hide a
 curve or give its color and thickness are not used. The curves are calculated with the functions that
-give the times of the relays, which were compared with Elplek; the graph itself was not. The curves
-for the damage of lines and transformers are not there yet.
+give the times of the relays, which were compared with Elplek; the graph itself was not.
 
-From Python, `elplek.sld_relay_characteristics.sld_relay_characteristics` gives the points.
+From Python, `elplek.sld_relay_characteristics.sld_relay_characteristics` gives the points of the
+relays, `elplek.sld_equipment_curves.sld_equipment_curves` those of the equipment and
+`elplek.fuse_curves.fuse_curves` the fuses.
 
 ### R-X diagram
 

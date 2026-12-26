@@ -1,8 +1,8 @@
 """What the parameters of the components are, with their units.
 
 The meanings are those of the comments in Elplek's ``imagodef.pas``, and the units those with
-which the port calculates. Those without a meaning here are the spare ones, those of the
-damage curves and a few that the port does not use.
+which the port calculates. Those without a meaning here are the spare ones, the names and colors
+of the withstand curves and a few others that the port does not use.
 """
 
 from __future__ import annotations
@@ -12,6 +12,21 @@ Meanings = dict[str, tuple[str, str]]
 
 def _limits() -> Meanings:
     return {f"A{n}": (f"ampacity limit {n}", "A") for n in (1, 2, 3, 4)}
+
+
+def _withstand() -> Meanings:
+    """The three curves of a transformer beside those of the relays."""
+    meanings: Meanings = {}
+    for n in (1, 2, 3):
+        curve = f"withstand curve {n}"
+        meanings |= {
+            f"in_use_{n}": (f"{curve}: 1 if it is on the graph when the file is opened", ""),
+            f"oil_air_{n}": (f"{curve}: 0 for a transformer in oil, 1 for a dry one", ""),
+            f"std_user_{n}": (f"{curve}: 0 for the standard one, 1 for own points", ""),
+            f"curr_factor_{n}": (f"{curve}: factor of its currents", ""),
+            f"time_factor_{n}": (f"{curve}: factor of its times", ""),
+        }
+    return meanings
 
 
 _EARTHING: Meanings = {
@@ -46,6 +61,7 @@ def _transformer(neutrals: Meanings, *, zero: bool = True, shift: bool = False) 
         "parall": ("number of transformers in parallel", ""),
         "VAnf": ("nominal power with fans", "VA"),
         **_limits(),
+        **_withstand(),
     }
 
 
@@ -183,6 +199,7 @@ MEANINGS: dict[str, Meanings] = {
         "P": ("actual power, negative for a generator", "W"),
         "m": ("number of pole pairs", ""),
         "Tstrt": ("starting time", "s"),
+        "Cdisp": ("1 if the starting curve is on the graph when the file is opened", ""),
     },
     "Load": {
         "VA": ("apparent power at nominal voltage", "VA"),
@@ -224,6 +241,11 @@ MEANINGS: dict[str, Meanings] = {
         "s1": ("length of the first section, from 0 to 1", ""),
         "parall": ("number of lines in parallel", ""),
         **_limits(),
+        "curr": ("withstand curve: a current", "A"),
+        "time": ("withstand curve: how long the line withstands that current", "s"),
+        "min_time": ("withstand curve: least time", "s"),
+        "max_time": ("withstand curve: greatest time", "s"),
+        "in_use": ("withstand curve: 1 if it is on the graph when the file is opened", ""),
     },
     "Impedance": _SERIES,
     "Isolating impedance": _SERIES,

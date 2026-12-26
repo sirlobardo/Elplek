@@ -9,6 +9,7 @@ many lines as they have parts. Some values belong together, and a change keeps t
 * A relay has its settings twice, as parameters and in its group in use; both are changed.
   Another group brings its own settings, after those of the old one were kept in it.
 * A mutual impedance is as large as its number of lines (``SetMutualSizeD``).
+* A user defined relay can have the curve of a fuse, with the settings of one.
 * A load has a line of the file with its four values for each scenario.
 * The coefficients of a summing current transformer are in the order of the components in
   the file, and move when the transformers that it adds change.
@@ -23,9 +24,11 @@ from dataclasses import dataclass, replace
 from math import isfinite, sqrt
 
 from ..delphi_format import remove_spaces
+from ..fuse_curves import FuseCurve, fuse_curve
 from ..relay_curves import USER_POINTS
 from ..sld import SldComponent, SldDiagram
 from ..sld_load_flow import _NEW_LOAD_SCENARIO
+from ..sld_relay_characteristics import _primary_ratio
 from ..sld_relay_groups import (
     _CURVES,
     _DISTANCE_ROWS,
@@ -41,6 +44,7 @@ from ..sld_relay_groups import (
     _USER_DEFINED,
     _with_group,
 )
+from ..sld_relays import _relay_groups
 from ..sld_summing import _IDENTIFIERS, _MOST_ADDED, SUMMING_TRANSFORMER, summed_currents
 from ..sld_symbols import SLD_PARAMETERS
 from .language import tr
@@ -56,6 +60,9 @@ MUTUAL_FIRST_LINE = 91  # gMutuStrt
 MUTUAL_LINE_VALUES = 7  # gMutuNpar
 _LARGEST = 3.4e38  # of the single precision numbers of Elplek
 _ADDED, _POINTS, _LINE, _SCENARIO = "added", "points", "line", "scenario"  # no parameters
+_FUSE, _OWN = "fuse", "own"  # the name of a fuse, and the points of a transformer
+_OWN_POINTS = 50  # of a transformer (``DmgGrid``)
+_OF_FILE = 5001  # what Elplek writes for a curve from a file
 _USER_FIRST = 175  # gUD_char[1], the first point of the first curve
 _USER_LAST = _USER_FIRST + 2 * USER_POINTS * _CURVES  # the numbers of the last points
 _DEFAULT_COEFFICIENT = (1.0, 0.0)
@@ -163,6 +170,9 @@ def _combined_table(component: SldComponent) -> Table:
                             "points of the curve: a multiple of the set current and a time in "
                             "seconds, and so on, with spaces between them; the currents "
                             "rise and the times fall"))  # fmt: skip
+            if any(fuse_curve(component[key]) for key in keys(0)):
+                names = tuple(f"{_FUSE} {module}" for module in range(width))
+                rows.append(Row("Fuse", names, "", "fuse that the points are of", fixed=True))
         else:
             rows.append(Row(name, keys(row + shift), unit, meaning))
     place = _RECLOSER_GROUP if recloser else _PGQ_GROUP
@@ -266,6 +276,11 @@ def table(diagram: SldDiagram, place: int, scenario: str | None = None) -> Table
         for name in SLD_PARAMETERS[kind][0]:
             meaning, unit = meanings.get(name, ("", ""))
             rows.append(Row(name, (name,), unit, meaning))
+            what, _, curve = name.rpartition("_")
+            if kind == "Transformator" and what == "std_user" and component[name]:
+                rows.append(Row(f"points_{curve}", (f"{_OWN} {int(curve) - 1}",), "",
+                                f"withstand curve {curve}: a multiple of the nominal current "
+                                "and a time in seconds, and so on, with spaces between them"))
         if kind == "Load" and scenario is not None:
             rows = [replace(row, keys=(*row.keys, f"{_SCENARIO} {scenario}{number}"))
                     for number, row in enumerate(rows)]  # fmt: skip
@@ -282,6 +297,12 @@ def value(diagram: SldDiagram, place: int, key: str) -> str:
     if what == _POINTS:
         points = _curve(component, int(number))
         return " ".join(f"{part:g}" for part in points)
+    if what == _FUSE:
+        fuse = fuse_curve(component[f"p{int(number) + 1}"])
+        return fuse_name(fuse) if fuse is not None else ""
+    if what == _OWN:
+        section = component.sections[int(number)] if component.sections else ""
+        return " ".join(part.replace(",", ".") for part in _without_zeros(section.split()))
     if what == _ADDED:
         return ", ".join(diagram.components[i].label for i in _listed(diagram, component))
     if what == _SCENARIO:
@@ -493,6 +514,60 @@ def _curve_in_group(relay: SldComponent, module: int) -> SldComponent:
     return replace(relay, sections=tuple(sections))
 
 
+def _without_zeros(words: list[str]) -> list[str]:
+    """Without the empty lines at the end of Elplek's table."""
+    while words and words[-1] == "0":
+        words = words[:-1]
+    return words
+
+
+def _with_own_points(transformer: SldComponent, curve: int, text: str) -> SldComponent:
+    """The points of a withstand curve. They can go back, to draw a branch."""
+    numbers = [number(part) for part in text.replace(";", " ").split()]
+    if len(numbers) % 2 or len(numbers) > 2 * _OWN_POINTS:
+        raise ValueError(f"A curve has pairs of a current and a time, up to {_OWN_POINTS}")
+    if any(part <= 0 for part in numbers):
+        raise ValueError("The currents and times of a curve must be positive")
+    sections = [*transformer.sections, "0", "0", "0"][:3]
+    like = sections[curve]
+    numbers += [0.0] * (2 * _OWN_POINTS - len(numbers))
+    sections[curve] = "".join(f"{_written(part, like)} " for part in numbers)
+    return replace(transformer, sections=tuple(sections))
+
+
+def fuse_name(fuse: FuseCurve) -> str:
+    limit = {"min": tr("minimum melting"), "max": tr("total clearing")}.get(fuse.limit or "")
+    name = f"{tr(fuse.group)} {fuse.rating:g} A"
+    return f"{name}, {limit}" if limit else name
+
+
+def with_fuse(
+    diagram: SldDiagram, place: int, module: int, points: Sequence[tuple[float, float]],
+    curve: int = _OF_FILE,
+) -> SldDiagram:  # fmt: skip
+    """The diagram where a module of a user defined relay is a fuse.
+
+    The set current is 1 A on the primary side of the current transformer, whatever its relays
+    are set in, and the module has neither definite times nor a direction.
+    """
+    relay = diagram.components[place]
+    transformer = next(
+        (diagram.components[i] for i, relays in _relay_groups(diagram)
+         if any(one is relay for one in relays)), None,
+    )  # fmt: skip
+    ratio = _primary_ratio(transformer) if transformer is not None else 1.0
+    if len(points) > USER_POINTS:
+        raise ValueError(f"A curve has pairs of a current and a time, up to {USER_POINTS}")
+    text = " ".join(f"{current:.6g} {time:.6g}" for current, time in points)
+    values = dict.fromkeys((*range(5, 16), 18), 0.0) | {
+        0: float(curve), 1: 1 / ratio if ratio > 0 else 1.0, 2: 1.0, 4: 1.0
+    }  # fmt: skip
+    diagram = changed(diagram, place, f"{_POINTS} {module}", text)
+    for row, new in values.items():
+        diagram = changed(diagram, place, f"p{6 * row + module + 1}", f"{new:.6g}")
+    return diagram
+
+
 def _with_points(relay: SldComponent, module: int, text: str) -> SldComponent:
     numbers = [number(part) for part in text.replace(";", " ").split()]
     if len(numbers) % 2 or len(numbers) > 2 * USER_POINTS:
@@ -578,6 +653,10 @@ def changed(diagram: SldDiagram, place: int, key: str, text: str) -> SldDiagram:
         component = replace(component, descriptions=tuple(lines))
     elif what == _POINTS:
         component = _with_points(component, int(part), text)
+        if component[f"p{int(part) + 1}"] >= 1000:  # they were those of a fuse
+            component = _with_relay_setting(component, int(part), "1")
+    elif what == _OWN:
+        component = _with_own_points(component, int(part), text)
     elif what == _SCENARIO:
         component = _with_scenario(component, part[0], {int(part[1]): number(text)})
     else:

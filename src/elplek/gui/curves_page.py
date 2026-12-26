@@ -144,6 +144,10 @@ function draw() {
   for (const curve of shown())
     add(lines, "path", {d: path(curve.points), stroke: curve.color, "stroke-width": curve.width,
       "stroke-dasharray": curve.dashes, "stroke-linejoin": "round"});
+  for (const curve of shown())
+    if (curve.frequent.length)
+      add(lines, "path", {d: path(curve.frequent), stroke: curve.color, "stroke-width": 1.2,
+        "stroke-dasharray": curve.dashes, "stroke-linejoin": "round"});
   const acting = shown().filter(curve => curve.acts), taken = [];
   for (const curve of acting) {
     const x = across(curve.acts[0]), y = down(curve.acts[1]);

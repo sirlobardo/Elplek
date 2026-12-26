@@ -54,33 +54,19 @@ _LARGEST_CURRENT_ROW = 17  # gPQ_Imax, gRC_Imax
 Points = tuple[tuple[float, float], ...]
 
 
-@dataclass(frozen=True)
-class SldRelayCharacteristic:
-    """What the relays at one current transformer do at a constant current.
+class TimeCurrentCurve:
+    """What the curves of relays and equipment have in common."""
 
-    ``points`` are (primary current in A, time in s) with rising currents, to be joined by
-    straight lines on logarithmic axes. A vertical line has two points with one current, and
-    one from `elplek.relay_curves.MAX_TIME` stands for a current below which nothing acts.
-    There are none if the relays have no usable setting.
-
-    ``quantity`` and ``unit`` are those of `elplek.sld_relays.SldRelayActivation`. ``voltage``
-    is the nominal voltage in V that the currents are at, or ``None`` if it is not known.
-    """
-
-    current_transformer: str
-    relays: tuple[str, ...]
     points: Points
-    quantity: str | None = None
-    unit: int = 1
-    voltage: float | None = None
+    voltage: float | None
 
     def share_at(self, voltage: float | None) -> float:
-        """What a current of the relay is multiplied by at another voltage; 1 if one of the
+        """What a current of the curve is multiplied by at another voltage; 1 if one of the
         voltages is not known, as in Elplek."""
         return self.voltage / voltage if self.voltage and voltage else 1.0
 
-    def referred_to(self, voltage: float | None) -> SldRelayCharacteristic:
-        """The characteristic with the currents at another voltage.
+    def referred_to(self, voltage: float | None) -> TimeCurrentCurve:
+        """The curve with the currents at another voltage.
 
         This is the ratio of the voltages alone. An unsymmetrical fault has other currents at
         the other side of a delta-star transformer.
@@ -102,6 +88,27 @@ class SldRelayCharacteristic:
                     found = exp(log(t1) + share * log(t2 / t1))
                 return found if found < MAX_TIME else None
         return None
+
+
+@dataclass(frozen=True)
+class SldRelayCharacteristic(TimeCurrentCurve):
+    """What the relays at one current transformer do at a constant current.
+
+    ``points`` are (primary current in A, time in s) with rising currents, to be joined by
+    straight lines on logarithmic axes. A vertical line has two points with one current, and
+    one from `elplek.relay_curves.MAX_TIME` stands for a current below which nothing acts.
+    There are none if the relays have no usable setting.
+
+    ``quantity`` and ``unit`` are those of `elplek.sld_relays.SldRelayActivation`. ``voltage``
+    is the nominal voltage in V that the currents are at, or ``None`` if it is not known.
+    """
+
+    current_transformer: str
+    relays: tuple[str, ...]
+    points: Points
+    quantity: str | None = None
+    unit: int = 1
+    voltage: float | None = None
 
 
 def _primary_ratio(transformer: SldComponent) -> float:

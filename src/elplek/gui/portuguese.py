@@ -806,8 +806,38 @@ _GRAPHS = {
     "Primary current (A)": "Corrente primária (A)",
     "Time (s)": "Tempo (s)",
     "and {} more": "e mais {}",
-    "Click a relay or a current transformer in the diagram, or check curves in the list.":
-        "Clique em um relé ou transformador de corrente no diagrama, ou marque curvas na lista.",
+    "Click a relay, a transformer or a motor in the diagram, or check curves in the list. "
+    "Ctrl+click adds others.":
+        "Clique em um relé, transformador ou motor no diagrama, ou marque curvas na lista. "
+        "Ctrl+clique acrescenta outros.",
+    "starting curve of {}": "curva de partida de {}",
+    "withstand curve of {}": "curva de suportabilidade de {}",
+    "Fuse curve...": "Curva de fusível...",
+    "Give the relay the time-current curve of a fuse, from a list or a file":
+        "Dar ao relé a curva tempo-corrente de um fusível, de uma lista ou de um arquivo",
+    "Fuse curve for {}": "Curva de fusível para {}",
+    "fuse curve of {}": "curva de fusível de {}",
+    "A. B. Chance K": "A. B. Chance K",
+    "Slow-fast": "Slow-fast",
+    "K": "K",
+    "Standard": "Padrão",
+    "Minimum melting": "Mínimo de fusão",
+    "Total clearing": "Total de interrupção",
+    "minimum melting": "mínimo de fusão",
+    "total clearing": "total de interrupção",
+    "Nominal current": "Corrente nominal",
+    "Column of the relay": "Coluna do relé",
+    "P is the phase, G the earth and Q the negative sequence current; each has two "
+    "curves, for example for both times of a fuse":
+        "P é a corrente de fase, G a de terra e Q a de sequência negativa; cada uma tem duas "
+        "curvas, por exemplo para os dois tempos de um fusível",
+    "From a file...": "De um arquivo...",
+    "A table in CSV format, with the captions Current and Time for each curve":
+        "Uma tabela em formato CSV, com os títulos Current e Time em cada curva",
+    "Fuse curves": "Curvas de fusíveis",
+    "Tables (*.csv *.txt);;All files (*)": "Tabelas (*.csv *.txt);;Todos os arquivos (*)",
+    "Use": "Usar",
+    "Cancel": "Cancelar",
     "The voltage that the currents are referred to, to compare relays at different ones":
         "A tensão a que as correntes são referidas, para comparar relés em tensões diferentes",
     "Currents at": "Correntes em",
@@ -992,6 +1022,29 @@ _PARAMETERS = {
     "actual power, negative for a generator": "potência real, negativa para um gerador",
     "number of pole pairs": "número de pares de polos",
     "starting time": "tempo de partida",
+    "1 if the starting curve is on the graph when the file is opened":
+        "1 se a curva de partida está no gráfico quando o arquivo é aberto",
+    "withstand curve {}: 1 if it is on the graph when the file is opened":
+        "curva de suportabilidade {}: 1 se está no gráfico quando o arquivo é aberto",
+    "withstand curve {}: 0 for a transformer in oil, 1 for a dry one":
+        "curva de suportabilidade {}: 0 para transformador a óleo, 1 para um a seco",
+    "withstand curve {}: 0 for the standard one, 1 for own points":
+        "curva de suportabilidade {}: 0 para a da norma, 1 para pontos próprios",
+    "withstand curve {}: factor of its currents":
+        "curva de suportabilidade {}: fator das correntes",
+    "withstand curve {}: factor of its times": "curva de suportabilidade {}: fator dos tempos",
+    "withstand curve {}: a multiple of the nominal current and a time in seconds, and so on, "
+    "with spaces between them":
+        "curva de suportabilidade {}: um múltiplo da corrente nominal e um tempo em segundos, "
+        "e assim por diante, com espaços entre eles",
+    "withstand curve: a current": "curva de suportabilidade: uma corrente",
+    "withstand curve: how long the line withstands that current":
+        "curva de suportabilidade: por quanto tempo a linha suporta essa corrente",
+    "withstand curve: least time": "curva de suportabilidade: menor tempo",
+    "withstand curve: greatest time": "curva de suportabilidade: maior tempo",
+    "withstand curve: 1 if it is on the graph when the file is opened":
+        "curva de suportabilidade: 1 se está no gráfico quando o arquivo é aberto",
+    "fuse that the points are of": "fusível a que os pontos pertencem",
     "apparent power at nominal voltage": "potência aparente na tensão nominal",
     "apparent power": "potência aparente",
     "multiplier": "multiplicador",
@@ -1129,6 +1182,12 @@ _SETTINGS = {
 
 # -- why something cannot be changed
 _REFUSED = {
+    "The file has no line with the captions Current and Time":
+        "O arquivo não tem uma linha com os títulos Current e Time",
+    "The file has no curve with two points or more":
+        "O arquivo não tem nenhuma curva com dois pontos ou mais",
+    "The times of the curve {} do not fall as its currents rise":
+        "Os tempos da curva {} não diminuem quando as correntes aumentam",
     "'{}' is not a number": "'{}' não é um número",
     "'{}' is not a number that Elplek can keep": "'{}' não é um número que o Elplek possa guardar",
     "The {~} is a whole number from {} to {}": "Aqui cabe um número inteiro de {1} a {2}: {0~}",

@@ -5,6 +5,9 @@ dashed for the earth and dotted for the negative sequence current. After a fault
 is the current of the relay as time goes on, and a dot is where the relay acts.
 
 To compare relays at different voltages their currents are referred to one of them.
+
+The equipment has curves too: what a transformer or a cable withstands, in dashes and dots, and
+how a motor starts, with two dots.
 """
 
 from __future__ import annotations
@@ -29,6 +32,7 @@ from PySide6.QtWidgets import (
 
 from ..relay_curves import MAX_TIME
 from ..sld import SldDiagram
+from ..sld_equipment_curves import SldEquipmentCurve, sld_equipment_curves
 from ..sld_relay_characteristics import SldRelayCharacteristic, sld_relay_characteristics
 from .curves_page import curves_page
 from .document import DocumentWidget
@@ -43,10 +47,35 @@ _INK, _QUIET, _GRID, _MINOR = "#191919", "#666666", "#D5DAE1", "#EEF0F4"
 _STYLES = {
     "G": Qt.PenStyle.DashLine,
     "Q": Qt.PenStyle.DotLine,
+    "withstand": Qt.PenStyle.DashDotLine,
+    "start": Qt.PenStyle.DashDotDotLine,
 }
-_DASHES = {"G": "8 4", "Q": "2 4"}  # the same on a page
+# the same on a page
+_DASHES = {"G": "8 4", "Q": "2 4", "withstand": "8 4 2 4", "start": "8 4 2 4 2 4"}
 _SHORTEST, _LONGEST = 0.01, 1000.0  # s, the usual ends of the time axis
 _LEFT, _TOP, _RIGHT, _BOTTOM = 52, 14, 16, 44
+
+
+Curve = SldRelayCharacteristic | SldEquipmentCurve
+
+
+def _labels(curve: Curve) -> tuple[str, ...]:
+    """Those of the relays and their current transformer, or of the equipment."""
+    if isinstance(curve, SldEquipmentCurve):
+        return (curve.component,)
+    return (*curve.relays, curve.current_transformer)
+
+
+def _kind(curve: Curve) -> str:
+    """What the style of its line shows."""
+    return curve.kind if isinstance(curve, SldEquipmentCurve) else curve.quantity or ""
+
+
+def _color_key(curve: Curve) -> tuple:
+    """The curves of one relay or component have one color."""
+    if isinstance(curve, SldEquipmentCurve):
+        return (curve.place,)
+    return (curve.current_transformer, *curve.relays)
 
 
 def curve_name(curve: SldRelayCharacteristic, two_units: bool) -> str:
@@ -59,18 +88,22 @@ def curve_name(curve: SldRelayCharacteristic, two_units: bool) -> str:
 @dataclass(frozen=True)
 class ShownCurve:
     name: str
-    curve: SldRelayCharacteristic
+    curve: Curve
     color: str
     trace: RelayTrace | None = None
 
     def pen(self, width: float = 2.0) -> QPen:
-        style = _STYLES.get(self.curve.quantity or "", Qt.PenStyle.SolidLine)
+        style = _STYLES.get(_kind(self.curve), Qt.PenStyle.SolidLine)
         pen = QPen(tone(self.color), width, style)
         if width != 2.0 and style != Qt.PenStyle.SolidLine:  # the dashes stay as long as others
             pen.setDashPattern([length * 2.0 / width for length in pen.dashPattern()])
         pen.setCapStyle(Qt.PenCapStyle.FlatCap)
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         return pen
+
+    def frequent(self) -> tuple[tuple[float, float], ...]:
+        """The second line of a transformer, for frequent faults."""
+        return self.curve.frequent if isinstance(self.curve, SldEquipmentCurve) else ()
 
 
 def _decades(least: float, largest: float) -> tuple[int, int]:
@@ -215,6 +248,9 @@ class CurveChart(DocumentWidget):
         for shown, width in zip(self.curves, self._widths()):
             painter.setPen(shown.pen(width))
             self._draw_line(painter, shown.curve.points, area)
+            if shown.frequent():
+                painter.setPen(shown.pen(1.2))
+                self._draw_line(painter, shown.frequent(), area)
         self._draw_names(painter)
         self._draw_actions(painter)
         self._draw_readings(painter)
@@ -293,8 +329,9 @@ class CurveChart(DocumentWidget):
                 "name": shown.name,
                 "color": shown.color,
                 "width": width,
-                "dashes": _DASHES.get(shown.curve.quantity or "", "none"),
+                "dashes": _DASHES.get(_kind(shown.curve), "none"),
                 "points": shown.curve.points,
+                "frequent": shown.frequent(),
                 "trace": passed,
                 "acts": (trace.current, trace.time) if acts else None,
             })  # fmt: skip
@@ -479,7 +516,10 @@ def _sample(shown: ShownCurve) -> QIcon:
 class CurvePanel(QWidget):
     """The graph and the list of the curves that can be shown on it."""
 
-    HINT = "Click a relay or a current transformer in the diagram, or check curves in the list."
+    HINT = (
+        "Click a relay, a transformer or a motor in the diagram, or check curves in the list. "
+        "Ctrl+click adds others."
+    )
     changed = Signal()
 
     def __init__(self) -> None:
@@ -525,21 +565,26 @@ class CurvePanel(QWidget):
         layout.setSpacing(0)
         layout.addWidget(self.chart, 1)
         layout.addLayout(beside)
-        self._all: list[tuple[str, SldRelayCharacteristic]] = []
+        self._all: list[tuple[str, Curve]] = []  # those of the relays first
         self._traces: tuple[RelayTrace, ...] = ()
         self._visible: set[str] = set()  # the names of the curves that are shown
-        self._slots: dict[tuple[str, ...], int] = {}  # the relays shown and their colors
+        self._slots: dict[tuple, int] = {}  # the relays shown and their colors
         self._message = self.HINT
         self._voltage: float | None = None  # that of the graph; None is each relay's own
         self._chosen = False  # in the box, so that it does not follow the relays
+        self._new = True  # a diagram that was not shown yet
 
     def choice(self) -> tuple:
         """The curves and the voltage that are chosen, for `choose`."""
-        return set(self._visible), dict(self._slots), self._voltage, self._chosen
+        return (
+            set(self._visible), dict(self._slots), self._voltage, self._chosen, self._new
+        )  # fmt: skip
 
     def choose(self, choice: tuple | None = None) -> None:
         """What was chosen for a diagram, before it is shown; nothing for a new one."""
-        self._visible, self._slots, self._voltage, self._chosen = choice or (set(), {}, None, False)
+        self._visible, self._slots, self._voltage, self._chosen, self._new = choice or (
+            set(), {}, None, False, True
+        )  # fmt: skip
 
     def show_diagram(self, diagram: SldDiagram | None, traces: Sequence[RelayTrace] = ()) -> None:
         """The curves of a diagram, and the currents of the fault if there are any."""
@@ -556,28 +601,49 @@ class CurvePanel(QWidget):
             ]
             if len(traces) == len(curves):
                 self._traces = tuple(traces)
+            equipment = self._equipment(diagram)
             if diagram.components and not curves and self._message == self.HINT:
                 self._message = "No overcurrent relay of the diagram is at a current transformer."
+            self._all += equipment
+            if self._new and diagram.components:  # those that Elplek has on its graph
+                self._visible |= {name for name, curve in equipment if curve.chosen}
+                self._new = False
         self._visible &= {name for name, curve in self._all if curve.points}
         self._update()
+
+    @staticmethod
+    def _equipment(diagram: SldDiagram) -> list[tuple[str, Curve]]:
+        """The curves of the transformers, cables and motors, with their names."""
+        try:
+            curves = sld_equipment_curves(diagram)
+        except (ArithmeticError, LookupError, TypeError, ValueError):
+            return []  # the study tells what is wrong with the diagram
+        return [
+            (f"{curve.component} {curve.number}" if curve.number > 1 else curve.component, curve)
+            for curve in curves
+        ]
 
     def show_labels(self, labels: Collection[str]) -> bool:
         """Only the curves of these relays or current transformers, if they are any."""
         labels = {label for label in labels if label}
         chosen = [
             (name, curve) for name, curve in self._all
-            if labels & {*curve.relays, curve.current_transformer}
+            if labels & {*_labels(curve)}
         ]  # fmt: skip
         if not chosen:
             return False
         self._visible = {name for name, curve in chosen if curve.points}
-        relays = dict.fromkeys(label for _, curve in chosen for label in curve.relays)
+        relays = dict.fromkeys(_labels(curve)[0] for _, curve in chosen)
         self._message = f"No curve is set in {', '.join(relays)}."
         self._update()
         return True
 
-    def has_curves(self) -> bool:
-        return bool(self._all)
+    def has_relays(self, labels: Collection[str] | None = None) -> bool:
+        """Whether there are curves of relays, or those of one with one of these labels."""
+        return any(
+            labels is None or {*labels} & {*_labels(curve)}
+            for _, curve in self._all if isinstance(curve, SldRelayCharacteristic)
+        )  # fmt: skip
 
     def _voltage_chosen(self, place: int) -> None:
         self._voltage, self._chosen = self.voltages.itemData(place), True
@@ -609,13 +675,13 @@ class CurvePanel(QWidget):
             return tr(f" at {quantity(self._voltage, 'V')}")
         return tr(", each at its own voltage") if len(set(shown)) > 1 else ""
 
-    def _color(self, curve: SldRelayCharacteristic) -> str:
-        slot = self._slots.get((curve.current_transformer, *curve.relays), len(COLORS))
+    def _color(self, curve: Curve) -> str:
+        slot = self._slots.get(_color_key(curve), len(COLORS))
         return COLORS[slot] if slot < len(COLORS) else _OTHERS
 
     def _update(self) -> None:
         shown_relays = dict.fromkeys(
-            (curve.current_transformer, *curve.relays)
+            _color_key(curve)
             for name, curve in self._all
             if name in self._visible
         )
@@ -637,7 +703,7 @@ class CurvePanel(QWidget):
                 continue
             item = self.list.item(row)
             row += 1
-            trace = self._traces[number] if self._traces else None
+            trace = self._traces[number] if number < len(self._traces) else None
             share = curve.share_at(self._voltage)
             if trace is not None and share != 1:
                 points = tuple((current * share, time) for current, time in trace.points)
@@ -648,7 +714,12 @@ class CurvePanel(QWidget):
             visible = name in self._visible
             item.setCheckState(Qt.CheckState.Checked if visible else Qt.CheckState.Unchecked)
             voltage = f", {quantity(curve.voltage, 'V')}" if curve.voltage else ""
-            item.setToolTip(tr(f"{name}, at {curve.current_transformer}{voltage}"))
+            if not isinstance(curve, SldEquipmentCurve):
+                item.setToolTip(tr(f"{name}, at {curve.current_transformer}{voltage}"))
+            elif curve.kind == "start":
+                item.setToolTip(tr(f"starting curve of {name}{voltage}"))
+            else:
+                item.setToolTip(tr(f"withstand curve of {name}{voltage}"))
             item.setIcon(_sample(entry) if visible else QIcon())
             if visible:
                 shown.append(entry)

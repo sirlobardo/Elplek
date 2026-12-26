@@ -2990,6 +2990,10 @@ is 0.2470 from the rounded 0.1235, not 0.2469. All texts agree.
    `curves.py` shows the relay curves of `src/elplek/sld_relay_characteristics.py`
    (``DrawCombinedChar``, ``relcurr.pas``), referred to a common voltage
    (``TransformCurr``) with the levels of `sld_voltage_levels.py` (``TVoltComp``, ``nodes.pas``).
+   The curves of the equipment are in `src/elplek/sld_equipment_curves.py` (``TrafoDamageCurve``,
+   ``DrawTrafoStdCurve``, ``CableDamageCurve`` and ``MotorStartCurve``, ``relcurr.pas``), and the
+   fuses in `src/elplek/fuse_curves.py` (``Fusedata.pas``, ``userdef.pas``; ``morefuses.pas``
+   for the CSV files), which `fuses.py` puts in a user defined relay.
    `phasors.py` has the phase currents and voltages that ``GetCurrents``, ``GetVoltages`` and
    ``GetCompCurrents`` (``currphas.pas``) read for the forms of ``phasor.pas``, ``voltphas.pas``
    and ``CompPhas.pas``, and `phasor_chart.py` draws them. The winding currents
