@@ -229,7 +229,8 @@ def test_the_diagram_has_the_place_of_a_closed_panel(application, monkeypatch, t
     second.take_place()
     second.show()
     assert second.width() < 1000  # the screen of the tests is small, so a third is the limit
-    assert second.curves_dock.isHidden() and side(second) <= max(second.width() // 3, 270)
+    least = second.side.minimumSizeHint().width()  # the names of the tabs
+    assert second.curves_dock.isHidden() and side(second) <= max(second.width() // 3, least)
     second.resize(1700, 900)
     assert side(second) == usual + 60
     second.close()

@@ -450,6 +450,18 @@ class _Open:
         return self.path is None and self.changes.isClean() and not self.diagram.components
 
 
+class _Tabs(QTabWidget):
+    """The tabs of a panel, which is never so narrow that their names are cut."""
+
+    def __init__(self, least: int) -> None:
+        super().__init__()
+        self.least = least
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        names = self.tabBar().sizeHint().width() + self.cornerWidget().sizeHint().width()
+        return QSize(max(self.least, names + 8), super().minimumSizeHint().height())
+
+
 class _Dock(QDockWidget):
     """A dock that remembers that the user closed it."""
 
@@ -684,7 +696,7 @@ class MainWindow(QMainWindow):
         area.setFrameShape(QScrollArea.Shape.NoFrame)
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         area.setWidget(panel)
-        self.palette_tabs = QTabWidget()
+        self.palette_tabs = _Tabs(218)
         self.palette_tabs.addTab(area, tr("Components"))
         self.drawings = DrawingsPanel()
         self.drawings.tool_wanted.connect(
@@ -700,7 +712,6 @@ class MainWindow(QMainWindow):
         self.palette_tabs.currentChanged.connect(
             lambda number: self.view.take_inside(number == 1)
         )
-        self.palette_tabs.setMinimumWidth(218)
         self.palette_dock = self._dock(
             "Components", self.palette_tabs, Qt.DockWidgetArea.LeftDockWidgetArea
         )
@@ -966,13 +977,12 @@ class MainWindow(QMainWindow):
         self.meaning.setContentsMargins(16, 0, 16, 12)
         layout.addWidget(self.meaning)
         layout.addStretch()
-        self.side = QTabWidget()
+        self.side = _Tabs(270)
         self.side.addTab(study, tr("Study"))
         self.side.addTab(properties, tr("Properties"))
         self.notes = DiagramNotes()
         self.notes.changed.connect(self._change_notes)
         self.side.addTab(self.notes, tr("Notes"))
-        self.side.setMinimumWidth(270)
         self.side_dock = self._dock("Panel", self.side, Qt.DockWidgetArea.RightDockWidgetArea)
 
     def _make_results(self) -> None:
@@ -1089,7 +1099,7 @@ class MainWindow(QMainWindow):
     def _resize_beside(self, widths: dict[QDockWidget, int]) -> None:
         """Give these panels their widths, and the one on the right its own."""
         if not self.side_dock.isHidden():
-            most = max(self.width() // 3, self.side.minimumWidth())
+            most = max(self.width() // 3, self.side.minimumSizeHint().width())
             widths = {**widths, self.side_dock: min(self._side_width, most)}
         self.resizeDocks([*widths], [*widths.values()], Qt.Orientation.Horizontal)
 
@@ -2007,7 +2017,8 @@ class MainWindow(QMainWindow):
                 dock.hide()
             self.findChild(QToolBar, "Tools").show()
         try:
-            self._side_width = max(int(kept.value("side", _SIDE_WIDTH)), self.side.minimumWidth())
+            least = self.side.minimumSizeHint().width()
+            self._side_width = max(int(kept.value("side", _SIDE_WIDTH)), least)
         except (TypeError, ValueError):
             pass
 

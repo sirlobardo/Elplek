@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog  # noqa: E402
 
 from elplek.gui import theme  # noqa: E402
 from elplek.gui.labels import Display  # noqa: E402
+from elplek.gui.language import use  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
 from elplek.gui.written_notes import RelayNoteDialog  # noqa: E402
 from elplek.sld import read_sld  # noqa: E402
@@ -328,3 +329,25 @@ def test_hidden_texts_and_drawings_are_not_in_a_document(window) -> None:
     assert window._paper()._scene.drawing_items == []
     window._show_display(Display())
     assert len(window._paper()._scene.drawing_items) == 1
+
+
+@pytest.mark.parametrize("language", ["en", "pt"])
+def test_the_names_of_the_tabs_are_never_cut(application, language) -> None:
+    use(language)
+    try:
+        window = MainWindow()
+        window.resize(1400, 900)
+        window.show()
+        window.new_diagram()
+        window._change_notes(("a note",))  # its mark makes the name longer
+        docks = [window.palette_dock, window.side_dock]
+        window.resizeDocks(docks, [10, 10], Qt.Orientation.Horizontal)
+        QApplication.processEvents()
+        for tabs in (window.palette_tabs, window.side):
+            bar = tabs.tabBar()
+            assert bar.width() >= bar.sizeHint().width()
+            assert bar.geometry().right() < tabs.cornerWidget().geometry().left()
+        window.changes.setClean()
+        window.close()
+    finally:
+        use("en")
