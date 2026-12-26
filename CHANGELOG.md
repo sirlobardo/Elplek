@@ -7,9 +7,15 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+Still alpha, and the first version with the graphical interface, which now has what Elplek's
+window has, but for what `docs/gui.md` names at its end. It comes with installers. The versions
+after it are for corrections, tests and refinement.
+
 ### Added
 
-- The first stages of the graphical interface, `pyplek-gui`: it opens a diagram, shows it,
+- The graphical interface, `pyplek-gui`: it opens a diagram, shows it,
   calculates its faults and load flow and shows the results at the components. It changes
   parameters, labels, breakers and what is in use, draws new diagrams, moves, turns, copies and
   deletes components, all with undo, and saves the diagram. Relays of all types, current
@@ -238,6 +244,7 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.2.0...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.0...python-port
+[0.3.0]: https://github.com/sirlobardo/Elplek/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/sirlobardo/Elplek/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sirlobardo/Elplek/releases/tag/v0.1.0

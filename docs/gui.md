@@ -20,7 +20,7 @@ Linux, and its installers are tried on all three.
 
 ### Installers
 
-An installer has everything that is needed, also Python. The releases after 0.2.0 have them:
+An installer has everything that is needed, also Python. The releases from 0.3.0 on have them:
 
 | System | File | |
 |---|---|---|
@@ -897,6 +897,9 @@ export --atp network.atp
 
 It runs only these commands, not those of the system.
 
-## Not there yet
+## What is left out
 
-Some options of the commands, which the [terminal](#terminal) has.
+- Some options of the commands, which the [terminal](#terminal) has.
+- Elplek's window with the whole diagram in small: *Fit to window* shows it.
+- Elplek's test button that makes all transformers ideal; `--ideal-transformers` does it in the
+  terminal.
