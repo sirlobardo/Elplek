@@ -42,6 +42,8 @@ mkdocs serve
 
 `mkdocs build --strict` checks the links and the generated reference.
 
+Each push to `python-port` puts the site at <https://sirlobardo.github.io/Elplek/>.
+
 ## Installers
 
 `packaging/build.py` packs the window and the command line with PyInstaller, checks that the
