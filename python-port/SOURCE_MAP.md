@@ -510,7 +510,7 @@ Xd'' < Xd' < Xd and Xq'' < Xq' < Xd.
   1747.6 A in the generator for a fault current of 0 A. This looks like an error
   in Elplek; the port reproduces it.
 - In a power station it counts as an auxiliary transformer, never as the unit
-  transformer.
+  transformer (compared in `iec_station_neighbours.sld`, see "Neighbours of a power station").
 
 `compare_iec60909_fault.py` has 19 faults (198 values) on its three sides, with
 Y-Y-Y and Y-Y-D. No value differs by more than 0.06 A where Elplek shows tenths
@@ -711,7 +711,7 @@ network of the peak current.
 gives all its buses one voltage level. In the case read that was 20 kV, also for
 faults on the 6 kV and 10 kV buses and for the correction of the synchronous motor
 on the 10 kV bus. For the same reason it ends a power station (`FindPowerStations`);
-that rule comes from the source only and was not read in Elplek.
+that rule was compared in `iec_station_neighbours.sld`, see "Neighbours of a power station".
 
 The comparator runs 18 faults, nine with each tertiary connection, on all three
 buses. The equations, their currents at both voltage levels included, were written
@@ -810,7 +810,8 @@ fault currents, Ip and Ib agree within half a unit of the last digit, the curren
 within that and 5e-6 of the largest in its row. Without the couplings of lines 5 to 8 no earth
 fault agrees.
 
-That coupled lines end a power station (`FindPowerStations`) comes from the source only.
+That coupled lines end a power station (`FindPowerStations`) was compared, see "Neighbours of
+a power station".
 
 ### Ideal transformers
 
@@ -945,8 +946,8 @@ this; with a susceptance of zero it gives the series current.
 
 `compare_iec60909_fault.py` runs 8 faults on a 5 km line connected to B3: at its
 open end with one and with two parallel lines, and at 30 % of its length. All
-currents agree within 0.6 A, fault currents within 0.2 A. The line is radial. Lines at the
-generator's voltage were not compared; for coupled ones see "Mutually coupled lines". All lines of `beispiel.sld` but one lie
+currents agree within 0.6 A, fault currents within 0.2 A. The line is radial. A line at the
+generator's voltage was compared later, see "Neighbours of a power station"; for coupled ones see "Mutually coupled lines". All lines of `beispiel.sld` but one lie
 between its feeder and its generator, and its four IEC 60909 faults were compared at its
 16 current transformers (see "The diagrams that come with Elplek").
 
@@ -1690,8 +1691,39 @@ power station with an isolating impedance is one of the cases (646.7 A from the 
 it would be 682.7 A if the impedance counted).
 
 The following come from the source only: a capacitive impedance at 20 Hz, components with an
-end at earth other than a capacitor, the other three components ending a power station, and
-negative resistances and impedances of zero.
+end at earth other than a capacitor, and negative resistances and impedances of zero.
+
+#### Neighbours of a power station
+
+`reference-cases/sld/iec_station_neighbours.sld`, which the port wrote, has seven separate
+networks with a feeder at 110 kV, a transformer to the bus of a 10.5 kV generator, and one more
+component there. Elplek 0.9945 calculated "Short Circuit all buses" with IEC and all types, with
+the option "3w trafo impedances checked" off and on (`exports/iec_station_neighbours_reports.txt`,
+`tests/test_sld_iec_station_neighbours.py`). The port's values were written down first.
+
+- A three-winding transformer as the only one, an autotransformer, coupled lines, a capacitor, a
+  sequence impedance and a line each keep the generator's bus from being a power station. With
+  the rule undone the three-phase currents of the third to the sixth network differ by more than
+  2 %. In the seventh network a three-winding transformer is the auxiliary one, and the station
+  remains.
+- All currents agree within half a unit of the last digit and 1e-4, except those below. An earth
+  fault where nothing is earthed gives 0.238 A in Elplek and 0.241 A here.
+- The autotransformer has nothing at its tertiary. Elplek 0.9945 has its other model there (see
+  "Autotransformers"), and with that model the second network agrees too.
+- The option changes the transformer of the seventh network as `CheckW3Imped` tells.
+- The earth faults on the 10.5 and 6.3 kV sides of that transformer differ by up to 3 %, for
+  example 8779.9 A in Elplek and 8707.8 A here. Its three-phase and line-to-line faults agree.
+
+The last difference is rounding in Elplek. `CLUdecomp` and its matrix are single precision.
+`TrfYYDzero` leaves the voltage of the delta bus in the equation of winding 2, and only 1 Mohm
+fixes that voltage in the zero sequence, so that a small error of a current comes back a million
+times larger. The self-reactance is also about 43000 times the leakage reactance here. The
+equations, solved in single precision with the algorithm of `CLUdecomp`, give impedances that
+depend on the order of the buses: in 3000 random orders the errors reached 10 to 17 %, where
+Elplek's are 3 and 8 %. In double precision, without the leftover term, or in the positive
+sequence they are below 1e-6, and for the transformer of the first network, at 115 kV, no error
+was seen. Elplek's own order was not reproduced, so its exact values were not either. The port
+keeps the exact solution.
 
 ### Dynamic faults from a diagram
 

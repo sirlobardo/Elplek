@@ -63,6 +63,7 @@ its result in each of them.
 | IEC 60909, synchronous motors behind Y-D transformers (`iec_large_synchronous_motor.sld`, `iec_synchronous_motor_ends_station.sld`, `iec_synchronous_motor_system_voltages.sld`), and a generator behind an ideal one (`iec_ideal_transformer_ends_station.sld`) | current transformers up to 7.4e-5 of the largest current in the row beyond the last digit (0.2 A; 1.5 A in 97 kA with the ideal one), one Ip 8.4 A in 99.4 kA, one Ib 0.7 A in 76 kA | fits the Y-D difference with small no-load currents, not established |
 | IEC 60909, D-Y transformers to 400 V (`iec_low_voltage_side.sld`) | up to 3.4e-5 of the largest current in the row beyond the last digit (0.9 A in an Ib of 30 kA) | Elplek's single precision in the inductances, shown by an emulation that leaves 1.1e-5 |
 | IEC 60909, an autotransformer's tertiary with nothing connected (`iec_autotransformer_open_tertiary_d.sld`, `..._y.sld`) | Elplek 0.9945 33.4 kA for a three-phase fault where the port has 30.9 kA | Elplek 0.995 agrees with the port; 0.9945's values fit an autotransformer of two windings whose common winding is 0.01 + j0.01 ohm, as in the old model that the 0.995 source has commented out; why 0.9945 uses it was not found |
+| IEC 60909, earth faults beside a wye-wye-delta transformer of 10.5/6.3/3.15 kV (`iec_station_neighbours.sld`) | up to 3 % (8780 A in Elplek, 8708 A in the port) | fits Elplek's single precision: an emulation of its equations gives errors of this size and larger in this case only, but not its exact values |
 
 ## From the source only
 
@@ -98,10 +99,11 @@ Nothing is left here. The last two cases were compared on 2026-12-27
 
 ### Second: less common networks
 
-- IEC 60909, a power station whose transformer has three windings, and one that an
-  autotransformer, coupled lines, a capacitor or a sequence impedance ends.
-- IEC 60909, a line at the generator's voltage.
-- IEC 60909 with the option "3w trafo impedances checked", which was compared in dynamic faults.
+The first three cases were compared on 2026-12-27 (`tests/test_sld_iec_station_neighbours.py`):
+components that end a power station, a line at the generator's voltage, and the option "3w trafo
+impedances checked", all in IEC 60909. The rules agree; "Known differences" has the earth
+faults beside one transformer. These are left:
+
 - Dynamic faults on coupled lines of different voltages, with an earthed end, or with the
   symbol in its other directions.
 - The ampacity limits A1 to A4 that a current exceeds.
