@@ -7,12 +7,16 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
-### Changed
+## [0.3.2] - 2026-12-27
 
-- Dynamic faults, relays and distance relays of a large network are about ten times faster, its
-  fault at all buses eight times, and the results are written in the window four times faster.
-- A calculation that cannot be done names the load, generator or transformer with the wrong
-  value. A fault with nothing connected to it is refused in the same words by every method.
+Still alpha. It corrects the impedance sum, synchronous motors with data out of order, some
+relay curves and faults beside a separate part of the network, and it is much faster in large
+networks. The cases that were left to compare with Elplek or with its source are done, but
+for two that are not possible; `python-port/VALIDATION.md` has them and the known differences.
+
+### Added
+
+- The version of pyplek in the window "About pyplek", and `pyplek --version`.
 
 ### Fixed
 
@@ -23,19 +27,6 @@ Python functions may still change between minor versions.
 - A copied text was not pasted at the pointer.
 - With several diagrams open, going to another tab after changing what is shown could give an
   error about the components that were selected before.
-
-## [0.3.2] - 2026-12-27
-
-Still alpha. It corrects the impedance sum, synchronous motors with data out of order and some
-relay curves. The cases that were left to compare with Elplek or with its source are done, but
-for two that are not possible; `python-port/VALIDATION.md` has them and the known differences.
-
-### Added
-
-- The version of pyplek in the window "About pyplek", and `pyplek --version`.
-
-### Fixed
-
 - The impedance sum of lines and transformers refused a network with two transformers directly
   in parallel. It now adds them, as long as their ratios and phase shifts are the same.
 - A line of length zero that was added first set the reference voltage of the impedance sum.
@@ -47,6 +38,10 @@ for two that are not possible; `python-port/VALIDATION.md` has them and the know
 
 ### Changed
 
+- Dynamic faults, relays and distance relays of a large network are about ten times faster, its
+  fault at all buses eight times, and the results are written in the window four times faster.
+- A calculation that cannot be done names the load, generator or transformer with the wrong
+  value. A fault with nothing connected to it is refused in the same words by every method.
 - An IEC 60909 fault refuses a synchronous motor with an X" below 0.001 ohm, for which Elplek
   takes another value.
 - Unusual data of relays, machines, impedances and distance zones were compared with procedures of
