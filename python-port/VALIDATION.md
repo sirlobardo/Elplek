@@ -63,10 +63,52 @@ its result in each of them.
 
 ## From the source only
 
-The port follows Elplek's source in these cases, but no Elplek reference was read. The list
-is not complete; each heading of `SOURCE_MAP.md` ends with its own.
+The port follows Elplek's source in these cases, but no Elplek reference was read. They were
+gathered on 2026-12-27 from the headings of `SOURCE_MAP.md` and from the diagrams of the
+comparisons. The order is a judgement of how often a case is met in a study and how much a
+mistake would change there, not a measurement. Nothing here is known to be wrong.
+
+### First: common in studies
+
+| Case | What was compared near it | What is missing |
+|---|---|---|
+| 1. IEC 60909 faults at the low-voltage side of a two-winding transformer, D-Y with an earthed neutral above all | the low-voltage rules at 400 V and 1000 V with a three-winding transformer; D-Y at 6 and 10 kV; the motors of `ex3.sld` behind Y-Y transformers of 400 and 660 V, with the fault at high voltage | the fault on the 400 V bus itself, with cables and motors there |
+| 2. Curves of equipment beside those of the relays: damage of transformers, cables and the starting of motors | the formulas by hand | what Elplek draws, for oil and air cooled transformers, below and above 500 kVA |
+| 3. Unbalanced dynamic faults from a load flow with a D-Y transformer or a solidly earthed generator | the same faults from the nominal state, and from a load flow with Y-D | the two together |
+| 4. Relay coordination calculator with a fault impedance | the calculator without one, in the four fault types | the impedance |
+| 5. The current for a time of a user defined equation (`CalculateCurrent`) | the time for a current | the inverse, which the coordination uses |
+| 6. Load zones and out-of-step zones of distance relays | the zones 1 to 5 and their times | the two shapes on the screen |
+
+### Second: less common networks
+
+- IEC 60909, a power station whose transformer has three windings, and one that an
+  autotransformer, coupled lines, a capacitor or a sequence impedance ends.
+- IEC 60909, a line at the generator's voltage.
+- IEC 60909 with the option "3w trafo impedances checked", which was compared in dynamic faults.
+- Dynamic faults on coupled lines of different voltages, with an earthed end, or with the
+  symbol in its other directions.
+- The ampacity limits A1 to A4 that a current exceeds.
+- Impedance sum: three-winding transformers, parallel lines, loops of transformers, and the
+  quantities S and length in "Analyze".
+- Open line faults with generators, or beside a terminating star.
+- Distance relays: ideal Y-D transformers and the tertiary of an autotransformer in the voltage
+  before an IEC 60909 fault, and a relay behind an open breaker with a source of its own.
+- The coordination lists of relays that Elplek writes in the file.
+
+### Last: unusual data
+
+- Generators and synchronous motors with reactances out of order in an IEC 60909 fault,
+  negative resistances, impedances of zero, a capacitive impedance at 20 Hz, and an impedance
+  with an end at earth.
+- The current of a current transformer that has an autotransformer and something else on its
+  first side.
+- Polygons with a delta above 90 degrees or sides that do not meet the bottom line.
+- Repeated values in the tables of combined relays, and a relay's current equal to I0.
+
+### Not possible here
 
 - The k0 calculator: `k0calcpr.exe` is not in the Elplek installation used.
+- A file that Elplek 0.995 itself saved, without using its "Save as" on a diagram.
 
 ## Refused on purpose
 

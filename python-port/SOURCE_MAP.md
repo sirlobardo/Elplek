@@ -540,7 +540,8 @@ three-phase fault on the 10 kV bus no longer agrees.
 
 Not compared: a transformer at a power station. Elplek's option "3w trafo
 impedances checked", which reduces a reactance larger than the sum of the other
-two, was off and is not ported; the manual asks for consistent values.
+two, was off; the manual asks for consistent values. It is ported and was compared in
+dynamic faults only, see "IEC 60909 faults from a diagram".
 
 ### Low voltage
 
@@ -583,7 +584,8 @@ A feeder at 1000 V, with c = 1.05 for itself and for the faults on its bus, was 
 `iec_three_winding_low_voltage_primary.sld` ("Three-winding transformers"); with c = 1.1 at
 1000 V the faults there no longer agree.
 
-Not compared: two-winding transformers with a low-voltage side.
+Not compared: faults at the low-voltage side of a two-winding transformer. Those of `ex3.sld`,
+Y-Y ones to 400 and 660 V, only bring the current of their motors to a fault at high voltage.
 
 ### Power stations
 
@@ -920,9 +922,8 @@ this; with a susceptance of zero it gives the series current.
 
 `compare_iec60909_fault.py` runs 8 faults on a 5 km line connected to B3: at its
 open end with one and with two parallel lines, and at 30 % of its length. All
-currents agree within 0.6 A, fault currents within 0.2 A. The line is radial, so a
-line between two sources, the mutual impedance component and lines at the
-generator's voltage were not compared here. All lines of `beispiel.sld` but one lie
+currents agree within 0.6 A, fault currents within 0.2 A. The line is radial. Lines at the
+generator's voltage were not compared; for coupled ones see "Mutually coupled lines". All lines of `beispiel.sld` but one lie
 between its feeder and its generator, and its four IEC 60909 faults were compared at its
 16 current transformers (see "The diagrams that come with Elplek").
 
@@ -3022,7 +3023,8 @@ is 0.2470 from the rounded 0.1235, not 0.2469. All texts agree.
    (``DrawCombinedChar``, ``relcurr.pas``), referred to a common voltage
    (``TransformCurr``) with the levels of `sld_voltage_levels.py` (``TVoltComp``, ``nodes.pas``).
    The curves of the equipment are in `src/elplek/sld_equipment_curves.py` (``TrafoDamageCurve``,
-   ``DrawTrafoStdCurve``, ``CableDamageCurve`` and ``MotorStartCurve``, ``relcurr.pas``), and the
+   ``DrawTrafoStdCurve``, ``CableDamageCurve`` and ``MotorStartCurve``, ``relcurr.pas``; not
+   compared with Elplek's screen), and the
    fuses in `src/elplek/fuse_curves.py` (``Fusedata.pas``, ``userdef.pas``; ``morefuses.pas``
    for the CSV files), which `fuses.py` puts in a user defined relay.
    `report.py` makes the reports of ``tab.pas`` and ``Paramrep.pas`` in its own arrangement. The

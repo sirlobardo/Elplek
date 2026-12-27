@@ -37,7 +37,8 @@ comes from the drawing here, with the rules of the Delphi source:
 
 The tap parameters are not used. Two settings of Elplek are not in the file and
 are arguments: "IEC impedance correction" and the button "ideal transformer".
-The option "3w trafo impedances checked" is taken as off.
+The option "3w trafo impedances checked" is
+``SldDiagram.checked_three_winding_impedances``.
 
 A terminating star carries no current in these faults (``Starmat``, ``Starzero``): Elplek
 leaves it out, and so does the port, with a `TerminatingStarWarning`.
