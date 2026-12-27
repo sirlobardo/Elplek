@@ -1823,8 +1823,19 @@ of fourteen changes, and the tests detect the other three: the side that a middl
 its current to, the order of the points and an earthed end. With eight lines, eight faults of
 `eight_coupled_lines.sld`, from the nominal state and from a load flow, at 0 and 0.1 s, agree
 within half a unit of the last digit and 5e-6 of the largest current in the row; see "Mutually
-coupled lines". Not compared: the other directions of the symbol, and lines between different
-voltage levels or with an earthed end.
+coupled lines".
+
+`reference-cases/sld/coupled_lines_two_voltages.sld`, which the port wrote, has three groups of
+coupled lines in a row, drawn to the right, upwards and to the left. In each, one line is of
+20 kV, one of 45 kV and one earthed at both ends. Elplek 0.9945 calculated ten faults at seven
+places, all four types among them, one from its load flow and read at 0 and 0.1 s too
+(`exports/coupled_lines_two_voltages_reports.txt`,
+`tests/test_sld_coupled_lines_two_voltages.py`). The port's values, written down first, agree at
+the eleven current transformers within half a unit of the last digit and 2e-5 of the largest
+current of the report. The earthed lines carry up to 224 A in an earth fault and nothing in a
+three-phase one. Without the coupling of the two voltages in any one group the earth fault does
+not agree. Lines joined to transformers of different voltages, and a line earthed at one end
+only, were not compared.
 
 In the comparisons of two-winding transformers the values with a Y-Y transformer agree
 within the display, but for 0.2 A in one current of 13 kA. With a delta winding currents

@@ -13,6 +13,8 @@ Python functions may still change between minor versions.
 
 ### Changed
 
+- Dynamic faults on coupled lines of 20 and 45 kV beside an earthed line were compared with
+  Elplek and agree.
 - IEC 60909 faults beside a generator with a three-winding transformer, an autotransformer,
   coupled lines, a capacitor, a sequence impedance or a line on its bus were compared with
   Elplek. Nothing had to be corrected. Earth faults beside one small wye-wye-delta transformer

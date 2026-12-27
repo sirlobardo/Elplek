@@ -99,13 +99,13 @@ Nothing is left here. The last two cases were compared on 2026-12-27
 
 ### Second: less common networks
 
-The first three cases were compared on 2026-12-27 (`tests/test_sld_iec_station_neighbours.py`):
-components that end a power station, a line at the generator's voltage, and the option "3w trafo
-impedances checked", all in IEC 60909. The rules agree; "Known differences" has the earth
-faults beside one transformer. These are left:
+Four cases were compared on 2026-12-27. Dynamic faults on coupled lines of different voltages,
+beside an earthed line and with the symbol in its other directions agree
+(`tests/test_sld_coupled_lines_two_voltages.py`). In IEC 60909
+(`tests/test_sld_iec_station_neighbours.py`) the rules of three others agree: components that
+end a power station, a line at the generator's voltage, and the option "3w trafo impedances
+checked". "Known differences" has the earth faults beside one transformer. These are left:
 
-- Dynamic faults on coupled lines of different voltages, with an earthed end, or with the
-  symbol in its other directions.
 - The ampacity limits A1 to A4 that a current exceeds.
 - Impedance sum: three-winding transformers, parallel lines, loops of transformers, and the
   quantities S and length in "Analyze".
