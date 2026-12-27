@@ -2499,8 +2499,10 @@ are written again as they were.
 `src/elplek/sld_saved_graphs.py` has the saved lists of relays: `TRelayCurr.SaveButClick` and
 `RecallButClick` (`relcurr.pas`), `TDist.SaveButClick` and `RecallButClick` (`distance.pas`), and
 `ReadDistRelays` (`skemproc.pas`). For the relays of a graph of `distDemo.sld` it gives the lines
-that Elplek wrote, but for the place of the origin on the screen. The coordination lists come from
-the source only. A deleted relay goes out of the lists; Elplek leaves its identifier there.
+that Elplek wrote, but for the place of the origin on the screen. Elplek 0.9945 read the
+coordination lists written here, and saved them again without a change beside one of its own
+(`coordination_lists.sld`), whose lines the same relays give here, but for the note and the
+markers. A deleted relay goes out of the lists; Elplek leaves its identifier there.
 
 `src/elplek/sld_drawings.py` has the free drawings of `drawmenu.pas`: `OneElementToList` writes one,
 with the corners of `MemoBoxExit` for a text. A text can have line feeds alone inside a file with

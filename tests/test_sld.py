@@ -61,7 +61,7 @@ def diagram(*components: str, version: str = "0.95") -> SldDiagram:
 
 def test_every_reference_diagram_is_read() -> None:
     paths = sorted((REFERENCE_CASES / "sld").glob("*.sld"))
-    assert len(paths) == 82
+    assert len(paths) == 83
     for path in paths:
         result = read_sld(path)
         # the files of the relay equations, of the generator without a zero sequence
@@ -111,7 +111,8 @@ def test_every_reference_diagram_is_read() -> None:
                 "lf_delta_wye_earthed_generator",
             )
         )
-        assert result.version == (0.995 if written else 0.9932)
+        saved = 0.9945 if path.name == "coordination_lists.sld" else 0.9932
+        assert result.version == (0.995 if written else saved)
         assert result.frequency == 50
         assert {line for _, line in result.ignored_lines} <= {"0"}, path.name
         connect_sld(result)

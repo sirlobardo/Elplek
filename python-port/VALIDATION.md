@@ -102,7 +102,7 @@ Nothing is left here. The last two cases were compared on 2026-12-27
 
 ### Second: less common networks
 
-Eight cases were compared on 2026-12-27. Open line faults between generators, and with a
+Nine cases were compared on 2026-12-27. Open line faults between generators, and with a
 terminating star behind a line, agree (`tests/test_sld_open_line_generators.py`); "Known
 differences" has the star at the open line itself. The impedance sum of three-winding transformers,
 parallel lines and loops agrees, after the port learned to take transformers directly in
@@ -116,9 +116,9 @@ end a power station, a line at the generator's voltage, and the option "3w trafo
 checked". "Known differences" has the earth faults beside one transformer. Distance relays beside
 ideal Y-D transformers and autotransformers, and behind an open breaker with a source of their
 own, agree (`tests/test_sld_distance_voltage_before.py`), with the autotransformer of Elplek
-0.9945 in the port (see "Known differences"). This is left:
-
-- The coordination lists of relays that Elplek writes in the file.
+0.9945 in the port (see "Known differences"). The coordination lists of relays agree in both
+directions: Elplek reads those of the port, and the port reads and writes again those of Elplek
+(`tests/test_sld_saved_graphs.py`). Nothing of this list is left.
 
 ### Last: unusual data
 

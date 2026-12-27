@@ -163,6 +163,7 @@ REFUSED = {
     "impedance_sum_loops.sld": "Three-winding transformer",
     "distance_open_breakers.sld": "Synch.Motor",
     "dynamic_two_synchronous_motors.sld": "Synch.Motor",
+    "coordination_lists.sld": "Mutual impedance",
     "drawn_new_components.sld": "Mutual impedance",
     "dynamic_unsupplied_loads.sld": "Synch.Motor",
     "eight_coupled_lines.sld": "Mutual impedance",

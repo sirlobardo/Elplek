@@ -110,6 +110,43 @@ def test_a_coordination_graph(overcurrent) -> None:
     assert saved_graphs(without_saved_graph(fewer, COORDINATION, 0)) == ()
 
 
+def test_the_coordination_graphs_that_elplek_saved() -> None:
+    """Elplek 0.9945 read two graphs of the port, and saved them with a third one of its own."""
+    path = ROOT / "python-port/reference-cases/sld/coordination_lists.sld"
+    diagram = read_sld(path)
+    found = [(g.title, _labels(diagram, g.relays), g.missing) for g in saved_graphs(diagram)]
+    three = ["rc1", "q1", "em1"]
+    own = "port elplek threethree"
+    assert found == [("port three", three, 0), ("port one", ["ud1"], 0), (own, three, 0)]
+
+    # the same relays give the lines of Elplek, which has a note, a marker and a line after them
+    lines = [line for line in diagram.other_lines if line[0] == "}"]
+    note = lines.index("}note of Elplek")
+    assert lines[note:] == [
+        "}note of Elplek",
+        "} )markers( ",
+        "}marker 1; I = 50000A; t = 1s; V = 10000V;   ( 1 );-21;-18",
+        "} )lines( ",
+        "}aa; I = 50000A;   ( 1 );0.01;10.0;-4;0",
+    ]
+    empty = replace(
+        diagram, other_lines=tuple(line for line in diagram.other_lines if line[0] != "}")
+    )
+    for title, labels in (("port three", three), ("port one", ["ud1"]), (own, three)):
+        relays = [_place(diagram, label) for label in labels]
+        empty = with_saved_graph(empty, COORDINATION, title, relays)
+    again = [line for line in empty.other_lines if line[0] == "}"]
+    assert again == [*lines[:note], "}"]
+
+    # saving over a graph keeps what only Elplek shows, and the file stays as it was
+    relays = [_place(diagram, label) for label in three]
+    assert with_saved_graph(diagram, COORDINATION, own, relays, 2) == diagram
+    written = format_sld(diagram).encode("latin-1").splitlines()
+    saved = path.read_bytes().splitlines()
+    assert saved[1] == b"version 0.9945"
+    assert written[:1] + written[2:] == saved[:1] + saved[2:]
+
+
 def test_deleted_components_leave_the_graphs(demo, overcurrent) -> None:
     pd2, line = (demo.components[_place(demo, name)].identifier for name in ("pd2", "TL1"))
     fewer = without_components(demo, {pd2})
