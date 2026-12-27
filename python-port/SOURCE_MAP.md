@@ -385,8 +385,18 @@ side) and then on B1 (delta side):
 All values agree within the resolution of the displayed angles, except the motor
 in the line-to-earth fault on B1 after the first instant: 0.9 A at 0.049 s and
 1.2 A at 8 s. This comes from the phase shift left in this hand-made network, see
-"Dynamic faults from a diagram". "+30?" = 1, D-Y (delta on the high side)
-transformers and solidly earthed generators were not compared here.
+"Dynamic faults from a diagram".
+
+D-Y transformers (delta on the high side), "+30?" = 1 and a solidly earthed generator are in
+`reference-cases/sld/lf_delta_wye_earthed_generator.sld`: T1 with "+30?" = 1 and T2 with
+"+30?" = 0 from a 20 kV bus to two 6.3 kV buses, with a generator, a motor, loads and a
+line. Elplek 0.9945 calculated the four fault types at the middle of the line and on three
+buses, from its load flow, and one at 0.1 s
+(`exports/lf_delta_wye_earthed_generator_reports.txt`,
+`tests/test_sld_delta_wye_earthed_generator.py`). The currents of six current transformers
+agree within half a unit of the last digit shown and 1.2e-4 of the largest current in the
+row (1.4 A in 8.1 kA at most). At 0.1 s Elplek shows the values interpolated between two of
+its times; with the time given to the port the generator's current differs by 2 A in 4.1 kA.
 
 ## IEC 60909 path
 
@@ -2641,7 +2651,32 @@ with the setting and CT8 measuring: the four fault types, nine cases of setting 
 The positions agree to the three decimals shown except the three-phase one, 0.4492 against
 0.450, and the measured currents within 7e-4. Elplek's three-phase result depends on
 where TL1's middle point was before the calculation; from s1 = 0.45 it agrees (see below).
-The fault impedance is ported but was not compared.
+
+The window's fields for a fault impedance (`ResEdit`, `ReactEdit`) cannot be reached in Elplek:
+their box `ImpedanceBox` and the menu "Options", whose item shows the box, are not visible in
+the form (`relcalc.dfm`), and nothing in the source makes the menu visible. The fault
+impedance that the calculation uses, `fault_imped`, was compared with "multi Z" instead, see
+below. A typed impedance of the port therefore has no counterpart on Elplek's screen.
+
+**The shares of the fault current.** `lf_delta_wye_earthed_generator.sld` showed an error of the
+port. `SolveNet` with `Superpos` has a synchronous machine as Rs + jX" in the positive
+sequence. The port took the shares of the current transformers from the dynamic fault, which
+has Xq" as well, so with Xq" different from X" they were wrong: with X" = 1.0 and Xq" = 1.05
+ohm the generator's current was 0.9 % too small and that of the transformer beside it 0.6 %
+too large. The shares of the positive sequence now come from the diagram with Xq" = X". CT3
+with the setting, Elplek against the port after it:
+
+| fault, current, setting | Elplek: position, current | port |
+|---|---|---|
+| three-phase, 3000 A | 0.798, CT2 2299.16 A | 0.7985, 2299.24 A |
+| the same | CT4 852.395 A, CT1 725.012 A | 852.319 A, 725.037 A |
+| line to line, phase a, 3000 A | 0.663, CT2 2426.53 A | 0.6633, 2426.61 A |
+| line to line, positive sequence, 1700 A | 0.687, CT2 1424.71 A | 0.6873, 1424.76 A |
+| line to earth, phase a, 2400 A | 0.650, CT2 1799.25 A | 0.6497, 1799.32 A |
+| line-line-earth, phase a, 4000 A | 0.461, CT2 3028.68 A | 0.4614, 3028.80 A |
+
+The negative and zero sequence did not have the error and agree too. The generator of
+`beispiel.sld` has Xq" = X", so its comparison could not show it.
 
 The line may be one of the lines of a "Mutual impedance": `ToRelayCalc` finds the short
 circuit at the middle point of line k (node 5(k - 1) + 3), and the calculator then moves
@@ -2657,15 +2692,15 @@ Compared with Elplek 0.995 on that file, CT36 with the setting and CT37 measurin
 
 | fault, current, setting | Elplek: position, CT37 | port |
 |---|---|---|
-| line to line, positive sequence, 600 A | 0.666, 582.459 A | 0.6654, 582.158 A |
+| line to line, positive sequence, 600 A | 0.666, 582.459 A | 0.6657, 582.457 A |
 | line to earth, 3 x zero sequence, 600 A | 0.217, 514.576 A | 0.2170, 514.574 A |
 | line-line-earth, 3 x zero sequence, 300 A | 0.109, 231.236 A | 0.1094, 231.238 A |
 | line-line-earth, 3 x zero sequence, 700 A | 0.445, 639.43 A | 0.4451, 639.430 A |
-| three-phase, 1000 A | 0.571, 994.658 A | 0.5680, 994.287 A |
+| three-phase, 1000 A | 0.571, 994.658 A | 0.5683, 994.576 A |
 | three-phase, 730 A | 0.459, 722.396 A | End of zone not found |
 | three-phase, 720 A | 0.448, 712.184 A | End of zone not found |
 | three-phase, 700 A | End of zone not found | End of zone not found |
-| "multi Z" after it | Z = 0.01 + j 0.03, 708.314 A | Z = 0.02 + j 0.06, 708.842 A |
+| "multi Z" after it | Z = 0.01 + j 0.03, 708.314 A | Z = 0.02 + j 0.06, 708.775 A |
 
 The unsymmetrical faults agree. The three-phase fault does not. Here the current at CT36
 falls from about 730 A at 0.001 to near zero at 0.2 and rises again, so Elplek finds a
@@ -2693,18 +2728,19 @@ CT37's plus j 0.5 len B (s - s0) Vd, Elplek's results follow
 
 | setting | s0 | Elplek: position, CT37 | port with the term |
 |---|---|---|---|
-| 1000 A | 0.3, as drawn | 0.571, 994.658 A | 0.5710, 994.371 A |
-| 720 A | 0.999, where a search without a solution ends | 0.448, 712.184 A | 0.4480, 711.864 A |
-| 730 A | 0.34 to 0.43 | 0.459, 722.396 A | 0.4589, 722.057 A (s0 = 0.4) |
+| 1000 A | 0.3, as drawn | 0.571, 994.658 A | 0.5713, 994.659 A |
+| 720 A | 0.999, where a search without a solution ends | 0.448, 712.184 A | 0.4484, 712.212 A |
+| 730 A | 0.34 to 0.43 | 0.459, 722.396 A | 0.4593, 722.403 A (s0 = 0.4) |
 | 700 A | any of these | End of zone not found | End of zone not found |
-| "multi Z" at 700 A | 0.45 to 0.57 | Z = 0.01 + j 0.03, 708.314 A | Z = 0.01 + j 0.03, 708.258 to 708.385 A |
+| "multi Z" at 700 A | 0.43 to 0.57 | Z = 0.01 + j 0.03, 708.314 A | Z = 0.01 + j 0.03, 708.329 to 708.183 A |
 
 "multi Z" does not solve the state before the fault again, so it keeps the one of the
 search before it. The order in which the cases were calculated in Elplek was not
 recorded, so the positions s0 other than the drawn 0.3 are inferred from the results,
-not known.
-The measured currents remain 0.03 to 0.05 % below Elplek's. The port solves the state
-before the fault and the fault with the same network and does not reproduce this.
+not known. The current of "multi Z" fits s0 = 0.444, near 0.448, where the search at 720 A ended.
+The measured currents were 0.03 to 0.05 % below Elplek's before the shares were corrected as
+told above (G9 has X" = 8 and Xq" = 9.5 ohm). They now agree within 4e-5, and those of the
+unsymmetrical faults within 1e-5.
 
 On an ordinary line the three-phase fault also depends on where the middle point was. On
 TL1 of `beispiel.sld`, CT7 with 2500 A and CT8 measuring, Elplek gives 0.450 and 695.211 A
@@ -2750,7 +2786,26 @@ faults agree near that end of the line (line to line at 320 A: 0.005 and 73.6623
 Elplek, 0.0053 and 73.599 A in the port; line to earth at 3.8 A: 0.033 and 4.81515 A,
 0.0329 and 4.828 A; three-phase at 710 A: 0.001 and 174.78 A, 0.0014 and 174.83 A).
 
-What was found about the line to earth fault:
+On `lf_delta_wye_earthed_generator.sld`, CT3 with the setting and CT2 measuring, all types
+agree, the line to earth fault too:
+
+| Fault, current, setting | Elplek | Port |
+| --- | --- | --- |
+| three-phase, 2000 A | Z = 0.12 + j 0.35, 1629.07 A | Z = 0.12 + j 0.35, 1629.19 A |
+| line to line, phase a, 2000 A | Z = 0.10 + j 0.29, 1740.7 A | Z = 0.10 + j 0.29, 1740.79 A |
+| line to line, positive sequence, 1000 A | Z = 0.27 + j 0.81, 972.74 A | Z = 0.27 + j 0.81, 972.829 A |
+| line to earth, phase a, 1200 A | Z = 0.28 + j 0.83, 1057.01 A | Z = 0.28 + j 0.83, 1057.12 A |
+| line to earth, 3 x zero sequence, 1200 A | Z = 0.25 + j 0.73, 668.244 A | Z = 0.25 + j 0.73, 668.285 A |
+| line to earth, 3 x zero sequence, 300 A | Z = 3.06 + j 8.95, 167.061 A | Z = 3.06 + j 8.94, 167.071 A |
+| line-line-earth, 3 x zero sequence, 600 A | Z = 0.47 + j 1.38, 334.122 A | Z = 0.47 + j 1.38, 334.142 A |
+| line-line-earth, phase a, 2000 A | no result | no result |
+
+So the difference in `beispiel.sld` belongs to that network and not to the way in which the
+fault impedance is added. Elplek keeps the impedance of the last "multi Z" in `fault_imped`:
+a line to earth fault from the toolbar was then calculated with it (780 A at CT2 instead of
+1366 A), until "calculate 2" set it to zero. The port has no such memory.
+
+What was found about the line to earth fault of `beispiel.sld`:
 
 * With the fault impedance, the reference current is the one without it times
   |kf| / |kf + Zf|, kf = (Z1 + Z2 + Z0)/3, whatever the share of the current transformer.

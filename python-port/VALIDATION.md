@@ -27,7 +27,7 @@ this page only gathers them. The port is not a certified engineering tool.
 |---|---|---|
 | Load flow | feeder, generators (also in parallel and on the feeder's bus), constant-power loads, a free bus, the load multiplier and scenarios, tap changers (also parallel ones, at their limits, and released from them), isolated generators and loads, given output voltages, "unconnected" generators | Current Python load-flow path |
 | Load flow from a diagram | the transformer connections, "+30?" = 1, 3, 5, 7, 9 and 11, lines in parallel, capacitor banks | Load flow from a diagram |
-| Dynamic faults | synchronous generators, induction motors and generators, synchronous motors (also two, and behind a transformer), Y-D transformers (also of different shifts in one loop), mutually coupled lines (up to eight), open lines and line faults, motors and loads without supply, all four fault types, from the nominal state and from a load flow | Dynamic synchronous-generator path, Dynamic asynchronous-machine path, Dynamic fault from a load flow, Dynamic faults from a diagram |
+| Dynamic faults | synchronous generators, induction motors and generators, synchronous motors (also two, and behind a transformer), Y-D and D-Y transformers (also of different shifts in one loop), mutually coupled lines (up to eight), open lines and line faults, motors and loads without supply, all four fault types, from the nominal state and from a load flow | Dynamic synchronous-generator path, Dynamic asynchronous-machine path, Dynamic fault from a load flow, Dynamic faults from a diagram |
 | IEC 60909 faults | feeders (also at 1000 V), generators, induction and synchronous motors, lines (also meshed between a feeder and a generator), two- and three-winding transformers ("+30?" = 0 and all odd values of Y-D and D-Y; also with system voltages, and a Vs1 of 1000 V that sets the low-voltage c of KT), autotransformers, the low-voltage rules, parallel units, power stations (two generators on one station, a station away from a fault, stations with Y-Y, D-D and D-Y transformers), auxiliary transformers (up to three, behind breakers or a relay, and with several stations), mutually coupled lines (up to eight, also with negative mutual impedances, and of different voltages, which Elplek calculates with one of them), ideal transformers (also at a power station and in parallel), impedances and capacitors, terminating stars, open lines; Ip and Ib | IEC 60909 path and its subsections, IEC 60909 faults from a diagram |
 | All buses | IEC 60909 at all buses with Zf; superposition and Z012 at all buses; a bus without supply | IEC 60909 faults at all buses, Superposition and Z012 at all buses |
 | Sequence impedances | Z1, Z2, Z0 of a diagram | Sequence impedances of a diagram |
@@ -54,6 +54,8 @@ its result in each of them.
 | Dynamic fault after a load flow in a hand-made Y-D network | a motor differs by 0.9 A and 1.2 A after the first instant | the phase shift left in that network |
 | `ex3.sld` and `GPP.sld` load flow | Elplek does not converge; the port finds a solution | not found |
 | `distDemo.sld`, relay zm3 | 7.46E4 ohm against 74627 ohm | not known; single precision was not checked |
+| Dynamic faults from a load flow with D-Y transformers (`lf_delta_wye_earthed_generator.sld`) | up to 1.2e-4 of the largest current in the row beyond the last digit (1.4 A in 8.1 kA) | not established |
+| Relay coordination, "multi Z" with a line-to-earth fault in `beispiel.sld` | the impedance 5.5 to 7.5 % smaller in Elplek | Elplek's single precision near an end of that line fits; another network agrees |
 | Relay coordination, three-phase fault | Elplek's positions depend on where TL1's middle point was before the calculation | Elplek adds the solution saved before the fault, solved with the old middle point; started from that point it agrees |
 | "Save Currents with Time" from 0.332 s on | up to 0.16 % and 0.1 degree | not established |
 | Replaced machine data, Asm1 | up to 2.2e-5 of the current (0.13 A) | not known |
@@ -84,10 +86,15 @@ Elplek only draws. They agree too.
 
 ### First: common in studies
 
-| Case | What was compared near it | What is missing |
-|---|---|---|
-| 1. Unbalanced dynamic faults from a load flow with a D-Y transformer or a solidly earthed generator | the same faults from the nominal state, and from a load flow with Y-D | the two together |
-| 2. Relay coordination calculator with a fault impedance | the calculator without one, in the four fault types | the impedance |
+Nothing is left here. The last two cases were compared on 2026-12-27
+(`tests/test_sld_delta_wye_earthed_generator.py`):
+
+- Unbalanced dynamic faults from a load flow with D-Y transformers and a solidly earthed
+  generator agree.
+- The relay coordination calculator with a fault impedance agrees in all four fault types,
+  after the correction of an error of the port that this comparison found: with Xq" different
+  from X" in a generator, the measured current was up to 0.9 % off. Elplek has fields to type
+  the impedance, but it hides them, so "multi Z", which looks for the impedance, was compared.
 
 ### Second: less common networks
 

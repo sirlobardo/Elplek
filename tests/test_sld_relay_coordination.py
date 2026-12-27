@@ -14,6 +14,7 @@ from elplek.sld_relay_coordination import (
     _fault_line,
     _seen,
     _two_decimals_at_most,
+    _without_saliency,
     sld_fault_on_line,
     sld_relay_coordination_fault_impedance,
     solve_sld_relay_coordination,
@@ -282,9 +283,10 @@ def test_the_fault_may_be_on_a_line_of_a_mutual_impedance(on_m2: SldDiagram) -> 
 def test_fault_on_a_coupled_line_is_the_dynamic_fault(
     on_m2: SldDiagram, fault_type: str
 ) -> None:
-    """At the drawn s = 0.3; the asynchronous motor Asm7 makes the two differ by 0.1 %."""
+    """At the drawn s = 0.3; the asynchronous motor Asm7 makes the two differ by 0.1 %. The
+    superposition has the generator G9 without its Xq" of 9.5 ohm beside X" = 8 ohm."""
     fault = sld_fault_on_line(on_m2, "CT36", "CT37", 0.3, fault_type)
-    dynamic = solve_sld_dynamic_fault(on_m2, fault_type, times=[0.0])
+    dynamic = solve_sld_dynamic_fault(_without_saliency(on_m2), fault_type, times=[0.0])
     for label, currents in (("CT36", fault.reference), ("CT37", fault.measurement)):
         expected = dynamic.currents(label)[0]
         assert [abs(c) for c in currents] == pytest.approx(
@@ -327,7 +329,7 @@ def test_coupled_lines_agree_with_elplek(
     )
     assert result.converged and result.reversed
     assert result.position == pytest.approx(position, abs=1e-3)
-    assert result.measured_current == pytest.approx(measured, rel=6e-4)
+    assert result.measured_current == pytest.approx(measured, rel=1e-5)
 
 
 def test_three_phase_on_coupled_lines_differs_from_elplek(on_m2: SldDiagram) -> None:
@@ -394,7 +396,7 @@ def test_three_phase_on_coupled_lines_as_elplek_with_its_state_before_the_fault(
     _elpleks_prefault_state(monkeypatch, on_m2, kept)
     result = solve_sld_relay_coordination(on_m2, "CT36", "CT37", setting)
     assert result.position == pytest.approx(position, abs=1e-3)
-    assert result.measured_current == pytest.approx(measured, rel=5e-4)
+    assert result.measured_current == pytest.approx(measured, rel=5e-5)
 
 
 def test_multi_z_on_coupled_lines_as_elplek_with_its_state_before_the_fault(

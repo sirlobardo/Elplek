@@ -16,6 +16,16 @@ Python functions may still change between minor versions.
   reading of CSV files, with the numbers and steps in Elplek's source. All digits agree.
 - The same comparison of the current for a time of a user defined equation, and of the load
   zones and out-of-step zones of distance relays. They agree.
+- A comparison with Elplek of the four fault types from a load flow with D-Y transformers and
+  an earthed generator, and of the relay coordination calculator with a fault impedance on the
+  same diagram. They agree.
+
+### Fixed
+
+- The relay coordination calculator took the current of the measuring current transformer with
+  the generators' Xq", where Elplek has X" only. With Xq" different from X" it was up to
+  0.9 % off in the network where this was found; the position of the fault changed little. The
+  graphical interface and the command line use the same calculation.
 
 ### Changed
 

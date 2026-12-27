@@ -21,8 +21,10 @@ others, with ``appl_op = 18``. Elplek then
 
 The port takes each current transformer's share of the fault current of each sequence from
 the dynamic fault at t = 0 (`solve_sld_dynamic_fault`), which is the same linear network, by
-two faults: three-phase and line-line-earth. With the method "Superpos" the two differ only
-where asynchronous machines are near, by about 2e-5 of the current in ``beispiel.sld``.
+two faults: three-phase and line-line-earth. In the positive sequence the superposition has
+the synchronous machines as Rs + jX", so the faults are calculated with Xq" = X" there. With
+the method "Superpos" the two then differ only where asynchronous machines are near, by about
+2e-5 of the current in ``beispiel.sld``.
 
 Only the state without the old initial state is ported ("Yv=i", ``InitBut`` up), with the
 negative sequence of the asynchronous machines at the slip 2 - s (``ASMotNeg`` with the
@@ -44,7 +46,8 @@ After "End of zone not found" Elplek offers the button "multi Z" (``MultiButClic
 line's R + jX (``GetLineImpedance``). x is doubled from 1 until the current at the
 reference current transformer is below the setting, then halved between the last two values
 20 times (`sld_relay_coordination_fault_impedance`). Compared with Elplek, the three-phase
-fault agrees and the unsymmetrical ones do not; see ``SOURCE_MAP.md``.
+fault agrees in ``beispiel.sld`` and the unsymmetrical ones do not; in
+``lf_delta_wye_earthed_generator.sld`` all agree. See ``SOURCE_MAP.md``.
 """
 
 from __future__ import annotations
@@ -72,6 +75,7 @@ _MUTUAL_MIDDLE = SLD_PARAMETERS[_MUTUAL][0].index("p90")  # gMutuStrt - 1
 _MUTUAL_FIRST_LINE = 91  # gMutuStrt: the first line's length, R and X
 _MUTUAL_LINE_VALUES = 7  # gMutuNpar
 _SHORT = "Short Circuit"
+_SYNCHRONOUS = ("Generator", "Synch.Motor")
 _S1 = SLD_PARAMETERS[_LINE][0].index("s1")
 _NEAR = 1.0e-3  # gssmin of imagodef.pas
 _FAR = single(0.999)  # gssmax
@@ -150,6 +154,25 @@ def _at(diagram: SldDiagram, line: int, position: float) -> SldDiagram:
     return replace(diagram, components=tuple(components))
 
 
+def _without_saliency(diagram: SldDiagram) -> SldDiagram:
+    """The diagram with Xq" = X" in its generators and synchronous motors: ``SolveNet`` with
+    ``Superpos`` has them as Rs + jX" in the positive sequence. Xq' is then at least X',
+    because the dynamic fault puts reactances out of order right; at t = 0 it has no effect."""
+    components = list(diagram.components)
+    for place, component in enumerate(components):
+        if component.kind in _SYNCHRONOUS:
+            names = SLD_PARAMETERS[component.kind][0]
+            values = dict(zip(names, component.parameters, strict=False))
+            values['Xq"'] = values['X"']
+            values["Xq'"] = max(values["Xq'"], values["X'"])
+            changed = (*values.values(), *component.parameters[len(values) :])
+            if changed != component.parameters:
+                components[place] = replace(component, parameters=changed)
+    if all(new is old for new, old in zip(components, diagram.components, strict=True)):
+        return diagram
+    return replace(diagram, components=tuple(components))
+
+
 def _shares(
     diagram: SldDiagram,
     labels: tuple[str, str],
@@ -159,17 +182,27 @@ def _shares(
     """Each current transformer's current per ampere of fault current, by sequence: the
     differences of a three-phase and a line-line-earth fault at t = 0. With ``before``,
     its positive sequence current before the fault is put there."""
-    three = solve_sld_dynamic_fault(diagram, "three_phase", load_flow=load_flow, times=[0.0])
     both = solve_sld_dynamic_fault(
         diagram, "double_line_to_ground_ab", load_flow=load_flow, times=[0.0]
     )
-    fault_three, fault_both = three._fault[0], both._fault[0]
+    round_rotor, linear = _without_saliency(diagram), both
+    if round_rotor is not diagram:  # the positive sequence with X" in both axes
+        if load_flow is not None:
+            load_flow = replace(load_flow, data=replace(load_flow.data, diagram=round_rotor))
+        linear = solve_sld_dynamic_fault(
+            round_rotor, "double_line_to_ground_ab", load_flow=load_flow, times=[0.0]
+        )
+    three = solve_sld_dynamic_fault(
+        round_rotor, "three_phase", load_flow=load_flow, times=[0.0]
+    )
+    fault_three, fault_both, fault_linear = three._fault[0], both._fault[0], linear._fault[0]
     shares = []
     for label in labels:
         current_three = np.array(three.sequence_currents(label)[0])
         current_both = np.array(both.sequence_currents(label)[0])
+        current_linear = linear.sequence_currents(label)[0]
         share = np.zeros(3, dtype=complex)
-        share[0] = (current_three[0] - current_both[0]) / (fault_three[0] - fault_both[0])
+        share[0] = (current_three[0] - current_linear[0]) / (fault_three[0] - fault_linear[0])
         for sequence in (1, 2):
             if abs(fault_both[sequence]) > 1e-9:
                 share[sequence] = current_both[sequence] / fault_both[sequence]
