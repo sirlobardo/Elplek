@@ -14,6 +14,8 @@ Python functions may still change between minor versions.
   from Elplek's single precision.
 - A comparison of the curves of transformers, cables, motors and all 128 fuses, and of the
   reading of CSV files, with the numbers and steps in Elplek's source. All digits agree.
+- The same comparison of the current for a time of a user defined equation, and of the load
+  zones and out-of-step zones of distance relays. They agree.
 
 ### Changed
 

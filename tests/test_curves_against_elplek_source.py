@@ -1,4 +1,4 @@
-"""The curves of equipment and fuses, against Elplek's own source.
+"""The curves of equipment, fuses, equations and zones, against Elplek's own source.
 
 Elplek draws these curves and shows none of their numbers, so a reading of its screen would be
 good to a pixel only. Here the numbers and the steps come from its source in
@@ -11,6 +11,11 @@ good to a pixel only. Here the numbers and the steps come from its source in
   they have there and without the port's code. They stop at the values that go to
   ``unlimXfromI`` and ``unlimYfromT``, which make pixels of them.
 * ``csv_points`` repeats ``ReadCurveData`` (``morefuses.pas``).
+* ``calculated_current`` repeats ``CalculateCurrent`` (``PQEquation.pas``) without an initial
+  guess, which Elplek gives only while it draws a curve.
+* ``drawn_load_zones`` and ``drawn_out_of_step`` repeat ``DrawLoadZones`` and
+  ``DrawOutOfStepChar`` (``distance.pas``) up to the impedances. The rows of the relays'
+  parameters are read from ``distance.pas`` and ``polygon.pas``.
 
 This compares with the source, not with the running program.
 """
@@ -22,15 +27,18 @@ import re
 import zipfile
 from dataclasses import replace
 from functools import lru_cache
-from math import sqrt
+from math import exp, log, pi, sqrt, tan
 from pathlib import Path
 
 import pytest
 
 from elplek.fuse_curves import fuse_curves, read_curve_table
+from elplek.relay_equations import ERROR, EquationCurve, RelayEquation
 from elplek.sld import SldComponent, SldDiagram, read_sld
+from elplek.sld_distance_relays import sld_distance_characteristics
 from elplek.sld_equipment_curves import sld_equipment_curves
 from elplek.sld_symbols import SLD_PARAMETERS
+from elplek.sld_voltage_levels import sld_voltage_levels
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "elpleksource.zip"
@@ -311,3 +319,164 @@ def test_a_csv_file(spr, mark, isc) -> None:
         assert [t for _, t in points] == [t for _, t in theirs]
         assert [i for i, _ in points] == pytest.approx([i for i, _ in theirs], rel=1e-4)
     assert curves[1][1][-1][0] == 1234.56 and theirs[-1][0] == 1234.5
+
+
+# --- the current for a time of a user defined equation --------------------------------------
+
+
+def calculated_current(calculate, Iss: float, ktm: float, temps: float) -> float:
+    """``CalculateCurrent`` with igcur = false; ``calculate`` gives the time at I/Is."""
+    cmax, minc, niter0 = 2.5e5, 1.001, 25
+    if not (Iss > 0 and ktm > 0 and temps > 0):
+        return 1
+    xm, xp, fm, fp = -1.0, -1.0, 1.0, -1.0
+    for ibrc in (1, 2):
+        xx = minc if ibrc == 1 else cmax / Iss
+        fx = temps - calculate(xx)
+        if fx >= 0:
+            xp, fp = xx, fx
+        else:
+            xm, fm = xx, fx
+    if fm <= 0 and fp >= 0:
+        for _ in range(niter0):
+            xx = 0.5 * (xp + xm)
+            fx = temps - calculate(xx)
+            if fx > 0:
+                fp, xp = fx, xx
+            else:
+                fm, xm = fx, xx
+        return Iss * 0.5 * (xm + xp)
+    return Iss if xm < 0 else cmax
+
+
+@pytest.mark.parametrize(
+    ("text", "formula"),
+    [
+        ("Td*0.14/(M^0.02-1)+B", lambda m, td, b: td * 0.14 / (m**0.02 - 1) + b),
+        ("Td*80/(M^2-1)+B", lambda m, td, b: td * 80 / (m**2 - 1) + b),
+        ("Td*(M-1)+B", lambda m, td, b: td * (m - 1) + b),  # the time rises
+        # Elplek's parser takes exponents up to 11356 only
+        ("Td*exp(-M)+B", lambda m, td, b: ERROR if m > 11356 else td * exp(-m) + b),
+        ("Td*2+B", lambda m, td, b: td * 2 + b),  # one time for every current
+        ("Td*ln(5-M)", lambda m, td, b: ERROR if m >= 5 else None),  # no value from 5 on
+    ],
+)
+def test_the_current_for_a_time(text, formula) -> None:
+    chance = random.Random(4)
+    equation = RelayEquation(
+        "", text, (("M", 1.0), ("Td", 1.0), ("B", 0.0)), current=0, multiplier=1, adder=2
+    )
+    inside = 0
+    for _ in range(200):
+        start, multiplier = 10 ** chance.uniform(0, 4), chance.uniform(-0.1, 2)
+        adder, time = chance.uniform(0, 0.5), 10 ** chance.uniform(-2, 3)
+        curve = EquationCurve(start, 1.0, multiplier, adder, equation)
+
+        def calculate(ratio):
+            value = formula(ratio, multiplier, adder)
+            if value is None:
+                value = multiplier * log(5 - ratio)
+            return value
+
+        theirs = calculated_current(calculate, start, multiplier, time)
+        assert curve.current(time) == pytest.approx(theirs, rel=1e-9)
+        inside += theirs not in (1, start, 2.5e5)
+    if "2+B" not in text:
+        assert inside > 5
+
+
+# --- load zones and out-of-step zones of distance relays ------------------------------------
+
+
+MHO, POLYGON = "Mho distance relay", "Polygonal distance relay"
+
+
+def drawn_load_zones(par, Volt: float):
+    """The radius and the two angles, in degrees, of the forward and the reverse zone."""
+    fMVA, aL1, apu = par("fwMVARow"), par("fwPosAngleRow"), par("fwNegAngleRow")
+    aL2 = apu if apu < 0 else apu - 360 if apu > 180 else apu
+    rMVA, aL3, apu = par("rvMVARow"), par("rvPosAngleRow"), par("rvNegAngleRow")
+    aL4 = 360 + apu if apu < 0 else apu
+    OKfor = -90 <= aL1 <= 90 and -90 <= aL2 <= 90 and fMVA > 0
+    OKrev = 90 <= aL3 <= 270 and 90 <= aL4 <= 270 and rMVA > 0
+    found = []
+    if OKfor:
+        found.append((Volt * Volt / (fMVA * 1e6), min(aL1, aL2), max(aL1, aL2)))
+    if OKrev:
+        found.append((Volt * Volt / (rMVA * 1e6), min(aL3, aL4), max(aL3, aL4)))
+    return found
+
+
+def drawn_out_of_step(par):
+    """The four corners of zone 6 and of zone 5."""
+    found = []
+    for zone in ("z6", "z5"):
+        Xtop, Xbot = par(f"{zone}TopRow"), par(f"{zone}BotRow")
+        Rright, Rleft = par(f"{zone}RightRow"), par(f"{zone}LeftRow")
+        angle = pi * par("FilineRow") / 180
+        zero = 0 in (Xtop, Xbot, Rleft, Rright)
+        nodraw = False
+        if any(abs(angle - middle) <= 0.001 for middle in (pi / 2, -pi / 2, 3 * pi / 2)):
+            corners = [(Rright, Xtop), (Rleft, Xtop), (Rleft, Xbot), (Rright, Xbot)]
+        elif abs(angle) <= 0.1 or abs(angle - pi) <= 0.1:
+            corners, nodraw = [], True
+        else:
+            cot = 1 / tan(angle)
+            det = 1 / (1 + cot * cot)
+            corners = [
+                (det * (Rright + cot * Xtop), det * (-cot * Rright + Xtop)),
+                (det * (Rleft + cot * Xtop), det * (-cot * Rleft + Xtop)),
+                (det * (Rleft + cot * Xbot), det * (-cot * Rleft + Xbot)),
+                (det * (Rright + cot * Xbot), det * (-cot * Rright + Xbot)),
+            ]
+        if not nodraw and not zero:
+            found.append(corners)
+    return found
+
+
+@pytest.mark.parametrize(("kind", "unit"), [(MHO, "distance.pas"), (POLYGON, "polygon.pas")])
+def test_the_zones_that_are_only_drawn(diagram, kind, unit) -> None:
+    rows = {
+        name.lower(): int(value)
+        for name, value in re.findall(r"^\s*(\w+Row)\s*=\s*(\d+)", source(unit), re.M | re.I)
+    }
+    place = next(i for i, c in enumerate(diagram.components) if c.kind == kind)
+    voltage = sld_voltage_levels(diagram)[place]
+    chance = random.Random(5)
+    loads = steps = 0
+    for _ in range(300):
+        parameters = list(diagram.components[place].parameters)
+
+        def put(name, value):
+            parameters[rows[name.lower()]] = value  # GetPar(row+1) counts from 1
+
+        for side, low, high in (("fw", -100, 100), ("rv", 80, 280)):
+            put(side + "MVARow", chance.choice((0.0, -1.0, 10 ** chance.uniform(-1, 3))))
+            put(side + "PosAngleRow", chance.uniform(low, high))
+            angle = chance.uniform(low, high)
+            put(side + "NegAngleRow", angle + chance.choice((0, 360 if side == "fw" else -360)))
+        for zone in ("z6", "z5"):
+            for name in ("Top", "Bot", "Right", "Left"):
+                put(f"{zone}{name}Row", chance.choice((0.0, *(chance.uniform(-9, 9),) * 20)))
+        put("FilineRow", chance.choice((90.0, -90.0, 270.0, 3.0, 178.0, chance.uniform(-170, 300))))
+        relay = replace(diagram.components[place], parameters=tuple(parameters), sections=())
+        components = (*diagram.components[:place], relay, *diagram.components[place + 1 :])
+        mine = next(
+            c for c in sld_distance_characteristics(replace(diagram, components=components))
+            if c.place == place
+        )  # fmt: skip
+
+        def par(name):
+            return parameters[rows[name.lower()]]
+
+        theirs = drawn_load_zones(par, voltage)
+        assert len(mine.load_zones) == len(theirs)
+        for zone, values in zip(mine.load_zones, theirs):
+            assert (zone.radius, *zone.angles) == pytest.approx(values, rel=1e-12)
+        corners = drawn_out_of_step(par)
+        assert len(mine.out_of_step_zones) == len(corners)
+        for zone, values in zip(mine.out_of_step_zones, corners):
+            assert zone.corners == pytest.approx([complex(*c) for c in values], rel=1e-9)
+        loads += len(theirs)
+        steps += len(corners)
+    assert loads > 50 and steps > 100

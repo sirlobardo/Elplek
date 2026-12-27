@@ -78,14 +78,16 @@ drawing procedures are repeated line by line in the test, apart from the port. A
 agree (`tests/test_curves_against_elplek_source.py`). The running program was not compared, and
 neither was the place of the curves on its screen.
 
+The same was done, in the same test, with the current for a time of a user defined equation
+(`CalculateCurrent`) and with the load zones and out-of-step zones of distance relays, which
+Elplek only draws. They agree too.
+
 ### First: common in studies
 
 | Case | What was compared near it | What is missing |
 |---|---|---|
 | 1. Unbalanced dynamic faults from a load flow with a D-Y transformer or a solidly earthed generator | the same faults from the nominal state, and from a load flow with Y-D | the two together |
 | 2. Relay coordination calculator with a fault impedance | the calculator without one, in the four fault types | the impedance |
-| 3. The current for a time of a user defined equation (`CalculateCurrent`) | the time for a current | the inverse, which the coordination uses |
-| 4. Load zones and out-of-step zones of distance relays | the zones 1 to 5 and their times | the two shapes on the screen |
 
 ### Second: less common networks
 

@@ -2242,8 +2242,12 @@ time. Elplek 0.9945 was also started with three more files in its folder, which 
 under it, reads decimal commas and leaves out an adder without a place. The times agree
 (`tests/test_sld_relays_last_cases.py`).
 
-Not compared: `CalculateCurrent` (the current for a time, which the coordination uses) and the
-precision of 80 bits, with which a number may be as large as 1e4932.
+`CalculateCurrent` gives the current for a time. `tests/test_curves_against_elplek_source.py`
+repeats it from the source and agrees; the running program was not compared. Where Elplek draws
+a curve it also starts from the current of the last point, with 12 steps instead of 25, which
+the port does not need: it draws from the times.
+
+Not compared: the precision of 80 bits, with which a number may be as large as 1e4932.
 
 ### Parameter groups of relays
 
@@ -2405,8 +2409,10 @@ not suggest, and the port does the same:
 - A relay with neither voltage nor current shows no impedance and no zone (`ImpedanceBox`).
 
 `sld_distance_characteristics` gives the shapes of the zones for a graph. The load zones and
-the out-of-step zones follow `DrawLoadZones` and `DrawOutOfStepChar` (`distance.pas`) and were
-not compared with the screen. The impedance of the line is read from where it is now, as
+the out-of-step zones follow `DrawLoadZones` and `DrawOutOfStepChar` (`distance.pas`).
+`tests/test_curves_against_elplek_source.py` repeats both from the source, with the rows of the
+parameters read from it, and agrees; the screen was not compared. Elplek takes an angle of the
+line within 0.001 rad of 90 degrees as 90 degrees, and the port takes it as it is. The impedance of the line is read from where it is now, as
 Elplek does for its graph, and not from the old places above.
 
 `src/elplek/sld_distance_coordination.py` places several relays in one plane, for which Elplek
