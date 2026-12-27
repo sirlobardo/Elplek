@@ -73,6 +73,7 @@ from .sld_sequence_impedances import solve_sld_sequence_impedances
 from .sld_summing import SUMMING_TRANSFORMER
 from .sld_write import write_sld
 from .sld_warnings import LATER_THAN_DIRECTIONALITY, sld_warning_kinds
+from .version import installed_version
 
 FAULT_TYPES = {
     "3ph": "three_phase",
@@ -724,6 +725,7 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pyplek", description="Calculate Elplek diagrams (.sld files)."
     )
+    parser.add_argument("--version", action="version", version=f"pyplek {installed_version()}")
     commands = parser.add_subparsers(dest="command", required=True)
 
     def command(name: str, function, text: str, file: bool = True) -> argparse.ArgumentParser:

@@ -527,10 +527,10 @@ _KEYS = {
         "Um número diz quantos tipos a letra tem: pressione de novo para o próximo.<br>As letras "
         "funcionam quando o diagrama está em foco.",
     "About pyplek": "Sobre o pyplek",
-    "pyplek, a Python port of Elplek 0.995.\n\nThis interface draws diagrams, calculates them and "
-    "shows the results. Files are changed only when you save.":
-        "pyplek, uma versão do Elplek 0.995 em Python.\n\nEsta interface desenha diagramas, faz os "
-        "cálculos e mostra os resultados. Os arquivos só mudam quando você salva.",
+    "pyplek {}\n\nA Python port of Elplek 0.995.\n\nThis interface draws diagrams, calculates "
+    "them and shows the results. Files are changed only when you save.":
+        "pyplek {}\n\nUma versão do Elplek 0.995 em Python.\n\nEsta interface desenha diagramas, "
+        "faz os cálculos e mostra os resultados. Os arquivos só mudam quando você salva.",
 }
 
 # -- what the window tells and asks

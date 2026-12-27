@@ -7,6 +7,10 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- The version of pyplek in the window "About pyplek", and `pyplek --version`.
+
 ## [0.3.1] - 2026-12-27
 
 Still alpha. It corrects the relay coordination calculator and compares with Elplek the cases

@@ -207,3 +207,20 @@ def test_the_program_has_its_icon(application) -> None:
     shown = Path(__file__).parents[1] / "docs" / "images" / "icon.svg"
     used = Path(window_module.__file__).with_name("icon.svg")
     assert shown.read_text() == used.read_text()
+
+
+def test_the_window_about_pyplek_tells_its_version(window, monkeypatch) -> None:
+    from importlib.metadata import version
+
+    from elplek.gui import language, window as module
+
+    shown = []
+    monkeypatch.setattr(module.QMessageBox, "about", lambda *given: shown.append(given[2]))
+    before = language.current()
+    try:
+        for name, words in (("en", "A Python port"), ("pt", "Uma versão do Elplek")):
+            language.use(name)
+            window._about()
+            assert shown[-1].startswith(f"pyplek {version('pyplek')}\n\n{words}")
+    finally:
+        language.use(before)

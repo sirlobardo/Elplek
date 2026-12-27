@@ -11,8 +11,8 @@ data = collect_data_files("elplek") + [
     (str(HERE.parent / "LICENSE-STATUS.txt"), "licenses/pyplek"),
     (str(HERE / "THIRD_PARTY.md"), "licenses"),
 ]
-for package in ("numpy", "PySide6_Essentials", "shiboken6"):
-    data += copy_metadata(package)  # with their licenses
+for package in ("pyplek", "numpy", "PySide6_Essentials", "shiboken6"):
+    data += copy_metadata(package)  # the version of pyplek, and the licenses of the others
 
 parts = {}
 for name in ("pyplek_gui", "pyplek_cli"):

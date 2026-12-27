@@ -369,3 +369,12 @@ def test_separating_needs_no_graphical_interface(tmp_path) -> None:
     )  # fmt: skip
     assert done.returncode == 0, done.stderr
     assert target.exists()
+
+
+def test_version(capsys) -> None:
+    from importlib.metadata import version
+
+    with pytest.raises(SystemExit) as end:
+        main(["--version"])
+    assert end.value.code == 0
+    assert capsys.readouterr().out == f"pyplek {version('pyplek')}\n"

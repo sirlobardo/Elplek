@@ -92,6 +92,7 @@ from ..sld_drawings import (
     with_drawings,
 )
 from ..sld_notes import RELAYS_WITH_NOTE, relay_note
+from ..version import installed_version
 from ..sld_own_equations import RELAY as EQUATION_RELAY
 from ..sld_own_equations import with_equation
 from ..sld_relay_groups import other_groups, with_relay_conditions
@@ -1506,7 +1507,7 @@ class MainWindow(QMainWindow):
     def _about(self) -> None:
         QMessageBox.about(
             self, tr("About pyplek"),
-            tr("pyplek, a Python port of Elplek 0.995.\n\n"
+            tr(f"pyplek {installed_version()}\n\nA Python port of Elplek 0.995.\n\n"
             "This interface draws diagrams, calculates them and shows the results. "
             "Files are changed only when you save."),
         )  # fmt: skip

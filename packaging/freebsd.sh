@@ -32,6 +32,9 @@ for program in "pyplek elplek.cli" "pyplek-gui elplek.gui.__main__"; do
         > "$stage/usr/local/bin/$1"
     chmod 755 "$stage/usr/local/bin/$1"
 done
+mkdir "$site/pyplek-$version.dist-info"  # where pyplek finds its version
+printf 'Metadata-Version: 2.1\nName: pyplek\nVersion: %s\n' "$version" \
+    > "$site/pyplek-$version.dist-info/METADATA"
 cp LICENSE LICENSE-STATUS.txt "$stage/usr/local/share/licenses/pyplek/"
 cp src/elplek/gui/icon.svg "$stage/usr/local/share/icons/hicolor/scalable/apps/pyplek.svg"
 cat > "$stage/usr/local/share/applications/pyplek.desktop" <<END
@@ -74,6 +77,7 @@ cd /tmp
 diagram=$OLDPWD/python-port/reference-cases/sld/relay_coordination.sld
 pyplek info "$diagram"
 status=0
+test "$(pyplek --version)" = "pyplek $version"
 QT_QPA_PLATFORM=offscreen timeout 15 pyplek-gui "$diagram" || status=$?
 test "$status" = 124
 pkg delete -y pyplek

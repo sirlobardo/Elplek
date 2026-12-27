@@ -71,6 +71,12 @@ def try_programs(folder: Path) -> None:
     )
     if not found or found != wanted:
         raise SystemExit("The packed command does not calculate what this Python does.")
+    shown, installed = (
+        subprocess.run([*words, "--version"], check=True, capture_output=True, cwd=BUILD).stdout
+        for words in (command[:1], own[:3])
+    )
+    if shown != installed or not shown.split()[1:]:
+        raise SystemExit("The packed command does not tell its version.")
     environment["QT_QPA_PLATFORM"] = "offscreen"
     window = subprocess.Popen(
         [folder / f"pyplek-gui{EXE}", DIAGRAM], stderr=subprocess.PIPE, env=environment, cwd=BUILD
