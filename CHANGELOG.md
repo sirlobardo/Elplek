@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-27
+
+Still alpha. It corrects the impedance sum, synchronous motors with data out of order and some
+relay curves. The cases that were left to compare with Elplek or with its source are done, but
+for two that are not possible; `python-port/VALIDATION.md` has them and the known differences.
+
 ### Added
 
 - The version of pyplek in the window "About pyplek", and `pyplek --version`.
@@ -312,7 +318,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.1...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.2...python-port
+[0.3.2]: https://github.com/sirlobardo/Elplek/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/sirlobardo/Elplek/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/sirlobardo/Elplek/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/sirlobardo/Elplek/compare/v0.1.0...v0.2.0
