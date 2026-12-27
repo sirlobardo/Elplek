@@ -119,6 +119,7 @@ _THREE_WINDING = "Three-winding transformer"
 _LINE = "Transmission line/km"
 _INDUCTION_MOTOR = "Asynchronous Motor or Generator"
 _IDEAL = "Ideal 1:1 YD transformer"
+_SMALLEST_MOTOR_REACTANCE = 0.001  # ohm, X" of a synchronous motor in `SMotmat`
 _EARTHED = ("Impedance", "Capacitor", "Sequence Impedance")  # may have an end at earth
 _MEASURING = ("Current Transformer", "Sum Current Transformer", SUMMING_TRANSFORMER)
 _GROUND_CURRENT = "Ground current trafo"
@@ -525,9 +526,9 @@ def _induction_motor(component: SldComponent, bus: int) -> IecInductionMotor:
     )
 
 
-def _synchronous_motor(component: SldComponent, bus: int, level: float) -> IecSynchronousMotor:
-    """`SMotmat`, with the checks of Xq" in `ReadSMotReact` and `ReadSMotqPar`."""
-    subtransient = _value(component, 'X"')
+def _quadrature_subtransient(component: SldComponent, subtransient: float) -> float:
+    """Xq" of a synchronous motor with this X", by `ReadSMotReact` and `ReadSMotqPar`, which
+    replace reactances out of order."""
     transient = _value(component, "X'")
     if transient <= subtransient:
         transient = 1.5 * subtransient
@@ -538,13 +539,23 @@ def _synchronous_motor(component: SldComponent, bus: int, level: float) -> IecSy
     for name in ("Xq'", 'Xq"'):
         value = _value(component, name)
         quadrature = value if 0 < value < quadrature else 0.5 * quadrature
+    return quadrature
+
+
+def _synchronous_motor(component: SldComponent, bus: int, level: float) -> IecSynchronousMotor:
+    """`SMotmat` and `SMotNeg2`."""
+    subtransient = _value(component, 'X"')
+    if subtransient < _SMALLEST_MOTOR_REACTANCE:
+        raise ValueError(
+            f"Elplek does not accept an X\" below {_SMALLEST_MOTOR_REACTANCE:g} ohm"
+        )
     return IecSynchronousMotor(
         bus,
         nominal_voltage=_value(component, "Vn"),
         nominal_power=max(_value(component, "VAn"), 1.0),
         resistance=_value(component, "Rs"),
         subtransient_reactance=subtransient,
-        quadrature_subtransient_reactance=quadrature,
+        quadrature_subtransient_reactance=_quadrature_subtransient(component, subtransient),
         system_voltage=level,
     )
 

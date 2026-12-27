@@ -156,15 +156,17 @@ def _at(diagram: SldDiagram, line: int, position: float) -> SldDiagram:
 
 def _without_saliency(diagram: SldDiagram) -> SldDiagram:
     """The diagram with Xq" = X" in its generators and synchronous motors: ``SolveNet`` with
-    ``Superpos`` has them as Rs + jX" in the positive sequence. Xq' is then at least X',
-    because the dynamic fault puts reactances out of order right; at t = 0 it has no effect."""
+    ``Superpos`` has them as Rs + jX" in the positive sequence. Xq' is then the X'
+    of the dynamic fault, which puts reactances out of order right: it is above X", and at
+    t = 0 it has no effect."""
     components = list(diagram.components)
     for place, component in enumerate(components):
         if component.kind in _SYNCHRONOUS:
             names = SLD_PARAMETERS[component.kind][0]
             values = dict(zip(names, component.parameters, strict=False))
             values['Xq"'] = values['X"']
-            values["Xq'"] = max(values["Xq'"], values["X'"])
+            subtransient, transient = float(values['X"']), float(values["X'"])
+            values["Xq'"] = transient if transient > subtransient else 1.5 * subtransient
             changed = (*values.values(), *component.parameters[len(values) :])
             if changed != component.parameters:
                 components[place] = replace(component, parameters=changed)

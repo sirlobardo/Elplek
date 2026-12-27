@@ -46,7 +46,7 @@ from .sld_dynamic_fault import (
     _source_impedances,
     _synchronous_motors,
 )
-from .sld_iec60909 import TerminatingStarWarning, _fault_bus
+from .sld_iec60909 import _SMALLEST_MOTOR_REACTANCE, TerminatingStarWarning, _fault_bus
 from .sld_load_flow import (
     _STAR,
     SldLoadFlowNetwork,
@@ -56,7 +56,6 @@ from .sld_load_flow import (
 )
 from .ybus import rows_apart, solve_nearly_unearthed
 
-_SMALLEST_MOTOR_REACTANCE = 0.001  # ohm, X" of a synchronous motor in ``SMotmat``
 _VARIANTS = ("thevenin", "transient", "positive")
 
 

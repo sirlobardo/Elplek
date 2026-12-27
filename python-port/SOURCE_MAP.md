@@ -448,6 +448,7 @@ under "Low voltage" below.
   `VoltagesOfComponents` (`nodes.pas`) finds for its bus.
 - `SMotNeg2`: the negative sequence is `Kg (Kg Rs + j (Xd'' + Xq'')/2)`, again
   with the resistance corrected twice.
+- An X" below 0.001 ohm is refused; `SMotmat` puts 0.001 ohm there.
 - `Smotzero`: the neutral is not earthed, so it carries no zero sequence.
 - `BreakingCurrent`: mu as for a generator, without q.
 - It counts as another component on a generator's bus, so it ends a power
@@ -1499,8 +1500,9 @@ with them. This shows what the port accepts; only some of the results were compa
   boxes and for `SumCurr`. That is right for the two-winding transformers, whose secondary
   current flows in, but in `AutoTrafoeqD` and `AutoTrafoeqY` it flows out. The port reverses the
   current at such a current transformer too and gives an `AutotransformerCurrentWarning`. Where
-  something else is on the same first side, Elplek's sum is then wrong in size as well; this and
-  the IEC 60909 faults follow the source, without a reference from Elplek.
+  something else is on the same first side, Elplek's sum is then wrong in size as well
+  (`TComp.SumCurr`, `Skemadef.pas`); this and the IEC 60909 faults follow the source, without a
+  reference from the running program.
 - `faultest.sld` and `netdrw.sld`: a generator has no power, and Elplek's load flow stops
   with "nonpositive desired power in some generator(s)".
 - `open.sld`: Elplek takes the open line as closed in a load flow, and so does the port. Its
@@ -1889,7 +1891,8 @@ generators and synchronous motors out of order are replaced as in `GetGenPar`,
 `ReadGenReact`, `GetSMotPar`, `ReadSMotReact` and `ReadSMotqPar`, which also give the
 warnings of `elplek.sld_warnings`: X' is 1.5 X" when X' <= X", Xq' is X/2 and Xq" Xq'/2
 when out of order, a generator's T' is 0.02 s when not positive and T" 0.01 s or T'/2, a
-motor's T' at least 0.01 s and T" T'/2, Tq' is T' and Tq" Tq'/2. Refused, since the
+motor's T' at least 0.01 s and T" T'/2, Tq' is T' and Tq" Tq'/2. The negative sequence of a
+synchronous motor (`SMotNeg2`) has the replaced X" and Xq" too. Refused, since the
 network before the fault keeps the file's Rs + jX: X <= X', which Elplek makes 1.5 X',
 and a motor's Rs <= 0, which it makes 1e-4 ohm; and a generator's X" <= 0, which Elplek
 takes as 0 and the machine model cannot.
@@ -2153,7 +2156,9 @@ and a delta at a sum current transformer, which Elplek's dialog does not offer.
 `src/elplek/sld_relays.py` also gives the times of the "PGQ", electromechanical and recloser
 relays. `src/elplek/relay_curves.py` has their inverse characteristics: the formulas of
 `PQTimeOrCurr` (`relcurr.pas`) and the tables of `elmech.pas` and `recldata.pas`, which are
-in `relay_curves.json`. The array lengths agree with the declarations in the source.
+in `relay_curves.json`. The array lengths agree with the declarations in the source. The values
+and the time that is looked for have 32 bits, as in Elplek: where a time repeats in a table, which
+of its currents `FindInterval` ends at depends on that.
 
 - A module gets the largest phase current (P), the sum of the phases (G) or the negative
   sequence current (Q). Q counts three times unless "Use I2 (not 3*I2) in relays" is
@@ -2533,9 +2538,12 @@ a unit of the last digit. Three things were changed after Elplek was read: the c
 the sum current transformer after the first instant, the conductance of the load in the
 current of a current transformer, and beta for a delta of 0. The tests also compare convex
 polygons with the region between their lines. Undoing one rule at a time makes them fail for
-47 of 54 changes. One of the others changes nothing. The rest, from the source only, are
+47 of 54 changes. One of the others changes nothing. The rest are
 cases of `corners`: reversed zones with a delta above 90 degrees or a side that meets the
 bottom line on the other side, sides that do not meet the bottom line, and a delta above 180.
+Those were compared with `corners` and with the test of `BothImpedanceZones` for the inside, run
+from the source (`tests/test_unusual_data_against_elplek_source.py`). They agree, but for the
+third corner of a reversed zone with alpha of 90 degrees ("Known differences" in `VALIDATION.md`).
 
 `tests/test_sld_distance_open_breakers.py` compares `distance_open_breakers.sld`, with two
 relays at a bus without supply and one with supply beside an open breaker, with the reports of

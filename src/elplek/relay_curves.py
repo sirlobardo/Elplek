@@ -30,6 +30,8 @@ from importlib.resources import files
 from json import loads
 from math import exp, log, sqrt
 
+from .delphi_format import single
+
 MAX_TIME = 5000.5  # s, ``gMaxTime``
 FACTOR_LIMIT = 3.0  # ``facrit``
 
@@ -218,7 +220,9 @@ class PgqCurve:
 
 @lru_cache(maxsize=1)
 def _tables() -> dict:
-    return loads(files(__package__).joinpath("relay_curves.json").read_text(encoding="utf-8"))
+    """In 32 bits, as Elplek has them: where times repeat, the search depends on it."""
+    text = files(__package__).joinpath("relay_curves.json").read_text(encoding="utf-8")
+    return loads(text, parse_float=lambda number: single(float(number)))
 
 
 def _find_interval(value: float, values: Sequence[float], first: int) -> tuple[int, int]:
@@ -243,7 +247,8 @@ def _find_interval(value: float, values: Sequence[float], first: int) -> tuple[i
             secant = (value - t_low) * (following - low) / (t_following - t_low) + low
             if low <= secant <= high:
                 guess = secant
-        middle = int(guess + 1) - 1  # Elplek truncates the index that begins at 1
+        # Elplek truncates the index, a number of 32 bits that begins at 1
+        middle = int(single(guess + 1)) - 1
         if beyond(values[middle], strict=False):
             high, t_high = middle, values[middle]
             if middle <= first:
@@ -259,6 +264,11 @@ def _find_interval(value: float, values: Sequence[float], first: int) -> tuple[i
             if beyond(t_following, strict=False):
                 return low, middle + 1
     return low, high
+
+
+def _normalized(value: float, adder: float, multiplier: float) -> float:
+    """The number that Elplek looks for in a table, with its roundings to 32 bits."""
+    return single((single(value) - single(adder)) / single(multiplier))
 
 
 def _on_logarithms(x: float, x1: float, x2: float, y1: float, y2: float) -> float:
@@ -327,7 +337,7 @@ class ElectromechanicalCurve:
 
     def current(self, time: float) -> float:
         first_current, first, times = self._table
-        time -= self.adder
+        time = _normalized(time, self.adder, 1.0)
         if not times[first] >= time >= times[-1]:
             return 0.0
         low, high = _find_interval(time, times, first)
@@ -392,7 +402,7 @@ class RecloserCurve:
             return -1.0
         currents, times = self._table
         multiplier, adder = self._scale(times)
-        time = (time - adder) / multiplier
+        time = _normalized(time, adder, multiplier)
         if time > times[0] * (1 - 1e-4):
             ratio = currents[0]
         elif time < times[-1]:
@@ -431,6 +441,10 @@ class UserDefinedCurve:
         return self.factor * self.pickup
 
     @cached_property
+    def _table(self) -> tuple[tuple[float, float], ...]:
+        return tuple((single(current), single(time)) for current, time in self.points)
+
+    @cached_property
     def _adder(self) -> float:
         """The adder, which leaves at least 0.011 s (``CheckedTimeAdder``)."""
         least = 0.0
@@ -450,7 +464,7 @@ class UserDefinedCurve:
         unset = guess  # the lowest index known to have no point
         while True:
             if guess < len(self.points):
-                entry = self.points[guess][column]
+                entry = self._table[guess][column]
                 if entry >= value if column == 0 else entry <= value:
                     high = guess
                 else:
@@ -465,13 +479,13 @@ class UserDefinedCurve:
             guess = (low + (unset if high is None else high)) // 2
 
     def time(self, current: float) -> float:
-        ratio = current / self.start
-        if not self.points or ratio < self.points[0][0]:
+        ratio = _normalized(current, 0.0, self.start)
+        if not self.points or ratio < self._table[0][0]:
             return -1.0
         low, high = self._interval(ratio, 0)
-        x1, time = self.points[low]
+        x1, time = self._table[low]
         if high is not None:
-            x2, after = self.points[high]
+            x2, after = self._table[high]
             if x1 != x2:
                 time = _on_logarithms(ratio, x1, x2, time, after)
         return self.multiplier * time + self._adder
@@ -479,13 +493,13 @@ class UserDefinedCurve:
     def current(self, time: float) -> float:
         if not self.points:
             return self.start
-        time = (time - self._adder) / self.multiplier
-        ratio = self.points[0][0]
-        if time <= self.points[0][1]:
+        time = _normalized(time, self._adder, self.multiplier)
+        ratio = self._table[0][0]
+        if time <= self._table[0][1]:
             low, high = self._interval(time, 1)
-            ratio, t1 = self.points[low]
+            ratio, t1 = self._table[low]
             if high is not None:
-                after, t2 = self.points[high]
+                after, t2 = self._table[high]
                 if t1 != t2:
                     ratio = _on_logarithms(time, t1, t2, ratio, after)
                 else:

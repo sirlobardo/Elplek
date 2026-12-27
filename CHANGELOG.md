@@ -16,9 +16,18 @@ Python functions may still change between minor versions.
 - The impedance sum of lines and transformers refused a network with two transformers directly
   in parallel. It now adds them, as long as their ratios and phase shifts are the same.
 - A line of length zero that was added first set the reference voltage of the impedance sum.
+- The negative sequence of a synchronous motor in a dynamic fault, in the sequence impedances and
+  in the initial state took an Xq" out of order as it was, where Elplek replaces it. With Xq" = 0
+  for one motor a line-to-line fault current was 0.5 % too large.
+- The current for a time on electromechanical, recloser and user defined relay curves could be the
+  wrong one of several where the time repeats in the table.
 
 ### Changed
 
+- An IEC 60909 fault refuses a synchronous motor with an X" below 0.001 ohm, for which Elplek
+  takes another value.
+- Unusual data of relays, machines, impedances and distance zones were compared with procedures of
+  Elplek's source, which the tests now run themselves.
 - Open line faults between generators and with a terminating star were compared with Elplek and
   agree, but for a star at the open line itself, where Elplek's equations are singular.
 - The impedance sum of three-winding transformers, parallel lines and loops was compared with

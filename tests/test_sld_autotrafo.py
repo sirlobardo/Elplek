@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,3 +39,21 @@ def test_secondary_current_is_reversed_with_a_warning() -> None:
     # nothing but the load is behind CT5, and the autotransformer itself gives the true current
     assert measured == pytest.approx([-value for value in result.currents("Ld3")[0]])
     assert measured == pytest.approx([-value for value in result.currents("AT2", 1)[0]])
+
+
+def test_something_else_beside_the_autotransformer() -> None:
+    """`AutoTrafoRes` and `TComp.SumCurr`: the sum of what the components at the first side of
+    CT5 give out, the autotransformer with the wrong sign, so that its size is wrong too."""
+    diagram = reference.diagram()
+    behind = next(c for c in diagram.components if c.label == "Ld3")
+    beside = replace(behind, label="Ld4", top=behind.top - 32)
+    diagram = replace(diagram, components=(*diagram.components, beside))
+    result = solve_sld_dynamic_fault(diagram, "line_to_line_ab", times=[0.0])
+    with pytest.warns(AutotransformerCurrentWarning, match="CT5"):
+        [measured] = result.currents("CT5")
+    into_beside, into_behind, out = (
+        np.array(result.currents(*end)[0]) for end in (("Ld4",), ("Ld3",), ("AT2", 1))
+    )
+    assert out == pytest.approx(into_beside + into_behind)  # the true currents
+    assert measured == pytest.approx(-out - into_beside)
+    assert abs(measured[0]) > 1.2 * abs(into_behind[0])

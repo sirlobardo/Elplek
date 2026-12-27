@@ -89,6 +89,7 @@ from .sld_iec60909 import (
     _fault_bus,
     _feeder,
     _ground_current_transformers,
+    _quadrature_subtransient,
     _transformer,
     _with_open_breakers,
 )
@@ -537,7 +538,8 @@ def _synchronous_motors(data: SldLoadFlowNetwork) -> list[int]:
 
 def _synchronous_motor_impedances(component: SldComponent) -> tuple[complex, complex]:
     """`SMotNeg2` and `Smotzero`: the neutral is not earthed."""
-    negative = (_value(component, 'X"') + _value(component, 'Xq"')) / 2
+    subtransient = max(_value(component, 'X"'), _MOTOR_SMALLEST_REACTANCE)
+    negative = (subtransient + _quadrature_subtransient(component, subtransient)) / 2
     return complex(max(_value(component, "Rs"), 0.0), negative), complex(inf)
 
 

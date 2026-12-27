@@ -53,6 +53,7 @@ its result in each of them.
 | Dynamic line-to-earth fault of `beispiel.sld` | motors 0.10 to 0.25 A higher in Elplek at the first instant | not found |
 | Dynamic fault after a load flow in a hand-made Y-D network | a motor differs by 0.9 A and 1.2 A after the first instant | the phase shift left in that network |
 | `ex3.sld` and `GPP.sld` load flow | Elplek does not converge; the port finds a solution | not found |
+| Polygonal distance relay, a reversed zone with alpha of 90 degrees | Elplek's third corner is up to some ohms higher or lower | Elplek multiplies the rounding of R to 32 bits by the tangent of 90 degrees, 2.3e7; the port has the exact corner |
 | `distDemo.sld`, relay zm3 | 7.46E4 ohm against 74627 ohm | not known; single precision was not checked |
 | Dynamic faults from a load flow with D-Y transformers (`lf_delta_wye_earthed_generator.sld`) | up to 1.2e-4 of the largest current in the row beyond the last digit (1.4 A in 8.1 kA) | not established |
 | Relay coordination, "multi Z" with a line-to-earth fault in `beispiel.sld` | the impedance 5.5 to 7.5 % smaller in Elplek | Elplek's single precision near an end of that line fits; another network agrees |
@@ -122,13 +123,25 @@ directions: Elplek reads those of the port, and the port reads and writes again 
 
 ### Last: unusual data
 
-- Generators and synchronous motors with reactances out of order in an IEC 60909 fault,
-  negative resistances, impedances of zero, a capacitive impedance at 20 Hz, and an impedance
-  with an end at earth.
-- The current of a current transformer that has an autotransformer and something else on its
-  first side.
-- Polygons with a delta above 90 degrees or sides that do not meet the bottom line.
-- Repeated values in the tables of combined relays, and a relay's current equal to I0.
+These were compared with Elplek's source, not with the running program.
+`tests/pascal_source.py` translates procedures of `elpleksource.zip` to Python by itself, with
+their numbers of 32 bits, and `tests/test_unusual_data_against_elplek_source.py` runs them beside
+the port on many random and unusual numbers:
+
+- the curves of combined relays with times that repeat in a table: electromechanical ones,
+  reclosers and user defined ones. The port was wrong here and is corrected;
+- definite time modules with equal currents;
+- the corners of polygonal zones with a delta above 90 degrees or sides that do not meet the bottom
+  line, and which impedances are inside. "Known differences" has one case;
+- generators and synchronous motors with data out of order. The negative sequence of a
+  synchronous motor was wrong in dynamic faults and is corrected;
+- impedances and lines that are negative, zero or capacitive, at 50 and 20 Hz, also to earth.
+
+By reading only: a relay acts at a current equal to I0 in both (`ActivationTime`), and a current
+transformer sums what the components at its first side give out (`TComp.SumCurr`), an
+autotransformer with the wrong sign (`AutoTrafoRes`). That sign was compared with Elplek before
+(`autotrafo.sld`); `tests/test_sld_autotrafo.py` has the sum with a load beside it. Nothing of
+this list is left.
 
 ### Not possible here
 
