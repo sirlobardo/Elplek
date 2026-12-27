@@ -3053,4 +3053,4 @@ their reference cases.
 
 ## License and attribution
 
-The repository README names Ilkka Leikkonen as the original author and asks derivative users to credit the original source. Keep that attribution. Check the repository's LICENSE and third-party component licenses before publishing a derivative.
+The repository README names Ilkka Leikkonen as the original author and asks derivative users to credit the original source. Keep that attribution. The license is not settled: read `LICENSE-STATUS.txt` beside `LICENSE`, and the licenses of third-party components, before publishing a derivative.

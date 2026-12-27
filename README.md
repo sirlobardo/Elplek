@@ -12,7 +12,7 @@ Read the preserved original description of the program in the Wiki: https://gith
 [![Python tests](https://github.com/sirlobardo/Elplek/actions/workflows/python-tests.yml/badge.svg?branch=python-port)](https://github.com/sirlobardo/Elplek/actions/workflows/python-tests.yml)
 [![Documentation](https://github.com/sirlobardo/Elplek/actions/workflows/docs.yml/badge.svg?branch=python-port)](https://github.com/sirlobardo/Elplek/actions/workflows/docs.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
-![License: not settled](https://img.shields.io/badge/license-not%20settled-orange)
+[![License: not settled](https://img.shields.io/badge/license-not%20settled-orange)](LICENSE-STATUS.txt)
 
 pyplek is a Python port of Elplek 0.995's calculations. It reads Elplek's single-line
 diagrams (`.sld` files) and gives the results that Elplek gives: load flows, dynamic and IEC 60909 faults, faults at all buses, sequence
@@ -54,7 +54,7 @@ Run the tests with `python -m pip install -e ".[test]"` and `python -m pytest`.
 
 ### License
 
-The license of pyplek is not settled. Elplek's source was published without a license, and
-its author, Ilkka Leikkonen, has not been reached yet. The Apache License 2.0 in this
-repository came with the copy of Elplek that it was forked from; the author has not
-confirmed it.
+The license of pyplek is not settled. No license granted by Ilkka Leikkonen, the original
+author of Elplek, for its source code has been found yet, and the author has not been
+reached. The Apache License 2.0 in this repository came with the copy of Elplek that it was
+forked from. It must not be taken as a confirmed permission of the author.

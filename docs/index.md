@@ -5,6 +5,12 @@ short circuits and load flows by Ilkka Leikkonen (Kokkola, Finland). It reads El
 single-line diagrams (`.sld` files) and gives the results that Elplek gives, on the command
 line, in Python and in a [window](gui.md).
 
+!!! warning "The license is not settled"
+    The license of pyplek is not settled. No license granted by Ilkka Leikkonen, the original
+    author of Elplek, for its source code has been found yet, and the author has not been
+    reached. The Apache License 2.0 in this repository came with the copy of Elplek that it was
+    forked from. It must not be taken as a confirmed permission of the author.
+
 ```powershell
 pyplek iec network.sld --type 3ph --at B2
 ```
@@ -59,10 +65,4 @@ differences that remain, what follows Elplek's source only and what the port ref
 Elplek and its Delphi source are the work of Ilkka Leikkonen. The source was published on
 the program's site after its development ended; this repository keeps a copy. The port
 follows that source, and `SOURCE_MAP.md` names the Delphi routine behind each rule. Credit
-the original author when you use it.
-
-!!! warning "License"
-    The license of pyplek is not settled. Elplek's source was published without a license, and
-    its author, Ilkka Leikkonen, has not been reached yet. The Apache License 2.0 in this
-    repository came with the copy of Elplek that it was forked from; the author has not
-    confirmed it.
+the original author when you use it. For the license see the notice at the top of this page.

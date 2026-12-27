@@ -1,9 +1,9 @@
 # Software that comes with an installed pyplek
 
-The license of pyplek is not settled. Elplek's source was published without a license, and
-its author, Ilkka Leikkonen, has not been reached yet. The Apache License 2.0 in this
-repository came with the copy of Elplek that it was forked from; the author has not
-confirmed it. See `pyplek/LICENSE`.
+The license of pyplek is not settled. No license granted by Ilkka Leikkonen, the original
+author of Elplek, for its source code has been found yet, and the author has not been
+reached. The Apache License 2.0 in this repository came with the copy of Elplek that it was
+forked from. It must not be taken as a confirmed permission of the author. See `pyplek/LICENSE`.
 
 The installed program also has:
 
