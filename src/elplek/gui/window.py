@@ -144,6 +144,7 @@ from .report_dialog import ReportDialog
 from .separate import overlaps, separate
 from .fuses import FuseDialog
 from .settings import CURRENT_TRANSFORMERS, DISTANCE, SCENARIOS, fill_scenario, loads_without
+from .single import first_window
 from .study import ALL_BUSES, FAULT_NAMES, NO_LABEL, Study, StudyResult, run_study
 from .symbols import drawings
 from .tabs import PanelTabs
@@ -257,6 +258,7 @@ QPlainTextEdit, QTextBrowser { background: white; color: #1E293B; border: 0; }
 
 _INK, _RED, _BLUE, _AMBER, _GRAY = "#1E293B", "#DC2626", "#2563EB", "#EAB308", "#94A3B8"
 # points in a square of 24 x 24, color, and width or 0 to fill
+NEW_WINDOW = "--new-window"
 _DIAGRAMS = "Elplek diagrams (*.sld)"
 _DRAWINGS = "Elplek drawings (*.grf)"
 _GRAPH_FILES = {
@@ -589,6 +591,7 @@ class MainWindow(QMainWindow):
         self._set_enabled(False)
         self.form.setRowVisible(self.time, False)
         self._keeps_place = False
+        self._waiting: list[str] = []  # files to open after the dialog that is shown
         self.setAcceptDrops(True)
         # files are for the window, not for its parts
         for part in (self.view, self.view.viewport(), *self.findChildren(QLineEdit)):
@@ -1598,6 +1601,26 @@ class MainWindow(QMainWindow):
 
         # after the drop, because a question would keep the other program waiting
         QTimer.singleShot(0, self, open_them)
+
+    def take_files(self, names: Sequence[str]) -> None:
+        """Come to the front and open what another start of the program was asked for.
+
+        While a dialog asks something its answer is about the diagram that is shown, so
+        the files wait for it.
+        """
+        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self._waiting += names
+        self._open_waiting()
+
+    def _open_waiting(self) -> None:
+        if QApplication.activeModalWidget() is not None:
+            QTimer.singleShot(300, self, self._open_waiting)
+            return
+        while self._waiting:
+            self.open_file(self._waiting.pop(0))
 
     def open_file(self, name: str | Path) -> bool:
         """Show the diagram of a file in a tab of its own, or in the one that it has."""
@@ -3818,16 +3841,32 @@ def _take_language(application: QApplication) -> None:
 
 
 def run(arguments: list[str]) -> int:
-    """Start the interface, with the diagrams that the arguments name."""
+    """Start the interface, with the diagrams that the arguments name.
+
+    If its window is open already, they are opened there; ``--new-window`` opens another one.
+    """
+    files = [name for name in arguments if name != NEW_WINDOW]
     _own_taskbar_button()
-    application = make_application(arguments)
+    application = make_application(files)
+    first = None
+    if len(files) == len(arguments):
+        try:
+            first = first_window(files)
+        except (OSError, TimeoutError):
+            pass  # better another window than none
+        else:
+            if first is None:
+                return 0
     _take_language(application)
     window = MainWindow()
     kept = preferences().value("theme")
     window.set_theme(kept if kept in theme.THEMES else "system")
     window.take_place()
     window.show()
+    if first is not None:
+        first.asked.connect(window.take_files)
+        application.aboutToQuit.connect(first.close)
     window.recover()
-    for name in arguments:
+    for name in files:
         window.open_file(name)
     return application.exec()

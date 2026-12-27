@@ -33,6 +33,7 @@ Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "..\dist\pyplek\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "..\build\diagram.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\pyplek"; Filename: "{app}\pyplek-gui.exe"
@@ -42,6 +43,11 @@ Name: "{autodesktop}\pyplek"; Filename: "{app}\pyplek-gui.exe"; Tasks: desktopic
 ; pyplek is among the programs of "Open with"; what opens the diagrams now stays
 Root: HKA; Subkey: "Software\Classes\.sld\OpenWithProgids"; ValueType: string; ValueName: "pyplek.sld"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\pyplek.sld"; ValueType: string; ValueData: "Elplek diagram"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\pyplek.sld\DefaultIcon"; ValueType: string; ValueData: "{app}\diagram.ico"
+; the same when the program was chosen by its file
+Root: HKA; Subkey: "Software\Classes\Applications\pyplek-gui.exe"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Applications\pyplek-gui.exe\DefaultIcon"; ValueType: string; ValueData: "{app}\diagram.ico"
+Root: HKA; Subkey: "Software\Classes\Applications\pyplek-gui.exe\shell\open\command"; ValueType: string; ValueData: """{app}\pyplek-gui.exe"" ""%1"""
 Root: HKA; Subkey: "Software\Classes\pyplek.sld\shell\open\command"; ValueType: string; ValueData: """{app}\pyplek-gui.exe"" ""%1"""
 
 [Run]

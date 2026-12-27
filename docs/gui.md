@@ -37,7 +37,9 @@ that opens them does not change.
 
 ## Several diagrams
 
-Each diagram has a tab above the drawing, and *Open* takes several files at once. It begins in the
+Each diagram has a tab above the drawing, and *Open* takes several files at once. A file that is
+opened from a folder, or with `pyplek-gui file.sld`, gets a tab in the window that is open already;
+`pyplek-gui --new-window` opens another one. *Open* begins in the
 folder that was used last, also after the program was closed, and
 **File > Open recent** has the last ten diagrams. Files with the extension `.sld` can also be
 dragged from a folder into the window. A tab keeps its

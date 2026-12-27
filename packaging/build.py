@@ -38,7 +38,7 @@ def version() -> str:
 
 
 def draw_icon() -> None:
-    """The drawing of the window as images, for the files of the programs."""
+    """The drawings of the program and of its files as images."""
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     from PIL import Image
     from PySide6.QtGui import QGuiApplication, QImage, QPainter
@@ -46,15 +46,18 @@ def draw_icon() -> None:
 
     application = QGuiApplication([])
     BUILD.mkdir(exist_ok=True)
-    image = QImage(1024, 1024, QImage.Format.Format_ARGB32)
-    image.fill(0)
-    painter = QPainter(image)
-    QSvgRenderer(str(ROOT / "src/elplek/gui/icon.svg")).render(painter)
-    painter.end()
-    image.save(str(BUILD / "pyplek.png"))
+    drawings = {"pyplek": "src/elplek/gui/icon.svg", "diagram": "packaging/diagram.svg"}
+    for name, drawing in drawings.items():
+        image = QImage(1024, 1024, QImage.Format.Format_ARGB32)
+        image.fill(0)
+        painter = QPainter(image)
+        QSvgRenderer(str(ROOT / drawing)).render(painter)
+        painter.end()
+        image.save(str(BUILD / f"{name}.png"))
     del application
     sizes = [(size, size) for size in (16, 24, 32, 48, 64, 128, 256)]
-    Image.open(BUILD / "pyplek.png").save(BUILD / "pyplek.ico", sizes=sizes)
+    for name in drawings:
+        Image.open(BUILD / f"{name}.png").save(BUILD / f"{name}.ico", sizes=sizes)
 
 
 def try_programs(folder: Path) -> None:

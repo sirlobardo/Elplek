@@ -70,6 +70,12 @@ jobs:
           $window = Start-Process "$folder\pyplek-gui.exe" $env:DIAGRAM -PassThru
           Start-Sleep 8
           if ($window.HasExited) { throw "The installed window did not stay open" }
+          # a file that is opened next goes to that window
+          $second = Start-Process "$folder\pyplek-gui.exe" $env:DIAGRAM -PassThru
+          if (-not $second.WaitForExit(30000)) { throw "It opened another window" }
+          if ($window.HasExited) { throw "The first window did not stay open" }
+          $icon = (Get-ItemProperty "HKCU:\Software\Classes\pyplek.sld\DefaultIcon")."(default)"
+          if (-not (Test-Path $icon)) { throw "The files have no icon" }
           Stop-Process $window
           Start-Sleep 2
           Start-Process "$folder\unins000.exe" "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait

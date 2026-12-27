@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- A page with a small network, for the files of diagrams -->
+  <path d="M58 8H158L218 68V230A18 18 0 0 1 200 248H58A18 18 0 0 1 40 230V26A18 18 0 0 1 58 8Z"
+        fill="#FFFFFF" stroke="#64748B" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M158 8V50A18 18 0 0 0 176 68H218Z" fill="#FFD43B" stroke="#64748B" stroke-width="10"
+        stroke-linejoin="round"/>
+  <g fill="none" stroke="#1D4ED8" stroke-linecap="round">
+    <path d="M72 142H186" stroke-width="18"/>
+    <path d="M100 98V142M100 142V168M158 142V212" stroke-width="12"/>
+    <circle cx="100" cy="78" r="21" stroke-width="11"/>
+    <circle cx="100" cy="190" r="23" stroke-width="11" fill="#BFDBFE"/>
+  </g>
+  <path d="M138 196H178L158 224Z" fill="#1D4ED8" stroke="#1D4ED8" stroke-width="6"
+        stroke-linejoin="round"/>
+</svg>
