@@ -56,6 +56,9 @@ python packaging/build.py            # in dist; --folder stops before the instal
 `packaging/freebsd.sh` makes the package for the FreeBSD where it runs, as root, and tries it.
 
 The *Installers* workflow does this for Windows, macOS, Linux and FreeBSD, and builds the wheel and
-tries it on OpenBSD, when `packaging` or
-`pyproject.toml` changes and for the tag of a version. It installs each result, tries it, removes
-it and keeps the files with the run, from where they go to a release by hand.
+tries it on OpenBSD, when `packaging` or `pyproject.toml` changes. It installs each result, tries
+it, removes it and keeps the files with the run.
+
+The tag of a version, as `v0.3.0`, does the same and then **publishes a release** with all files and
+with the text of `packaging/release_notes.py`, which is that version's part of `CHANGELOG.md`. If one
+system fails nothing is published.
