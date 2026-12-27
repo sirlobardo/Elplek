@@ -71,15 +71,21 @@ mistake would change there, not a measurement. Nothing here is known to be wrong
 was first, IEC 60909 faults on the low-voltage side of D-Y transformers, was compared on the
 same day and agrees (`tests/test_sld_iec_low_voltage_side.py`).
 
+The curves of transformers, cables, motors and fuses are no longer in the list. Elplek draws them
+and shows none of their numbers, so its screen would tell them to a pixel only. Their numbers
+were compared with its source instead: the tables are read from `elpleksource.zip`, and its
+drawing procedures are repeated line by line in the test, apart from the port. All digits
+agree (`tests/test_curves_against_elplek_source.py`). The running program was not compared, and
+neither was the place of the curves on its screen.
+
 ### First: common in studies
 
 | Case | What was compared near it | What is missing |
 |---|---|---|
-| 1. Curves of equipment beside those of the relays: damage of transformers, cables and the starting of motors | the formulas by hand | what Elplek draws, for oil and air cooled transformers, below and above 500 kVA |
-| 2. Unbalanced dynamic faults from a load flow with a D-Y transformer or a solidly earthed generator | the same faults from the nominal state, and from a load flow with Y-D | the two together |
-| 3. Relay coordination calculator with a fault impedance | the calculator without one, in the four fault types | the impedance |
-| 4. The current for a time of a user defined equation (`CalculateCurrent`) | the time for a current | the inverse, which the coordination uses |
-| 5. Load zones and out-of-step zones of distance relays | the zones 1 to 5 and their times | the two shapes on the screen |
+| 1. Unbalanced dynamic faults from a load flow with a D-Y transformer or a solidly earthed generator | the same faults from the nominal state, and from a load flow with Y-D | the two together |
+| 2. Relay coordination calculator with a fault impedance | the calculator without one, in the four fault types | the impedance |
+| 3. The current for a time of a user defined equation (`CalculateCurrent`) | the time for a current | the inverse, which the coordination uses |
+| 4. Load zones and out-of-step zones of distance relays | the zones 1 to 5 and their times | the two shapes on the screen |
 
 ### Second: less common networks
 

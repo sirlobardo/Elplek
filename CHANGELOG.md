@@ -12,6 +12,8 @@ Python functions may still change between minor versions.
 - A comparison with Elplek of IEC 60909 faults on the 400 V side of D-Y transformers, with a
   cable and motors. All ten faults agree, and what differs in the fifth digit is shown to come
   from Elplek's single precision.
+- A comparison of the curves of transformers, cables, motors and all 128 fuses, and of the
+  reading of CSV files, with the numbers and steps in Elplek's source. All digits agree.
 
 ### Changed
 

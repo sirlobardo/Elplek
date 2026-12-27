@@ -3036,10 +3036,14 @@ is 0.2470 from the rounded 0.1235, not 0.2469. All texts agree.
    (``DrawCombinedChar``, ``relcurr.pas``), referred to a common voltage
    (``TransformCurr``) with the levels of `sld_voltage_levels.py` (``TVoltComp``, ``nodes.pas``).
    The curves of the equipment are in `src/elplek/sld_equipment_curves.py` (``TrafoDamageCurve``,
-   ``DrawTrafoStdCurve``, ``CableDamageCurve`` and ``MotorStartCurve``, ``relcurr.pas``; not
-   compared with Elplek's screen), and the
-   fuses in `src/elplek/fuse_curves.py` (``Fusedata.pas``, ``userdef.pas``; ``morefuses.pas``
+   ``DrawTrafoStdCurve``, ``CableDamageCurve`` and ``MotorStartCurve``, ``relcurr.pas``),
+   and the fuses in `src/elplek/fuse_curves.py` (``Fusedata.pas``, ``userdef.pas``; ``morefuses.pas``
    for the CSV files), which `fuses.py` puts in a user defined relay.
+   `tests/test_curves_against_elplek_source.py` compares both with the numbers and steps of the
+   source; Elplek's screen was not compared. According to the source, Elplek cuts the numbers of
+   a CSV file after the sixth character (a time below 1 s after the seventh), and of a curve with
+   more than 60 points it leaves out the 61st from the end (``CurveFromMoreFuses``: the second
+   column starts at ``ii+CharGrid.rowcount``, one too far). The port keeps all of it.
    `report.py` makes the reports of ``tab.pas`` and ``Paramrep.pas`` in its own arrangement. The
    ampacity limits are in `src/elplek/sld_ampacity.py` (``AmpageLimits``, ``elplex.pas``), and the
    filter is `SldComponent.marked` (``gFiltChar``, ``utildef.pas``).
