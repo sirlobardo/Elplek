@@ -7,18 +7,10 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
-### Added
+## [0.3.1] - 2026-12-27
 
-- A comparison with Elplek of IEC 60909 faults on the 400 V side of D-Y transformers, with a
-  cable and motors. All ten faults agree, and what differs in the fifth digit is shown to come
-  from Elplek's single precision.
-- A comparison of the curves of transformers, cables, motors and all 128 fuses, and of the
-  reading of CSV files, with the numbers and steps in Elplek's source. All digits agree.
-- The same comparison of the current for a time of a user defined equation, and of the load
-  zones and out-of-step zones of distance relays. They agree.
-- A comparison with Elplek of the four fault types from a load flow with D-Y transformers and
-  an earthed generator, and of the relay coordination calculator with a fault impedance on the
-  same diagram. They agree.
+Still alpha. It corrects the relay coordination calculator and compares with Elplek the cases
+that are common in studies and were left; `python-port/VALIDATION.md` lists the rest.
 
 ### Fixed
 
@@ -33,6 +25,19 @@ Python functions may still change between minor versions.
   settled, as `LICENSE-STATUS.txt` tells.
 - When a motor's data are not enough for a calculation, the message names the motor and the
   data to check.
+
+### Added
+
+- A comparison with Elplek of IEC 60909 faults on the 400 V side of D-Y transformers, with a
+  cable and motors. All ten faults agree, and what differs in the fifth digit is shown to come
+  from Elplek's single precision.
+- A comparison of the curves of transformers, cables, motors and all 128 fuses, and of the
+  reading of CSV files, with the numbers and steps in Elplek's source. All digits agree.
+- The same comparison of the current for a time of a user defined equation, and of the load
+  zones and out-of-step zones of distance relays. They agree.
+- A comparison with Elplek of the four fault types from a load flow with D-Y transformers and
+  an earthed generator, and of the relay coordination calculator with a fault impedance on the
+  same diagram. They agree.
 
 ## [0.3.0] - 2026-12-27
 
@@ -274,7 +279,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.0...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.1...python-port
+[0.3.1]: https://github.com/sirlobardo/Elplek/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/sirlobardo/Elplek/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/sirlobardo/Elplek/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sirlobardo/Elplek/releases/tag/v0.1.0
