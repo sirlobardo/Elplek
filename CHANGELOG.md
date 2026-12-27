@@ -19,6 +19,8 @@ Python functions may still change between minor versions.
 
 ### Changed
 
+- Open line faults between generators and with a terminating star were compared with Elplek and
+  agree, but for a star at the open line itself, where Elplek's equations are singular.
 - The impedance sum of three-winding transformers, parallel lines and loops was compared with
   Elplek and agrees, but for one order of parallel transformers in which Elplek finds 0 V.
 - The ampacity limits A1 to A4 that the window shows were compared with Elplek and agree.

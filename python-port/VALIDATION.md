@@ -65,6 +65,8 @@ its result in each of them.
 | IEC 60909, an autotransformer's tertiary with nothing connected (`iec_autotransformer_open_tertiary_d.sld`, `..._y.sld`) | Elplek 0.9945 33.4 kA for a three-phase fault where the port has 30.9 kA | Elplek 0.995 agrees with the port; 0.9945's values fit an autotransformer of two windings whose common winding is 0.01 + j0.01 ohm, as in the old model that the 0.995 source has commented out; why 0.9945 uses it was not found |
 | IEC 60909, earth faults beside a wye-wye-delta transformer of 10.5/6.3/3.15 kV (`iec_station_neighbours.sld`) | up to 3 % (8780 A in Elplek, 8708 A in the port) | fits Elplek's single precision: an emulation of its equations gives errors of this size and larger in this case only, but not its exact values |
 | Impedance sum from T3, one of two transformers directly in parallel (`impedance_sum_loops.sld`) | Elplek adds 2.586 + j50.989 ohm, the port 147.87 + j320.64 ohm | Elplek finds 0 V with currents of 1e14 A in the ideal transformers, so it refers nothing; from the line below them it agrees |
+| Open line fault with a terminating star at the same bus (`open_line_generators_star.sld`) | Elplek up to 2.4E6 A and 1088 A in an open phase, the port 3562 A and 0 A | Elplek's equations are singular there: the star and the open line both give the voltage of the bus |
+| Load flow with a closed "Open line fault" (`open_line_generators_star.sld`) | the current through it 0.025 A larger in Elplek (40.32 A) | Elplek has 2 uS and -2 uS to earth at its ends, which the port leaves out there |
 
 ## From the source only
 
@@ -100,7 +102,9 @@ Nothing is left here. The last two cases were compared on 2026-12-27
 
 ### Second: less common networks
 
-Six cases were compared on 2026-12-27. The impedance sum of three-winding transformers,
+Seven cases were compared on 2026-12-27. Open line faults between generators, and with a
+terminating star behind a line, agree (`tests/test_sld_open_line_generators.py`); "Known
+differences" has the star at the open line itself. The impedance sum of three-winding transformers,
 parallel lines and loops agrees, after the port learned to take transformers directly in
 parallel (`tests/test_impedance_sum_loops.py`); "Known differences" has one order in which
 Elplek does not. The ampacity limits A1 to A4 that a current exceeds
@@ -111,7 +115,6 @@ beside an earthed line and with the symbol in its other directions agree
 end a power station, a line at the generator's voltage, and the option "3w trafo impedances
 checked". "Known differences" has the earth faults beside one transformer. These are left:
 
-- Open line faults with generators, or beside a terminating star.
 - Distance relays: ideal Y-D transformers and the tertiary of an autotransformer in the voltage
   before an IEC 60909 fault, and a relay behind an open breaker with a source of its own.
 - The coordination lists of relays that Elplek writes in the file.

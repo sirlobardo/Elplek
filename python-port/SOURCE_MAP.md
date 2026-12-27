@@ -1381,8 +1381,22 @@ end, two of them in the network of `open.sld`: with one open line Elplek has 288
 and b, where an end at earth potential would give 577 A. The values were calculated before
 Elplek was read and agree within one unit of the last digit.
 
-From the source only: the sign of the current of a current transformer directly
-beside the open line (Elplek's own box for the open line is compared) and generators.
+`tests/test_sld_open_line_generators.py` compares seven of Elplek's reports with eight current
+transformers each, on `sld/open_line_generators_star.sld`, which the port wrote: a load flow
+and one and two open lines between three generators, from the nominal state and from the load
+flow, and both from the nominal state with a terminating star behind a line. Two of the
+current transformers have only the open line on their first side. The six open line
+faults agree within the last digit and 2e-5 of the largest current; the port was not changed.
+In the load flow the current through the closed open line differs by 0.025 A in 40 A:
+`OpenLineMat` has its 2 uS and -2 uS in every calculation, and the port only in the open line
+fault. With them in the load flow it agrees too (the test does this).
+
+A star at the bus where the open line ends makes Elplek's equations singular in the positive
+and negative sequence: `Starmat` and `OpenLineMat` both give the voltage of that bus, and their
+two currents are only in its current balance. `CLUdecomp` goes on with a tiny pivot. Elplek
+then shows up to 2.4E6 A, and 1088 A in an open phase. In the port the star is a connection of
+1e-6 ohm, the currents on both sides of the open line are the same and the open phases carry
+none.
 
 ### The diagrams that come with Elplek
 
@@ -1528,7 +1542,7 @@ currents and 21 angles from Elplek's report, among them 0 A in the current trans
 the star. The report writes currents below 0.1 A as 0 (`smalcur` in `OutputCurrents`,
 `skemproc.pas`).
 
-From the source only: a star together with open lines.
+A star together with open lines is compared too, see "Open line faults".
 
 ### IEC 60909 faults from a diagram
 
