@@ -2467,7 +2467,7 @@ not suggest, and the port does the same:
   shrinks to a point that contains everything, so that such a zone is active then.
 - The voltage before an IEC 60909 fault follows the nominal ratios and the clock numbers of
   the transformers, but not the shift of ideal Y-D transformers or of the tertiary of an
-  autotransformer (from the source only).
+  autotransformer. All buses of an autotransformer also have one nominal voltage there.
 - That voltage reaches across open breakers (`ConnectionsOfNodes`, `DetermineRelativePhase`,
   `nodes.pas`). The phases follow the transformers in the order of the file, and a bus keeps
   the first one it gets. A transformer behind an open breaker can so change what a relay with
@@ -2539,8 +2539,25 @@ bottom line on the other side, sides that do not meet the bottom line, and a del
 relays at a bus without supply and one with supply beside an open breaker, with the reports of
 Elplek 0.9945 (`exports/distance_open_breakers_reports.txt`): the ground and the phase
 impedances, zones and times after four IEC 60909 and four dynamic faults, all within half a
-unit of the last digit and 5e-5 of the impedance. A relay behind an open breaker with a source of its own is from the
-source only.
+unit of the last digit and 5e-5 of the impedance.
+
+`tests/test_sld_distance_voltage_before.py` compares `distance_voltage_before.sld`, which the
+port wrote: relays at the secondary and the tertiary (delta and wye) of two autotransformers,
+beyond a Y-D transformer and an ideal one, and behind an open breaker with a feeder of its own.
+Elplek 0.9945 calculated 14 IEC 60909 faults on four buses and two dynamic ones
+(`exports/distance_voltage_before_reports.txt`).
+
+- The port's values, written down before, did not fit at first: 0.9945 has its other
+  autotransformer (see "Autotransformers"), and the currents differ. With that model in the port,
+  its tertiary voltage in the ratio T/S to the secondary one, the impedances, zones, times and
+  currents agree within half a unit of the last digit and 6e-5. The rules of the relays needed no
+  change. They were not compared with 0.995 itself.
+- With the 30 degrees of the ideal transformer, or of the delta tertiary, in the voltage before
+  the fault, the relay beyond it no longer agrees.
+- The relay behind the open breaker shows 1E6 ohm after an IEC 60909 fault, and its load after a
+  dynamic one.
+- In a double line-to-earth fault on the delta tertiary Elplek has 1.3E7 A, because its equations
+  hold the zero-sequence voltage there at zero. The current there and the zones are left out.
 
 `reference-cases/compare_sld_distdemo.py` compares Elplek's own example `distDemo.sld`,
 seven relays on a 1000 V line, with what Elplek 0.9945 showed beside them after

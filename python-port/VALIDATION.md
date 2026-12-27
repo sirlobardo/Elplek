@@ -62,7 +62,7 @@ its result in each of them.
 | Load flow with tap changers, a tap that follows one at its limit (`lf_parallel_tap_limits.sld`) | up to 0.009 A in 128 A beyond the last digit | fits Elplek's single precision in the tap derivatives, not established |
 | IEC 60909, synchronous motors behind Y-D transformers (`iec_large_synchronous_motor.sld`, `iec_synchronous_motor_ends_station.sld`, `iec_synchronous_motor_system_voltages.sld`), and a generator behind an ideal one (`iec_ideal_transformer_ends_station.sld`) | current transformers up to 7.4e-5 of the largest current in the row beyond the last digit (0.2 A; 1.5 A in 97 kA with the ideal one), one Ip 8.4 A in 99.4 kA, one Ib 0.7 A in 76 kA | fits the Y-D difference with small no-load currents, not established |
 | IEC 60909, D-Y transformers to 400 V (`iec_low_voltage_side.sld`) | up to 3.4e-5 of the largest current in the row beyond the last digit (0.9 A in an Ib of 30 kA) | Elplek's single precision in the inductances, shown by an emulation that leaves 1.1e-5 |
-| IEC 60909, an autotransformer's tertiary with nothing connected (`iec_autotransformer_open_tertiary_d.sld`, `..._y.sld`) | Elplek 0.9945 33.4 kA for a three-phase fault where the port has 30.9 kA | Elplek 0.995 agrees with the port; 0.9945's values fit an autotransformer of two windings whose common winding is 0.01 + j0.01 ohm, as in the old model that the 0.995 source has commented out; why 0.9945 uses it was not found |
+| IEC 60909, an autotransformer's tertiary with nothing connected (`iec_autotransformer_open_tertiary_d.sld`, `..._y.sld`; also with loads there, `distance_voltage_before.sld`) | Elplek 0.9945 33.4 kA for a three-phase fault where the port has 30.9 kA | Elplek 0.995 agrees with the port; 0.9945's values fit an autotransformer of two windings whose common winding is 0.01 + j0.01 ohm, as in the old model that the 0.995 source has commented out; why 0.9945 uses it was not found |
 | IEC 60909, earth faults beside a wye-wye-delta transformer of 10.5/6.3/3.15 kV (`iec_station_neighbours.sld`) | up to 3 % (8780 A in Elplek, 8708 A in the port) | fits Elplek's single precision: an emulation of its equations gives errors of this size and larger in this case only, but not its exact values |
 | Impedance sum from T3, one of two transformers directly in parallel (`impedance_sum_loops.sld`) | Elplek adds 2.586 + j50.989 ohm, the port 147.87 + j320.64 ohm | Elplek finds 0 V with currents of 1e14 A in the ideal transformers, so it refers nothing; from the line below them it agrees |
 | Open line fault with a terminating star at the same bus (`open_line_generators_star.sld`) | Elplek up to 2.4E6 A and 1088 A in an open phase, the port 3562 A and 0 A | Elplek's equations are singular there: the star and the open line both give the voltage of the bus |
@@ -102,7 +102,7 @@ Nothing is left here. The last two cases were compared on 2026-12-27
 
 ### Second: less common networks
 
-Seven cases were compared on 2026-12-27. Open line faults between generators, and with a
+Eight cases were compared on 2026-12-27. Open line faults between generators, and with a
 terminating star behind a line, agree (`tests/test_sld_open_line_generators.py`); "Known
 differences" has the star at the open line itself. The impedance sum of three-winding transformers,
 parallel lines and loops agrees, after the port learned to take transformers directly in
@@ -113,10 +113,11 @@ beside an earthed line and with the symbol in its other directions agree
 (`tests/test_sld_coupled_lines_two_voltages.py`). In IEC 60909
 (`tests/test_sld_iec_station_neighbours.py`) the rules of three others agree: components that
 end a power station, a line at the generator's voltage, and the option "3w trafo impedances
-checked". "Known differences" has the earth faults beside one transformer. These are left:
+checked". "Known differences" has the earth faults beside one transformer. Distance relays beside
+ideal Y-D transformers and autotransformers, and behind an open breaker with a source of their
+own, agree (`tests/test_sld_distance_voltage_before.py`), with the autotransformer of Elplek
+0.9945 in the port (see "Known differences"). This is left:
 
-- Distance relays: ideal Y-D transformers and the tertiary of an autotransformer in the voltage
-  before an IEC 60909 fault, and a relay behind an open breaker with a source of its own.
 - The coordination lists of relays that Elplek writes in the file.
 
 ### Last: unusual data
