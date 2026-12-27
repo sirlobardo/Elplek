@@ -620,7 +620,8 @@ def _motor_equivalent(component: SldComponent) -> AsynchronousMotorEquivalent:
         )
     except AsynchronousMotorError as error:
         raise SldError(
-            f"motor {component.label}: {error}; check Vn, Pn, sn, pf, eff, IsIn and P, the output in W"
+            f"motor {component.label}: {error}; "
+            "check Vn, Pn, sn, pf, eff, IsIn and P, the output in W"
         ) from error
 
 
