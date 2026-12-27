@@ -11,8 +11,16 @@ Python functions may still change between minor versions.
 
 - The version of pyplek in the window "About pyplek", and `pyplek --version`.
 
+### Fixed
+
+- The impedance sum of lines and transformers refused a network with two transformers directly
+  in parallel. It now adds them, as long as their ratios and phase shifts are the same.
+- A line of length zero that was added first set the reference voltage of the impedance sum.
+
 ### Changed
 
+- The impedance sum of three-winding transformers, parallel lines and loops was compared with
+  Elplek and agrees, but for one order of parallel transformers in which Elplek finds 0 V.
 - The ampacity limits A1 to A4 that the window shows were compared with Elplek and agree.
 - Dynamic faults on coupled lines of 20 and 45 kV beside an earthed line were compared with
   Elplek and agree.

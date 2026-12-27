@@ -235,10 +235,10 @@ def _voltages(data: SldLoadFlowNetwork, first: int) -> dict[int, complex]:
     matrix[size:, :size] = np.array(equations)
     right = np.zeros(size + extra, dtype=complex)
     right[-1] = 1
-    try:
-        solved = np.linalg.solve(matrix, right)
-    except np.linalg.LinAlgError as exc:
-        raise SldError("the lines and ideal transformers have no unique solution") from exc
+    # ideal transformers in parallel share their current in any way, but the voltages are unique
+    solved = np.linalg.lstsq(matrix, right, rcond=1e-12)[0]
+    if np.abs(matrix @ solved - right).max() > 1e-9:
+        raise SldError("ideal transformers in parallel have different ratios or phase shifts")
     buses = {row: bus for bus, row in rows.items()}
     return {buses[row]: complex(solved[i]) for row, i in order.items()}
 
@@ -259,7 +259,12 @@ def impedance_sum(
     added keeps the reference voltage.
     """
     pairs = dict(pairs or {})
-    components = _check(diagram, labels, transformers, pairs, finite_zero)
+    # ``UpdateSums`` adds nothing of a line without length, which also gives no reference voltage
+    components = [
+        component
+        for component in _check(diagram, labels, transformers, pairs, finite_zero)
+        if component.kind != _LINE or float(component["len"]) > 0
+    ]
     if not components:
         return ImpedanceSum(0j, 0j, None if transformers else 0.0, None if transformers else 0.0)
     positive = zero = 0j
@@ -277,13 +282,14 @@ def impedance_sum(
     data = sld_load_flow_network(
         _without_capacitance(diagram), generator_powers=False, also=("Unsymmetrical load",)
     )
-    voltages = _voltages(data, places[labels[0]])
+    first = components[0].label
+    voltages = _voltages(data, places[first])
 
     def level(component: SldComponent) -> float:
         terminals = data._terminals(places[component.label])
         end = terminals[1] if pairs.get(component.label) == 23 else terminals[0]
         if end not in voltages:
-            raise SldError(f"{component.label} has no connection to {labels[0]}")
+            raise SldError(f"{component.label} has no connection to {first}")
         return abs(voltages[end])
 
     reference = level(components[0])

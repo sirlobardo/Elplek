@@ -111,7 +111,7 @@ def test_fractions_reproduce_elplek(case: tuple[str, float]) -> None:
 
 
 def test_three_winding_pairs() -> None:
-    """Not compared with Elplek: the formulas of ``PutComp`` for ex3's transformer."""
+    """The formulas of ``PutComp`` for ex3's transformer; test_impedance_sum_loops has Elplek's."""
     diagram = ex3.diagram()
     unit = next(c for c in diagram.components if c.kind == "Three-winding transformer")
     for pair, reactance in ((12, "X1"), (13, "X3"), (23, "X2")):

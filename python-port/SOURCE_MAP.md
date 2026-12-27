@@ -2666,9 +2666,18 @@ diagram, is not needed for this.
 
 Compared with Elplek 0.995's window on `beispiel.sld`, to the five digits it shows: TL1, and
 TL1, TL7 and TL3, with B, the length and k0; T1, T1 and TL1, T1, TL1 and TL10, and T1 and
-T2 with both choices of Z0; and the tab "Analyze" for R and |Z| at 0.5 and X0 at 0.3. Not
-compared: three-winding transformers (only their formulas are tested), parallel lines, the
-quantities S and length in "Analyze", and loops of transformers.
+T2 with both choices of Z0; and the tab "Analyze" for R and |Z| at 0.5 and X0 at 0.3.
+
+Compared with Elplek 0.9945's window on `sld/impedance_sum_loops.sld`, which the port wrote
+(`tests/test_impedance_sum_loops.py`): the three pairs of a wye-wye-wye and of a wye-wye-delta
+transformer, five lines of which three are parallel, eight fractions with S and the length
+among them, and a loop of two transformers of 110/20 and 110/21.5 kV. All digits agree, but for
+one share of a line: 0.72430 in Elplek and 0.7243054 in the port. Two ideal transformers directly in parallel share their current in any way, so the port, which
+refused them, now takes the voltages from a least squares solution; different ratios or phase
+shifts are still refused. Elplek's result depends on its pivots there: from the
+line below them it agrees, from a transformer above them it finds 0 V, and then refers nothing
+to the first voltage (`UpdateSums`). A line without length adds nothing and gives no reference
+voltage, which is from the source only.
 
 ### Relay coordination calculator
 

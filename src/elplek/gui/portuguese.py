@@ -287,8 +287,8 @@ _CALCULATORS = {
     "Elplek's EMTP export writes at most 16 lines":
         "A exportação do Elplek para o EMTP escreve no máximo 16 linhas",
     "the fraction is not reached": "a fração não é alcançada",
-    "the lines and ideal transformers have no unique solution":
-        "as linhas e os transformadores ideais não têm uma solução única",
+    "ideal transformers in parallel have different ratios or phase shifts":
+        "transformadores ideais em paralelo têm relações ou defasagens diferentes",
     "Elplek's calculation requires at least one slack (feeder) bus":
         "O cálculo do Elplek precisa de pelo menos uma barra de referência (equivalente do "
         "sistema)",
