@@ -37,7 +37,10 @@ def notes(version: str) -> str:
     if found is None:
         raise SystemExit(f"The changelog has nothing about {version}")
     intro, heading, changes = found[1].partition("### ")
-    whole = "\n\n".join((intro.strip(), FILES.format(version), (heading + changes).strip()))
+    status = "## License\n\n" + (ROOT / "LICENSE-STATUS.txt").read_text(encoding="utf-8").strip()
+    whole = "\n\n".join(
+        (intro.strip(), status, FILES.format(version), (heading + changes).strip())
+    )
     # a release shows the end of each line, which the changelog has only for its width
     return re.sub(r"(?<=\S)\n[ ]*(?=[^\s|#-])", " ", whole) + "\n"
 

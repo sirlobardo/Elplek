@@ -8,6 +8,7 @@ HERE = Path(SPECPATH)
 ICON = str(HERE.parent / "build" / "pyplek.png")
 data = collect_data_files("elplek") + [
     (str(HERE.parent / "LICENSE"), "licenses/pyplek"),
+    (str(HERE.parent / "LICENSE-STATUS.txt"), "licenses/pyplek"),
     (str(HERE / "THIRD_PARTY.md"), "licenses"),
 ]
 for package in ("numpy", "PySide6_Essentials", "shiboken6"):

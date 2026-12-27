@@ -1,6 +1,11 @@
 # Software that comes with an installed pyplek
 
-pyplek itself has the Apache License 2.0; see `pyplek/LICENSE`. The installed program also has:
+The license of pyplek is not settled. Elplek's source was published without a license, and
+its author, Ilkka Leikkonen, has not been reached yet. The Apache License 2.0 in this
+repository came with the copy of Elplek that it was forked from; the author has not
+confirmed it. See `pyplek/LICENSE`.
+
+The installed program also has:
 
 | Software | License | Source |
 |---|---|---|

@@ -32,7 +32,7 @@ for program in "pyplek elplek.cli" "pyplek-gui elplek.gui.__main__"; do
         > "$stage/usr/local/bin/$1"
     chmod 755 "$stage/usr/local/bin/$1"
 done
-cp LICENSE "$stage/usr/local/share/licenses/pyplek/"
+cp LICENSE LICENSE-STATUS.txt "$stage/usr/local/share/licenses/pyplek/"
 cp src/elplek/gui/icon.svg "$stage/usr/local/share/icons/hicolor/scalable/apps/pyplek.svg"
 cat > "$stage/usr/local/share/applications/pyplek.desktop" <<END
 [Desktop Entry]
@@ -55,7 +55,6 @@ maintainer: "https://github.com/sirlobardo/Elplek/issues"
 www: "https://github.com/sirlobardo/Elplek"
 prefix: /usr/local
 abi: "FreeBSD:$major:*"
-licenses: [APACHE20]
 deps: {
 END
     for package in "python3$number" "$flavor-numpy" "$flavor-pyside6"; do

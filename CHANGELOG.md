@@ -7,6 +7,11 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- The project no longer says that pyplek is under the Apache License 2.0: its license is not
+  settled, as `LICENSE-STATUS.txt` tells.
+
 ## [0.3.0] - 2026-12-27
 
 Still alpha, and the first version with the graphical interface, which now has what Elplek's

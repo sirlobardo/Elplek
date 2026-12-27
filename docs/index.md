@@ -58,5 +58,11 @@ differences that remain, what follows Elplek's source only and what the port ref
 
 Elplek and its Delphi source are the work of Ilkka Leikkonen. The source was published on
 the program's site after its development ended; this repository keeps a copy. The port
-follows that source, and `SOURCE_MAP.md` names the Delphi routine behind each rule. The
-Python port is under the Apache License 2.0; credit the original author when you use it.
+follows that source, and `SOURCE_MAP.md` names the Delphi routine behind each rule. Credit
+the original author when you use it.
+
+!!! warning "License"
+    The license of pyplek is not settled. Elplek's source was published without a license, and
+    its author, Ilkka Leikkonen, has not been reached yet. The Apache License 2.0 in this
+    repository came with the copy of Elplek that it was forked from; the author has not
+    confirmed it.

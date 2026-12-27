@@ -5,7 +5,7 @@ repo_url: https://github.com/sirlobardo/Elplek
 repo_name: sirlobardo/Elplek
 edit_uri: edit/python-port/docs/
 copyright: >-
-  Elplek by Ilkka Leikkonen, Kokkola, Finland. Python port under the Apache License 2.0.
+  Elplek by Ilkka Leikkonen, Kokkola, Finland. The license of the Python port is not settled.
 
 theme:
   name: material
