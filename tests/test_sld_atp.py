@@ -158,6 +158,7 @@ def test_node_names():
 
 
 REFUSED = {
+    "ampacity_limits.sld": "Three-winding transformer",
     "coupled_lines_two_voltages.sld": "Mutual impedance",
     "distance_open_breakers.sld": "Synch.Motor",
     "dynamic_two_synchronous_motors.sld": "Synch.Motor",

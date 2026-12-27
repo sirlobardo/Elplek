@@ -13,6 +13,7 @@ Python functions may still change between minor versions.
 
 ### Changed
 
+- The ampacity limits A1 to A4 that the window shows were compared with Elplek and agree.
 - Dynamic faults on coupled lines of 20 and 45 kV beside an earthed line were compared with
   Elplek and agree.
 - IEC 60909 faults beside a generator with a three-winding transformer, an autotransformer,

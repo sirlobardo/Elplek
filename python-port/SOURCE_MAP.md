@@ -3149,7 +3149,10 @@ is 0.2470 from the rounded 0.1235, not 0.2469. All texts agree.
    more than 60 points it leaves out the 61st from the end (``CurveFromMoreFuses``: the second
    column starts at ``ii+CharGrid.rowcount``, one too far). The port keeps all of it.
    `report.py` makes the reports of ``tab.pas`` and ``Paramrep.pas`` in its own arrangement. The
-   ampacity limits are in `src/elplek/sld_ampacity.py` (``AmpageLimits``, ``elplex.pas``), and the
+   ampacity limits are in `src/elplek/sld_ampacity.py` (``AmpageLimits``, ``elplex.pas``). Those of
+   ten components in five calculations were compared with Elplek 0.9945's diagram, with limits
+   0.3 % from the currents, and agree (`tests/test_sld_ampacity_elplek.py`); the load flows with
+   tap changers were not among them. The
    filter is `SldComponent.marked` (``gFiltChar``, ``utildef.pas``).
    `phasors.py` has the phase currents and voltages that ``GetCurrents``, ``GetVoltages`` and
    ``GetCompCurrents`` (``currphas.pas``) read for the forms of ``phasor.pas``, ``voltphas.pas``
