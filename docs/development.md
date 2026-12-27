@@ -53,6 +53,9 @@ python -m pip install ".[gui]" pyinstaller pillow
 python packaging/build.py            # in dist; --folder stops before the installer
 ```
 
-The *Installers* workflow does this for Windows, macOS and Linux when `packaging` or
+`packaging/freebsd.sh` makes the package for the FreeBSD where it runs, as root, and tries it.
+
+The *Installers* workflow does this for Windows, macOS, Linux and FreeBSD, and builds the wheel and
+tries it on OpenBSD, when `packaging` or
 `pyproject.toml` changes and for the tag of a version. It installs each result, tries it, removes
 it and keeps the files with the run, from where they go to a release by hand.

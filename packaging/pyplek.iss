@@ -9,11 +9,11 @@ DisableProgramGroupPage=yes
 ; for the user alone, which needs no administrator, unless another choice is made
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#Allowed}
+ArchitecturesInstallIn64BitMode={#Allowed}
 LicenseFile=..\LICENSE
 OutputDir=..\dist
-OutputBaseFilename=pyplek-{#Version}-windows-setup
+OutputBaseFilename=pyplek-{#Version}-{#System}-setup
 SetupIconFile=..\build\pyplek.ico
 UninstallDisplayIcon={app}\pyplek-gui.exe
 ChangesAssociations=yes

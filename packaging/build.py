@@ -92,7 +92,10 @@ def windows_installer(name: str) -> None:
     compiler = next((place for place in places if place and Path(place).is_file()), None)
     if compiler is None:
         raise SystemExit("Inno Setup is not installed: https://jrsoftware.org/isinfo.php")
-    run(compiler, "/Qp", f"/DVersion={name}", ROOT / "packaging" / "pyplek.iss")
+    arm = platform.machine() == "ARM64"  # of this Python, whose programs were packed
+    system, allowed = ("windows-arm64", "arm64") if arm else ("windows", "x64compatible")
+    run(compiler, "/Qp", f"/DVersion={name}", f"/DSystem={system}", f"/DAllowed={allowed}",
+        ROOT / "packaging" / "pyplek.iss")  # fmt: skip
 
 
 def mac_installer(name: str) -> None:

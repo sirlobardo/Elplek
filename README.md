@@ -19,8 +19,8 @@ diagrams (`.sld` files) and gives the results that Elplek gives: load flows, dyn
 impedances, open lines, overcurrent and distance relays, Elplek's calculators and its ATP
 and EMTP exports. It is checked calculation by calculation against Elplek itself; it is
 not a certified engineering tool. It is alpha. Its graphical interface draws diagrams, calculates
-them and shows the results and the curves of the relays, and has installers for Windows, macOS and
-Linux in the [releases](https://github.com/sirlobardo/Elplek/releases) from 0.3.0 on.
+them and shows the results and the curves of the relays, and has installers for Windows, macOS,
+Linux and FreeBSD in the [releases](https://github.com/sirlobardo/Elplek/releases) from 0.3.0 on.
 
 ![A load flow in the window of pyplek](docs/images/gui-load-flow.png)
 

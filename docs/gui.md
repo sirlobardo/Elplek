@@ -15,8 +15,8 @@ pyplek-gui network.sld
 ```
 
 `python -m elplek.gui` does the same. PySide6 has packages for Windows, Linux and macOS. The
-window was used on Windows. On Linux and macOS nobody has used it yet: its automatic tests run on
-Linux, and its installers are tried on all three.
+window was used on Windows. On the other systems nobody has used it yet: its automatic tests run on
+Linux, and what is below is installed and started on each system, on BSD without a screen.
 
 ### Installers
 
@@ -25,15 +25,35 @@ An installer has everything that is needed, also Python. The releases from 0.3.0
 | System | File | |
 |---|---|---|
 | Windows 10 or later | `pyplek-*-windows-setup.exe` | for one user, without an administrator |
+| Windows 11 on ARM | `pyplek-*-windows-arm64-setup.exe` | the same |
 | macOS, Apple silicon | `pyplek-*-macos-arm64.dmg` | drag pyplek to Applications |
 | macOS, Intel | `pyplek-*-macos-x86_64.dmg` | the same |
 | Debian, Ubuntu 22.04 or later | `pyplek-*-linux-x86_64.deb` | `sudo apt install ./pyplek-*.deb` |
 | other Linux with glibc 2.35 | `pyplek-*-linux-x86_64.tar.gz` | unpack it and start `pyplek/pyplek-gui` |
+| FreeBSD 14 | `pyplek-*-freebsd14.pkg` | `pkg install ./pyplek-*.pkg`, as root |
+| FreeBSD 15 | `pyplek-*-freebsd15.pkg` | the same |
 
 They are not signed, so Windows and macOS warn before the first start. In Windows choose *More
 info* and *Run anyway*; in macOS open *System Settings > Privacy & Security* and choose *Open
-Anyway*. In Windows pyplek is then also in the *Open with* menu of `.sld` files, and the program
+Anyway*. The packages for FreeBSD use its own Python, NumPy and PySide6, from the *quarterly*
+packages that it has at first, and must be built again when FreeBSD goes to another Python.
+In Windows pyplek is then also in the *Open with* menu of `.sld` files, and the program
 that opens them does not change.
+
+### OpenBSD and others
+
+`pyplek-*-py3-none-any.whl` is for every system with Python, NumPy and PySide6. On OpenBSD, where it
+was tried with version 7.9:
+
+```sh
+doas pkg_add py3-numpy pyside6
+python3 -m venv --system-site-packages ~/pyplek
+~/pyplek/bin/pip install --no-deps ./pyplek-*.whl
+~/pyplek/bin/pyplek-gui network.sld
+```
+
+No PySide6 was found among the packages of NetBSD 10.1. The commands of `pyplek` need only NumPy, but
+were not tried there.
 
 ## Several diagrams
 

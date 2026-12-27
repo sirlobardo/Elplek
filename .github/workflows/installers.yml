@@ -22,7 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         # an older Ubuntu, because the program needs at least the glibc of where it is built
-        os: [windows-latest, macos-latest, macos-15-intel, ubuntu-22.04]
+        os: [windows-latest, windows-11-arm, macos-latest, macos-15-intel, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -60,7 +60,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $setup = (Get-Item dist\pyplek-*-windows-setup.exe).FullName
+          $setup = (Get-Item dist\pyplek-*-setup.exe).FullName
           $options = "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER"
           $done = Start-Process $setup $options -Wait -PassThru
           if ($done.ExitCode) { throw "The setup ended with $($done.ExitCode)" }
@@ -114,4 +114,62 @@ jobs:
             dist/*.dmg
             dist/*.deb
             dist/*.tar.gz
+          if-no-files-found: error
+
+  freebsd:
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ["14", "15"]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build the package and try it on FreeBSD
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915  # v1.6.1
+        with:
+          release: ${{ matrix.release }}
+          run: |
+            # the packages that FreeBSD itself offers first; this machine has the latest ones
+            sed -i '' 's,/latest",/quarterly",' /etc/pkg/FreeBSD.conf
+            sh packaging/freebsd.sh
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: pyplek-FreeBSD-${{ matrix.release }}
+          path: dist/*.pkg
+          if-no-files-found: error
+
+  wheel:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build the package for Python
+        run: python3 -m pip wheel --no-deps --wheel-dir dist .
+
+      - name: Install and try it on OpenBSD
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3  # v1.4.9
+        with:
+          run: |
+            set -e
+            pkg_add py3-numpy pyside6
+            python3 -m venv --system-site-packages /tmp/pyplek
+            /tmp/pyplek/bin/pip install --no-deps dist/pyplek-*.whl
+            /tmp/pyplek/bin/pyplek info "$PWD/python-port/reference-cases/sld/relay_coordination.sld"
+            status=0
+            QT_QPA_PLATFORM=offscreen timeout 15 /tmp/pyplek/bin/pyplek-gui \
+              "$PWD/python-port/reference-cases/sld/relay_coordination.sld" || status=$?
+            test "$status" = 124
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: pyplek-wheel
+          path: dist/*.whl
           if-no-files-found: error

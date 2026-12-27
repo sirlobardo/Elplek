@@ -7,7 +7,7 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-26
+## [0.3.0] - 2026-12-27
 
 Still alpha, and the first version with the graphical interface, which now has what Elplek's
 window has, but for what `docs/gui.md` names at its end. It comes with installers. The versions
@@ -100,8 +100,8 @@ after it are for corrections, tests and refinement.
   place where they get their current is drawn where it is, also for relays that are turned.
 - Changes that were not saved can be recovered after the computer went off or the program was
   ended, and a file is on the disk before it takes the place of the old one.
-- Installers of the window for Windows, macOS and Linux, which need no Python. In Windows the files
-  of diagrams get an icon of their own where pyplek opens them.
+- Installers of the window for Windows, also on ARM, macOS and Linux, which need no Python, packages
+  for FreeBSD 14 and 15, and a wheel, which was tried on OpenBSD. In Windows the files of diagrams get an icon of their own where pyplek opens them.
 - A diagram that is opened from a folder gets a tab in the window that is open already.
 - An icon for the program, after that of Elplek.
 - `elplek.sld_load_flow_currents.sld_load_flow_current`, the current of a current transformer in
