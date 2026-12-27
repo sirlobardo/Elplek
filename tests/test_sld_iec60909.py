@@ -14,6 +14,7 @@ from elplek.sld import (
     SldComponent,
     SldDiagram,
     SldError,
+    read_sld,
 )
 from elplek.sld_iec60909 import (
     NoVoltageLevelWarning,
@@ -65,6 +66,15 @@ def current(drawing: SldDiagram, **options) -> float:
 def test_diagram_reproduces_elplek(name: str) -> None:
     for box, (error, limit) in reference.CASES[name].errors().items():
         assert error <= limit, box
+
+
+def test_a_fault_with_nothing_connected_is_refused() -> None:
+    saved = read_sld(REFERENCE_CASES / "sld" / "asm_yd_two_machine_fault.sld")
+    alone = replace(saved, components=tuple(
+        replace(c, in_use=c.in_use and c.label != "CT1") for c in saved.components
+    ))  # fmt: skip
+    with pytest.raises(SldError, match="nothing in use is connected to the fault"):
+        solve_sld_iec_fault(alone)
 
 
 def test_fault_at_a_component() -> None:

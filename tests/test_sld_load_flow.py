@@ -2,15 +2,16 @@ from __future__ import annotations
 
 import sys
 from cmath import phase
+from dataclasses import replace
 from math import degrees, pi, radians, sqrt, tan
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from elplek.sld import SldDiagram, SldError, parse_sld
+from elplek.sld import SldDiagram, SldError, parse_sld, read_sld
 from elplek.sld_load_flow import sld_load_flow_network, solve_sld_load_flow
-from elplek.sld_symbols import SLD_SYMBOLS
+from elplek.sld_symbols import SLD_PARAMETERS, SLD_SYMBOLS
 from elplek.ybus import build_ybus
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -289,6 +290,36 @@ def test_load_scenarios_and_multiplier() -> None:
     ):
         result = solve_sld_load_flow(drawing, scenario=scenario)
         assert result["Ld1"].powers[0] == pytest.approx(power)
+
+
+def test_a_scenario_with_bad_data_does_harm_only_where_it_is_used() -> None:
+    sections = ("1e6 20000 1 2", "1e6 0 1 1", "3e6 20000 0.5 1")
+    drawing = diagram(feeder(), load(32, "2e6 20000 0.8 1", sections=sections), version="0.99")
+    for scenario in (None, "A", "C"):
+        solve_sld_load_flow(drawing, scenario=scenario)
+    with pytest.raises(SldError, match="load Ld1: scenario B needs a voltage above 0"):
+        solve_sld_load_flow(drawing, scenario="B")
+
+
+@pytest.mark.parametrize(
+    ("label", "name", "value", "message"),
+    [
+        ("Ld1", "Vn", 0.0, "load Ld1: the voltage Vn must be above 0"),
+        ("Ld1", "pf", 1.2, "load Ld1: the power factor pf must be between -1 and 1"),
+        ("G1", "Vn", 0.0, "generator G1: the voltage Vn must be above 0"),
+        ("T1", "V2", 0.0, "transformer T1: the voltage V2 must be above 0"),
+    ],
+)
+def test_refusals_name_the_component(label, name, value, message) -> None:
+    drawing = read_sld(REFERENCE_CASES / "sld" / "lf_generator_load.sld")
+    changed = drawing.find(label)
+    values = list(changed.parameters)
+    values[SLD_PARAMETERS[changed.kind][0].index(name)] = value
+    new = replace(changed, parameters=tuple(values))
+    components = tuple(new if c is changed else c for c in drawing.components)
+    with pytest.raises(SldError) as refusal:
+        solve_sld_load_flow(replace(drawing, components=components))
+    assert str(refusal.value) == message
 
 
 def test_components_out_of_use_and_faults_have_no_effect() -> None:

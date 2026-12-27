@@ -7,6 +7,23 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- Dynamic faults, relays and distance relays of a large network are about ten times faster, its
+  fault at all buses eight times, and the results are written in the window four times faster.
+- A calculation that cannot be done names the load, generator or transformer with the wrong
+  value. A fault with nothing connected to it is refused in the same words by every method.
+
+### Fixed
+
+- A dynamic fault with a generator or motor in a part of the network that is apart from the
+  fault, as behind an open breaker, was refused when that part had no path to earth. The
+  machines apart from the fault now keep their currents, as in Elplek's `IsFaultFeltHere`.
+- A load scenario with wrong values stopped every calculation, also those without it.
+- A copied text was not pasted at the pointer.
+- With several diagrams open, going to another tab after changing what is shown could give an
+  error about the components that were selected before.
+
 ## [0.3.2] - 2026-12-27
 
 Still alpha. It corrects the impedance sum, synchronous motors with data out of order and some

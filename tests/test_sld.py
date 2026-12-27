@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -391,3 +392,12 @@ def test_short_circuits_are_numbered_last() -> None:
     assert nodes["T4"] == (13, 29, 38, 39, 40, 41)
     assert nodes["T5"] == (13, 32, 42, 43, 44, 45)
     assert nodes["TL1"] == (5, 1, 46)
+
+
+def test_the_nodes_are_found_once_for_each_diagram() -> None:
+    diagram = read_sld(REFERENCE_CASES / "sld" / "relay_coordination.sld")
+    assert connect_sld(diagram) is connect_sld(diagram)
+    components = tuple(replace(c, in_use=c.label != "CT1") for c in diagram.components)
+    changed = replace(diagram, components=components)
+    assert connect_sld(changed) != connect_sld(diagram)
+    assert connect_sld(changed) == connect_sld(replace(changed))

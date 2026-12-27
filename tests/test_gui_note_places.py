@@ -50,6 +50,14 @@ def test_a_wire_is_covered_rather_than_a_symbol() -> None:
     assert note_places([Note(AREA, WANTED)], around) == [WANTED]
 
 
+def test_what_is_far_away_changes_nothing() -> None:
+    near = [((122.0, 60.0, 180.0, 160.0), TEXT), ((90.0, 60.0, 98.0, 160.0), 1.0)]
+    far = [((x, y, x + 50, y + 50), 1.0) for x in (900.0, 2000.0) for y in (-800.0, 100.0)]
+    notes = [Note(AREA, WANTED), Note((100.0, 124.0, 120.0, 144.0), WANTED)]
+    distant = Note((900.0, 900.0, 920.0, 920.0), (923.0, 905.0, 953.0, 915.0))
+    assert note_places([*notes, distant], near + far)[:2] == note_places(notes, near)
+
+
 def test_results_that_want_the_same_place_are_both_at_their_components() -> None:
     below = (100.0, 124.0, 120.0, 144.0)
     notes = [Note(AREA, WANTED), Note(below, WANTED)]

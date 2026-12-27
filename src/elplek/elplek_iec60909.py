@@ -433,6 +433,8 @@ class IecTransformer:
         resistance = factor * self.impedance.real
         no_load = self.from_voltage / (sqrt(3) * self.magnetizing_current)
         reactance = factor * self.impedance.imag * scale
+        if no_load <= resistance:
+            raise ValueError("the resistance of a transformer is above its no-load impedance")
         x11 = scale * sqrt(no_load**2 - resistance**2)
         x22 = ratio**2 * x11
         x12 = ratio * (x11 - reactance / 2)

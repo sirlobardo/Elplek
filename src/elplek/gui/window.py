@@ -1713,6 +1713,7 @@ class MainWindow(QMainWindow):
         self.view.set_tool("")
         if not empty and one.scene.display != self.display:
             shown = one.scene.shown
+            one.scene.blockSignals(True)  # it loses its selection when it is deleted
             one.scene = DiagramScene(one.diagram, self.display)
             one.scene.selectionChanged.connect(self._show_selected)
             one.scene.show_notes(*shown)
@@ -2599,7 +2600,8 @@ class MainWindow(QMainWindow):
         self._pasted_at = place
         dx = dy = 2 * draw.GRID * self._pasted
         if place is not None:
-            points = [point for component in copied.components for point in component.points]
+            points = [point for component in copied.components
+                      for point in (component.points or [(component.left, component.top)])]
             points += [point for one in more for point in (one.box[:2], one.box[2:])]
             xs, ys = zip(*points)
             dx += draw.nearest(place.x() - (min(xs) + max(xs)) / 2)

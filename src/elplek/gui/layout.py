@@ -146,16 +146,20 @@ def _around(note: Note) -> np.ndarray:
 
 def _covered(places: np.ndarray, boxes: np.ndarray) -> np.ndarray:
     """The area that each place covers of each box."""
-    low = np.maximum(places[:, None, :2], boxes[None, :, :2])
-    high = np.minimum(places[:, None, 2:], boxes[None, :, 2:])
-    return np.prod(np.clip(high - low, 0, None), axis=2)
+    left, top, right, bottom = places.T[:, :, None]
+    left_2, top_2, right_2, bottom_2 = boxes.T
+    width = np.minimum(right, right_2) - np.maximum(left, left_2)
+    height = np.minimum(bottom, bottom_2) - np.maximum(top, top_2)
+    return np.maximum(width, 0.0) * np.maximum(height, 0.0)
 
 
 def _gaps(places: np.ndarray, boxes: np.ndarray) -> np.ndarray:
     """The distance of each place from each box."""
-    apart = np.maximum(places[:, None, :2] - boxes[None, :, 2:],
-                       boxes[None, :, :2] - places[:, None, 2:])  # fmt: skip
-    return np.hypot(*np.moveaxis(np.clip(apart, 0, None), 2, 0))
+    left, top, right, bottom = places.T[:, :, None]
+    left_2, top_2, right_2, bottom_2 = boxes.T
+    across = np.maximum(np.maximum(left - right_2, left_2 - right), 0.0)
+    down = np.maximum(np.maximum(top - bottom_2, top_2 - bottom), 0.0)
+    return np.hypot(across, down)
 
 
 def _links(places: np.ndarray, area: Box) -> tuple[np.ndarray, np.ndarray]:
@@ -168,11 +172,14 @@ def _links(places: np.ndarray, area: Box) -> tuple[np.ndarray, np.ndarray]:
 def _crossed(starts: np.ndarray, ends: np.ndarray, boxes: np.ndarray) -> np.ndarray:
     """Whether each line goes through each box."""
     way = ends - starts
-    way = np.where(np.abs(way) < 1e-9, 1e-9, way)[:, None, :]
-    first = (boxes[None, :, :2] - starts[:, None, :]) / way
-    second = (boxes[None, :, 2:] - starts[:, None, :]) / way
-    enters = np.minimum(first, second).max(axis=2)
-    leaves = np.maximum(first, second).min(axis=2)
+    way = np.where(np.abs(way) < 1e-9, 1e-9, way)
+    (way_x, way_y), (x, y) = way.T[:, :, None], starts.T[:, :, None]
+    left, top, right, bottom = boxes.T
+    first_x, second_x = (left - x) / way_x, (right - x) / way_x
+    first_y, second_y = (top - y) / way_y, (bottom - y) / way_y
+    # one after another for x and y: over an axis of two numpy takes several times as long
+    enters = np.maximum(np.minimum(first_x, second_x), np.minimum(first_y, second_y))
+    leaves = np.minimum(np.maximum(first_x, second_x), np.maximum(first_y, second_y))
     return (np.maximum(enters, 0.0) < np.minimum(leaves, 1.0)) & (leaves - enters > 1e-6)
 
 
@@ -205,6 +212,17 @@ class _Choice:
         order = np.argsort(cost, kind="stable")[:_KEPT]
         self.places, self.cost = places[order], cost[order]
         self.starts, self.ends, self.far = self.starts[order], self.ends[order], far[order]
+        # what all its places and their lines to the component are in, with some room
+        low = np.minimum(self.places[:, :2].min(axis=0), note.area[:2]) - _MARGIN - 1
+        high = np.maximum(self.places[:, 2:].max(axis=0), note.area[2:]) + _MARGIN + 1
+        self.window = (*low, *high)
+
+
+def _within(low: np.ndarray, high: np.ndarray, window: Box) -> np.ndarray:
+    """Whether each box with these corners reaches into the window."""
+    left, top, right, bottom = window
+    across = (low[:, 0] <= right) & (high[:, 0] >= left)
+    return across & (low[:, 1] <= bottom) & (high[:, 1] >= top)
 
 
 def _together(places: np.ndarray, others: np.ndarray) -> np.ndarray:
@@ -235,12 +253,17 @@ class _Places:
     def best(self, number: int) -> int:
         """The place of a result among the others and the lines to them."""
         choice = self.choices[number]
-        rest = np.arange(len(self.chosen)) != number
+        # the others that are far away change nothing
+        rest = _within(self.box[:, :2], self.box[:, 2:], choice.window)
+        rest[number] = False
         cost = choice.cost + _together(choice.places, self.box[rest]).sum(axis=1)
-        if choice.far.any():
+        if rest.any() and choice.far.any():
             crossed = _crossed(choice.starts, choice.ends, self.box[rest]).any(axis=1)
             cost += _CROSSES * crossed * choice.far
-        lines = rest & self.far
+        lines = self.far & _within(
+            np.minimum(self.start, self.end), np.maximum(self.start, self.end), choice.window
+        )
+        lines[number] = False
         if lines.any():
             crossed = _crossed(self.start[lines], self.end[lines], choice.places)
             cost += _CROSSES * crossed.sum(axis=0)

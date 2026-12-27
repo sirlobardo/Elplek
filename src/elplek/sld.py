@@ -20,6 +20,7 @@ import math
 import warnings
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from os import PathLike
 from pathlib import Path
 
@@ -203,6 +204,15 @@ class SldDiagram:
         if len(found) != 1:
             raise KeyError(f"{len(found)} components are labelled {label!r}")
         return found[0]
+
+    @cached_property
+    def _nodes(self) -> tuple[tuple[int | None, ...], ...]:
+        """For `connect_sld`, which many results ask for again; a diagram does not change."""
+        return _connect(self, _WIRES + _CURRENT_TRANSFORMERS)
+
+    @cached_property
+    def _nodes_between_current_transformers(self) -> tuple[tuple[int | None, ...], ...]:
+        return _connect(self, _WIRES)
 
 
 def _nearest_grid(value: int) -> int:
@@ -555,8 +565,14 @@ def connect_sld(
     keeps them apart only to describe the fault's position;
     ``through_current_transformers=False`` gives those nodes.
     """
+    if through_current_transformers:
+        return diagram._nodes
+    return diagram._nodes_between_current_transformers
+
+
+def _connect(diagram: SldDiagram, kinds: Sequence[str]) -> tuple[tuple[int | None, ...], ...]:
+    """`connect_sld`, with these kinds of components as wires."""
     components = diagram.components
-    kinds = _WIRES + (_CURRENT_TRANSFORMERS if through_current_transformers else ())
     wires = _wires(components, kinds)
     groups = _wire_groups(wires)
     wire_indices = {wire.index for wire in wires}

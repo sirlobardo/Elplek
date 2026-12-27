@@ -111,26 +111,33 @@ class MachineCouplingWarning(UserWarning):
     """
 
 
-def _clamped_derivative_impedance(impedance: complex) -> complex:
-    """Apply RotorDQEquations' ``dVdICrit`` thresholds to one entry.
+def _clamped_derivative_impedances(impedances: np.ndarray) -> np.ndarray:
+    """Apply RotorDQEquations' ``dVdICrit`` thresholds to each entry.
 
-    ``impedance`` is ``-dV/dI``. The source zeroes a component whose magnitude
+    ``impedances`` are ``-dV/dI``. The source zeroes a component whose magnitude
     is below the threshold. It also zeroes a negative resistance and keeps a
     capacitive reactance, and tells the user (``NegRes``, ``capacit``).
     """
-    magnitude = abs(impedance)
-    critical = 0.0011 if magnitude < 0.1 else 0.011 * magnitude
-    resistance = impedance.real if impedance.real > critical else 0.0
-    reactance = impedance.imag if impedance.imag > critical else 0.0
-    if impedance.real < -critical:
+    impedances = np.asarray(impedances, dtype=complex)
+    resistances, reactances = impedances.real, impedances.imag
+    magnitudes = np.abs(impedances)
+    critical = np.where(magnitudes < 0.1, 0.0011, 0.011 * magnitudes)
+    if (resistances < -critical).any():
         warnings.warn(
             "Negative resistance in the machine dV/dI, taken as zero",
             MachineCouplingWarning,
         )
-    if impedance.imag < -critical:
+    if (reactances < -critical).any():
         warnings.warn("Capacitive machine dV/dI", MachineCouplingWarning)
-        reactance = impedance.imag
-    return complex(resistance, reactance)
+    return (
+        np.where(resistances > critical, resistances, 0.0)
+        + 1j * np.where(np.abs(reactances) > critical, reactances, 0.0)
+    )
+
+
+def _clamped_derivative_impedance(impedance: complex) -> complex:
+    """`_clamped_derivative_impedances` of one entry."""
+    return complex(_clamped_derivative_impedances(np.array(impedance)))
 
 
 def _mutual_coupling_reactance(model: DecoupledAsynchronousMachine) -> float:
@@ -450,9 +457,8 @@ def step_asynchronous_network_state(
         raise AsynchronousMotorError("dt must be finite and non-negative")
     omega = network.network_angular_frequency
     states = np.asarray(states, dtype=complex)
-    clamp = np.vectorize(_clamped_derivative_impedance, otypes=[complex])
-    machine_terms = clamp(network.impedance) / omega
-    feeder_terms = clamp(network.feeder_transfer) / omega
+    machine_terms = _clamped_derivative_impedances(network.impedance) / omega
+    feeder_terms = _clamped_derivative_impedances(network.feeder_transfer) / omega
     lr = np.array([p.rotor_inductance for p in network.machines])
     rr = np.array([p.rotor_resistance for p in network.machines])
     msr = np.array([p.mutual_inductance for p in network.machines])

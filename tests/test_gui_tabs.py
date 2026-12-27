@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 from pathlib import Path
 from time import monotonic
 
@@ -83,6 +84,19 @@ def test_each_diagram_has_a_tab(window) -> None:
     window.tabs.setCurrentIndex(0)
     assert window.path.name == FIRST and window.windowTitle().startswith(FIRST)
     assert len(window.diagram.components) == len(window.view.scene().items_by_index) == 108
+
+
+def test_a_selection_of_another_tab_is_not_that_of_this_one(window, monkeypatch) -> None:
+    """What is shown was changed since the first tab was left with its components selected."""
+    errors = []
+    monkeypatch.setattr(sys, "excepthook", lambda *error: errors.append(error))
+    for number in (0, 1, 0, 1):
+        window._select_all()
+        window.label_action.trigger()
+        window._select_all()
+        window.tabs.setCurrentIndex(number)
+    assert not errors
+    assert all(place < len(window.diagram.components) for place in window._shown_places)
 
 
 def test_the_results_of_each_one_come_back(window) -> None:

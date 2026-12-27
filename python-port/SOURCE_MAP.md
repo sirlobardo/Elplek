@@ -1981,6 +1981,15 @@ of the last digit shown and 6e-5 of the largest current in the row, or 4 mA (a m
 that has fallen from 613 to 7 A; the cause was not looked for). Elplek shows "negative
 resistance !?" in the unsymmetrical faults, for which the port has a `MachineCouplingWarning`.
 
+A generator or motor can also be apart from the fault with a voltage of its own. Without a
+path to earth but the machines themselves, the equations had no solution and the port refused
+the fault. It now puts 1e-7 of the largest admittance to earth in such a part, and gives its
+machines their currents before the fault at every time, which is what `IsFaultFeltHere` does
+with a machine whose current does not change. This follows Elplek's source and was not compared
+with Elplek itself. In 348 faults of the reference diagrams, each with one current transformer
+or breaker opened, the fault current is that of the diagram without the part within 1e-8
+(`tests/test_sld_without_supply.py` has 15 of them).
+
 A synchronous motor without supply has no internal voltage either. `InitialRotorCurrents`
 then puts its D axis at zero degrees, and with no field current it stays at 0 V. A load
 without current in the load flow gets its nominal impedance in the fault (`LoadImped`); the

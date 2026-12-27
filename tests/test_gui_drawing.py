@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -386,6 +387,19 @@ def test_components_are_copied_cut_and_pasted(window) -> None:
     window.new_diagram()
     window._paste()
     assert len(window.diagram.components) == 5
+
+
+def test_a_text_is_pasted_at_the_pointer(window) -> None:
+    """It has no connection, whose place the others are put by."""
+    saved = next(d for d in map(read_sld, sorted(CASES.glob("*.sld")))
+                 if any(c.kind == "Text" for c in d.components))  # fmt: skip
+    text = next(c for c in saved.components if c.kind == "Text")
+    _network(window)
+    alone = replace(saved, components=(text,), other_lines=())
+    QGuiApplication.clipboard().setText(format_sld(alone))
+    window._paste(QPointF(400, 320))
+    pasted = window.diagram.components[-1]
+    assert pasted.kind == "Text" and (pasted.left, pasted.top) == (400, 320)
 
 
 def test_a_bus_covers_the_end_of_a_wire(window) -> None:

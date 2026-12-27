@@ -131,6 +131,8 @@ _SHORTEST_MOTOR_TIME_CONSTANT = 0.01  # s, of T' (``GetSMotPar``)
 _SHORTEST_GENERATOR_TIME_CONSTANT = 0.01  # s, ``Tmin`` of ``GetGenPar``
 _MOTOR_SMALLEST_REACTANCE = 314.159 * 1e-6  # ohm, ``omega_nom*Lmin`` of ``ReadSMotReact``
 _CURRENT_TRANSFORMERS = ("Current Transformer", "Sum Current Transformer", SUMMING_TRANSFORMER)
+_NO_EARTH = 1e-9  # of the largest admittance, the least that a path to earth has
+_APART_ADMITTANCE = 1e-7  # of the largest admittance, to earth in a part without a path
 _BOLTED_ADMITTANCE = 1e9  # of the largest one, as in `load_flow_fault_network`
 _FELT_CHANGE = 0.0025  # of the current before the fault, or A below 1 A
 
@@ -799,29 +801,75 @@ def _unshifted(state: LoadFlowPrefaultState, phases: np.ndarray) -> LoadFlowPref
     )
 
 
-def _with_dead_parts_earthed(state: LoadFlowPrefaultState) -> LoadFlowPrefaultState:
-    """The state with an admittance to earth in every part without voltage.
+def _with_apart_earthed(state: LoadFlowPrefaultState, fault_row: int) -> LoadFlowPrefaultState:
+    """The state with an admittance to earth in the parts that need one apart from the fault.
 
     A motor alone behind an open breaker has no path for a current, and the equations of
     the machines no solution. Elplek leaves such a motor out (``IsFaultFeltHere``). In a
     part whose machines have no voltage the admittance carries no current either.
+
+    A part with voltage may have no path to earth but its machines, as a generator alone.
+    Without the fault it keeps its state, but the equations of its machines have no solution
+    either. Its admittance is so small that it takes about 1e-7 of their short-circuit current.
     """
     matrix = state.node_admittance
+    passive = matrix.copy()
     voltages = np.zeros(len(matrix))
     for source in state.sources:
         voltages[source.node] = max(voltages[source.node], abs(source.voltage))
     for machine, voltage in zip(state.asynchronous, state.asynchronous_voltages, strict=True):
         row = state.bus_index[machine.bus_id]
         voltages[row] = max(voltages[row], abs(voltage))
+        passive[row, row] -= 1 / machine.equivalent.impedance
     earthed = matrix.copy()
     waiting = set(range(len(matrix)))
     while waiting:
         first = min(waiting)
         part = waiting - set(rows_apart(matrix, first))
-        if not voltages[list(part)].any():
+        inside = sorted(part)
+        if not voltages[inside].any():
             earthed[first, first] += 1
+        elif fault_row not in part:
+            block = passive[np.ix_(inside, inside)]
+            largest = max(
+                [np.abs(block).max()]
+                + [1 / abs(s.impedance) for s in state.sources if s.node in part and s.impedance]
+            )
+            if np.linalg.svd(block, compute_uv=False)[-1] < _NO_EARTH * largest:
+                earthed[first, first] += _APART_ADMITTANCE * largest
         waiting -= part
     return replace(state, node_admittance=earthed)
+
+
+def _with_apart_unchanged(
+    state: LoadFlowPrefaultState, sample: MixedFaultSample, fault_row: int
+) -> MixedFaultSample:
+    """The sample with the currents before the fault in the parts that it does not reach.
+
+    ``IsFaultFeltHere`` leaves their machines out of the equations, with constant currents.
+    """
+    apart = set(rows_apart(state.node_admittance, fault_row))
+    if not apart:
+        return sample
+    sources = sample.feeder_currents.copy()
+    internal = sample.synchronous_internal_voltages.copy()
+    motors = sample.asynchronous_currents.copy()
+    for number, source in enumerate(state.sources):
+        if source.node in apart:
+            sources[number] = state.source_currents[number]
+            if number >= state.feeder_count:
+                internal[number - state.feeder_count] = source.voltage
+    for number, machine in enumerate(state.asynchronous):
+        if state.bus_index[machine.bus_id] in apart:
+            voltage = state.asynchronous_voltages[number]
+            motors[number] = voltage / machine.equivalent.impedance
+    return replace(
+        sample,
+        feeder_currents=sources,
+        synchronous_currents=sources[state.feeder_count :],
+        synchronous_internal_voltages=internal,
+        asynchronous_currents=motors,
+    )
 
 
 def _is_felt(
@@ -915,9 +963,12 @@ def _results(
                 solved.fault.zero_current,
             )
 
-    voltages[:, 0] *= phases
     before = state.bus_voltages()
-    prefault = np.array([before[bus] for bus in rows]) * phases
+    prefault = np.array([before[bus] for bus in rows])
+    apart = rows_apart(state.node_admittance, rows[fault_bus])
+    voltages[:, 0, apart] = prefault[apart]
+    voltages[:, 0] *= phases
+    prefault = prefault * phases
 
     into = _part_currents(data, parts, voltages, rows)
     machines = [
@@ -1037,7 +1088,7 @@ def solve_sld_dynamic_fault(
     try:
         state = _prefault_state(data, load_flow, positive, load_admittances, rows)
         phases = _relative_phases(data, parts, rows, fault_bus)
-        state = _with_dead_parts_earthed(_unshifted(state, phases))
+        state = _with_apart_earthed(_unshifted(state, phases), rows[fault_bus])
         for load, value in zip(data.loads, load_admittances, strict=True):
             negative[rows[load.bus_id], rows[load.bus_id]] += value
         for source, (second, earthed) in zip(state.sources, sequences, strict=True):
@@ -1080,6 +1131,7 @@ def solve_sld_dynamic_fault(
             samples = mixed_machine_fault_at(fault, instants)
         else:
             samples = [replace(samples[0], time_s=time) for time in instants]
+        samples = [_with_apart_unchanged(state, s, rows[fault_bus]) for s in samples]
     except np.linalg.LinAlgError as exc:
         raise SldError("a part of the diagram has no connection to a source or to earth") from exc
     return _results(

@@ -39,9 +39,10 @@ def test_a_load_of_an_old_file_has_the_scenarios_of_a_new_load() -> None:
     example = reference.diagram()
     load = example.find("Ld1")
     assert load.sections == ()
-    scenarios = _load_scenarios(load)
-    assert scenarios.keys() == {"A", "B", "C"}
-    assert all(item.power() == pytest.approx(1 / 3) for item in scenarios.values())
+    for name in "ABC":
+        scenarios = _load_scenarios(load, name)
+        assert scenarios.keys() == {name}
+        assert scenarios[name].power() == pytest.approx(1 / 3)
     # without a scenario the load's own data count, and the current is another one
     own = solve_sld_dynamic_fault(example, "three_phase", times=[0.0])
     assert abs(own.fault_currents[0][0]) == pytest.approx(7169.8, abs=0.1)

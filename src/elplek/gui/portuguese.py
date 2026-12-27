@@ -1519,8 +1519,21 @@ _CALCULATIONS = {
     "generator {} has no positive power P": "o gerador {} não tem potência P positiva",
     "feeder {}: the voltage Vpp must be above 0":
         "equivalente do sistema {}: a tensão Vpp precisa ser maior que 0",
+    "generator {}: the voltage Vn must be above 0":
+        "gerador {}: a tensão Vn precisa ser maior que 0",
+    "generator {}: Rs or X must be above 0": "gerador {}: Rs ou X precisa ser maior que 0",
+    "load {}: the voltage Vn must be above 0": "carga {}: a tensão Vn precisa ser maior que 0",
+    "load {}: the power factor pf must be between -1 and 1":
+        "carga {}: o fator de potência pf precisa estar entre -1 e 1",
+    "load {}: scenario {} needs a voltage above 0 and a power factor between -1 and 1":
+        "carga {}: o cenário {} precisa de uma tensão maior que 0 "
+        "e de um fator de potência entre -1 e 1",
     "transformer {}: the voltage V1 must be above 0":
         "transformador {}: a tensão V1 precisa ser maior que 0",
+    "transformer {}: the voltage V2 must be above 0":
+        "transformador {}: a tensão V2 precisa ser maior que 0",
+    "the resistance of a transformer is above its no-load impedance":
+        "a resistência de um transformador é maior que a impedância em vazio dele",
     "feeder {} is on the bus of another feeder":
         "o equivalente do sistema {} está na barra de outro equivalente do sistema",
     "transformer {}: {} is not a phase shift of a wye-delta transformer":

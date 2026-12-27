@@ -210,12 +210,17 @@ class SldIecNetwork:
         impedance_correction: bool = True,
         ideal_transformers: bool = False,
     ) -> ElplekIecFault:
-        return solve_elplek_iec_fault(
-            **self._arguments(),
-            fault_type=fault_type,
-            impedance_correction=impedance_correction,
-            ideal_transformers=ideal_transformers,
-        )
+        try:
+            return solve_elplek_iec_fault(
+                **self._arguments(),
+                fault_type=fault_type,
+                impedance_correction=impedance_correction,
+                ideal_transformers=ideal_transformers,
+            )
+        except ValueError as exc:
+            if str(exc).startswith("Unknown fault bus"):
+                raise SldError("nothing in use is connected to the fault") from exc
+            raise
 
 
 @dataclass(frozen=True)

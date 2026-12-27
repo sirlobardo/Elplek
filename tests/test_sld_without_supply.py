@@ -39,7 +39,7 @@ from elplek import (  # noqa: E402
     solve_sld_dynamic_fault,
     solve_sld_load_flow,
 )
-from elplek.sld import read_sld  # noqa: E402
+from elplek.sld import connect_sld, read_sld  # noqa: E402
 
 REPORTS = CASES / "exports" / "dynamic_auxiliary_breakers_reports.txt"
 UNSUPPLIED = CASES / "sld" / "dynamic_unsupplied_loads.sld"
@@ -66,6 +66,54 @@ def _half_unit(shown: str) -> float:
     match = NUMBER.match(shown)
     assert match, shown
     return 10.0 ** (int(match.group(3) or 0) - len(match.group(2) or "")) / 2
+
+
+MACHINES = ("Feeder", "Generator", "Synch.Motor", "Asynchronous Motor or Generator")
+APART = [("iec_autotransformer_open_tertiary_y.sld", "CT7"),
+         ("coupled_lines_two_voltages.sld", "CG"), ("iec_station_neighbours.sld", "CG1"),
+         ("relays_last_cases.sld", "CG"), ("iec_transformer_shifts.sld", "CY1")]  # fmt: skip
+
+
+@pytest.mark.parametrize("fault_type", FAULTS)
+@pytest.mark.parametrize(("name", "opened"), APART)
+def test_a_part_with_a_source_of_its_own_keeps_its_state(name, opened, fault_type):
+    """``IsFaultFeltHere`` leaves its machines out; the fault is that of the diagram without it.
+
+    The part has no path to earth but its generators or motors, and the port had refused it.
+    """
+    drawing = read_sld(CASES / "sld" / name)
+    drawing = _out_of_use(drawing, {_place(drawing, opened)})
+    nodes = connect_sld(drawing)
+    reached = {
+        nodes[i][0] for i, c in enumerate(drawing.components)
+        if c.kind == "Short Circuit" and c.in_use
+    }  # fmt: skip
+    while more := {n for ends in nodes if reached & set(ends) for n in ends if n} - reached:
+        reached |= more
+    apart = {i for i, ends in enumerate(nodes) if any(ends) and not reached & set(ends)}
+    labels = [drawing.components[i].label for i in apart if drawing.components[i].kind in MACHINES]
+    result = solve_sld_dynamic_fault(drawing, fault_type, times=[0.0, 0.05])
+    alone = solve_sld_dynamic_fault(_out_of_use(drawing, apart), fault_type, times=[0.0, 0.05])
+    assert labels
+    for label in labels:
+        first, later = result.currents(label)
+        if label == "G1" and opened == "CT7":
+            assert np.abs(first).max() > 100  # it feeds a load
+        assert later == pytest.approx(first)
+    assert np.array(result.fault_currents) == pytest.approx(
+        np.array(alone.fault_currents), rel=1e-7, abs=1e-4
+    )
+
+
+def _place(drawing, label):
+    return next(i for i, c in enumerate(drawing.components) if c.label == label)
+
+
+def _out_of_use(drawing, places):
+    return dataclasses.replace(drawing, components=tuple(
+        dataclasses.replace(c, in_use=c.in_use and i not in places)
+        for i, c in enumerate(drawing.components)
+    ))  # fmt: skip
 
 
 @pytest.fixture(scope="module")

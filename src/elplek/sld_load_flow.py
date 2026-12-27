@@ -645,8 +645,10 @@ def _load_parameters(values: Sequence[float]) -> ElplekLoadParameters:
     return ElplekLoadParameters(power / 3, voltage / _SQRT3, power_factor, multiplier)
 
 
-def _load_scenarios(component: SldComponent) -> dict[str, ElplekLoadParameters]:
-    """Lines A, B and C of a load; `GetLoadParam` skips one it cannot read.
+def _load_scenarios(
+    component: SldComponent, scenario: str | None
+) -> dict[str, ElplekLoadParameters]:
+    """The line of a load for the scenario A, B or C; `GetLoadParam` skips one it cannot read.
 
     Files up to version 0.9843 have no such lines. Their loads keep the ones of a
     new load (`LoadStart`), which are 1 VA at 1 V.
@@ -654,11 +656,18 @@ def _load_scenarios(component: SldComponent) -> dict[str, ElplekLoadParameters]:
     scenarios = {}
     sections = component.sections or (_NEW_LOAD_SCENARIO,) * len(ELPLEK_LOAD_SCENARIOS)
     for name, line in zip(ELPLEK_LOAD_SCENARIOS, sections):
+        if name != scenario:
+            continue  # what is wrong in a line that is not used does no harm
         try:
             values = [float(word.replace(",", ".")) for word in line.split()[:4]]
         except ValueError:
             continue
         if len(values) == 4:
+            if values[1] <= 0 or abs(values[2]) > 1:
+                raise SldError(
+                    f"load {component.label}: scenario {name} needs a voltage above 0 "
+                    "and a power factor between -1 and 1"
+                )
             scenarios[name] = _load_parameters(values)
     return scenarios
 
@@ -727,6 +736,10 @@ def sld_load_flow_network(
             if generator_powers:
                 raise SldError(f"generator {generator.label} has no positive power P")
             power = 1.0  # not used by the calculation with given voltages
+        if _value(generator, "Vn") <= 0:
+            raise SldError(f"generator {generator.label}: the voltage Vn must be above 0")
+        if _value(generator, "Rs") <= 0 and _value(generator, "X") <= 0:
+            raise SldError(f"generator {generator.label}: Rs or X must be above 0")
         generators.append(
             ElplekGenerator(
                 int(nodes[index][0] or 0),
@@ -739,13 +752,19 @@ def sld_load_flow_network(
             )
         )
 
+    for load in (components[index] for index in of_kind("Load")):
+        if _value(load, "Vn") <= 0:
+            raise SldError(f"load {load.label}: the voltage Vn must be above 0")
+        if abs(_value(load, "pf")) > 1:
+            raise SldError(f"load {load.label}: the power factor pf must be between -1 and 1")
+
     loads = tuple(
         elplek_load(
             int(nodes[index][0] or 0),
             _load_parameters([_value(components[index], name) for name in ("VA", "Vn", "pf", "m")]),
             load_multiplier=diagram.load_multiplier,
             scenario=scenario,
-            scenarios=_load_scenarios(components[index]),
+            scenarios=_load_scenarios(components[index], scenario),
             name=components[index].label,
         )
         for index in of_kind("Load")
@@ -758,6 +777,8 @@ def sld_load_flow_network(
         target = _value(transformer, "Vs2")
         if _value(transformer, "V1") <= 0:
             raise SldError(f"transformer {transformer.label}: the voltage V1 must be above 0")
+        if secondary <= 0:
+            raise SldError(f"transformer {transformer.label}: the voltage V2 must be above 0")
         tap_changers.append(
             ElplekTapChanger(
                 int(nodes[index][1] or 0),

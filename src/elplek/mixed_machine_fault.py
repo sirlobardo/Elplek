@@ -44,7 +44,7 @@ import numpy as np
 
 from .asynchronous_fault import (
     AsynchronousFaultNetwork,
-    _clamped_derivative_impedance,
+    _clamped_derivative_impedances,
     elplek_fault_time_grid,
     elplek_local_step_limit,
 )
@@ -136,6 +136,11 @@ class MixedFaultSample:
 
 def _complex_matrix(value: complex) -> np.ndarray:
     return np.array([[value.real, -value.imag], [value.imag, value.real]])
+
+
+def _real_and_imaginary(values: np.ndarray) -> np.ndarray:
+    """Columns for the real and the imaginary part of what each column of ``values`` multiplies."""
+    return np.stack([values, 1j * values], axis=-1).reshape(len(values), 2 * values.shape[1])
 
 
 def _voltage_rows(source: SynchronousSource) -> np.ndarray:
@@ -422,9 +427,8 @@ def step_mixed_fault_state(
     offsets = np.array([p.rotor_angular_speed - omega for p in network.machines])
     old_rotation = np.exp(-1j * offsets * time)
     new_rotation = np.exp(-1j * offsets * (time + dt))
-    clamp = np.vectorize(_clamped_derivative_impedance, otypes=[complex])
-    machine_terms = clamp(network.impedance) / omega if n else network.impedance
-    source_terms = clamp(network.feeder_transfer) / omega if n else network.feeder_transfer
+    machine_terms = _clamped_derivative_impedances(network.impedance) / omega
+    source_terms = _clamped_derivative_impedances(network.feeder_transfer) / omega
     lr = np.array([p.rotor_inductance for p in network.machines])
     rr = np.array([p.rotor_resistance for p in network.machines])
     msr = np.array([p.mutual_inductance for p in network.machines])
@@ -435,18 +439,16 @@ def step_mixed_fault_state(
     # Voltage-source currents at the new time, linear in
     # u = [i_1 (4), ..., i_k (4), J (re, im) ...]:
     # Iv = Hvv*V_fixed + sum_s Hvs*Vs(is) + Hva*J/new_rotation.
+    # A complex row holds the two real ones of a real and an imaginary part.
     size = 4 * k + 2 * n
     iv_fixed = network.feeder_admittance @ _source_voltages(fault, [0j] * k)
-    iv_rows = np.zeros((m, 2, size))
-    for v in range(m):
-        for s, item in enumerate(fault.synchronous):
-            iv_rows[v, :, 4 * s : 4 * s + 4] = _complex_matrix(
-                network.feeder_admittance[v, item.index] * item.unit
-            ) @ _voltage_rows(item)
-        for j in range(n):
-            iv_rows[v, :, 4 * k + 2 * j : 4 * k + 2 * j + 2] = _complex_matrix(
-                network.feeder_current_ratio[v, j] / new_rotation[j]
-            )
+    iv_rows = np.zeros((m, size), dtype=complex)
+    for s, item in enumerate(fault.synchronous):
+        d_row, q_row = _voltage_rows(item)
+        iv_rows[:, 4 * s : 4 * s + 4] = np.outer(
+            network.feeder_admittance[:, item.index] * item.unit, d_row + 1j * q_row
+        )
+    iv_rows[:, 4 * k :] = _real_and_imaginary(network.feeder_current_ratio / new_rotation)
 
     old_sources = _sample(fault, time, state).feeder_currents
     # The synchronous rows count the asynchronous currents by GetdIdI.
@@ -457,20 +459,18 @@ def step_mixed_fault_state(
     )
     matrix = np.zeros((size, size))
     rhs = np.zeros(size)
+    synchronous_columns = _real_and_imaginary(ratio / new_rotation)
 
     for s, item in enumerate(fault.synchronous):
         inductance, resistance, mutual = _rotor_matrices(item)
         rows = slice(4 * s, 4 * s + 4)
         to_machine = item.unit.conjugate()
-        source_rows = iv_rows[item.index].copy()
-        for j in range(n):
-            source_rows[:, 4 * k + 2 * j : 4 * k + 2 * j + 2] = _complex_matrix(
-                ratio[item.index, j] / new_rotation[j]
-            )
-        current_rows = _complex_matrix(to_machine) @ source_rows
+        current_row = iv_rows[item.index].copy()
+        current_row[4 * k :] = synchronous_columns[item.index]
+        current_row *= to_machine
         fixed = iv_fixed[item.index] * to_machine
         old = old_for_synchronous[item.index] * to_machine
-        matrix[rows] = _flux_rows(mutual, current_rows[0], current_rows[1])
+        matrix[rows] = _flux_rows(mutual, current_row.real, current_row.imag)
         matrix[rows, rows] += inductance + resistance * dt / 2
         rhs[rows] = (
             (inductance - resistance * dt / 2) @ state.rotors[s].as_array()
@@ -479,24 +479,21 @@ def step_mixed_fault_state(
         )
         rhs[4 * s] += item.field_voltage * dt
 
-    for a in range(n):
-        row = slice(4 * k + 2 * a, 4 * k + 2 * a + 2)
-        for j in range(n):
-            coefficient = machine_terms[a, j] * new_rotation[a] / new_rotation[j]
-            if j == a:
-                coefficient -= 1j * coupling[a]
-            matrix[row, 4 * k + 2 * j : 4 * k + 2 * j + 2] += _complex_matrix(coefficient)
-        old_value = -1j * coupling[a] * state.asynchronous_states[a]
-        for j in range(n):
-            old_value += decay[a] * machine_terms[a, j] * old_rotation[a] / old_rotation[j] * (
-                state.asynchronous_states[j]
-            )
-        for v in range(m):
-            term = source_terms[a, v]
-            matrix[row] -= _complex_matrix(term * new_rotation[a]) @ iv_rows[v]
-            old_value += term * new_rotation[a] * iv_fixed[v]
-            old_value -= decay[a] * term * old_rotation[a] * old_sources[v]
-        rhs[row] = (old_value.real, old_value.imag)
+    if n:
+        old_states = np.asarray(state.asynchronous_states)
+        coefficients = machine_terms * np.divide.outer(new_rotation, new_rotation)
+        coefficients = coefficients - 1j * np.diag(coupling)
+        sources_now = source_terms * new_rotation[:, None]
+        rows = -sources_now @ iv_rows
+        rows[:, 4 * k :] += _real_and_imaginary(coefficients)
+        matrix[4 * k :: 2], matrix[4 * k + 1 :: 2] = rows.real, rows.imag
+        old_values = (
+            -1j * coupling * old_states
+            + decay * old_rotation * (machine_terms @ (old_states / old_rotation))
+            + sources_now @ iv_fixed
+            - decay * old_rotation * (source_terms @ old_sources)
+        )
+        rhs[4 * k :: 2], rhs[4 * k + 1 :: 2] = old_values.real, old_values.imag
 
     solution = np.linalg.solve(matrix, rhs)
     rotors = tuple(
