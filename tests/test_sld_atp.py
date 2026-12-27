@@ -165,6 +165,7 @@ REFUSED = {
     "eight_coupled_lines.sld": "Mutual impedance",
     "gai_2021_fig6.sld": "Three-winding transformer",
     "iec_large_synchronous_motor.sld": "Synch.Motor",
+    "iec_low_voltage_side.sld": "motor M[13]: .* the output in W",
     "iec_coupled_voltage_levels.sld": "Mutual impedance",
     "iec_four_coupled_lines.sld": "Mutual impedance",
     "iec_negative_mutual_impedance.sld": "Mutual impedance",

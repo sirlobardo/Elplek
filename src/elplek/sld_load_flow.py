@@ -58,6 +58,7 @@ from math import pi, radians, sqrt, tan
 import numpy as np
 
 from .asynchronous_motor import (
+    AsynchronousMotorError,
     AsynchronousMotorEquivalent,
     solve_asynchronous_motor_equivalent,
 )
@@ -607,15 +608,20 @@ def _capacitor_admittance(component: SldComponent, frequency: float) -> float:
 
 
 def _motor_equivalent(component: SldComponent) -> AsynchronousMotorEquivalent:
-    return solve_asynchronous_motor_equivalent(
-        nominal_voltage_ll=_value(component, "Vn"),
-        nominal_power=_value(component, "Pn"),
-        nominal_slip=_value(component, "sn"),
-        nominal_power_factor=_value(component, "pf"),
-        efficiency=_value(component, "eff"),
-        locked_rotor_current_ratio=_value(component, "IsIn"),
-        output_power=_value(component, "P"),
-    )
+    try:
+        return solve_asynchronous_motor_equivalent(
+            nominal_voltage_ll=_value(component, "Vn"),
+            nominal_power=_value(component, "Pn"),
+            nominal_slip=_value(component, "sn"),
+            nominal_power_factor=_value(component, "pf"),
+            efficiency=_value(component, "eff"),
+            locked_rotor_current_ratio=_value(component, "IsIn"),
+            output_power=_value(component, "P"),
+        )
+    except AsynchronousMotorError as error:
+        raise SldError(
+            f"motor {component.label}: {error}; check Vn, Pn, sn, pf, eff, IsIn and P, the output in W"
+        ) from error
 
 
 def _motor_admittance(component: SldComponent) -> complex:

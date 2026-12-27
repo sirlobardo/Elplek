@@ -174,6 +174,10 @@ def test_reference_diagrams(path):
         with pytest.raises(SldError, match="load L1 has no voltage or current"):
             format_emtp(diagram)
         return
+    if path.name == "iec_low_voltage_side.sld":
+        with pytest.raises(SldError, match="motor M[13]: .* the output in W"):
+            format_emtp(diagram)
+        return
     lines = format_emtp(diagram).split("\r\n")
     assert max(len(line) for line in lines if not line.startswith("*  ")) <= 80
     assert lines[-3:] == ["$ end of voltage output", "$ end of data", ""]

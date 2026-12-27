@@ -419,8 +419,8 @@ so angles were not compared. The fault currents differ by at most 1.9 A in 50 kA
 and the component currents by at most 0.012 %. `Trafoimp` holds the inductances
 in single precision and takes the leakage reactance as a small difference of
 them, which can give errors of this size (0.2 to 3 A in an emulation). The
-emulation did not reproduce the values read, so the cause stays open and the
-port keeps double precision.
+emulation did not reproduce the values read. For D-Y transformers a later one does, see
+`iec_low_voltage_side.sld` under "Low voltage". The port keeps double precision.
 
 Undoing one rule at a time (the double resistance correction, the unscaled motor
 reactance, the uncorrected neutrals of G1 and T1, KT and Kg in the zero sequence,
@@ -583,6 +583,19 @@ reproduce Elplek's own order or values. The port keeps the exact solution.
 A feeder at 1000 V, with c = 1.05 for itself and for the faults on its bus, was compared in
 `iec_three_winding_low_voltage_primary.sld` ("Three-winding transformers"); with c = 1.1 at
 1000 V the faults there no longer agree.
+
+`reference-cases/sld/iec_low_voltage_side.sld` has faults on the low-voltage side itself: two
+D-Y transformers of 1 MVA and 300 kVA from 13.8 kV to 400 V, one solidly earthed and one with
+a system voltage of 380 V, "+30?" = 1 and an impedance in the neutral, with a cable and motors
+on the 400 V buses. Elplek 0.9945 calculated ten faults, all four types among them
+(`exports/iec_low_voltage_side_reports.txt`, `tests/test_sld_iec_low_voltage_side.py`). The
+port's values, written down first, agree within half a unit of the last digit shown and 3.4e-5
+of the largest current in the row (at most 0.9 A, in an Ib of 30 kA). With c = 1.1 none agrees.
+
+26 of the 380 values are beyond half a unit. With the inductances of `Trafoimp` rounded to
+single precision, in its order and with its 0.57735, 3 are, by 1.1e-5 at most: the leakage
+reactance of 9.2 ohm is there the difference of numbers near 10000 ohm. This is the cause
+suspected in the first comparisons, shown here for D-Y.
 
 Not compared: faults at the low-voltage side of a two-winding transformer. Those of `ex3.sld`,
 Y-Y ones to 400 and 660 V, only bring the current of their motors to a fault at high voltage.

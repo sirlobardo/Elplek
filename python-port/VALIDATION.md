@@ -59,6 +59,7 @@ its result in each of them.
 | Replaced machine data, Asm1 | up to 2.2e-5 of the current (0.13 A) | not known |
 | Load flow with tap changers, a tap that follows one at its limit (`lf_parallel_tap_limits.sld`) | up to 0.009 A in 128 A beyond the last digit | fits Elplek's single precision in the tap derivatives, not established |
 | IEC 60909, synchronous motors behind Y-D transformers (`iec_large_synchronous_motor.sld`, `iec_synchronous_motor_ends_station.sld`, `iec_synchronous_motor_system_voltages.sld`), and a generator behind an ideal one (`iec_ideal_transformer_ends_station.sld`) | current transformers up to 7.4e-5 of the largest current in the row beyond the last digit (0.2 A; 1.5 A in 97 kA with the ideal one), one Ip 8.4 A in 99.4 kA, one Ib 0.7 A in 76 kA | fits the Y-D difference with small no-load currents, not established |
+| IEC 60909, D-Y transformers to 400 V (`iec_low_voltage_side.sld`) | up to 3.4e-5 of the largest current in the row beyond the last digit (0.9 A in an Ib of 30 kA) | Elplek's single precision in the inductances, shown by an emulation that leaves 1.1e-5 |
 | IEC 60909, an autotransformer's tertiary with nothing connected (`iec_autotransformer_open_tertiary_d.sld`, `..._y.sld`) | Elplek 0.9945 33.4 kA for a three-phase fault where the port has 30.9 kA | Elplek 0.995 agrees with the port; 0.9945's values fit an autotransformer of two windings whose common winding is 0.01 + j0.01 ohm, as in the old model that the 0.995 source has commented out; why 0.9945 uses it was not found |
 
 ## From the source only
@@ -66,18 +67,19 @@ its result in each of them.
 The port follows Elplek's source in these cases, but no Elplek reference was read. They were
 gathered on 2026-12-27 from the headings of `SOURCE_MAP.md` and from the diagrams of the
 comparisons. The order is a judgement of how often a case is met in a study and how much a
-mistake would change there, not a measurement. Nothing here is known to be wrong.
+mistake would change there, not a measurement. Nothing here is known to be wrong. The case that
+was first, IEC 60909 faults on the low-voltage side of D-Y transformers, was compared on the
+same day and agrees (`tests/test_sld_iec_low_voltage_side.py`).
 
 ### First: common in studies
 
 | Case | What was compared near it | What is missing |
 |---|---|---|
-| 1. IEC 60909 faults at the low-voltage side of a two-winding transformer, D-Y with an earthed neutral above all | the low-voltage rules at 400 V and 1000 V with a three-winding transformer; D-Y at 6 and 10 kV; the motors of `ex3.sld` behind Y-Y transformers of 400 and 660 V, with the fault at high voltage | the fault on the 400 V bus itself, with cables and motors there |
-| 2. Curves of equipment beside those of the relays: damage of transformers, cables and the starting of motors | the formulas by hand | what Elplek draws, for oil and air cooled transformers, below and above 500 kVA |
-| 3. Unbalanced dynamic faults from a load flow with a D-Y transformer or a solidly earthed generator | the same faults from the nominal state, and from a load flow with Y-D | the two together |
-| 4. Relay coordination calculator with a fault impedance | the calculator without one, in the four fault types | the impedance |
-| 5. The current for a time of a user defined equation (`CalculateCurrent`) | the time for a current | the inverse, which the coordination uses |
-| 6. Load zones and out-of-step zones of distance relays | the zones 1 to 5 and their times | the two shapes on the screen |
+| 1. Curves of equipment beside those of the relays: damage of transformers, cables and the starting of motors | the formulas by hand | what Elplek draws, for oil and air cooled transformers, below and above 500 kVA |
+| 2. Unbalanced dynamic faults from a load flow with a D-Y transformer or a solidly earthed generator | the same faults from the nominal state, and from a load flow with Y-D | the two together |
+| 3. Relay coordination calculator with a fault impedance | the calculator without one, in the four fault types | the impedance |
+| 4. The current for a time of a user defined equation (`CalculateCurrent`) | the time for a current | the inverse, which the coordination uses |
+| 5. Load zones and out-of-step zones of distance relays | the zones 1 to 5 and their times | the two shapes on the screen |
 
 ### Second: less common networks
 

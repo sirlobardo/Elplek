@@ -1,0 +1,265 @@
+== fault on B2: three_phase
+
+      27.12.2026   11:14:12 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Low-voltage side of D-Y transformers - IEC 60909
+      Comments:
+      No of components: 24
+      Three phase fault
+
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+                          7747  -3.064E4  -3.041E4      8610   2.266E4   2.203E4
+
+ Peak current     Ip =   6.74E4
+ Breaking current Ib =  2.985E4
+ - - - - - - - - - - - - - -
+
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CT1                      569.7    -605.6    -809.3    -190.6     239.6     796.1
+CT2                       6571  -2.794E4  -2.748E4      8277   2.091E4   1.966E4
+CT3                     -1.581    0.9399     1.605    0.8993         0    -1.839
+CT4                     -62.38    0.3712     31.51     53.84     30.87    -54.21
+CT5                     -403.8     863.5     949.7    -82.07    -545.9    -781.4
+== fault on B2: line_to_line
+
+      27.12.2026   11:14:36 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Low-voltage side of D-Y transformers - IEC 60909
+      Comments:
+      No of components: 24
+      Line to line fault
+
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+                       1.908E4  -1.962E4  -1.908E4   1.962E4         0         0
+
+ Peak current     Ip =  5.837E4
+ Breaking current Ib =  2.737E4
+ - - - - - - - - - - - - - -
+
+ The initial sequence currents of the short circuit
+                        Re(I0)    Im(I0)
+                             0         0
+ - - - - - - - - - - - - - -
+
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CT1                      569.7    -605.6    -284.8     302.8    -284.8     302.8
+CT2                    1.702E4  -1.811E4  -1.702E4   1.811E4         0         0
+CT3                     -1.581    0.9399    0.7905     -0.47    0.7905     -0.47
+CT4                     -46.63     27.29         0         0     46.63    -27.29
+CT5                     -676.7     472.8     676.7    -472.8         0         0
+== fault on B2: single_line_to_ground
+
+      27.12.2026   11:14:52 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Low-voltage side of D-Y transformers - IEC 60909
+      Comments:
+      No of components: 24
+      Line to earth fault
+
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+                          7819  -3.103E4         0         0         0         0
+
+ Peak current     Ip =  6.826E4
+ Breaking current Ib =    3.2E4
+ - - - - - - - - - - - - - -
+
+ The initial sequence currents of the short circuit
+                        Re(I0)    Im(I0)
+                          2606  -1.034E4
+ - - - - - - - - - - - - - -
+
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CT1                        111    -473.2         0         0      -111     473.2
+CT2                       7027  -2.921E4     396.3    -912.7     396.3    -912.7
+CT3                     -0.525    0.9386         0         0     0.525   -0.9386
+CT4                      -10.4     18.31     -10.4     18.31     20.81    -36.62
+CT5                     -272.1     583.2       136    -291.6       136    -291.6
+
+== fault on B2: double_line_to_ground
+
+      27.12.2026   11:14:59 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Low-voltage side of D-Y transformers - IEC 60909
+      Comments:
+      No of components: 24
+      Line to line to earth fault
+
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+                          7437   -3.09E4  -3.072E4      8347         0         0
+
+ Peak current     Ip =  6.779E4
+ Breaking current Ib =  3.178E4
+ - - - - - - - - - - - - - -
+
+ The initial sequence currents of the short circuit
+                        Re(I0)    Im(I0)
+                         -7760     -7518
+ - - - - - - - - - - - - - -
+
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CT1                      569.7    -605.6    -464.4     134.4    -105.2     471.1
+CT2                       5685  -2.898E4  -2.836E4      7234    -600.6    -809.3
+CT3                     -1.581      0.94      1.07         0    0.5114   -0.9376
+CT4                     -52.03      18.1     10.81     18.39     41.22    -36.48
+CT5                     -583.2     606.2     770.3    -339.4    -187.1    -266.8
+
+== fault on B4: three_phase
+
+      27.12.2026   11:15:19 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Low-voltage side of D-Y transformers - IEC 60909
+      Comments:
+      No of components: 24
+      Three phase fault
+
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+                          7408     -8109  -1.073E4     -2361      3318   1.047E4
+
+ Peak current     Ip =  1.708E4
+ Breaking current Ib =  1.011E4
+ - - - - - - - - - - - - - -
+
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CT1                      261.2    -76.12    -196.5    -188.1    -64.67     264.3
+CT2                       6493     -6785     -9122     -2230      2630      9015
+CT3                    -0.6019         0     0.303      0.52    0.2989   -0.5225
+CT4                     -17.65    -10.26         0     20.41     17.71    -10.16
+CT5                       7016     -7175     -9722     -2488      2706      9664
+== fault on B4: single_line_to_ground
+
+      27.12.2026   11:15:25 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Low-voltage side of D-Y transformers - IEC 60909
+      Comments:
+      No of components: 24
+      Line to earth fault
+
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+                          4716     -3902         0         0         0         0
+
+ Peak current     Ip =     9519
+ Breaking current Ib =     6121
+ - - - - - - - - - - - - - -
+
+ The initial sequence currents of the short circuit
+                        Re(I0)    Im(I0)
+                          1572     -1301
+ - - - - - - - - - - - - - -
+
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CT1                      68.73    -54.21         0         0    -68.73     54.21
+CT2                       4311     -3462     202.5    -219.9     202.5    -219.9
+CT3                    -0.1792         0         0         0    0.1792         0
+CT4                     -3.519     1.412    -3.519     1.412     7.039    -2.823
+CT5                       4523     -3578      96.2    -161.6      96.2    -161.6
+
+== fault on B3: three_phase
+
+      27.12.2026   11:15:42 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Low-voltage side of D-Y transformers - IEC 60909
+      Comments:
+      No of components: 24
+      Three phase fault
+
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+                          3188     -9619     -9924      2049      6736      7570
+
+ Peak current     Ip =  2.004E4
+ Breaking current Ib =     9603
+ - - - - - - - - - - - - - -
+
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CT1                    -0.1612     2.128     1.924   -0.9246    -1.763    -1.204
+CT2                      31.34     65.87     41.37    -60.08    -72.71    -5.792
+CT3                     -56.43    -265.4    -201.6     181.6     258.1     83.84
+CT4                       2891     -8911     -9163      1952      6272      6959
+CT5                      9.558     21.56      13.9    -19.06    -23.45    -2.505
+== fault on B3: single_line_to_ground
+
+      27.12.2026   11:15:49 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Low-voltage side of D-Y transformers - IEC 60909
+      Comments:
+      No of components: 24
+      Line to earth fault
+
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+                          1957     -4728         0         0         0         0
+
+ Peak current     Ip =  1.012E4
+ Breaking current Ib =     5117
+ - - - - - - - - - - - - - -
+
+ The initial sequence currents of the short circuit
+                        Re(I0)    Im(I0)
+                         652.3     -1576
+ - - - - - - - - - - - - - -
+
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CT1                    -0.3872    0.4871    0.3872   -0.4871         0         0
+CT2                     -7.677     9.582     15.35    -19.16    -7.677     9.582
+CT3                      29.82    -73.27    -29.82     73.27         0         0
+CT4                       1840     -4498     58.54    -115.2     58.54    -115.2
+CT5                     -2.565     3.031      5.13    -6.061    -2.565     3.031
+
+== fault on B1: three_phase
+
+      27.12.2026   11:16:11 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Low-voltage side of D-Y transformers - IEC 60909
+      Comments:
+      No of components: 24
+      Three phase fault
+
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+                          1132  -1.047E4     -9630      4253      8498      6213
+
+ Peak current     Ip =  2.582E4
+ Breaking current Ib =  1.047E4
+ - - - - - - - - - - - - - -
+
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CT1                     -31.58     76.36     81.92    -10.83    -50.34    -65.53
+CT2                      359.2      2801      2246     -1712     -2605     -1089
+CT3                     -8.682     21.42     22.89    -3.192    -14.21    -18.23
+CT4                     -621.6     477.8     724.5     299.4      -103    -777.2
+CT5                      91.74     908.6       741    -533.8    -832.7    -374.8
+== fault on B1: single_line_to_ground
+
+      27.12.2026   11:16:18 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Low-voltage side of D-Y transformers - IEC 60909
+      Comments:
+      No of components: 24
+      Line to earth fault
+
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+                         739.5     -6941         0         0         0         0
+
+ Peak current     Ip =  1.712E4
+ Breaking current Ib =     6980
+ - - - - - - - - - - - - - -
+
+ The initial sequence currents of the short circuit
+                        Re(I0)    Im(I0)
+                         246.5     -2314
+ - - - - - - - - - - - - - -
+
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CT1                     -13.91     33.78     6.949    -16.89     6.949    -16.89
+CT2                     -415.5     998.1     415.5    -998.1         0         0
+CT3                     -3.828     9.476     1.907    -4.738     1.907    -4.738
+CT4                     -114.2     277.6         0         0     114.2    -277.6
+CT5                       -143       319       143      -319         0         0
+

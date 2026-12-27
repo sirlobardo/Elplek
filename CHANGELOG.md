@@ -7,10 +7,18 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- A comparison with Elplek of IEC 60909 faults on the 400 V side of D-Y transformers, with a
+  cable and motors. All ten faults agree, and what differs in the fifth digit is shown to come
+  from Elplek's single precision.
+
 ### Changed
 
 - The project no longer says that pyplek is under the Apache License 2.0: its license is not
   settled, as `LICENSE-STATUS.txt` tells.
+- When a motor's data are not enough for a calculation, the message names the motor and the
+  data to check.
 
 ## [0.3.0] - 2026-12-27
 
