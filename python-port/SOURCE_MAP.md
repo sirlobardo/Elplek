@@ -606,12 +606,20 @@ Y-Y-D transformer.
 | c | 5.528 A | 0 A | 7.911 A | 8.023 A |
 
 Phase c is not faulted, so Elplek's 5.528 A is an error of its solution. With
-Y-Y-Y it shows 0 A and agrees with the port. The likely cause is rounding: in the
-zero sequence only the 1 Mohm resistance fixes the voltage of the delta bus, and
-the leftover term described above carries any error of it into winding 2. An
-emulation of the zero-sequence equations in single precision gave errors up to
-24 A, depending on the order of the equations, for this case only; it did not
-reproduce Elplek's own order or values. The port keeps the exact solution.
+Y-Y-Y it shows 0 A and agrees with the port. The cause is Elplek's 32-bit arithmetic: in
+the zero sequence only the 1 Mohm resistance fixes the voltage of the delta bus, so a
+rounding error of about 1e-6 A becomes about 1 V there instead of 0 V, and the leftover
+term described above carries it into winding 2.
+
+`tests/test_iec_delta_single_precision.py` repeats Elplek's equations and its solution with
+every stored number in 32 bits. It gives 24805.9, 23659.3 and 5.526 A, and 443.2, 433.8 and
+7.911 A in F1; without the rounding the same equations give the port's currents. The error
+depends on the order of the components in the diagram, which numbers the equations. Of the
+5040 orders of the seven components 6 % give an error above 1 A, in phase c 3.3, 5.5 or 6.0 A.
+The diagram was not saved, so its own order is not known; 21 orders give the values above and
+also those that Elplek showed for the line to earth faults on B1 at 400 V and 1000 V. In the
+same emulation other orders change the line to earth current by up to 0.7 %, which was not
+seen in Elplek. The port keeps the exact solution.
 
 A feeder at 1000 V, with c = 1.05 for itself and for the faults on its bus, was compared in
 `iec_three_winding_low_voltage_primary.sld` ("Three-winding transformers"); with c = 1.1 at
