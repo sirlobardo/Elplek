@@ -12,10 +12,10 @@ once with the option "3w trafo impedances checked" off and once with it on.
 
 - Elplek 0.9945 has another autotransformer when nothing is connected to the tertiary, see
   test_sld_iec_autotransformer_open_tertiary.py. The second network is compared with that one.
-- Elplek calculated the three-winding auxiliary transformer W7 with Z0/Z1(2-3) = 0, which means
-  1. The file has 0.9, but Elplek 0.9945 loses this parameter of every three-winding transformer
-  after the first one when it opens a file. The comparison takes Elplek's value. At E7 0.08 % are left, which is Elplek's rounding, see
-  test_iec_station_neighbours_single_precision.py.
+- Elplek calculated the three-winding auxiliary transformer W7 with Z0/Z1(2-3) = 0, which means 1.
+  The file has 0.9, but Elplek 0.9945 loses this parameter of every three-winding transformer
+  after the first one when it opens a file. The comparison takes Elplek's value. At E7 0.08 % are
+  left, which is Elplek's rounding, see test_iec_station_neighbours_single_precision.py.
 - Only the seventh network is a power station. Taking the others for one as well would change
   their currents by much more than the differences left.
 """
