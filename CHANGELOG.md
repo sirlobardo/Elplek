@@ -30,6 +30,9 @@ Python functions may still change between minor versions.
   Rounding is only the last 0.08 %.
 - The 0.009 A in 128 A with tap changers, where a transformer follows one at its limit, come from
   Elplek's derivatives in 32 bits. With them at most 0.0013 A are left.
+- The impedances of "multi Z" that are 5.5 to 7.5 % smaller in Elplek with a line-to-earth fault
+  in `beispiel.sld` come from its 32 bits too, near the end of a short line. With its equations
+  solved so, 0.8 to 2.7 % are left, the size of the last bits of its voltages.
 
 ## [0.3.4] - 2026-12-28
 

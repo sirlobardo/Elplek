@@ -3005,16 +3005,31 @@ What was found about the line to earth fault of `beispiel.sld`:
 * `Trlinzero` does not build the zero sequence matrix anew: it adds (Y0 - Y1)/s to the
   positive sequence entries of each section. With s = 0.001 the first section's entry is
   about 4000 S, and its rounding to single precision remains when the addition takes it
-  to about 1000 S. Made so in the port, with the positive sequence entries given relative
-  errors up to 6e-8 (the rounding of what Elplek adds to them before is not known), |Z0|
-  at 0.001 spreads from 101.9 to 111.6 ohm over twelve draws, and Elplek's 106.92 ohm is
-  within; at 0.033 it spreads from 109.4 to 109.7 ohm (`tests/test_sld_relay_coordination.py`).
+  to about 1000 S.
+* The whole matrix was then made as `ConstrMatr` and `PosToZeroMat` make it, in the order of
+  the file, and solved with the steps of `CLUdecomp` and `CLUbacksub`
+  (`tests/test_relay_zero_sequence_single_precision.py`). In 64 bits it gives the port's Z0
+  and currents to 1e-8. In 32 bits, at 0.001, Z0 = 2.262 + j104.16 ohm and |kf| = 36.04 ohm,
+  Elplek's 36.03 and not the port's 37.83. At 0.033 it gives 3.299 + j109.45 ohm.
+* With this Z0 and the currents of the same solution at CT7 and CT8 in the port, and nothing
+  else changed, "multi Z" gives:
 
-So in Elplek the zero sequence impedance at 0.001 is not determined to some ohms, and its
-own Z012 shows such an error there; this is the likely cause of the line to earth
-differences. The line to earth "multi Z" needs |kf| = 36.03 ohm against the port's 37.83,
-that is |Z0| of about 104 ohm, also within the spread. The port does not reproduce Elplek's
-rounding, which depends on the order of its additions. After the line to
+| Setting | Elplek | Port | Port with these 32-bit values |
+| --- | --- | --- | --- |
+| 3 A | Z = 2.24 + j 8.78, 1.04652 A | Z = 2.42 + j 9.49, 1.04998 A | Z = 2.30 + j 9.02, 1.05774 A |
+| 2 A | Z = 7.86 + j 30.78, 0.6976815 A | Z = 8.36 + j 32.71, 0.69999 A | Z = 7.95 + j 31.14, 0.70516 A |
+| 1 A | Z = 24.60 + j 96.27, 0.3488427 A | Z = 26.04 + j 101.90, 0.34999 A | Z = 24.79 + j 97.01, 0.35258 A |
+
+* What is left are last bits. The currents come from differences of about 1 V between voltages
+  of 35 kV, stored in steps of 0.004 V. With the data of the file changed by up to 3e-7, |kf| is
+  36.03 to 36.7 ohm, and the current at CT8 is 0.342 to 0.370 of that at CT7, Elplek's
+  0.3488 among them.
+* Near 0.001 the rounded entry takes Z0 in steps: about 104.1, 105.4 and 106.8 ohm for s1
+  between 0.001 and 0.001015. The 106.89 ohm of "Z012" are near the third. s1 was read with
+  three decimals, so it is not known whether it was 0.001 exactly.
+
+So the single precision of Elplek is the cause of the line to earth differences. The port
+calculates in double precision and keeps its own values. After the line to
 line fault the prefault current at CT7, 97.5 A, is nearly the setting of 100 A, and the
 result is sensitive: 3 % in that current changes the impedance by 2.5 % and the measured
 current by 2 %, 0.3 % in a transformer's share of the fault current changes both by
