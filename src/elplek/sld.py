@@ -125,7 +125,7 @@ class SldComponent:
             raise KeyError(f"{self.kind} has no parameter {name!r}")
         return self.parameters[names.index(name)]
 
-    @property
+    @cached_property
     def points(self) -> tuple[tuple[int, int], ...]:
         """Connection points on the drawing (``CreSchCom`` and ``GetNxy``).
 

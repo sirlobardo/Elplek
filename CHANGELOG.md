@@ -7,6 +7,10 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- "Separate overlapping components" takes about a third less time, with the same drawings.
+
 ## [0.3.2] - 2026-12-27
 
 Still alpha. It corrects the impedance sum, synchronous motors with data out of order, some

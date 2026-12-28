@@ -35,6 +35,7 @@ _INSIDE = 3  # so far within the frame of a symbol a wire would cross it
 _AROUND = 10  # steps of the grid around the ends of a wire where a way is looked for
 _CORNER, _OVER = 3, 40  # what a corner and a step over a symbol cost, in steps
 _LARGEST_AREA = 20000  # places of the grid
+_SHUT_IN = 60  # places around an end that are looked at first
 Box = tuple[int, int, int, int]
 
 
@@ -494,9 +495,25 @@ class _Router:
             """The steps from there to the end if nothing were in the way (A*)."""
             return (abs(x - end[0]) + abs(y - end[1])) // GRID
 
+        steps = ((0, GRID, 0), (0, -GRID, 0), (1, 0, GRID), (1, 0, -GRID))
+        # most ends that no way leads to are shut in, which is found sooner from there
+        near, new_ones = {end}, [end]
+        while new_ones and len(near) < _SHUT_IN and start not in near:
+            x, y = new_ones.pop()
+            for _, a, b in steps:
+                to = x + a, y + b
+                inside = left <= to[0] <= right and top <= to[1] <= bottom
+                if (inside and to not in near and (to not in taken or to == start)
+                        and ((x, y), to) not in between):  # fmt: skip
+                    near.add(to)
+                    new_ones.append(to)
+        if not new_ones and start not in near:
+            return None
+
         # the least cost of a whole way, that of the way until here, and where it is
         queue: list[tuple[int, int, Point, int, tuple]] = [(least(*start), 0, start, -1, ())]
         done: set[tuple[Point, int]] = set()
+        cheapest: dict[tuple[Point, int], int] = {}
         while queue:
             _, cost, (x, y), axis, before = heappop(queue)
             if ((x, y), axis) in done:
@@ -510,7 +527,7 @@ class _Router:
                     trail = trail[1]
                 way = joined(way[::-1])
                 return way if self.allowed(way, net) else None
-            for along, a, b in ((0, GRID, 0), (0, -GRID, 0), (1, 0, GRID), (1, 0, -GRID)):
+            for along, a, b in steps:
                 to = x + a, y + b
                 inside = left <= to[0] <= right and top <= to[1] <= bottom
                 if not inside or (to in taken and to != end) or ((x, y), to) in between:
@@ -518,6 +535,9 @@ class _Router:
                 if (to, along) in done:
                     continue
                 new = cost + 1 + _CORNER * (axis not in (-1, along)) + _OVER * (to in over)
+                if new > cheapest.get((to, along), new):
+                    continue
+                cheapest[to, along] = new
                 heappush(queue, (new + least(*to), new, to, along, trail))
         return None
 
