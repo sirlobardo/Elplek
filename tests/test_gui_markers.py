@@ -145,6 +145,19 @@ def test_the_window_adds_changes_and_removes_one(window, monkeypatch) -> None:
     assert window.diagram == diagram
 
 
+def test_a_name_that_the_file_cannot_hold_is_refused_at_once(window) -> None:
+    window.open_file(CASE)
+    before = window.diagram
+    window.view.select([next(i for i, c in enumerate(before.components) if c.label == "Mho")])
+    window._change_markers(window.selected, (DistancePoint("10 Ω", (1.0, 2.0)),), "add marker")
+    assert window.diagram is before and window.changes.isClean()
+    assert "cannot hold" in window.statusBar().currentMessage()
+    dialog = MarkerDialog(DistancePoint("", (1.0, 2.0)), True)
+    dialog.name.setText("10 Ω")
+    dialog._check()
+    assert not dialog.result() and "cannot hold" in dialog.problem.text()
+
+
 def test_a_marker_is_with_its_function(window) -> None:
     diagram = read_sld(CASE)
     place = diagram.components.index(diagram.find("Mho"))

@@ -151,11 +151,11 @@ def _read(file: Path) -> Copy | None:
         diagram = parse_sld(kept["diagram"])
         path = Path(kept["path"]) if kept["path"] is not None else None
         losses, moment, digest = tuple(kept["losses"]), float(kept["time"]), kept["file"]
-    except (OSError, ValueError, KeyError, TypeError, NotImplementedError):
+    except Exception:  # whatever is wrong with a damaged copy, the program has to begin
         return None
     try:
         contents = path.read_bytes() if path is not None else b""
-    except OSError:
+    except (OSError, ValueError):  # or it is no path
         contents = b""
     if sha256(contents).hexdigest() != digest:
         contents = b""

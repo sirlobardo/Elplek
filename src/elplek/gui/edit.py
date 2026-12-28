@@ -35,20 +35,37 @@ def losses(diagram: SldDiagram) -> list[str]:
     return found
 
 
+def _contents(diagram: SldDiagram) -> bytes:
+    """What the file of a diagram has, which gives the same diagram when it is read."""
+    text = format_sld(diagram)
+    contents = encoded(text)
+    back = parse_sld(text)
+    if len(back.components) != len(diagram.components) or format_sld(back) != text:
+        raise ValueError("The diagram would not be the same when it is read again")
+    return contents
+
+
+def encoded(text: str) -> bytes:
+    try:
+        return text.encode("latin-1")
+    except UnicodeEncodeError:
+        raise ValueError("The diagram has characters that Elplek's file cannot hold") from None
+
+
+def check_change(before: SldDiagram, after: SldDiagram) -> None:
+    """Refuse a change that could not be saved, while one still knows what it was."""
+    old = set(map(id, before.components))
+    changed = tuple(one for one in after.components if id(one) not in old)
+    _contents(replace(after, components=changed))
+
+
 def save_diagram(diagram: SldDiagram, path: Path) -> bytes:
     """Write the file, as Elplek 0.995 does, and give its contents.
 
     The text is read back before anything is written, and the old file is there until the
     new one is complete.
     """
-    text = format_sld(diagram)
-    try:
-        contents = text.encode("latin-1")
-    except UnicodeEncodeError:
-        raise ValueError("The diagram has characters that Elplek's file cannot hold") from None
-    back = parse_sld(text)
-    if len(back.components) != len(diagram.components) or format_sld(back) != text:
-        raise ValueError("The diagram would not be the same when it is read again")
+    contents = _contents(diagram)
     path = path.resolve()  # a link stays a link
     handle, name = tempfile.mkstemp(".tmp", path.name + ".", path.parent)
     try:

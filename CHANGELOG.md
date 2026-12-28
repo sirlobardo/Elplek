@@ -7,6 +7,18 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- A marker of the R-X diagram, or a saved graph, with a character in its name that Elplek's files
+  cannot hold, such as Ω or €, was accepted, and the diagram could not be saved any more. It is
+  refused at once.
+- A damaged copy of unsaved changes could keep the window from opening.
+
+### Changed
+
+- Faults in diagrams with many hundred components no longer slow down on computers with many
+  processors, where sharing the small matrices among them took longer than solving them.
+
 ## [0.3.6] - 2026-12-28
 
 Still alpha. No method of calculation has changed since 0.3.5. The failures were found by opening,

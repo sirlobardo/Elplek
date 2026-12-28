@@ -60,6 +60,20 @@ def test_labels_that_the_file_cannot_hold_are_refused(diagram) -> None:
             edit.change_label(diagram, place, label)
 
 
+def test_a_change_that_cannot_be_saved_is_refused(diagram) -> None:
+    for wrong in ("Ω", "10 €", "a – b"):
+        last = diagram.components[-1]
+        texts = replace(last, descriptions=(wrong, *last.descriptions[1:]))
+        for after in (
+            replace(diagram, components=(*diagram.components[:-1], texts)),
+            replace(diagram, other_lines=(*diagram.other_lines, "}" + wrong)),
+            replace(diagram, title=wrong),
+        ):
+            with pytest.raises(ValueError, match="cannot hold"):
+                edit.check_change(diagram, after)
+    edit.check_change(diagram, replace(diagram, title="é ±", components=diagram.components[1:]))
+
+
 def test_a_wire_out_of_use_does_not_connect(diagram) -> None:
     place = next(i for i, c in enumerate(diagram.components) if c.status == "wire")
     out = edit.change_use(diagram, place, False)

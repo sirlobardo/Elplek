@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -16,7 +17,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
-from elplek.gui import recovery  # noqa: E402
+from elplek.gui import draw, recovery  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
 from elplek.sld_write import format_sld  # noqa: E402
 
@@ -206,9 +207,24 @@ def test_a_damaged_copy_is_passed_over(window, answer) -> None:
     place.mkdir()
     (place / "a.json").write_text('{"format": 1, "path"')
     (place / "b.json").write_text('{"format": 99}')
+    whole = {"format": 1, "diagram": "", "path": None, "losses": [], "time": 1.0, "file": ""}
+    for name, wrong in (("c", {"diagram": 5}), ("d", {"losses": 3}), ("e", {"time": "x"})):
+        (place / f"{name}.json").write_text(json.dumps(whole | wrong))
+    (place / "f.json").write_text("[]")
     (recovery.folder() / "file").write_text("")
     window.recover()
-    assert not asked and len(_copies()) == 2
+    assert not asked and len(_copies()) == 6
+
+
+def test_a_copy_whose_path_is_none_is_a_changed_file(window) -> None:
+    place = recovery.folder() / "old"
+    place.mkdir()
+    text = format_sld(draw.new_diagram())
+    kept = {"format": 1, "diagram": text, "path": "a\0b", "losses": [], "time": 1.0, "file": ""}
+    (place / "a.json").write_text(json.dumps(kept))
+    left = recovery.Left()
+    assert [copy.contents for copy in left.copies] == [b""]
+    left.leave()
 
 
 def test_the_window_tells_when_no_copy_can_be_kept(window, monkeypatch, tmp_path) -> None:

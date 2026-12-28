@@ -126,6 +126,7 @@ from .edit import (
     change_load_multiplier,
     change_title,
     change_use,
+    check_change,
     is_closed,
     losses,
     open_breakers,
@@ -2111,6 +2112,7 @@ class MainWindow(QMainWindow):
         before, before_drawn = self.view.selected_places(), self.view.selected_drawings()
         try:
             diagram = change(self.diagram)
+            check_change(self.diagram, diagram)
         except (ValueError, NotImplementedError) as error:
             self._show_selection()
             self._explain(f"{tr(str(error))}.")

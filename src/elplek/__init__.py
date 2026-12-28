@@ -1,5 +1,6 @@
 """Incremental Python port of Elplek calculation routines."""
 
+from . import _threads  # noqa: F401, the first one, before anything loads numpy
 from .impedance import (
     RMIN,
     complex_divide,

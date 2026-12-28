@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..sld_distance_markers import SYMBOLS, DistanceLine, DistancePoint, Marker
+from .edit import encoded
 from .language import tr
 from .settings import number
 from .theme import tone
@@ -174,6 +175,7 @@ class MarkerDialog(QDialog):
         name, function = self.name.text().strip(), self.function.currentData()
         if "\\" in name or ";" in name:
             raise ValueError("The name of a marker cannot have \\ or ;")
+        encoded(name)
         if isinstance(self._first, DistancePoint):
             boxes = (self.size, self.angle) if self._polar else (self.r, self.x)
             first, second = (number(box.text()) for box in boxes)
