@@ -404,8 +404,9 @@ The 1.2e-4 are Elplek's transformers. `Trafoimp` holds the inductances in 32 bit
 T2 by -4.1e-5. The resistance missing in the equation of the wye matters less. With both in the
 faults, 46 instead of 110 of the 576 values at 0 s are beyond half a unit, by 3.7e-5 of the
 largest current in the row at most (`test_the_rest_is_the_transformers_of_elplek`). In a trial
-with them in the load flow too, 31 were left, by 2.1e-5 at most. Without the rounding, Elplek's equations change
-almost nothing, which is why they were ruled out before. The port keeps the exact circuit.
+with them in the load flow too, 31 were left, by 2.1e-5 at most. Without the
+rounding, Elplek's equations change almost nothing, which is why they were ruled out before. The
+port keeps the exact circuit.
 
 ## IEC 60909 path
 
