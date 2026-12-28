@@ -14,7 +14,8 @@ ArchitecturesInstallIn64BitMode={#Allowed}
 InfoBeforeFile=..\LICENSE-STATUS.txt
 OutputDir=..\dist
 OutputBaseFilename=pyplek-{#Version}-{#System}-setup
-SetupIconFile=..\build\pyplek.ico
+; not the icon of the program, which would make the two look the same in the taskbar
+SetupIconFile=..\build\setup.ico
 UninstallDisplayIcon={app}\pyplek-gui.exe
 ChangesAssociations=yes
 WizardStyle=modern

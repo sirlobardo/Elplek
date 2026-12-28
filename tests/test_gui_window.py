@@ -209,6 +209,24 @@ def test_the_program_has_its_icon(application) -> None:
     assert shown.read_text() == used.read_text()
 
 
+def test_the_setup_program_does_not_look_like_pyplek(application) -> None:
+    from PySide6.QtGui import QImage, QPainter
+    from PySide6.QtSvg import QSvgRenderer
+
+    packaging = Path(__file__).parents[1] / "packaging"
+    assert "SetupIconFile=..\\build\\setup.ico" in (packaging / "pyplek.iss").read_text("utf-8")
+    assert '"setup": "packaging/setup.svg"' in (packaging / "build.py").read_text("utf-8")
+    drawing = QSvgRenderer(str(packaging / "setup.svg"))
+    assert drawing.isValid()
+    image = QImage(256, 256, QImage.Format.Format_ARGB32)
+    image.fill(0)
+    painter = QPainter(image)
+    drawing.render(painter)
+    painter.end()
+    assert image.pixelColor(48, 48).name() == "#1d4ed8"
+    assert image.pixelColor(0, 0).alpha() == 0
+
+
 def test_the_window_about_pyplek_tells_its_version(window, monkeypatch) -> None:
     from importlib.metadata import version
 

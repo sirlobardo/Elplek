@@ -7,6 +7,11 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- The setup program for Windows has an icon of its own, an arrow into a box. It had that of pyplek,
+  so the two looked the same in the taskbar and among the downloads.
+
 ## [0.3.4] - 2026-12-28
 
 Still alpha. It corrects dynamic faults with generators and several induction motors. It takes the

@@ -38,7 +38,7 @@ def version() -> str:
 
 
 def draw_icon() -> None:
-    """The drawings of the program and of its files as images."""
+    """The drawings of the program, of its files and of the setup program as images."""
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     from PIL import Image
     from PySide6.QtGui import QGuiApplication, QImage, QPainter
@@ -46,7 +46,11 @@ def draw_icon() -> None:
 
     application = QGuiApplication([])
     BUILD.mkdir(exist_ok=True)
-    drawings = {"pyplek": "src/elplek/gui/icon.svg", "diagram": "packaging/diagram.svg"}
+    drawings = {
+        "pyplek": "src/elplek/gui/icon.svg",
+        "diagram": "packaging/diagram.svg",
+        "setup": "packaging/setup.svg",
+    }
     for name, drawing in drawings.items():
         image = QImage(1024, 1024, QImage.Format.Format_ARGB32)
         image.fill(0)

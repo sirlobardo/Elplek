@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- An arrow into an open box, for the setup program. Blue, so that it is not taken for pyplek -->
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#1D4ED8"/>
+  <path d="M66 126H190V148H66Z" fill="#1E293B"/>
+  <path d="M110 32H146V88H180L128 142L76 88H110Z" fill="#FFFFFF"/>
+  <path d="M60 146H196V206A14 14 0 0 1 182 220H74A14 14 0 0 1 60 206Z" fill="#FFD43B"/>
+  <path d="M66 126L30 146L46 170L66 160ZM190 126L226 146L210 170L190 160Z" fill="#FFE98A"/>
+</svg>
