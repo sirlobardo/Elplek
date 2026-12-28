@@ -41,7 +41,9 @@ from .layout import (
     label_places,
     note_places,
     obstacles,
+    within_reach,
 )
+from .near import Near
 from .study import Pieces
 from .symbols import Shape, bounds, drawings
 from .theme import is_dark, tone
@@ -225,9 +227,9 @@ class DiagramScene(QGraphicsScene):
             self.addItem(item)
             self.items_by_index.append(item)
         # the texts go last, because they give way to all the components
-        self._taken: list[Taken] = [
-            (box, 1.0) for item in self.items_by_index for box in obstacles(item.shapes)
-        ]
+        self._taken: Near[Taken] = Near(
+            (box, (box, 1.0)) for item in self.items_by_index for box in obstacles(item.shapes)
+        )
         self._labels: dict[int, Box] = {}
         self.label_items: dict[int, QGraphicsSimpleTextItem] = {}
         for index, place in enumerate(label_places(components)):
@@ -253,25 +255,28 @@ class DiagramScene(QGraphicsScene):
     def _add_label(self, index: int, component: SldComponent, x: float, y: float) -> Box:
         label = self.addSimpleText(component.label, label_font())
         label.setBrush(tone(_INK if component.in_use else _NOT_IN_USE))
-        taken = self._place(label, x, y, self._taken)
-        self._taken.append(taken)
+        taken = self._place(label, x, y)
+        self._taken.add(taken[0], taken)
         label.setZValue(2)
         self.label_items[index] = label
         return taken[0]
 
     def put_label(self, index: int, x: float, y: float) -> None:
         """Put a label there or, if it would cover something, at the nearest free place."""
-        own = self._labels[index]
-        taken = [entry for entry in self._taken if entry[0] is not own]
-        self._place(self.label_items[index], round(x), round(y), taken)
+        self._place(self.label_items[index], round(x), round(y), self._labels[index])
 
-    @staticmethod
-    def _place(text: QGraphicsSimpleTextItem, x: float, y: float, taken: list[Taken]) -> Taken:
-        """Put a text at this place or, if it covers something there, near it."""
+    def _place(
+        self, text: QGraphicsSimpleTextItem, x: float, y: float, own: Box | None = None
+    ) -> Taken:
+        """Put a text at this place or, if it covers something there, near it.
+
+        ``own`` is where it was before, which does not count.
+        """
         size = text.boundingRect()
         # a font has some room above and below its letters
         box = (x - 2, y + 2, x + size.width() + 2, y + size.height() - 2)
-        place = free_place(box, taken)
+        near = self._taken.around(within_reach(box))
+        place = free_place(box, [entry for entry in near if entry[0] is not own])
         text.setPos(place[0] + 2, place[1] - 2)
         return place, TEXT
 

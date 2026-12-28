@@ -83,13 +83,19 @@ def _overlap(a: Box, b: Box) -> float:
     return width * height if width > 0 and height > 0 else 0.0
 
 
+def within_reach(box: Box) -> Box:
+    """All that `free_place` looks at for this box."""
+    left, top, right, bottom = box
+    return left - _REACH[0], top - _REACH[1], right + _REACH[0], bottom + _REACH[1]
+
+
 def free_place(box: Box, taken: Sequence[Taken]) -> Box:
     """The box moved to the nearest place where it covers nothing.
 
     When there is none within reach it goes where it covers least.
     """
     left, top, right, bottom = box
-    reach = (left - _REACH[0], top - _REACH[1], right + _REACH[0], bottom + _REACH[1])
+    reach = within_reach(box)
     near = [(other, weight) for other, weight in taken if _overlap(reach, other)]
     best, least = box, float("inf")
     for dx, dy in _MOVES:
@@ -243,12 +249,28 @@ class _Places:
         self.start = np.array([choice.starts[0] for choice in choices])
         self.end = np.array([choice.ends[0] for choice in choices])
         self.far = np.array([choice.far[0] for choice in choices])
+        # what `cost` adds up, from the first time on: each result with the later ones, and
+        # the line of each one through all of them
+        self.pairs: np.ndarray | None = None
+        self.crossed = np.empty(0)
 
     def put(self, number: int, place: int) -> None:
         choice = self.choices[number]
         self.chosen[number] = place
         self.box[number], self.far[number] = choice.places[place], choice.far[place]
         self.start[number], self.end[number] = choice.starts[place], choice.ends[place]
+        if self.pairs is not None:
+            self._count(number)
+
+    def _count(self, number: int) -> None:
+        """Take the new place of a result into what `cost` adds up."""
+        own, later = self.box[[number]], number + 1
+        self.pairs[number, later:] = _together(own, self.box[later:])[0]
+        self.pairs[:number, number] = _together(self.box[:number], own)[:, 0]
+        self.crossed[number] = self.far[number] and _crossed(
+            self.start[[number]], self.end[[number]], self.box
+        )
+        self.crossed[:, number] = self.far & _crossed(self.start, self.end, own)[:, 0]
 
     def best(self, number: int) -> int:
         """The place of a result among the others and the lines to them."""
@@ -271,9 +293,11 @@ class _Places:
 
     def cost(self) -> float:
         own = sum(choice.cost[place] for choice, place in zip(self.choices, self.chosen))
-        pairs = np.triu(_together(self.box, self.box), 1).sum()
-        crossed = _crossed(self.start[self.far], self.end[self.far], self.box)
-        return float(own + pairs + _CROSSES * (crossed.sum() - self.far.sum()))
+        if self.pairs is None:
+            self.pairs = np.triu(_together(self.box, self.box), 1)
+            self.crossed = self.far[:, None] & _crossed(self.start, self.end, self.box)
+        return float(own + self.pairs.sum()
+                     + _CROSSES * (self.crossed.sum() - self.far.sum()))  # fmt: skip
 
     def settle(self, order: Sequence[int]) -> None:
         """Each one takes its best place, until none wants another one."""

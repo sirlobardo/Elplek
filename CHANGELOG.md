@@ -19,6 +19,11 @@ Python functions may still change between minor versions.
 - A load multiplier below 1 with more than five digits was used with six in the window and saved
   with five, so that the opened file could give slightly other results.
 
+### Changed
+
+- Large diagrams are drawn faster, with every text at the same place as before: with 1285
+  components a change takes 0.3 s instead of 1.7 s, and showing a load flow 1.6 s instead of 9.5 s.
+
 ## [0.3.5] - 2026-12-28
 
 Still alpha. No calculation has changed since 0.3.4. The setup program for Windows can be told from

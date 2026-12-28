@@ -9,8 +9,9 @@ from dataclasses import dataclass
 from ..sld import SldComponent, SldDiagram, connect_sld
 from .draw import Point, direction
 from .edit import BREAKERS, is_closed
-from .follow import _box, _touch
+from .follow import Box, _box, _touch
 from .language import tr
+from .near import Near
 from .settings import COMBINED, CURRENT_TRANSFORMERS, DISTANCE, MUTUAL
 
 _SOURCES = ("Feeder", "Generator")
@@ -40,22 +41,25 @@ def loose_ends(components: Sequence[SldComponent]) -> list[Point]:
 
     A wire that goes on a little behind a connection leads somewhere.
     """
-    parts = [
-        (place, _box(*component.points[:2])) if direction(component) else (place, _box(point))
-        for place, component in enumerate(components) if component.in_use
-        for point in (component.points[:1] if direction(component) else component.points)
-    ]  # fmt: skip
+    parts: Near[tuple[int, Box]] = Near()
+    for place, component in enumerate(components):
+        if component.in_use:
+            points = component.points
+            line = direction(component)
+            for box in [_box(*points[:2])] if line else [_box(point) for point in points]:
+                parts.add(box, (place, box))
     found = []
     for place, component in enumerate(components):
         if not component.in_use or component.kind == "bus":
             continue
         ends = terminals(component)
-        others = [box for index, box in parts if index != place]
-        free = [end for end in ends if not any(_touch(_box(end), box) for box in others)]
-        if free and component.kind == "wire":
-            line = _box(*ends)
-            if sum(_touch(line, box) for box in others) > 1:
-                continue
+
+        def touching(here: Box) -> int:
+            return sum(index != place and _touch(here, box) for index, box in parts.around(here))
+
+        free = [end for end in ends if not touching(_box(end))]
+        if free and component.kind == "wire" and touching(_box(*ends)) > 1:
+            continue
         found += free
     return found
 
