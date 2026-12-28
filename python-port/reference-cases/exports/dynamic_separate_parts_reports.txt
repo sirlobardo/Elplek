@@ -1,0 +1,46 @@
+== three_phase at 0 s
+ 
+      27.12.2026   10:08:56 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary transformers - IEC 60909
+      Comments: 
+      No of components: 48
+      Three phase fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA1                      212.4    -154.3    -239.8    -106.8      27.4       261
+CB1                      168.5      -162    -224.5    -64.95     56.02     226.9
+CB2                      168.5      -162    -224.5    -64.95     56.02     226.9
+CB3                      168.5      -162    -224.5    -64.95     56.02     226.9
+
+== three_phase at 1 s
+ 
+      27.12.2026   10:09:11 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary transformers - IEC 60909
+      Comments: 
+      No of components: 48
+      Three phase fault
+ 
+      The currents at time = 1 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA1                      212.4    -154.3    -239.8    -106.8      27.4       261
+CB1                      168.5      -162    -224.5    -64.95     56.02     226.9
+CB2                      168.5      -162    -224.5    -64.95     56.02     226.9
+CB3                      168.5      -162    -224.5    -64.95     56.02     226.9
+
+== single_line_to_ground at 0 s
+ 
+      27.12.2026   10:09:27 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary transformers - IEC 60909
+      Comments: 
+      No of components: 48
+      Line to earth fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA1                      212.4    -154.3    -239.8    -106.8      27.4       261
+CB1                      168.5      -162    -224.5    -64.95     56.02     226.9
+CB2                      168.5      -162    -224.5    -64.95     56.02     226.9
+CB3                      168.5      -162    -224.5    -64.95     56.02     226.9
+ 
+

@@ -15,6 +15,14 @@ the same two behind an open one. Elplek 0.9945 calculated three faults from the 
 and three from its load flow ("use old initial state"), in
 `exports/dynamic_unsupplied_loads_reports.txt`. The port's values, also written down first,
 agree within half a unit of the last digit and 2e-6.
+
+dynamic_separate_parts.sld has three stations with sources of their own that current transformers
+out of use keep apart from the fault. Elplek 0.9945 calculated a three-phase fault at 0 and 1 s
+and a line-to-earth one at 0 s, in `exports/dynamic_separate_parts_reports.txt`. At 1 s the
+latter's CA1 has 212.4 - j154.3 A in phase a, read from its result box. The port's values,
+written down first, agree within half a unit of the last digit and 4e-5 of the row's largest.
+The rest is the place of the resistance in Elplek's D-Y and D-D equations: with it, 2e-6
+are enough.
 """
 
 from __future__ import annotations
@@ -42,6 +50,7 @@ from elplek import (  # noqa: E402
 from elplek.sld import connect_sld, read_sld  # noqa: E402
 
 REPORTS = CASES / "exports" / "dynamic_auxiliary_breakers_reports.txt"
+SEPARATE_REPORTS = CASES / "exports" / "dynamic_separate_parts_reports.txt"
 UNSUPPLIED = CASES / "sld" / "dynamic_unsupplied_loads.sld"
 UNSUPPLIED_REPORTS = CASES / "exports" / "dynamic_unsupplied_loads_reports.txt"
 CURRENT_TRANSFORMERS = ("CT", "CA1", "CA2", "CA3", "CA4")
@@ -103,6 +112,62 @@ def test_a_part_with_a_source_of_its_own_keeps_its_state(name, opened, fault_typ
     assert np.array(result.fault_currents) == pytest.approx(
         np.array(alone.fault_currents), rel=1e-7, abs=1e-4
     )
+
+
+def _separate_reports():
+    text = SEPARATE_REPORTS.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    parts = re.split(r"^== (\w+) at (\d) s\n", text, flags=re.MULTILINE)
+    for fault_type, time, report in zip(parts[1::3], parts[2::3], parts[3::3], strict=True):
+        rows = re.findall(r"^(C[AB]\d) +(.+)$", report, flags=re.MULTILINE)
+        yield fault_type, int(time), {label: words.split() for label, words in rows}
+
+
+def _elplek_transformer(result, transformer, motor) -> complex:
+    """What Elplek's equations of a transformer make of the current that feeds a motor.
+
+    `TrafoDYMat` leaves the resistance out of the winding equation of the wye, and
+    `TrafoDDMat` puts R there instead of 3 R.
+    """
+    v1, v2, x, r, no_load = transformer.parameters[:5]
+    no_load = max(no_load, 0.004 * 8e6 / (3**0.5 * v1))
+    ratio = v2 / v1
+    x11 = ((v1 / 3**0.5 / no_load) ** 2 - r**2) ** 0.5
+    x22, x12 = ratio**2 * x11, ratio * (x11 - x / 2)
+    leakage = 1j * (x11 * x22 - x12**2)
+    load = result.currents(motor)[0][0] / result.voltages(motor)[0][0]
+    if transformer.kind == "Transformator D Y":
+        exact = [[1j * x11, 1j * x12], [1j * x12, r * ratio**2 + 1j * x22]]
+        currents = [[1j * x12, 1j * x22], [0, r * ratio**2 * x11 + leakage]]
+        voltages = [[0, 1], [-x12, x11]]
+    else:
+        exact = [[r + 1j * x11, 1j * x12], [1j * x12, 1j * x22]]
+        first = r / 3 if transformer.kind == "Transformator D D" else r
+        currents = [[first + 1j * x11, 1j * x12], [r * x22 + leakage, 0]]
+        voltages = [[1, 0], [x22, -x12]]
+
+    def primary(y):
+        return y[0, 0] - y[0, 1] * y[1, 0] / (y[1, 1] + load)
+
+    return primary(np.linalg.solve(currents, voltages)) / primary(np.linalg.inv(exact))
+
+
+def test_the_currents_of_separate_parts_are_those_of_elplek():
+    drawing = read_sld(CASES / "sld" / "dynamic_separate_parts.sld")
+    reports = list(_separate_reports())
+    assert [report[:2] for report in reports] == [
+        ("three_phase", 0), ("three_phase", 1), ("single_line_to_ground", 0),
+    ]  # fmt: skip
+    for fault_type, time, rows in reports:
+        result = solve_sld_dynamic_fault(drawing, fault_type, times=[0.0, 1.0])
+        assert list(rows) == ["CA1", "CB1", "CB2", "CB3"]
+        for label, words in rows.items():
+            own = np.array(result.currents(label)[time])
+            _assert_row(own, words, 4e-5)
+            transformer = drawing.find(label.replace("C", "T"))
+            own = own * _elplek_transformer(result, transformer, label.replace("C", "M"))
+            _assert_row(own, words)
+    at_one_second = result.currents("CA1")[1][0]
+    assert f"{at_one_second.real:.4g} {at_one_second.imag:.4g}" == "212.4 -154.3"
 
 
 def _place(drawing, label):

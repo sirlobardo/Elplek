@@ -1985,8 +1985,18 @@ A generator or motor can also be apart from the fault with a voltage of its own.
 path to earth but the machines themselves, the equations had no solution and the port refused
 the fault. It now puts 1e-7 of the largest admittance to earth in such a part, and gives its
 machines their currents before the fault at every time, which is what `IsFaultFeltHere` does
-with a machine whose current does not change. This follows Elplek's source and was not compared
-with Elplek itself. In 348 faults of the reference diagrams, each with one current transformer
+with a machine whose current does not change. `dynamic_separate_parts.sld` has three stations
+that current transformers out of use keep apart from the fault. Elplek 0.9945 calculated a
+three-phase fault at 0 and 1 s and a line-to-earth one at 0 s
+(`exports/dynamic_separate_parts_reports.txt`). The currents of the four transformers in the
+stations are the same in all of them, and the port's within half a unit of the last digit and
+4e-5 of the largest current in the row; before 0.3.2 the port let CA1 rise from 262.5 to 269.8 A
+in 1 s. The 4e-5 come from the transformers: `TrafoDYMat` leaves the resistance out of the
+winding equation of the wye (`cc22.x` is R2, zero), and `TrafoDDMat` has R there instead of 3 R.
+With these equations 2e-6 are enough for all 72 numbers, which is Elplek's single precision. The
+port keeps the exact circuit in load flows and dynamic faults; `IecTransformer` has Elplek's
+equations. No part of this diagram was refused before, so the small admittance itself is not
+compared with Elplek. In 348 faults of the reference diagrams, each with one current transformer
 or breaker opened, the fault current is that of the diagram without the part within 1e-8
 (`tests/test_sld_without_supply.py` has 15 of them).
 

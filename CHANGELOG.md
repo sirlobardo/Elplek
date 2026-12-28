@@ -10,6 +10,8 @@ Python functions may still change between minor versions.
 ### Changed
 
 - "Separate overlapping components" takes about a third less time, with the same drawings.
+- Dynamic faults of a network with generators and motors apart from the fault were compared with
+  Elplek and agree.
 
 ## [0.3.2] - 2026-12-27
 
