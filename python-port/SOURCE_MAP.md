@@ -1937,8 +1937,13 @@ takes as 0 and the machine model cannot.
 G2 T' = 0, Ms1 X" > X' and Ms1 Tq" = 0, and with G2 Tq" = Tq' and Ms1 Xq' = Xd, at up
 to four instants to 0.5 s, and `asm_motor_fault.sld` with IsIn = 30 for Asm1: 216 values
 within half a unit of the fourth digit plus 3e-5 of the phase's current. Beyond the half
-digit Asm1's currents differ by up to 2.2e-5 of their size (0.13 A), cause unknown, and
-the others by less than 1e-6.
+digit Asm1's currents differ by up to 2.2e-5 of their size (0.13 A), and the others by less
+than 1e-6. Asm1's replaced data have almost no leakage: the step equations take 21.35 ohm from
+21.35 ohm, which leaves its 0.46 ohm of resistance. One last place of 32 bits more in the
+reactance of `dV/dI`, 1.9e-6 ohm, changes the current at 0.09 s by 3.3e-5, and by 1.3e-6 with
+the data of the file. With it 8.8e-6 of the difference are left instead of 2.2e-5
+(`test_asm1_differs_by_the_last_place_of_a_reactance`). So the difference has the size of
+Elplek's single precision; that its `dV/dI` has just this error was not shown.
 Elplek's warnings for the changed files were the port's. Elplek's report interpolates
 between its calculated instants linearly in magnitude and angle; in a three-phase fault
 the angles of phases b and c are stored as that of a minus and plus 120 degrees, outside

@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from elplek import mixed_machine_fault, sld_dynamic_fault
 from elplek.sld import SldComponent, SldDiagram, SldError, read_sld
 from elplek.sld_dynamic_fault import _relative_phases, solve_sld_dynamic_fault
 from elplek.sld_load_flow import solve_sld_load_flow
@@ -701,3 +702,49 @@ def test_a_time_does_not_depend_on_the_others() -> None:
     np.testing.assert_allclose(
         at_elplek.fault_currents[-1], whole.fault_currents[before], rtol=1e-9
     )
+
+
+def _with_one_last_place_more(monkeypatch, example):
+    """The motor's currents before and after one last place of 32 bits in `dV/dI`."""
+    original = mixed_machine_fault.mixed_machine_fault_at
+
+    def changed(fault, times):
+        network = fault.network
+        [[impedance]] = network.impedance
+        place = float(np.spacing(np.float32(impedance.imag)))
+        network = replace(network, impedance=np.array([[impedance + 1j * place]]))
+        return original(replace(fault, network=network), times)
+
+    exact = solve_sld_dynamic_fault(example, "three_phase")
+    with monkeypatch.context() as patch:
+        patch.setattr(sld_dynamic_fault, "mixed_machine_fault_at", changed)
+        return exact, solve_sld_dynamic_fault(example, "three_phase")
+
+
+def test_asm1_differs_by_the_last_place_of_a_reactance(monkeypatch) -> None:
+    """The replaced data have no leakage reactance: 21.35 ohm less 21.35 ohm beside 0.46 ohm."""
+
+    def beyond(result) -> float:
+        worst = 0.0
+        for time, transformers in replaced_reference.READINGS["asynchronous"].items():
+            currents = replaced_reference._at(result.times, result.currents("CTM"), time)
+            parts = [part for value in currents for part in (value.real, value.imag)]
+            for value, shown in zip(parts, transformers["CTM"], strict=True):
+                rest = abs(value - shown) - replaced_reference._half_digit(shown)
+                worst = max(worst, rest / abs(currents[0]))
+        return worst
+
+    example = replaced_reference.diagram("asynchronous")
+    exact, changed = _with_one_last_place_more(monkeypatch, example)
+    assert beyond(exact) > 2e-5
+    assert beyond(changed) < 1e-5
+
+    def effect(before, after) -> float:
+        place = next(i for i, time in enumerate(before.times) if time > 0.09)
+        return abs(after.currents("CTM")[place][0] / before.currents("CTM")[place][0] - 1)
+
+    # with the data of the file the same change does much less
+    example = read_sld(replaced_reference.BASES["asynchronous"])
+    usual = _with_one_last_place_more(monkeypatch, example)
+    assert effect(exact, changed) > 3e-5
+    assert effect(*usual) < 3e-6

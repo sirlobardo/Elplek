@@ -21,6 +21,7 @@ Python functions may still change between minor versions.
   come from Elplek's inductances in 32 bits. pyplek keeps the exact values.
 - The differences of IEC 60909 faults with two-winding transformers have the same cause. With
   Elplek's rounding all values of the first comparisons but one agree to the last digit shown.
+- The 0.13 A of an induction motor with replaced data have the size of Elplek's rounding too.
 
 ## [0.3.4] - 2026-12-28
 

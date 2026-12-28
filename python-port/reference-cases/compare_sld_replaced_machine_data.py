@@ -17,8 +17,8 @@ degrees and those of b and c 120 degrees below and above it (``TCurrT.SaveCurr``
 
 The limit is half a unit of the fourth digit plus 3e-5 of the magnitude of the phase's
 current. Beyond the half digit the currents of Asm1 differ by up to 2.2e-5 of their
-magnitude (0.13 A, about 0.001 degree), the others by less than 1e-6; the cause of the
-first is not known.
+magnitude (0.13 A, about 0.001 degree), the others by less than 1e-6. The first
+has the size of one last place of 32 bits in the motor's reactance (`SOURCE_MAP.md`).
 """
 
 from __future__ import annotations
