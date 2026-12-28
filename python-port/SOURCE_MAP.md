@@ -160,9 +160,12 @@ Elplek 0.9945 ran its four calculations, those with tap changers for two limits 
 taps agree with the 0.01 % shown, all voltages within half a unit of the last digit and 2e-6.
 Without tap changers so do the currents. With them the current of TB1, whose partner TB2
 keeps the tap of the first step, was up to 0.02 A in 128 A too far until the 0.001j ohm were
-ported; 0.009 A beyond half a unit are left. `TapChanger.pas` calculates in single precision, and
-differences of 0.01 in the tap enlarge its rounding: with the derivative network solved in
-single precision in a trial, 0.0025 A were left. Elplek shows "inconsistent voltages in node"
+ported; 0.009 A beyond half a unit are left. `TapChanger.pas` stores the voltages in 32 bits and
+divides their change by 0.01, which makes the rounding error 100 times larger, and TB2 keeps the
+tap that comes from it. With the voltages from Elplek's own equations, in the order of the file
+and solved in 32 bits, 0.0013 A are left, less than the 0.0026 A by which the last bit of one of
+these voltages moves the current; in 64 bits the same equations give the port's voltages
+(`tests/test_tap_derivatives_single_precision.py`). Elplek shows "inconsistent voltages in node"
 with one of these buses, because the rated secondary voltages there differ by more than 0.5 %
 (`TVoltComp`), and calculates all the same; the port gives no warning.
 

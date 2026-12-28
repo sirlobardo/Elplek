@@ -28,6 +28,8 @@ Python functions may still change between minor versions.
   explained by rounding alone. When Elplek 0.9945 opens a file, it loses the ratio Z0/Z1 of the
   windings 2-3 in every three-winding transformer after the first one and calculates with 1.
   Rounding is only the last 0.08 %.
+- The 0.009 A in 128 A with tap changers, where a transformer follows one at its limit, come from
+  Elplek's derivatives in 32 bits. With them at most 0.0013 A are left.
 
 ## [0.3.4] - 2026-12-28
 

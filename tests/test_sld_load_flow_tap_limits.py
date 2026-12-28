@@ -13,8 +13,8 @@ Elplek 0.9945 opened it and ran its four calculations, and those with tap change
 `exports/lf_parallel_tap_limits_reports.txt` has the reports. The port's values were written
 down first. The taps and the results without tap changers agreed. With tap changers the
 currents of TB1 and TB2 were up to 0.02 A too far, until the port put the 0.001j ohm of
-`TapDeriv` behind the sources; 0.009 A in 128 A are left. Elplek calculates in single
-precision, and with that network solved so in a trial 0.003 A were left.
+`TapDeriv` behind the sources; 0.009 A in 128 A are left. They come from Elplek's 32 bits in that
+network (`test_tap_derivatives_single_precision.py`).
 """
 
 from __future__ import annotations
