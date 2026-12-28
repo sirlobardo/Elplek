@@ -955,7 +955,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         warnings.simplefilter("always")
         try:
             status = arguments.function(arguments, out)
-        except (SldError, ValueError, KeyError, OSError, OverflowError) as error:
+        except (
+            SldError, ValueError, KeyError, OSError, OverflowError, NotImplementedError
+        ) as error:  # fmt: skip
             text = error.args[0] if isinstance(error, KeyError) and error.args else error
             if isinstance(error, OverflowError):
                 # as Elplek's "Floating point overflow"

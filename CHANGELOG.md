@@ -7,6 +7,14 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- An IEC 60909 fault on a bus that nothing gives a voltage level, as behind a transformer out of
+  use: the window stopped at a division by zero before it showed the results.
+- The commands `iec`, `fault` and others ended with a Python traceback on a diagram with an
+  unsymmetrical load, or with an open line fault to earth. They tell in one line that it is not
+  ported.
+
 ## [0.3.5] - 2026-12-28
 
 Still alpha. No calculation has changed since 0.3.4. The setup program for Windows can be told from

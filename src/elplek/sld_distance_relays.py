@@ -51,11 +51,12 @@ from __future__ import annotations
 from cmath import exp, phase, rect
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from math import pi, radians, tan
+from math import pi, radians, sqrt, tan
 from typing import Literal
 
 import numpy as np
 
+from .elplek_iec60909 import iec_voltage_factor
 from .sld import SldComponent, SldDiagram, SldError, connect_sld
 from .sld_dynamic_fault import SldDynamicFault, _clocks, _phase_lags
 from .sld_iec60909 import (
@@ -575,7 +576,8 @@ def _iec_voltages(fault: SldIecFault, node: int) -> PhaseCurrents:
     clocks = _clocks(buses, lags)
     clock = clocks.get(node, 0) - clocks.get(data.fault_bus_id, 0)
     level = _level(node, diagram.components, buses, nominal=True, unknown=data.system_voltage)
-    before = fault.solution.prefault_voltage * level / data.system_voltage
+    # by the factor of the faulted bus, whose own voltage may be 0 V
+    before = iec_voltage_factor(data.system_voltage) * level / sqrt(3)
     before *= exp(-1j * pi / 6 * clock)
     a, b, c = fault.solution.voltage_changes[node]
     return a + before, b + before * _TURN**2, c + before * _TURN

@@ -22,6 +22,15 @@ def run(capsys, *arguments: str) -> tuple[int, str, str]:
     return status, captured.out, captured.err
 
 
+def test_what_is_not_ported_is_told_in_one_line(capsys) -> None:
+    for arguments in (["iec"], ["fault"], ["report", "--of", "iec"]):
+        name, *options = arguments
+        file = SLD / "unsymmetrical_load_machines.sld"
+        status, _, error = run(capsys, name, file, *options)
+        assert status == 1
+        assert error.splitlines()[-1] == "pyplek: Unsymmetrical load U1 is not ported"
+
+
 def test_info(capsys) -> None:
     status, out, _ = run(capsys, "info", GAI)
     assert status == 0

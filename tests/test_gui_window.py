@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,9 @@ from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 import elplek.gui.window as window_module  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
+from elplek.sld import connect_sld  # noqa: E402
+from elplek.sld_distance_relays import _iec_voltages  # noqa: E402
+from elplek.sld_iec60909 import solve_sld_iec_fault  # noqa: E402
 
 CASES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
 
@@ -59,6 +63,24 @@ def test_the_line_of_a_result_does_not_cross_the_name_of_its_component(window) -
                     inside = left < point.x() < right and top < point.y() < bottom
                     assert not inside, window.diagram.components[index].label
     assert lines
+
+
+def test_an_iec_fault_on_a_bus_without_a_voltage_level(window) -> None:
+    """Elplek calculates it with 0 V; the texts beside the components divided by it."""
+    window.open_file(CASES / "earth_fault_r1.sld")
+    feeding = next(i for i, c in enumerate(window.diagram.components) if c.label == "T1")
+    components = list(window.diagram.components)
+    components[feeding] = replace(components[feeding], in_use=False)
+    diagram = replace(window.diagram, components=tuple(components))
+    window._change("without T1", lambda _: diagram)
+    window.method_actions.actions()[1].trigger()
+    for fault in ("3ph", "ll", "le", "lle"):
+        window.run_fault(fault)
+        assert window.result is not None
+        assert "0 V, which gives no current" in window.messages.toPlainText()
+    result = solve_sld_iec_fault(diagram)
+    assert result.data.system_voltage == 0
+    assert any(abs(_iec_voltages(result, node)[0]) > 1000 for node in connect_sld(diagram)[0])
 
 
 def test_a_diagram_is_shown_and_calculated(window) -> None:
