@@ -27,7 +27,7 @@ An installer has everything that is needed, also Python. The releases from 0.3.0
 | Windows 10 or later | `pyplek-*-windows-setup.exe` | for one user, without an administrator |
 | Windows 11 on ARM | `pyplek-*-windows-arm64-setup.exe` | the same |
 | macOS, Apple silicon | `pyplek-*-macos-arm64.dmg` | drag pyplek to Applications |
-| macOS, Intel | `pyplek-*-macos-x86_64.dmg` | the same |
+| macOS, Intel | `pyplek-*-macos-x86_64.dmg` | the same; some releases do not have it |
 | Debian, Ubuntu 22.04 or later | `pyplek-*-linux-x86_64.deb` | `sudo apt install ./pyplek-*.deb` |
 | other Linux with glibc 2.35 | `pyplek-*-linux-x86_64.tar.gz` | unpack it and start `pyplek/pyplek-gui` |
 | FreeBSD 14 | `pyplek-*-freebsd14.pkg` | `pkg install ./pyplek-*.pkg`, as root |

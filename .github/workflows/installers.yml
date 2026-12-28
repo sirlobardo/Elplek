@@ -175,8 +175,12 @@ jobs:
           if-no-files-found: error
 
   release:
-    # for the tag of a version, when all of the above work
-    if: startsWith(github.ref, 'refs/tags/v')
+    # For the tag of a version, when all of the above work. GitHub often has no Intel Mac for
+    # hours, so that installer may be missing; release_notes.py stops when another file is.
+    # "Re-run failed jobs" adds it to the release later.
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/tags/v')
+      && needs.freebsd.result == 'success' && needs.wheel.result == 'success'
     needs: [installer, freebsd, wheel]
     runs-on: ubuntu-latest
     permissions:
@@ -198,5 +202,10 @@ jobs:
         run: |
           version=${GITHUB_REF_NAME#v}
           python3 packaging/release_notes.py "$version" files > notes.md
-          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --prerelease \
-            --title "pyplek $version" --notes-file notes.md
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" files/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" files/* --verify-tag --prerelease \
+              --title "pyplek $version" --notes-file notes.md
+          fi

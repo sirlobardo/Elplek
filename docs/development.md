@@ -63,4 +63,6 @@ it, removes it and keeps the files with the run.
 
 The tag of a version, as `v0.3.0`, does the same and then **publishes a release** with all files and
 with the text of `packaging/release_notes.py`, which is that version's part of `CHANGELOG.md`. If one
-system fails nothing is published.
+system fails nothing is published, but for macOS on Intel, for which GitHub does not always have a
+machine: the release then comes without that installer and says so. *Re-run failed jobs* on the
+page of the run adds it later.

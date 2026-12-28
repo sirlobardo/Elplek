@@ -7,6 +7,20 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-28
+
+Still alpha. It corrects dynamic faults with generators and several induction motors. It takes the
+place of 0.3.3, which was not published because one of its installers could not be built, and has
+all of its changes: the ATP and EMTP exports write synchronous motors, the ATP export also
+three-winding transformers and mutual impedances, transformers may have a negative no-load current
+in faults, and numbers are rounded as Elplek rounds them. `python-port/VALIDATION.md` has the known
+differences.
+
+### Changed
+
+- A version is published also when GitHub has no machine to build the installer for macOS on Intel.
+  The page of the release then says that this file is missing.
+
 ### Fixed
 
 - Dynamic unsymmetrical and three-phase faults with generators and several induction motors: the
@@ -22,8 +36,9 @@ Python functions may still change between minor versions.
 
 ## [0.3.3] - 2026-12-28
 
-Still alpha. The ATP and EMTP exports write the components they refused before, and numbers are
-rounded as Elplek rounds them. `python-port/VALIDATION.md` has the known differences.
+Not published; its changes are in 0.3.4. Still alpha. The ATP and EMTP exports write the
+components they refused before, and numbers are rounded as Elplek rounds them.
+`python-port/VALIDATION.md` has the known differences.
 
 ### Added
 
@@ -371,7 +386,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.3...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.4...python-port
+[0.3.4]: https://github.com/sirlobardo/Elplek/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/sirlobardo/Elplek/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/sirlobardo/Elplek/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/sirlobardo/Elplek/compare/v0.3.0...v0.3.1
