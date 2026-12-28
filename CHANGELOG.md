@@ -7,6 +7,11 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-28
+
+Still alpha. No method of calculation has changed since 0.3.5. The failures were found by opening,
+calculating and editing the diagrams of the project with random changes.
+
 ### Fixed
 
 - An IEC 60909 fault on a bus that nothing gives a voltage level, as behind a transformer out of
@@ -437,7 +442,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.5...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.6...python-port
+[0.3.6]: https://github.com/sirlobardo/Elplek/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/sirlobardo/Elplek/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/sirlobardo/Elplek/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/sirlobardo/Elplek/compare/v0.3.2...v0.3.3
