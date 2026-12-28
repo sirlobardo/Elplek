@@ -423,6 +423,19 @@ class IecTransformer:
             limit = 1.0
         return max(self.no_load_current, limit)
 
+    def _coil_reactances(self, factor: float) -> tuple[float, float, float]:
+        """x11, x22 and x12 of the coupled coils of ``Trafoimp``, for equivalent wyes."""
+        ratio = self.to_voltage / self.from_voltage
+        resistance = factor * self.impedance.real
+        no_load = self.from_voltage / (sqrt(3) * self.magnetizing_current)
+        reactance = factor * self.impedance.imag
+        if no_load <= resistance:
+            raise ValueError("the resistance of a transformer is above its no-load impedance")
+        x11 = sqrt(no_load**2 - resistance**2)
+        if reactance / 2 >= x11:
+            raise ValueError("the reactance of a transformer is above twice its no-load reactance")
+        return x11, ratio**2 * x11, ratio * (x11 - reactance / 2)
+
     def admittance(self, sequence: str, factor: float, peak: bool, shifted: bool) -> np.ndarray:
         """The 2x2 admittance matrix of Elplek's winding equations.
 
@@ -435,15 +448,8 @@ class IecTransformer:
         scale = _FREQUENCY_RATIO if peak else 1.0
         ratio = self.to_voltage / self.from_voltage
         resistance = factor * self.impedance.real
-        no_load = self.from_voltage / (sqrt(3) * self.magnetizing_current)
         reactance = factor * self.impedance.imag * scale
-        if no_load <= resistance:
-            raise ValueError("the resistance of a transformer is above its no-load impedance")
-        x11 = scale * sqrt(no_load**2 - resistance**2)
-        if reactance / 2 >= x11:
-            raise ValueError("the reactance of a transformer is above twice its no-load reactance")
-        x22 = ratio**2 * x11
-        x12 = ratio * (x11 - reactance / 2)
+        x11, x22, x12 = (scale * value for value in self._coil_reactances(factor))
         leakage = x11 * x22 - x12**2
         zero = sequence == "zero"
         combined_resistance = resistance

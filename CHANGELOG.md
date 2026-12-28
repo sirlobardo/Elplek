@@ -19,6 +19,8 @@ Python functions may still change between minor versions.
   With the fault of `GPP.sld` on another bus Elplek converges, to the currents of pyplek.
 - The differences of up to 1.4 A in 8.1 kA in dynamic faults with D-Y transformers after a load flow
   come from Elplek's inductances in 32 bits. pyplek keeps the exact values.
+- The differences of IEC 60909 faults with two-winding transformers have the same cause. With
+  Elplek's rounding all values of the first comparisons but one agree to the last digit shown.
 
 ## [0.3.4] - 2026-12-28
 
