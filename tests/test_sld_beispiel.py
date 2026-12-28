@@ -11,6 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python-port" / "reference-cases"))
 import compare_sld_beispiel as reference  # noqa: E402
+import rounding_sld_beispiel as rounding  # noqa: E402
 
 import elplek.mixed_machine_fault as mixed  # noqa: E402
 from elplek import solve_sld_dynamic_fault  # noqa: E402
@@ -33,6 +34,44 @@ def test_currents_are_those_of_elplek() -> None:
     errors = reference.compare()
     assert sum(not name.endswith("angle") for name in errors) == (16 * 16 + 11) * 3 + 4 * 2
     assert {name: pair for name, pair in errors.items() if not pair[0] <= pair[1]} == {}
+
+
+def test_the_motors_differ_from_elplek_by_one_factor() -> None:
+    """In the line-to-earth fault, 0.76 % of what the fault changes, in all nine phases."""
+    example = reference.diagram()
+    fault = solve_sld_dynamic_fault(example, "single_line_to_ground", times=[0.0])
+    shown = reference.read_dynamic("line_to_earth")
+    a = np.exp(2j * np.pi / 3)
+    slopes, differences = [], []
+    changes = rounding.rounding_of_motors(example, "single_line_to_ground").by_fault
+    # the motors are behind Y-D transformers, 30 degrees
+    changes = changes * np.exp(-1j * np.pi / 6)
+    for label, change in zip(("CT3", "CT4", "CT5"), changes, strict=True):
+        own = np.array(fault.currents(label)[0])
+        for current, turn, (size, _) in zip(own, (1, a**2, a), shown[label], strict=True):
+            slopes.append((change * turn * current.conjugate()).real / abs(current))
+            differences.append(size - abs(current))
+    slopes, differences = np.array(slopes), np.array(differences)
+    factor = slopes @ differences / (slopes @ slopes)
+    assert differences.min() > 0.1
+    assert factor == pytest.approx(-0.0070, abs=2e-4)
+    # half a unit of the last digit shown, and the part across the change
+    assert np.abs(differences - factor * slopes).max() < 0.013
+
+
+def test_single_precision_moves_the_motors_in_the_line_to_earth_fault() -> None:
+    """Elplek's matrix is the port's network, and 32 bits matter in this fault only."""
+    sizes = {}
+    for fault_type in ("single_line_to_ground", "line_to_line_ab", "double_line_to_ground_ab"):
+        own = rounding.rounding_of_motors(reference.diagram(), fault_type)
+        assert own.network < 1e-8
+        # the steady-state currents of `Zapp` in Elplek's matrix
+        assert own.steady < 1e-5
+        sizes[fault_type] = np.median(rounding.spread(fault_type, 40), axis=0)
+    earth = sizes.pop("single_line_to_ground")
+    assert (earth > 0.04).all() and (earth < 0.25).all()
+    for others in sizes.values():
+        assert (others < earth / 4).all()
 
 
 def test_a_load_of_an_old_file_has_the_scenarios_of_a_new_load() -> None:

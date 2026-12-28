@@ -7,6 +7,19 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- Dynamic unsymmetrical and three-phase faults with generators and several induction motors: the
+  motors' steady-state fault currents, which the generators' first instant needs, were calculated
+  with a motor impedance at the speed of the rotor instead of the frequency of the network. In
+  `ex3.sld` the fault current of the line-to-earth fault was 0.16 A from Elplek's and is now
+  0.006 A from it.
+
+### Documentation
+
+- The motors' difference in the line-to-earth fault of `beispiel.sld` has an explanation:
+  Elplek's single precision. `rounding_sld_beispiel.py` repeats it.
+
 ## [0.3.3] - 2026-12-28
 
 Still alpha. The ATP and EMTP exports write the components they refused before, and numbers are

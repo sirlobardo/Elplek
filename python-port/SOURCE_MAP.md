@@ -1443,43 +1443,37 @@ with them. This shows what the port accepts; only some of the results were compa
   have no lines that replace this, so the load was 1 VA at 1 V. The port used the load's own
   data; `_load_scenarios` now does the same as Elplek and gives 5373.89 A.
 
-  One difference is open: at the first instant of the line-to-earth fault the three motors have
-  0.10 to 0.25 A more in Elplek in every phase, for instance 356.11 A instead of 355.86 A at
-  CT4. This is about 1 % of what the fault changes there. At 0.1 s and at 3 s, and in the other
-  faults, the motors agree within 0.05 A.
+  At the first instant of the line-to-earth fault the three motors have 0.10 to 0.25 A more in
+  Elplek in every phase, for instance 356.11 A instead of 355.86 A at CT4. At 0.1 s and at
+  3 s, and in the other faults, the motors agree within 0.05 A. The nine differences are one:
+  the fault changes the three motors' currents by 0.76 % less in Elplek, which leaves at most
+  0.006 A of them. Elplek 0.9945's report of the sequence currents ("Aq") has them in the
+  positive sequence too.
 
-  Elplek 0.9945's report of the sequence currents ("Aq") after that fault puts the difference
-  in the positive sequence of the motors: 0.18 to 0.28 A, against the change of their
-  current from the fault in the opposite direction, 0.7 to 0.9 % of it; the negative and
-  zero sequences agree to the digits shown (four), and so do the other current
-  transformers. With Asm2 and Asm3 taken out of use on the screen Asm1 agrees within
-  0.07 A, the rounding of the report; with Asm1 and Asm2 the motors are within 0.09 A. The
-  difference therefore comes from the coupling between the motors, which in this fault is
-  large: about 0.9 ohm against a self term of 9 to 17 ohm in the motors' `-dV/dI`, where the
-  line-to-line fault has 0.06 ohm. Not the cause: `IsFaultFeltHere` (every source changes by
-  more than 0.25 %), the `dVdICrit` thresholds (no entry is below them) and the column
-  factor `Xk` of `CompleteMotMotMatrix`, which is the port's `(Z - j*diag(Xk))`
-  multiplied by `Z^-1`. Nor `ConstrCurrEq` itself: written term by term from the Pascal
-  (`PartialElimination`, `CompleteMotMotMatrix`, `dImotors_dIsources`, `RotorToRhs` and the
-  steady-state terms `Igrhs`, `Ifrhs` and `pdcb*Isf`), its motor rows hold at the port's
-  first instant to 1e-9 once the generator's voltage change is fitted
-  (`tests/test_sld_beispiel.py`); algebraically they are the port's rows multiplied by the
-  Schur complement `-S`, and the steady-state terms cancel when they come from the same
-  network. Scaling, conjugating or reversing the coupling between the motors in the port
-  does not reproduce the difference either: it moves the three currents in other directions. Nor the steady state that Elplek
-  puts into those terms (`GetSScurr`), which no report shows: `earthflt.pas` solves it in
-  the `Steady` network, where an asynchronous motor is its impedance `Zapp`, and
-  `ConstrMatr` builds generators and feeders the same way in `Steady` and in `Derivates`.
-  Whatever `Zapp` is, these currents with the internal voltages `U - Zint*I` therefore solve
-  the `Derivates` network too, and the terms cancel. Still open: the entries of Elplek's
-  `dI/dV` in the line-to-earth fault (`Calc_dIdV` with `SolveEarthFaultCurrent`), which no
-  report shows either. Read from the source they are linear in the changed voltage:
-  `SolveEarthCurrent` scales a trial current of 0.025 times the voltage at the fault,
-  `PosSeqNet` copies the right hand side before it adds the fault current, and the negative
-  and zero sequence matrices are those of the solution after the fault (`EarthFault` makes
-  them from the `Steady` matrix and rebuilds only the positive one for `Derivates`). Nothing
-  there was found to differ from the port, and without a way to read the entries in
-  Elplek the search was stopped.
+  The size is that of Elplek's rounding to 32 bits. `reference-cases/rounding_sld_beispiel.py`
+  writes the matrix of `ConstrMatr` for this diagram with Elplek's numbers of the nodes and its
+  equations, and repeats `CLUdecomp`, `CLUbacksub` and `SolveEarthFaultCurrent` in single
+  precision. In 64 bits its `dI/dV` is that of the port to 1e-9. In 32 bits the entries get
+  errors of 1e-6 to 1e-4, the largest at the feeder, whose current for 1 V, 1.3 mA, comes from
+  a voltage difference of 4 mV. `ConstrCurrEq` divides by these entries: one part in 1000 of the
+  feeder's moves the motors by 3 to 5 A, all in the direction of their change by the fault.
+  With the data of the file the motors move by 0.06 to 0.10 A, and with data varied by 3e-7 by
+  0.1 A (median) and up to 0.4 A; in the line-to-line and line-to-line-to-earth faults, whose
+  short-circuit impedance is some 25 times smaller, by 0.01 A and at most 0.03 A. A difference
+  put into the port's first instant is below 0.02 A at 0.1 s. The sign and the exact
+  value were not reproduced: they depend on the last bits, and Elplek's processor keeps 80 bits
+  between two operations.
+
+  With Asm2 and Asm3 out of use Asm1 agreed within 0.07 A, and with Asm1 and Asm2 the motors
+  within 0.09 A. That was taken for an effect of the coupling between the motors; the errors by
+  rounding are as large there, and half of the variations are below 0.1 A.
+
+  The search found an error of the port. `ConstrVoltEq` needs the steady-state fault currents
+  (`GetSScurr`), which Elplek solves with an asynchronous motor as `Zapp`. The port put that
+  impedance in the place of `AP.Zint`, at the speed of the rotor, where its network has
+  `Zint = Z1 + Z3` of `ASMotmat`, at the frequency of the network. The current of Asm3 was
+  476 A instead of 551 A. This does not show in `beispiel.sld`, but in `ex3.sld` the current of
+  the line-to-earth fault was 0.16 A from Elplek's and is now 0.006 A from it.
 - `GPP.sld`: `reference-cases/compare_sld_gpp.py` compares the state with defined output
   voltages, the four IEC 60909 faults and five pages of dynamic faults at the 14 current
   transformers. Nothing in the port had to be changed. Elplek shows some angles at 0.1 s up to

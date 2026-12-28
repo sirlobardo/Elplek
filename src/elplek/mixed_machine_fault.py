@@ -225,7 +225,11 @@ def _asynchronous_current_ratio(network: AsynchronousFaultNetwork) -> np.ndarray
 def _steady_asynchronous_currents(
     network: AsynchronousFaultNetwork, source_currents: np.ndarray
 ) -> np.ndarray:
-    """Steady-state fault currents with the machines as their prefault impedances.
+    """Steady-state fault currents with the machines as their prefault impedances (`Zapp`).
+
+    In ``network.impedance`` each machine is `Zint = Z1 + Z3` of `ASMotmat`, at the frequency
+    of the network, which is exchanged for that impedance here. ``internal_impedance``
+    (`AP.Zint`) is another one, at the speed of the rotor.
 
     ``source_currents`` are the sources' currents without asynchronous currents. A machine
     without current before the fault, as behind an open breaker, has no such impedance. No
@@ -234,7 +238,8 @@ def _steady_asynchronous_currents(
     """
     load = np.array(
         [
-            p.terminal_voltage / p.terminal_current - p.internal_impedance
+            p.terminal_voltage / p.terminal_current
+            - complex(p.stator_resistance, p.angular_frequency * p.stator_inductance)
             if p.terminal_current
             else 0
             for p in network.machines

@@ -61,3 +61,10 @@ def test_current_ratio_with_the_other_machines_at_constant_voltage() -> None:
 def test_current_ratio_of_one_machine_is_the_hybrid_entry() -> None:
     network, _ = _network(1)
     assert _asynchronous_current_ratio(network) == pytest.approx(network.feeder_current_ratio)
+
+
+def test_the_first_fault_current_needs_the_motors_steady_currents_of_zapp() -> None:
+    """0.16 A from Elplek's with the impedance of the motors at the speed of the rotor."""
+    errors = reference.compare()
+    name = next(n for n in errors if n.startswith("line_to_earth, fault a") and "angle" not in n)
+    assert errors[name][0] < 0.02

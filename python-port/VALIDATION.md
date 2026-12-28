@@ -50,7 +50,7 @@ its result in each of them.
 |---|---|---|
 | IEC 60909, Y-Y-Y three-winding at low voltage | Elplek shows 5.528 A in an unfaulted phase, the port 0 A | likely rounding in Elplek's zero sequence; an emulation did not reproduce its values |
 | IEC 60909, line-to-line-to-earth on a 1:1 ideal transformer with Z0 = 0 | Elplek 2.4468E5 A, the port 423790 A | Elplek's 1e-10 pivot in single precision, shown by an emulation |
-| Dynamic line-to-earth fault of `beispiel.sld` | motors 0.10 to 0.25 A higher in Elplek at the first instant | not found |
+| Dynamic line-to-earth fault of `beispiel.sld` | motors 0.10 to 0.25 A higher in Elplek at the first instant | Elplek's single precision: an emulation of its matrix gives errors of 0.1 to 0.4 A there and 0.01 A in the other faults (`rounding_sld_beispiel.py`) |
 | Dynamic fault after a load flow in a hand-made Y-D network | a motor differs by 0.9 A and 1.2 A after the first instant | the phase shift left in that network |
 | `ex3.sld` and `GPP.sld` load flow | Elplek does not converge; the port finds a solution | not found |
 | Polygonal distance relay, a reversed zone with alpha of 90 degrees | Elplek's third corner is up to some ohms higher or lower | Elplek multiplies the rounding of R to 32 bits by the tangent of 90 degrees, 2.3e7; the port has the exact corner |

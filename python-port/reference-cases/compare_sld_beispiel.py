@@ -25,9 +25,9 @@ The limits are half a unit of the last digit and remainders chosen after the com
   size in its leakage reactance (`Trafoimp`). In small currents the difference is up to 0.05 A.
   Neither was traced in Elplek;
 - 0.26 A for the motors at the first instant of the line-to-earth fault, where Elplek has 0.10
-  to 0.25 A more in every phase. At 0.1 s and 3 s they agree like the others. The cause was not
-  found; it is in the positive sequence and in the coupling between the motors (see
-  `SOURCE_MAP.md`, `beispiel.sld`).
+  to 0.25 A more in every phase. At 0.1 s and 3 s they agree like the others. Elplek's single
+  precision can give errors of this size there, and only in that fault
+  (`rounding_sld_beispiel.py`).
 """
 
 from __future__ import annotations
