@@ -29,7 +29,7 @@ def test_the_whole_reports_are_read() -> None:
     assert len(meters) == 14
     for name in reference.IEC_EXPORTS.values():
         assert reference.read_report(name)[0].keys() == {"fault", *meters}
-    for name in (reference.OUTPUT_VOLTAGES, reference.NOT_CONVERGED):
+    for name in (reference.OUTPUT_VOLTAGES, reference.NOT_CONVERGED, reference.FAULT_ON_B1):
         assert reference.read_dynamic(name).keys() == meters
     for name, (_, time) in reference.DYNAMIC_EXPORTS.items():
         assert reference.read_dynamic(name).keys() == (meters if time else {"fault", *meters})
@@ -38,17 +38,17 @@ def test_the_whole_reports_are_read() -> None:
 def test_currents_are_those_of_elplek() -> None:
     errors = reference.compare()
     sizes = [name for name in errors if not name.endswith("angle")]
-    assert len(sizes) == (4 * 15 + 14 + 8 + 4 * 15 + 14) * 3 + 4 * 2
+    assert len(sizes) == (4 * 15 + 14 + 8 + 4 * 15 + 14) * 3 + 4 * 2 + 14 * 3 * 2
     assert {name: pair for name, pair in errors.items() if not pair[0] <= pair[1]} == {}
 
 
 def test_the_port_finds_a_load_flow() -> None:
-    """Elplek does not converge here, so this is not a comparison: the currents are the port's."""
-    example = reference.diagram()
-    flow = solve_sld_load_flow(example)
-    for label in reference.GENERATORS:
-        size, _ = reference.flow_current(example, flow, label)[0]
-        assert size == pytest.approx(146.891, abs=0.001)
+    """Elplek converges only with the fault on B1, which must not change the port's currents."""
+    for example in (reference.diagram(), reference.fault_on_b1()):
+        flow = solve_sld_load_flow(example)
+        for label in reference.GENERATORS:
+            size, _ = reference.flow_current(example, flow, label)[0]
+            assert size == pytest.approx(146.891, abs=0.001)
 
 
 @pytest.mark.parametrize("module, corrections", [(reference, 2), (ex3, 4)])

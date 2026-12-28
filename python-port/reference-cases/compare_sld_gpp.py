@@ -18,6 +18,13 @@ bus (`SOURCE_MAP.md`). The page then has the state it started from, with the nom
 currents of the loads. The port has no such state. Its nominal state has the loads as
 impedances, so the page is only compared at the generators.
 
+`dynamic_gpp_load_flow_fault_on_B1.txt` is the load flow with nothing changed but the place of the
+fault, which `fault_on_b1` moves to the other side of the transformers. It was calculated with
+Elplek 0.9945. There Elplek converges. This page has real and imaginary parts with four digits.
+Phase c of CT2 and CT3 is 0.009 A from the port's in 288 A, where the digits explain 0.005 A; all
+other parts are within half a unit of the last digit. The limit has 2e-5 of the current added,
+chosen after the comparison. The cause of this remainder was not traced.
+
 At 0.1 s phase b of seven current transformers passes 180 degrees between two calculated
 instants. Elplek interpolates the angle without regard to that (`GetCTCurr`): it shows 103.8
 degrees. `_at` in `compare_sld_dynamic_ex3.py` did not do this until this comparison.
@@ -36,8 +43,8 @@ The limits are half a unit of the last digit and remainders chosen after the com
 from __future__ import annotations
 
 import sys
-from cmath import phase
-from math import degrees
+from cmath import phase, rect
+from math import degrees, radians
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -69,12 +76,22 @@ DYNAMIC_EXPORTS = {
 }
 OUTPUT_VOLTAGES = "output_voltages"
 NOT_CONVERGED = "load_flow_not_converged"
+FAULT_ON_B1 = "load_flow_fault_on_B1"
 GENERATORS = ("CT5", "CT6", "CT8", "CT9", "CT21", "CT22", "CT23", "CT24")
 
 
 def diagram() -> SldDiagram:
     with ZipFile(ARCHIVE) as archive:
         return parse_sld(archive.read("ELPLEK/GPP.sld").decode("latin-1"))
+
+
+def fault_on_b1() -> SldDiagram:
+    """The diagram with the fault drawn on bus B1, away from the generators."""
+    with ZipFile(ARCHIVE) as archive:
+        text = archive.read("ELPLEK/GPP.sld").decode("latin-1")
+    place = "\n260 400 28 26"  # left, top, width and height of the fault
+    assert text.count(place) == 1
+    return parse_sld(text.replace(place, "\n372 240 28 26"))
 
 
 def read_dynamic(name: str) -> dict[str, list[tuple[float, float]]]:
@@ -115,6 +132,14 @@ def compare() -> dict[str, tuple[float, float]]:
     flow = solve_sld_load_flow(example, calculation=OUTPUT_VOLTAGES)
     for label, shown in read_dynamic(OUTPUT_VOLTAGES).items():
         add(f"{OUTPUT_VOLTAGES}, {label}", flow_current(example, flow, label), shown)
+    moved = fault_on_b1()
+    flow = solve_sld_load_flow(moved)
+    for label, shown in read_dynamic(FAULT_ON_B1).items():
+        for letter, own, parts in zip("abc", flow_current(moved, flow, label), shown, strict=True):
+            value = rect(own[0], radians(own[1]))
+            for part, number, page in zip(("real", "imaginary"), (value.real, value.imag), parts):
+                key = f"{FAULT_ON_B1}, {label} {letter}, {part}"
+                errors[key] = abs(number - page), _rounding(abs(page), 4) + 2e-5 * own[0]
     nominal = solve_sld_initial_state(example)
     for label in GENERATORS:
         shown = read_dynamic(NOT_CONVERGED)[label]

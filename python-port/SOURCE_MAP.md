@@ -1499,9 +1499,13 @@ with them. This shows what the port accepts; only some of the results were compa
   than 1.2 times its voltage, a second transformer and the fault on one bus, and nothing else but
   relays, meters and breakers. Among the diagrams compared only these two meet them. With the
   flags the port's equations do not converge either: in `GPP.sld` not in 400 iterations, and in
-  `ex3.sld` after 26, where Elplek stops at 25. `Unconnected` works as intended without the
-  fault, so Elplek should then converge; this was not tried. The port does not repeat the mistake.
-  Faults that start from that state were not compared.
+  `ex3.sld` after 26, where Elplek stops at 25. The port does not repeat the mistake.
+
+  Elplek 0.9945 confirmed this on 2026-12-28 for `GPP.sld`. With nothing changed but the place of
+  the fault, on bus B1 instead of the generators' bus, its load flow converges, and the currents of
+  the 14 current transformers are the port's within the rounding of the page, but for 0.004 A in
+  288 A at two of them (`exports/dynamic_gpp_load_flow_fault_on_B1.txt`). `ex3.sld` was not tried with its fault
+  elsewhere. Faults that start from such a load flow were not compared.
 
   Single precision is not the cause. With Elplek's matrix, `CLUdecomp` and `CLUbacksub` in 32 bits
   the load flow of `GPP.sld` converges after the same two corrections.
