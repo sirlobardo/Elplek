@@ -9,9 +9,10 @@ digits and one decimal of a degree.
 
 zm3 measures the current of the load Ld2 alone, about 8 mA beside the fault's kA. Elplek
 shows 7.46E4 ohm at 36.8 degrees after a three-phase fault and 7.47E4 ohm after a
-line-to-line one; the port gives 74627 ohm at 36.87 degrees after both. The cause is not
-known (Elplek's single precision is a guess, not checked); zm3 of the dynamic faults is
-compared within 0.2 % and 0.1 degree.
+line-to-line one; the port gives 74627 ohm at 36.87 degrees after both. Its current is the
+feeder's 39.24 A less TL2's 39.23 A, and Elplek takes TL2's from its voltages in 32 bits,
+in steps of 0.02 mA or 0.3 % of 8 mA. zm3 of the dynamic faults is compared within 0.2 % and
+0.1 degree.
 """
 
 from __future__ import annotations

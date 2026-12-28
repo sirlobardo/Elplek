@@ -2601,8 +2601,9 @@ three-phase, line-to-line and line-to-earth dynamic faults and three-phase and l
 IEC 60909 faults: 105 magnitudes, angles and zones. All agree within half a unit of the last
 digit but zm3, which measures only the 8 mA of a load: Elplek shows 7.46E4 ohm at 36.8
 degrees after the three-phase fault and 7.47E4 ohm after the line-to-line one, the port
-74627 ohm at 36.87 degrees after both. The cause is not known; Elplek's single precision is
-a guess that was not checked. Elplek also showed "load flow did not converge" for this
+74627 ohm at 36.87 degrees after both. Its current is the feeder's 39.24 A less the 39.23 A of
+TL2, which Elplek calculates from voltages of 32 bits, in steps of 0.02 mA or 0.3 % of 8 mA (see
+"Save Currents with Time"). Elplek also showed "load flow did not converge" for this
 diagram, as described under "The diagrams that come with Elplek".
 
 ### Published calculations
@@ -3151,7 +3152,14 @@ Compared with the file Elplek 0.995 wrote after the three-phase fault of
 `relay_coordination.sld` (with TL1's s1 at 0.679, as for the ATP file): the same text but
 for the date up to 0.242 s, except one last digit at 0.026 s; from 0.332 s on, where the
 relay measures several hundred ohm, the magnitudes differ by up to 0.16 % and the angles by
-up to 0.1 degree. The cause of these is not established. Elplek writes the position of
+up to 0.1 degree. This is rounding in Elplek. The relay then measures 0.3 to 0.4 A in the
+motor's line TL5, and Elplek has no equation for a line's current: it calculates
+I = (V1 - V2) / Z (`lineres`, `elplex.pas`) from voltages of 32 bits. A step of 200 V is
+1.5e-5 V, or 0.23 mA through the 0.067 ohm of TL5. All differences of the file are 2.4 such steps
+at most. Rounding the port's voltages gives up to 0.08 %, one step more, from the solution of the
+equations, the rest; the exact values of Elplek were not reproduced. After 2 s, where nothing
+changes any more, Elplek's values go up and down between 646.8 and 647.9 ohm and the port's stay
+at 647.7. The steps of the motor's currents in 32 bits do not give it. Elplek writes the position of
 this fault, at the middle of TL1, as "Fault at " with no label; the port gives the same by
 leaving out the middle node of a line.
 

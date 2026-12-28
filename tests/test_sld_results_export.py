@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import math
 import re
 from datetime import datetime
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from elplek.sld import SldError, read_sld, sld_fault_position
@@ -178,13 +180,25 @@ def test_write_impedances(relays, tmp_path):
 
 def test_impedances_as_elplek(relays):
     """The file Elplek wrote after the three-phase fault on TL1: the same text but for the
-    date, up to 0.332 s (one last digit at 0.026 s); later, up to 0.16 % and 0.1 degree."""
+    date, up to 0.332 s (one last digit at 0.026 s); later, up to 0.16 % and 0.1 degree.
+
+    Elplek takes the relay's current, 0.3 to 0.4 A then, from the voltages at the ends of TL5,
+    I = (V1 - V2) / Z with 0.067 ohm, and has them in 32 bits: a step of 200 V is 1.5e-5 V, and
+    gives 0.23 mA. The differences are 2.4 of these steps at most, all of them."""
     result = solve_sld_dynamic_fault(relays)
     mine = format_impedances_with_time(result).split("\r\n")
     reference = _reference("relay_coordination_impedances_three_phase.txt")
     assert len(mine) == len(reference)
     assert mine[:1] + mine[2:11] == reference[:1] + reference[2:11]
     assert mine[8] == "Fault at "
+    voltages = abs(result._voltages[:, 0, result._rows[1]])  # B3, where the relay is
+    currents = result.currents("CT32")
+    step = float(np.spacing(np.float32(200))) / abs(0.156 * (0.113 + 0.413j))  # A
+    rows = [_numbers(line) for line in reference[11:] if line.strip()]
+    for voltage, current, row in zip(voltages, currents, rows, strict=True):
+        half_digit = 0.5 * 10 ** (math.floor(math.log10(row[1])) - 3)
+        least, most = (voltage / (row[1] + sign * half_digit) for sign in (1, -1))
+        assert least - 2.4 * step <= abs(current[0]) <= most + 2.4 * step
     for ours, theirs in zip(mine[11:], reference[11:], strict=True):
         a, b = _numbers(ours), _numbers(theirs)
         if b and b[0] < 0.3 and b[0] != 0.026:
