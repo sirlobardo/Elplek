@@ -436,17 +436,17 @@ the initial-state setting enters. Routines and values:
 - Breaking current: at 0.1 s and for the three-phase fault only, with mu and q;
   for the others it is the initial current.
 
-`compare_iec60909_fault.py` runs 14 faults on the Y-D network of the previous
-section: T1 with its nominal power not given and at 25 MVA, the short on B1 and
-on B3, and "IEC impedance correction" on and off. Elplek shows magnitudes only,
-so angles were not compared. The fault currents differ by at most 1.9 A in 50 kA
-and the component currents by at most 0.012 %. The cause is that `Trafoimp` holds
-the inductances in single precision and takes the leakage reactance as a small
-difference of them. With its inductances, computed in its order and rounded to 32
-bits at each step, the values read with ordinary two-winding transformers in this
-comparator agree to the last digit shown, those below included, but for one Ib that
-is 0.0003 A beyond it. Before, more than 200 did not, by up to 12.8 A. A first emulation had not reproduced them
-(`tests/test_iec_transformer_single_precision.py`). The port keeps double precision.
+`compare_iec60909_fault.py` runs 14 faults on the Y-D network of the previous section: T1
+with its nominal power not given and at 25 MVA, the short on B1 and on B3, and "IEC
+impedance correction" on and off. Elplek shows magnitudes only, so angles were not compared.
+The fault currents differ by at most 1.9 A in 50 kA and the component currents by at most
+0.012 %. The cause is that `Trafoimp` holds the inductances in single precision and takes
+the leakage reactance as a small difference of them. With its inductances, computed in its
+order and rounded to 32 bits at each step, the values read with ordinary two-winding
+transformers in this comparator agree to the last digit shown, those below included, but for
+one Ib that is 0.0003 A beyond it. Before, more than 200 did not, by up to 12.8 A. A first
+emulation had not reproduced them (`tests/test_iec_transformer_single_precision.py`). The
+port keeps double precision.
 
 Undoing one rule at a time (the double resistance correction, the unscaled motor
 reactance, the uncorrected neutrals of G1 and T1, KT and Kg in the zero sequence,
@@ -480,10 +480,11 @@ make the comparison fail.
 `reference-cases/sld/iec_large_synchronous_motor.sld`, which the port wrote, has two
 synchronous motors of 120 and 50 MVA behind Y-D transformers on a 110 kV bus. Elplek 0.9945
 calculated six faults on the three buses (`exports/iec_large_synchronous_motor_reports.txt`,
-`tests/test_sld_iec_large_synchronous_motor.py`). The fault currents, Ip and Ib agree
-within half a unit of the last digit shown, apart from 8.4 A in an Ip of 99.4 kA; the
-currents of the current transformers differ beyond that by up to 0.2 A (7.4e-5). With 0.07 Xd'' for the motor of 120 MVA the Ip on its
-bus would be 1723 A lower, with 0.05 Xd'' for that of 50 MVA 1042 A higher.
+`tests/test_sld_iec_large_synchronous_motor.py`). The fault currents, Ip and Ib agree within
+half a unit of the last digit shown, apart from 8.4 A in an Ip of 99.4 kA; the currents of
+the current transformers differ beyond that by up to 0.2 A (7.4e-5). With 0.07 Xd'' for the
+motor of 120 MVA the Ip on its bus would be 1723 A lower, with 0.05 Xd'' for that of 50 MVA
+1042 A higher.
 
 `reference-cases/sld/iec_synchronous_motor_ends_station.sld` is `iec_power_stations.sld`
 with a synchronous motor of 30 MVA on station B's generator bus, which ends that station:
@@ -694,14 +695,14 @@ parallel transformers: Y-D, also as a power station, Y-Y, D-Y and D-D. Predictio
 were saved before Elplek was read. Undoing one of these rules at a time (13
 variants) makes the comparison fail in 2 to 20 cases.
 
-With three transformers and Io1 1 A, Elplek's currents differ by up to 0.02 %: 7 A
-in the 68 kA line-to-earth fault of D-Y, and in CT1 6.9 A of 37.6 kA with Y-D. That
-is more than with one transformer, and their limits in the comparator are three
-times as wide, set after reading. This is the rounding of the inductances told
-above, and disappears with those of Elplek: the leakage reactance is a third, so the
-two numbers it is the difference of are closer. Two checks support it. With Io1 50 A, which makes those
-numbers smaller, the same Y-D and D-Y faults agree to 0.2 A; and Y-Y, which uses
-the leakage directly, agrees to the last digit.
+With three transformers and Io1 1 A, Elplek's currents differ by up to 0.02 %: 7 A in the 68
+kA line-to-earth fault of D-Y, and in CT1 6.9 A of 37.6 kA with Y-D. That is more than with
+one transformer, and their limits in the comparator are three times as wide, set after
+reading. This is the rounding of the inductances told above, and disappears with those of
+Elplek: the leakage reactance is a third, so the two numbers it is the difference of are
+closer. Two checks support it. With Io1 50 A, which makes those numbers smaller, the same
+Y-D and D-Y faults agree to 0.2 A; and Y-Y, which uses the leakage directly, agrees to the
+last digit.
 
 ### Autotransformers
 
