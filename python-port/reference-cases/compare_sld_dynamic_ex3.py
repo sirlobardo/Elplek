@@ -19,7 +19,8 @@ digit and a remainder of 4e-5 of the current and 5e-6 of the fault current at th
 instant. The second remainder was chosen after the comparison; its cause was not traced.
 
 Elplek's normal load flow of this diagram ends with "load flow did not converge", while the
-port finds a solution. This is not compared.
+port finds a solution, for the reason told in `SOURCE_MAP.md` with `GPP.sld`. This is not
+compared.
 """
 
 from __future__ import annotations

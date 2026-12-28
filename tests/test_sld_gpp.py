@@ -11,10 +11,16 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python-port" / "reference-cases"))
+import compare_sld_dynamic_ex3 as ex3  # noqa: E402
 import compare_sld_gpp as reference  # noqa: E402
 from compare_sld_dynamic_ex3 import _at  # noqa: E402
 
-from elplek import solve_sld_load_flow  # noqa: E402
+from elplek import (  # noqa: E402
+    ElplekUnconnected,
+    sld_load_flow_network,
+    solve_elplek_load_flow,
+    solve_sld_load_flow,
+)
 
 
 def test_the_whole_reports_are_read() -> None:
@@ -43,6 +49,34 @@ def test_the_port_finds_a_load_flow() -> None:
     for label in reference.GENERATORS:
         size, _ = reference.flow_current(example, flow, label)[0]
         assert size == pytest.approx(146.891, abs=0.001)
+
+
+@pytest.mark.parametrize("module, corrections", [(reference, 2), (ex3, 4)])
+def test_generators_taken_for_isolated_ones_do_not_converge(module, corrections) -> None:
+    """The fault is drawn on their bus, and `FindCompOfNode` overwrites Elplek's flag."""
+    data = sld_load_flow_network(module.diagram(), generator_powers=True)
+    fault = next(
+        nodes[0]
+        for component, nodes in zip(data.diagram.components, data.nodes, strict=True)
+        if component.kind == "Short Circuit"
+    )
+    assert {generator.bus_id for generator in data.generators} == {fault}
+
+    def flow(flagged: bool):
+        return solve_elplek_load_flow(
+            data.network(),
+            slack_voltages=data.slack_voltages,
+            generators=data.generators,
+            loads=data.loads,
+            unconnected=ElplekUnconnected(
+                generators=(flagged,) * len(data.generators), loads=(False,) * len(data.loads)
+            ),
+            elplek_stop=True,
+        )
+
+    assert flow(False).iterations == corrections
+    with pytest.raises(ValueError, match="did not converge in 25 iterations"):
+        flow(True)
 
 
 def test_angles_between_instants_do_not_pass_180_degrees() -> None:

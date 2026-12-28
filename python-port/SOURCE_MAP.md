@@ -1425,9 +1425,8 @@ with them. This shows what the port accepts; only some of the results were compa
 - `ex3.sld`: Elplek shows "load flow did not converge" and the nominal initial state, with
   440.98 A at G1. The port finds a solution with 7423.2 A at G1 after four corrections, with the
   starting values and the stopping limit of `SolveLoadFlow`; the last average correction is
-  0.0002 where 1.27 is allowed. Solving the network in single precision gave 0.0008. Why
-  Elplek does not converge was not found; see also `GPP.sld` below. With "defined output
-  voltages" both have a solution, and it is the same.
+  0.0002 where 1.27 is allowed. Elplek takes G1 for an isolated generator by mistake; see
+  `GPP.sld` below. With "defined output voltages" both have a solution, and it is the same.
 
   `reference-cases/compare_sld_dynamic_ex3.py` compares that state and eight pages of dynamic
   faults at the 51 current transformers: the four faults at the first instant and two of them
@@ -1481,15 +1480,31 @@ with them. This shows what the port accepts; only some of the results were compa
   port gives phasors at the calculated instants and does not interpolate.
 
   Elplek's load flow "did not converge" here either, and shows 163.47 A at each generator. The
-  port converges after two corrections with 146.89 A. The cause was not found. The four
-  generators are parallel, but `ex3.sld` has only one. `LoadFlowCalculation` was repeated
-  outside the port for this network, with its full matrix, `CLUdecomp` and the search for
-  parallel generators: it converges in double and in single precision, the latter down to an
-  average correction of 0.0001 where 0.66 is allowed. If the first generator were flagged by
-  `Unconnected`, the load flow would converge neither here nor in `ex3.sld`, as in Elplek, but
-  its current is far above the limit in both (163 A against 10 A, 447 A against 262 A), and
-  nothing in the source was found that would flag it. Faults that start from that state were
-  not compared.
+  port converges after two corrections with 146.89 A. Elplek flags the generators as unconnected
+  by mistake, here and in `ex3.sld`:
+
+  1. `LoadFlowCalculation` solves the network and calls `Unconnected`, which sets the flag
+     `int1_s` of a generator with a small current. These have 163 A and 447 A, far above their
+     limits of 10 A and 262 A, so the flag is 0.
+  2. `TLoadFlow.Create` then calls `TSetVoltage.Create`, which determines the nodes again
+     (`NodeButClick`).
+  3. For a fault on the bus of a power station with an auxiliary transformer,
+     `FindPowerStations` calls `ShortNearPowerStation`, and `FindCompOfNode` writes the index of
+     the node into `int1_s` of all components there. It is 1 for a generator.
+  4. `SolveLoadFlow` takes `int1_s` as the flag, and gives the generators the equations of a
+     fixed terminal voltage, which is not theirs.
+
+  The fault does not take part in a load flow, but its place on the drawing is enough. The
+  conditions are those of `FindPowerStations`: a generator, a two-winding transformer to more
+  than 1.2 times its voltage, a second transformer and the fault on one bus, and nothing else but
+  relays, meters and breakers. Among the diagrams compared only these two meet them. With the
+  flags the port's equations do not converge either: in `GPP.sld` not in 400 iterations, and in
+  `ex3.sld` after 26, where Elplek stops at 25. `Unconnected` works as intended without the
+  fault, so Elplek should then converge; this was not tried. The port does not repeat the mistake.
+  Faults that start from that state were not compared.
+
+  Single precision is not the cause. With Elplek's matrix, `CLUdecomp` and `CLUbacksub` in 32 bits
+  the load flow of `GPP.sld` converges after the same two corrections.
 - `autotrafo.sld`: `reference-cases/compare_sld_autotrafo.py` compares the load flow, the state
   with defined output voltages, the four IEC 60909 faults and six dynamic faults at the two
   current transformers, 110 sizes and 71 angles. The sizes agreed at once. The angles of CT5,

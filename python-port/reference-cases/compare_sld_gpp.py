@@ -13,7 +13,8 @@ the first instant and, for IEC 60909, the peak and breaking currents. Elplek had
 scenario selected.
 
 Elplek's load flow of this diagram ends with "load flow did not converge", while the port finds
-a solution; see `SOURCE_MAP.md`. The page then has the state it started from, with the nominal
+a solution: Elplek takes the generators for isolated ones, because the fault is drawn on their
+bus (`SOURCE_MAP.md`). The page then has the state it started from, with the nominal
 currents of the loads. The port has no such state. Its nominal state has the loads as
 impedances, so the page is only compared at the generators.
 

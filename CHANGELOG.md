@@ -12,6 +12,11 @@ Python functions may still change between minor versions.
 - The setup program for Windows has an icon of its own, an arrow into a box. It had that of pyplek,
   so the two looked the same in the taskbar and among the downloads.
 
+### Documentation
+
+- Why Elplek's load flow does not converge in `ex3.sld` and `GPP.sld` is known: a fault drawn on
+  the bus of the generators, beside an auxiliary transformer, makes it take them for isolated ones.
+
 ## [0.3.4] - 2026-12-28
 
 Still alpha. It corrects dynamic faults with generators and several induction motors. It takes the
