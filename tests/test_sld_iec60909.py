@@ -488,11 +488,23 @@ def test_components_that_are_not_ported(kind: str) -> None:
     assert sld_iec_network(station(replace(component, in_use=False)))
 
 
+@pytest.mark.parametrize("fault_type", ["three_phase", "single_line_to_ground"])
+def test_a_negative_no_load_current_is_taken_without_the_lower_limit(fault_type: str) -> None:
+    def fault(no_load: float) -> complex:
+        drawing = station(Io1=no_load)
+        return solve_sld_iec_fault(drawing, fault_type).solution.fault.phase_currents[0]
+
+    # above the limit the sign changes nothing; below it only the negative one is kept
+    assert fault(-50) == pytest.approx(fault(50), rel=1e-12)
+    assert fault(0.01) == pytest.approx(fault(0.02), rel=1e-12)
+    assert abs(fault(-0.01) - fault(0.01)) > 1e-6 * abs(fault(0.01))
+
+
 def test_wrong_diagrams() -> None:
     with pytest.raises(SldError, match="2 short circuits"):
         sld_iec_network(station(drawn("Short_d", "", 160, 192)))
-    with pytest.raises(SldError, match="T1: .*no-load current"):
-        sld_iec_network(station(Io1=-1))
+    with pytest.raises(SldError, match="T1: .*no-load current is zero"):
+        sld_iec_network(station(Io1=0))
     with pytest.raises(SldError, match="phase shift"):
         sld_iec_network(station(**{"+30?": 2}))
     with pytest.raises(SldError, match="T1: reactance must be"):

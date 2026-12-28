@@ -545,6 +545,13 @@ def test_parallel_transformers_are_one_larger_transformer() -> None:
     np.testing.assert_allclose(units.currents("T1"), single.currents("T1"), rtol=1e-9)
 
 
+@pytest.mark.parametrize("fault_type", ["three_phase", LINE_TO_EARTH])
+def test_a_negative_no_load_current_is_its_magnitude(fault_type: str) -> None:
+    given = first(station(Io1=50), fault_type).fault_currents
+    negative = first(station(Io1=-50), fault_type).fault_currents
+    np.testing.assert_allclose(negative, given, rtol=1e-12)
+
+
 def test_components_with_both_ends_on_one_bus() -> None:
     def around(x: int) -> tuple[SldComponent, ...]:
         return (

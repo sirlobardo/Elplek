@@ -303,7 +303,8 @@ class IecTransformer:
     Y-D and D-Y, is 12 minus Elplek's "+30?", or 1 when that is 0.
 
     ``parallel`` equal units, each with the data given, including the neutral
-    impedances, make one transformer.
+    impedances, make one transformer. A negative ``no_load_current`` is
+    taken as its magnitude, without Elplek's lower limit.
     """
 
     from_bus: int
@@ -411,8 +412,11 @@ class IecTransformer:
         """The no-load current, raised to Elplek's lower limit.
 
         ``CheckMagnetizingCurrent`` uses at least 0.4 % of the nominal
-        current, or 1 A when the power is not given.
+        current, or 1 A when the power is not given. ``Trafoimp`` does not
+        call it for a negative current and takes the magnitude.
         """
+        if self.no_load_current < 0:
+            return -self.no_load_current
         if self.from_voltage > 99 and self.nominal_power > 99:
             limit = 0.004 * self.nominal_power / (sqrt(3) * self.from_voltage)
         else:
@@ -436,6 +440,8 @@ class IecTransformer:
         if no_load <= resistance:
             raise ValueError("the resistance of a transformer is above its no-load impedance")
         x11 = scale * sqrt(no_load**2 - resistance**2)
+        if reactance / 2 >= x11:
+            raise ValueError("the reactance of a transformer is above twice its no-load reactance")
         x22 = ratio**2 * x11
         x12 = ratio * (x11 - reactance / 2)
         leakage = x11 * x22 - x12**2

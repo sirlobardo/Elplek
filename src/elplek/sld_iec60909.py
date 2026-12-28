@@ -488,8 +488,8 @@ def _transformer(component: SldComponent, buses: tuple[int, int]) -> IecTransfor
     connection = _CONNECTIONS[component.kind]
     primary, secondary = connection.split("-")
     no_load_current = _value(component, "Io1")
-    if no_load_current <= 0:
-        raise ValueError("a no-load current Io1 that is not positive is not ported")
+    if no_load_current == 0:
+        raise ValueError("the no-load current is zero")
     zero = 0j
     if connection != "D-D":
         zero = complex(_value(component, "R0"), _value(component, "X0"))

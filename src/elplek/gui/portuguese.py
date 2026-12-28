@@ -1634,8 +1634,9 @@ _CALCULATIONS = {
     "Singular {}-sequence fault network": "Rede do curto-circuito singular na sequência {}",
     "Singular positive-sequence prefault network":
         "A rede de sequência positiva antes do curto-circuito é singular",
-    "a no-load current Io1 that is not positive is not ported":
-        "uma corrente a vazio Io1 que não é positiva não foi portada",
+    "the no-load current is zero": "a corrente a vazio é zero",
+    "the reactance of a transformer is above twice its no-load reactance":
+        "a reatância de um transformador é maior que o dobro da sua reatância a vazio",
     "Elplek does not accept the efficiency {}": "o Elplek não aceita o rendimento {}",
     "Elplek does not accept the power factor {}": "o Elplek não aceita o fator de potência {}",
     "Elplek does not accept a starting current of 1.2 In or less":

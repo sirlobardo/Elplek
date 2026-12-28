@@ -13,6 +13,12 @@ Python functions may still change between minor versions.
 - Dynamic faults of a network with generators and motors apart from the fault were compared with
   Elplek and agree.
 
+### Fixed
+
+- IEC 60909 faults and dynamic faults to earth refused a two-winding transformer with a negative
+  no-load current. As in Elplek, and as in the port's load flow, it is now taken as its magnitude,
+  without the lower limit.
+
 ## [0.3.2] - 2026-12-27
 
 Still alpha. It corrects the impedance sum, synchronous motors with data out of order, some

@@ -414,6 +414,8 @@ the initial-state setting enters. Routines and values:
   R, X, R0 and X0, not on the no-load reactance or the neutral.
   `CheckMagnetizingCurrent` raises the no-load current to 0.4 % of nominal, or
   to 1 A when the nominal power is not given.
+  `Trafoimp` skips this for a negative current and takes the magnitude, and so does the port;
+  this is from the source and was not compared with Elplek itself.
 - Induction motor: the impedance of its starting current with R/X 0.1, 0.15 or
   0.42; the negative sequence equals the positive. Load: 1e-6 S.
 - Peak current: the 20 Hz network has 0.4 times every reactance except that of
