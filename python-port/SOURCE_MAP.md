@@ -1967,7 +1967,20 @@ than 1e-6. Asm1's replaced data have almost no leakage: the step equations take 
 reactance of `dV/dI`, 1.9e-6 ohm, changes the current at 0.09 s by 3.3e-5, and by 1.3e-6 with
 the data of the file. With it 8.8e-6 of the difference are left instead of 2.2e-5
 (`test_asm1_differs_by_the_last_place_of_a_reactance`). So the difference has the size of
-Elplek's single precision; that its `dV/dI` has just this error was not shown.
+Elplek's single precision.
+
+The whole calculation of this motor was then repeated with each stored number in 32 bits:
+`SolveAll`, `AsMotLoad`, `CalcAsmotPar`, `ConstrCurrEq`, `RotorDQEquations`, `LUdecomp`,
+`LUbacksub` and `VoltAtTt` (`tests/test_asm1_single_precision.py`). In 64 bits it gives the
+port's currents to 1e-7. In 32 bits the current changes by 1.8e-5 at 0.09 s and 2.6e-5 at
+0.46 s, the size of Elplek's difference, but Elplek's digits do not come out: the angle has
+another error. With the data changed by up to 3e-7, the error at 0.09 s is anything up to
+6e-5, and in 3 of 400 such draws the port's currents with this error have all 18 values that
+Elplek showed. The error is made in the steps, where X/omega is taken from 2.25 Msr/LpRpM. X3,
+and with it `dV/dI`, is one last place too large in 32 bits, but Msr and Lr follow it: with
+only the circuit in 32 bits the current changes by 1.4e-6. Which operation of Elplek rounds
+otherwise is not known.
+
 Elplek's warnings for the changed files were the port's. Elplek's report interpolates
 between its calculated instants linearly in magnitude and angle; in a three-phase fault
 the angles of phases b and c are stored as that of a minus and plus 120 degrees, outside
