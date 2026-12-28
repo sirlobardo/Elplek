@@ -1,0 +1,93 @@
+Title: Exports of motors, three-winding transformers and coupled l 0   50.   50.
+* step    max.time  out'h plot'h
+50.0e-6   2.00      10    5
+* impedances
+  A2    A1                0.4000    4.                                         1
+  B2    B1                0.4000    4.                                         1
+  C2    C1                0.4000    4.                                         1
+*  Load  L1  - - - - - - - - - - - - - 
+  A4    A13                 120.58.119                                         0
+  B4    A13                 120.58.119                                         0
+  C4    A13                 120.58.119                                         0
+*  Load  L2  - - - - - - - - - - - - - 
+  A5    A15                  60.29.059                                         0
+  B5    A15                  60.29.059                                         0
+  C5    A15                  60.29.059                                         0
+*  Load  L3  - - - - - - - - - - - - - 
+  A16   A25                 120.58.119                                         0
+  B16   A25                 120.58.119                                         0
+  C16   A25                 120.58.119                                         0
+*  Load  L4  - - - - - - - - - - - - - 
+  A17   A27                 21.610.461                                         0
+  B17   A27                 21.610.461                                         0
+  C17   A27                 21.610.461                                         0
+*  Load  L5  - - - - - - - - - - - - - 
+  A28   A41               455.63220.67                                         0
+  B28   A41               455.63220.67                                         0
+  C28   A41               455.63220.67                                         0
+*  Load  L6  - - - - - - - - - - - - - 
+  A32   A43                607.5294.23                                         0
+  B32   A43                607.5294.23                                         0
+  C32   A43                607.5294.23                                         0
+*  Load  L7  - - - - - - - - - - - - - 
+  A36   A45               911.25441.34                                         0
+  B36   A45               911.25441.34                                         0
+  C36   A45               911.25441.34                                         0
+  A47   A46               0.01000.1000                                         0
+  B47   B46               0.01000.1000                                         0
+  C47   C46               0.01000.1000                                         0
+*   earthing impedance of generator M1 - - - - - - - 
+  A50                       1.E6  1.E6
+*   earthing impedance of generator M2 - - - - - - - 
+  A52                       1.E6  1.E6
+*  Load  L8  - - - - - - - - - - - - - 
+  A46   A54                 44.133.075                                         0
+  B46   A54                 44.133.075                                         0
+  C46   A54                 44.133.075                                         0
+*  Load  L9  - - - - - - - - - - - - - 
+  A55   A57               187.43116.16                                         0
+  B55   A57               187.43116.16                                         0
+  C55   A57               187.43116.16                                         0
+$  end of branch data 
+$ end of switch data
+*   Sources 
+* node  V ampl.     freq.     phase     ph=degr.  not used  Tstart    Tstop
+*  feeder  F1  - - - - - - - - - - - 
+14A2         25980.8      50.0 0.0                           0.0       32.0     
+14B2         25980.8      50.0    -120.0                     0.0       32.0     
+14C2         25980.8      50.0     120.0                     0.0       32.0     
+* node  V ampl.     freq.     phase     ph=degr.  not used  Tstart    Tstop
+*  feeder  F2  - - - - - - - - - - - 
+14A47        6062.18      50.0 0.0                           0.0       32.0     
+14B47        6062.18      50.0    -120.0                     0.0       32.0     
+14C47        6062.18      50.0     120.0                     0.0       32.0     
+*  synchronous machine M1 - - - - - - - - - - - 
+*  .   . Synchronous motor, constant speed assumed
+50A46   A50         50.0   6153.08  -54.5316 0.001    
+  B46   A50    1.0       1.0      
+  C46   A50    0.0100000       4.4
+* Ra      Xl        Xd        Xq        X'd       X'q       X"d       X"q
+ 0.0100000 0.001           4.4       4.4 0.9000000       1.0 0.5510000 0.6000000
+* -T'd    -T'q      -T"d      -T"q      Xo        Ifo       Re        Xc
+      -1.0-0.6000000-0.0300000-0.0400000 0.9700000 0         0         0        
+11000000000000
+00002000000000000000
+$  blank line to terminate data for this generator
+*  synchronous machine M2 - - - - - - - - - - - 
+*  .   . Synchronous motor, constant speed assumed
+50A46   A52         50.0   6501.17  -11.3669 0.001    
+  B46   A52    1.0       1.0      
+  C46   A52    0.0300000       5.0
+* Ra      Xl        Xd        Xq        X'd       X'q       X"d       X"q
+ 0.0300000 0.001           5.0       5.0 0.9000000       2.5 0.6000000 0.7000000
+* -T'd    -T'q      -T"d      -T"q      Xo        Ifo       Re        Xc
+-0.5000000-0.5000000-0.2500000-0.0500000 0.9600000 0         0         0        
+11000000000000
+00002000000000000000
+$  blank line to terminate data for this generator
+$ end of machine data - - - - - - - - - - - - 
+* voltage saved in following nodes
+* node1 node2 node3 etc.  six charaters/node 
+  
+$ end of voltage output
+$ end of data

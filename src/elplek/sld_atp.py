@@ -35,7 +35,7 @@ from os import PathLike
 
 import numpy as np
 
-from .delphi_format import general, single
+from .delphi_format import fixed, general, scientific, single
 from .elplek_unbalanced_fault import asynchronous_negative_sequence_impedance
 from .sld import SldComponent, SldDiagram, SldError, connect_sld
 from .sld_initial_state import SldInitialState, solve_sld_initial_state
@@ -104,7 +104,7 @@ class _LoadFlowState:
 
 
 def _fixed(value: float, width: int, decimals: int) -> str:
-    return f"{value:{width}.{decimals}f}"
+    return fixed(value, decimals).rjust(width)
 
 
 def _general(value: float, width: int, precision: int) -> str:
@@ -113,8 +113,8 @@ def _general(value: float, width: int, precision: int) -> str:
 
 def _exponent(value: float, width: int, precision: int) -> str:
     """Delphi's ``%e``: a mantissa of at least two digits and an exponent of three."""
-    mantissa, power = f"{value:.{max(precision, 2) - 1}E}".split("E")
-    return f"{mantissa}E{int(power):+04d}".rjust(width)
+    mantissa, power = scientific(value, max(precision, 2) - 1)
+    return f"{mantissa}E{power:+04d}".rjust(width)
 
 
 def _no_zeroes_exp(value: float) -> str:

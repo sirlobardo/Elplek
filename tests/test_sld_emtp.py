@@ -110,6 +110,16 @@ def test_impedance_unsymmetrical_load_and_open_line_match_elplek():
         assert float(a) == pytest.approx(float(b), rel=1e-5)
 
 
+def test_synchronous_motors_and_load_without_supply_match_elplek():
+    """All 93 lines are the same. Elplek writes nothing for the three-winding transformers and
+    the mutual impedance of the diagram."""
+    name = "export_motors_three_winding_mutual"
+    mine = format_emtp(read_sld(ROOT / "sld" / f"{name}.sld")).split("\r\n")
+    path = ROOT / "exports" / f"{name}.dat"
+    reference = path.read_bytes().decode("latin-1").replace("\r\n", "\n").split("\n")
+    assert mine == reference
+
+
 def test_line_is_not_split(diagram):
     """``LineEMTP`` writes one section between the first two nodes of a line."""
     assert " 1A5    A1                0.06800.47304.7E-6" in format_emtp(diagram).split("\r\n")

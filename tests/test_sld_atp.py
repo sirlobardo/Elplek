@@ -6,7 +6,9 @@ load flow's voltages and currents: the feeder's internal voltage, the generator'
 voltage and loads of V / I. It has D-Y and D-D transformers, a capacitor bank and a line
 with a load at its middle. export_open_line_unsymmetrical.atp was written after "Yv=i" of
 export_open_line_unsymmetrical.sld, with an impedance, an unsymmetrical load earthed through
-an impedance and an open line fault.
+an impedance and an open line fault. export_motors_three_winding_mutual.atp was written after
+"Yv=i" of the diagram of that name, with synchronous motors, one with data out of order,
+three-winding transformers, a mutual impedance of three lines and a load without supply.
 """
 
 from __future__ import annotations
@@ -38,6 +40,7 @@ LOAD_FLOW_DIAGRAM = ROOT / "sld" / "lf_transformer_connections.sld"
 LOAD_FLOW_REFERENCE = ROOT / "exports" / "lf_transformer_connections.atp"
 UNSYMMETRICAL = "export_open_line_unsymmetrical"
 NUMBER = re.compile(r"-?\d+\.?\d*(?:[Ee][-+]?\d+)?")
+NEW_COMPONENTS = "export_motors_three_winding_mutual"
 # The relay coordination calculator leaves the position of its last case in s1: Elplek
 # exported the file after the case "LLE, zero sequence", which showed 0.679.
 POSITION = 0.679
@@ -97,6 +100,12 @@ def test_impedance_unsymmetrical_load_and_open_line_match_elplek():
     text = format_atp(read_sld(ROOT / "sld" / f"{UNSYMMETRICAL}.sld"))
     reference = _reference(ROOT / "exports" / f"{UNSYMMETRICAL}.atp")
     assert _differences(text.split("\r\n"), reference) == 1
+
+
+def test_motors_three_winding_transformers_and_mutual_impedance_match_elplek():
+    """All 201 lines are the same."""
+    text = format_atp(read_sld(ROOT / "sld" / f"{NEW_COMPONENTS}.sld"))
+    assert text.split("\r\n") == _reference(ROOT / "exports" / f"{NEW_COMPONENTS}.atp")
 
 
 def test_file_after_yv_i_has_nominal_loads():
@@ -279,6 +288,8 @@ def test_refuses_more_than_16_line_sections():
         (35.0, "   35."),
         (127017.0, "1.27E5"),
         (1e9, "1.0e8 "),
+        (455.625, "455.63"),  # Delphi rounds a tie up
+        (4.90625, "4.9063"),
     ],
 )
 def test_six_char(value, text):

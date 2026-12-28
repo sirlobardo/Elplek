@@ -1,4 +1,4 @@
-"""The ATP export beside Elplek's own source, for components of which no file of Elplek is here.
+"""The ATP export beside Elplek's own source, with more data than its files have.
 
 ``pascal_source`` runs ``Trafo3WATP``, ``MutualLineATP`` with ``WriteATPline``, and
 ``GetSMotPar`` as they are in ``elpleksource.zip``. The formats of the numbers and the names of
@@ -127,7 +127,7 @@ def test_three_winding_transformers() -> None:
             reference.run(data, lbl=label)
             _same(export.lists.impedances, data.lines)
             compared += 1
-    assert compared == 400
+    assert compared == 480
 
 
 def _same(mine: list[str], theirs: list[str]) -> None:

@@ -42,7 +42,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from os import PathLike
 
-from .delphi_format import general, single
+from .delphi_format import fixed, general, single
 from .sld import SldError, connect_sld
 from .sld_distance_relays import _MHO, _POLYGONAL, _UNDEFINED, _impedances, _phase_values
 from .sld_dynamic_fault import SldDynamicFault
@@ -116,7 +116,7 @@ def _magnitude(text: float) -> str:
 
 
 def _degrees(value: float) -> str:
-    return f"{value:6.1f}"
+    return fixed(value, 1).rjust(6)
 
 
 def _rows(
@@ -188,7 +188,7 @@ def format_currents_with_time(
         lines.append(_HEADER + (_SEQUENCES if unsymmetrical else ""))
         for time, row in zip(result.times, _rows(result, component.label, unsymmetrical),
                              strict=True):  # fmt: skip
-            text = f"{single(time):7.3f}"
+            text = fixed(single(time), 3).rjust(7)
             for size, angle in zip(row[0::2], row[1::2], strict=True):
                 text += "  " + _magnitude(size) + "  " + _degrees(angle)
             if unsymmetrical:
@@ -298,7 +298,7 @@ def format_impedances_with_time(
         for time, voltage, row in zip(result.times, voltages, rows, strict=True):
             currents, residual = _kept_currents(row)
             ground, phases = _impedances(k0, tuple(voltage), tuple(currents), residual)
-            text = f"{single(time):7.3f}"
+            text = fixed(single(time), 3).rjust(7)
             text += "".join(_impedance_text(value) for value in (*phases, *ground))
             lines.append(text.replace(",", "."))
     return "".join(line + "\r\n" for line in lines)

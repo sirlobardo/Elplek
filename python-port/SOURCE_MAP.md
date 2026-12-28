@@ -3059,14 +3059,19 @@ Both files were predicted before Elplek's were read.
 
 Synchronous motors (`GeneratorATP` with `GetSMotPar`, `ReadSMotReact` and `ReadSMotqPar`),
 three-winding transformers (`Trafo3WATP`), mutual impedances (`MutualLineATP`) and loads
-without voltage or current (`NominalLoadPar`) follow the source and are not compared with a
-file of Elplek. `tests/test_atp_against_elplek_source.py` runs Elplek's procedures from
-`elpleksource.zip` beside the port: `Trafo3WATP` writes the same lines for the 10 three-winding
+without voltage or current (`NominalLoadPar`) were compared with the file Elplek 0.9945 wrote
+after "Yv=i" of `export_motors_three_winding_mutual.sld`, which the port wrote: two
+three-winding transformers with earthings, one with a tertiary in delta, three coupled lines,
+two synchronous motors, one with data out of order, and a load without supply. The port's file
+was written before. Of its 201 lines four differed in a last digit, 455.62 for 455.63 and 4.9062
+for 4.9063: numbers exactly between two others, which Delphi rounds up and Python to the even
+digit. `src/elplek/delphi_format.py` now rounds as Delphi, and the files are the same byte for
+byte. `tests/test_atp_against_elplek_source.py` runs Elplek's procedures from
+`elpleksource.zip` beside the port: `Trafo3WATP` writes the same lines for the 12 three-winding
 transformers of the reference diagrams with 40 sets of data each, but for last digits at a tie
 of the rounding, `MutualLineATP` with `WriteATPline` the same for their mutual impedances, and
-`GetSMotPar` gives the same data for 2000 motors, most of them out of order. The state of the
-network, the lines of `GeneratorATP` and `NominalLoadPar` are not in these tests. What Elplek
-writes is kept:
+`GetSMotPar` gives the same data for 2000 motors, most of them out of order. What Elplek writes is
+kept:
 
 - a mutual impedance is written as lines of their own, each in two parts at its middle node.
   The coupling between the lines is not in the file, as the comment of `MutualLineATP` says;
@@ -3111,8 +3116,9 @@ two of them differing in the sixth digit (the generator's 11209.8 V at 7.1725 de
 and an open line fault, the same 42 lines, one differing in the last digit of the feeder's
 angle, as in the ATP file. A synchronous motor is written with its internal voltage (`SMotRes`) and,
 as in the ATP file, its efficiency as X0, and a load without voltage or current with its
-nominal impedance (`NominalLoadPar`); neither is compared with a file of Elplek. Refused: more
-than 16 lines.
+nominal impedance (`NominalLoadPar`). For `export_motors_three_winding_mutual.sld` (see the ATP
+export) the 93 lines are Elplek's byte for byte, after the same correction of the
+rounding. Refused: more than 16 lines.
 
 ### Save Currents with Time
 

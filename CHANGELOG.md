@@ -11,8 +11,8 @@ Python functions may still change between minor versions.
 
 - The ATP export writes synchronous motors, three-winding transformers and mutual impedances, and
   the EMTP export synchronous motors. Both write a load without voltage or current with its
-  nominal impedance. 31 of the 85 reference diagrams were refused for these. The lines follow
-  Elplek's source and are not yet compared with files that Elplek wrote. As in Elplek, the coupling
+  nominal impedance. 31 of 85 reference diagrams were refused for these. The files of a new diagram
+  with these components are the same as Elplek's, byte for byte. As in Elplek, the coupling
   between the lines of a mutual impedance is not in the ATP file, and the EMTP file has neither
   mutual impedances nor three-winding transformers.
 
@@ -27,6 +27,8 @@ Python functions may still change between minor versions.
 - IEC 60909 faults and dynamic faults to earth refused a two-winding transformer with a negative
   no-load current. As in Elplek, and as in the port's load flow, it is now taken as its magnitude,
   without the lower limit. Elplek's IEC 60909 currents agree to the last digit.
+- Numbers exactly between two others, such as 455.625 with five digits, are rounded up in `.sld`
+  files and exports, as Elplek does. They were rounded to the even digit.
 
 ## [0.3.2] - 2026-12-27
 
