@@ -24,6 +24,9 @@ Python functions may still change between minor versions.
 - The 0.13 A of an induction motor with replaced data have the size of Elplek's rounding too.
 - The 5.5 A that Elplek shows in a phase without a fault, with a Y-Y-D transformer at low
   voltage, come from its rounding: its equations solved in 32 bits give the same currents.
+- The earth faults that differ by up to 3 % beside a small wye-wye-delta transformer were wrongly
+  explained by rounding alone. Elplek calculated with a ratio Z0/Z1 of 0, taken as 1, where the
+  file has 0.9. Rounding is only the last 0.08 %. How the 0 came there is not known.
 
 ## [0.3.4] - 2026-12-28
 

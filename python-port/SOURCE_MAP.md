@@ -1771,18 +1771,23 @@ the option "3w trafo impedances checked" off and on (`exports/iec_station_neighb
 - The autotransformer has nothing at its tertiary. Elplek 0.9945 has its other model there (see
   "Autotransformers"), and with that model the second network agrees too.
 - The option changes the transformer of the seventh network as `CheckW3Imped` tells.
-- The earth faults on the 10.5 and 6.3 kV sides of that transformer differ by up to 3 %, for
-  example 8779.9 A in Elplek and 8707.8 A here. Its three-phase and line-to-line faults agree.
+- The earth faults on the 10.5 and 6.3 kV sides of that transformer, W7, differ by up to 3 % with
+  the parameters of the file, for example 8779.9 A in Elplek and 8707.8 A here. Its three-phase
+  and line-to-line faults agree.
 
-The last difference is rounding in Elplek. `CLUdecomp` and its matrix are single precision.
+Elplek calculated W7 with another ratio Z0/Z1 for the windings 2-3. The file has 0.9 for all three
+pairs, but Elplek's parameter window showed 0 for this one after the calculation, and `W3eq1and2`
+takes 0 as 1. With 0 there the port gives Elplek's currents at L7, with the option off and on.
+How the 0 came there is not known: the source of 0.995 reads such a file correctly and changes
+this parameter only in that window, and the first transformer, W1, was calculated with the 0.9
+of the file. The comparison takes Elplek's value.
+
+At E7 up to 0.08 % are left (10138.3 A here, 10131 A in Elplek), and they are Elplek's rounding.
 `TrfYYDzero` leaves the voltage of the delta bus in the equation of winding 2, and only 1 Mohm
 fixes that voltage in the zero sequence, so that a small error of a current comes back a million
-times larger. The self-reactance is also about 43000 times the leakage reactance here. The
-equations, solved in single precision with the algorithm of `CLUdecomp`, give impedances that
-depend on the order of the buses: in 3000 random orders the errors reached 10 to 17 %, where
-Elplek's are 3 and 8 %. In double precision, without the leftover term, or in the positive
-sequence they are below 1e-6, and for the transformer of the first network, at 115 kV, no error
-was seen. Elplek's own order was not reproduced, so its exact values were not either. The port
+times larger. The zero-sequence equations with the components in the order of the file, every
+stored number in 32 bits and the algorithm of `CLUdecomp` give Elplek's currents at both buses,
+with the option off and on (`tests/test_iec_station_neighbours_single_precision.py`). The port
 keeps the exact solution.
 
 ### Dynamic faults from a diagram

@@ -12,9 +12,10 @@ once with the option "3w trafo impedances checked" off and once with it on.
 
 - Elplek 0.9945 has another autotransformer when nothing is connected to the tertiary, see
   test_sld_iec_autotransformer_open_tertiary.py. The second network is compared with that one.
-- The earth faults on two buses of the three-winding auxiliary transformer differ by up to 3 %.
-  Elplek solves in single precision, and "Three-winding transformers" of SOURCE_MAP.md tells
-  why that matters there and nowhere else.
+- Elplek calculated the three-winding auxiliary transformer W7 with Z0/Z1(2-3) = 0, which means
+  1, and its parameter window showed the 0. The file has 0.9. How the 0 came there is not known.
+  The comparison takes Elplek's value. At E7 0.08 % are left, which is Elplek's rounding, see
+  test_iec_station_neighbours_single_precision.py.
 - Only the seventh network is a power station. Taking the others for one as well would change
   their currents by much more than the differences left.
 """
@@ -31,6 +32,7 @@ from test_sld_iec_autotransformer_open_tertiary import _old_equations
 from elplek.elplek_iec60909 import IecAutotransformer, _Equipment
 from elplek.sld import read_sld
 from elplek.sld_iec_all_buses import solve_sld_iec_all_buses
+from elplek.sld_symbols import SLD_PARAMETERS
 
 CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
 DIAGRAM = CASES / "sld" / "iec_station_neighbours.sld"
@@ -44,7 +46,7 @@ FAULTS = {
 BUSES = {*(f"{side}{n}" for side in "HL" for n in range(1, 8)), "E1", "E2", "E3", "E5", "E6",
          "E7", "D7"}  # fmt: skip
 EARTH_FAULTS = ("single_line_to_ground", "double_line_to_ground_ab")
-ROUNDED = {(bus, fault) for bus in ("L7", "E7") for fault in EARTH_FAULTS}
+ROUNDED = {("E7", fault) for fault in EARTH_FAULTS}
 RELATIVE = 1e-4
 ABSOLUTE = 0.004  # 0.238 A where the port has 0.241 A, an earth fault without earthed source
 
@@ -71,13 +73,26 @@ def _half_unit(shown: str) -> float:
     return 10.0 ** -len(shown.partition(".")[2]) / 2
 
 
+def elplek_diagram(option: str, ratio: float = 0.0):
+    """The diagram with the Z0/Z1(2-3) that Elplek had for W7, unless told otherwise."""
+    diagram = read_sld(DIAGRAM)
+    components = list(diagram.components)
+    [place] = [i for i, component in enumerate(components) if component.label == "W7"]
+    values = list(components[place].parameters)
+    index = SLD_PARAMETERS["Three-winding transformer"][0].index("Z0_23")
+    assert values[index] == 0.9
+    values[index] = ratio
+    components[place] = dataclasses.replace(components[place], parameters=tuple(values))
+    return dataclasses.replace(
+        diagram,
+        components=tuple(components),
+        checked_three_winding_impedances=option == "on",
+    )
+
+
 @pytest.fixture(scope="module")
 def diagrams():
-    diagram = read_sld(DIAGRAM)
-    return {
-        option: dataclasses.replace(diagram, checked_three_winding_impedances=option == "on")
-        for option in ("off", "on")
-    }
+    return {option: elplek_diagram(option) for option in ("off", "on")}
 
 
 def _currents(diagram, fault_type):
@@ -100,7 +115,7 @@ def test_currents_reproduce_elplek(diagrams, key, monkeypatch):
     option, fault_type = key
     mine = _currents(diagrams[option], fault_type)
     for bus, shown in REPORTED[key].items():
-        relative = 0.031 if (bus, fault_type) in ROUNDED else RELATIVE
+        relative = 9e-4 if (bus, fault_type) in ROUNDED else RELATIVE
         for value, digits in zip(mine[bus], shown, strict=True):
             limit = _half_unit(digits) + relative * value + ABSOLUTE
             assert abs(value - float(digits)) <= limit, bus
@@ -132,3 +147,10 @@ def test_the_option_changes_the_three_winding_auxiliary_transformer(diagrams):
     off, on = (REPORTED[option, "three_phase"] for option in ("off", "on"))
     assert abs(float(off["D7"][0]) / float(on["D7"][0]) - 1) > 10 * RELATIVE
     assert off["L1"] == on["L1"]
+
+
+def test_the_ratio_of_the_file_does_not_give_the_earth_faults_of_elplek():
+    """With the 0.9 of the file L7 has 8707.8 A, where Elplek has 8779.9 A."""
+    mine = _currents(elplek_diagram("off", 0.9), "single_line_to_ground")
+    assert mine["L7"][0] == pytest.approx(8707.8, abs=0.1)
+    assert float(REPORTED["off", "single_line_to_ground"]["L7"][0]) == 8779.9
