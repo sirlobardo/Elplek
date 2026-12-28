@@ -14,7 +14,7 @@ pyplek export network.sld --atp network.atp
 pyplek initial-state network.sld                     # the network without a fault
 pyplek z012 network.sld                              # sequence impedances at the fault
 pyplek all-buses network.sld --method superposition  # "Short Circuit all buses"
-pyplek open-line network.sld --phases 2              # two open phases of a line
+pyplek open-line network.sld --phases 2              # two open phases at the "Open line fault"
 pyplek coordination network.sld --reference CT7 --measurement CT8 --setting 100 --multi-z
 # "calculate 1" of the relay coordination calculator, a fault between two buses
 pyplek coordination network.sld --reference CT9 --measurement CT6 --setting 16000 --between B2 B8

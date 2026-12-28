@@ -116,7 +116,7 @@ class PhasorChart(DocumentWidget):
         self.arrows: tuple[Arrow, ...] = ()
         self.message = self.heading = ""
         self.values = False  # below the circles, where there is no table
-        self.setMinimumSize(260, 200)
+        self.setMinimumSize(260, 140)
 
     def sizeHint(self) -> QSize:  # noqa: N802
         return QSize(460, 420)

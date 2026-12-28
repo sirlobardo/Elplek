@@ -42,8 +42,26 @@ def _table(rows: Rows) -> str:
     ) + "</table>"  # fmt: skip
 
 
+class _Results(QLabel):
+    """A table that is always as high as it needs, or its last line could be cut."""
+
+    def __init__(self) -> None:
+        super().__init__(wordWrap=True)
+
+    def setText(self, text: str) -> None:  # noqa: N802
+        super().setText(text)
+        self._fit()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        self.setMinimumHeight(max(self.heightForWidth(self.width()), 0))
+
+
 def _result() -> QLabel:
-    label = QLabel(wordWrap=True)
+    label = _Results()
     label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     return label
 

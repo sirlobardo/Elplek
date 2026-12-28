@@ -11,7 +11,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QFileDialog, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox  # noqa: E402
 
 from elplek.gui import calculators  # noqa: E402
 from elplek.gui.calculators_panel import CAPACITORS, K0, PER_UNIT, SUM  # noqa: E402
@@ -209,6 +209,16 @@ def test_only_one_panel_beside_the_diagram(window) -> None:
     window.calculators._buttons["add"].click()
     window.show_coordination()
     assert window.calculators_dock.isHidden() and not window.calculators.picking
+
+
+def test_the_last_line_of_the_results_is_not_cut(window) -> None:
+    window.show_calculator(CAPACITORS)
+    text = window.calculators.bank_text
+    for width in (1400, 1100, 1700):
+        window.resize(width, 700)
+        QApplication.processEvents()
+        assert text.height() >= text.heightForWidth(text.width()) > 100
+        assert text.minimumHeight() == text.heightForWidth(text.width())
 
 
 # -- given terminal voltages

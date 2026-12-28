@@ -186,7 +186,7 @@ class DistanceChart(DocumentWidget):
         self._fitted: tuple | None = None  # the size of the area, and what then shows everything
         self._dragged: QPointF | None = None
         self.setMouseTracking(True)
-        self.setMinimumSize(260, 220)
+        self.setMinimumSize(260, 140)
 
     def sizeHint(self) -> QSize:  # noqa: N802
         return QSize(460, 460)

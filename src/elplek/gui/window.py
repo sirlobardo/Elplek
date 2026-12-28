@@ -159,6 +159,7 @@ _AT_SYMBOL = "Short circuit of the diagram"
 _EVERYWHERE = "Every bus"
 _KEEP_AFTER = 2000  # ms from a change to its copy, which has those in between too
 _SIDE_WIDTH = 300  # of the study and the properties, until it is dragged
+_LOW_SCREEN = 940  # pixels, which the window needs with curves and phasors, and its frame
 _PANELS = 3  # changes when the panels are other ones, whose old places do not fit
 _SHORT_TIME = 4000  # ms that the status bar tells what has been done
 _RECENT = 10  # diagrams in the menu
@@ -972,7 +973,11 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.meaning)
         layout.addStretch()
         self.side = PanelTabs(270)
-        self.side.addTab(study, tr("Study"))
+        area = QScrollArea(widgetResizable=True)  # or a low screen would not hold the window
+        area.setFrameShape(QScrollArea.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        area.setWidget(study)
+        self.side.addTab(area, tr("Study"))
         self.side.addTab(properties, tr("Properties"))
         self.notes = DiagramNotes()
         self.notes.changed.connect(self._change_notes)
@@ -1068,11 +1073,17 @@ class MainWindow(QMainWindow):
         action.triggered.connect(self._curves_toggled)
 
     def _place_docks(self) -> None:
-        """Those on the right are side by side, and the phasors are below the curves."""
+        """Those on the right are side by side, and the phasors are below the curves.
+
+        On a low screen the phasors and the curves are tabs of one place.
+        """
         beside = (self.curves_dock, self.coordination_dock, self.calculators_dock, self.side_dock)
         for left, right in zip(beside, beside[1:]):
             self.splitDockWidget(left, right, Qt.Orientation.Horizontal)
-        self.splitDockWidget(self.curves_dock, self.phasors_dock, Qt.Orientation.Vertical)
+        if self.screen().availableGeometry().height() < _LOW_SCREEN:  # it has no place for both
+            self.tabifyDockWidget(self.curves_dock, self.phasors_dock)
+        else:
+            self.splitDockWidget(self.curves_dock, self.phasors_dock, Qt.Orientation.Vertical)
         self._side_width = _SIDE_WIDTH
         self._widths_timer = QTimer(self, singleShot=True, interval=0)
         self._widths_timer.timeout.connect(self._keep_side_width)
@@ -3125,6 +3136,7 @@ class MainWindow(QMainWindow):
         if shown:
             width = min(max(self.width() * 2 // 5, 420), 620)
             self._resize_beside({self.curves_dock: width})
+            self.curves_dock.raise_()
             self._show_curves()
             if not self._show_selected_curves() and self.distances.has_relays():
                 if not self.curves.has_relays():
@@ -3287,6 +3299,7 @@ class MainWindow(QMainWindow):
             if self.curves_dock.isHidden():
                 width = min(max(self.width() * 2 // 5, 420), 620)
                 self._resize_beside({self.phasors_dock: width})
+            self.phasors_dock.raise_()  # on a low screen it can be behind the curves
             self._show_phasors()
 
     def _show_phasors(self) -> None:

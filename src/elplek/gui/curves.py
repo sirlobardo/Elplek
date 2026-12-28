@@ -157,7 +157,7 @@ class CurveChart(DocumentWidget):
         self.legend = False  # beside the graph, where there is no list
         self.currents, self.times = (1, 4), (-2, 3)  # powers of ten at the ends of the axes
         self.setMouseTracking(True)
-        self.setMinimumSize(260, 220)
+        self.setMinimumSize(260, 140)
 
     def sizeHint(self) -> QSize:  # noqa: N802
         return QSize(460, 480)

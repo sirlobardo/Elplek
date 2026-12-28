@@ -408,10 +408,11 @@ wrong by a few percent; the port gives the same values with an `UnsymmetricalLoa
 component "Open line fault", and with 2 phases b and c are open:
 
 ```python
-from elplek import solve_sld_open_line_fault
+from elplek import read_sld, solve_sld_open_line_fault
 
+diagram = read_sld("python-port/reference-cases/sld/open_line_load_flow.sld")
 fault = solve_sld_open_line_fault(diagram, 2)
-print([abs(current) for current in fault.currents("T1")])
+print([abs(current) for current in fault.currents("T34")])
 ```
 
 The result has the same methods for currents and voltages. An end of the open line that is

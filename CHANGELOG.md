@@ -13,6 +13,11 @@ Python functions may still change between minor versions.
   cannot hold, such as Ω or €, was accepted, and the diagram could not be saved any more. It is
   refused at once.
 - A damaged copy of unsaved changes could keep the window from opening.
+- After a calculation the window could not be lower than 860 pixels, more than the screens of many
+  laptops have. The "Study" panel is scrolled when it has no place, and the graphs can be lower.
+  On a low screen the phasors and the relay curves are tabs of one place.
+- The last line of the results of the calculators could be cut.
+- Two examples of the documentation, of the open line fault, did not say which diagram they need.
 
 ### Changed
 

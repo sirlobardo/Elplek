@@ -253,6 +253,9 @@ def test_only_distance_relays_open_their_tab(application) -> None:
 
 
 def test_the_panels_are_side_by_side(window) -> None:
+    window.splitDockWidget(  # as on a screen that is not low, which the one of the tests can be
+        window.curves_dock, window.phasors_dock, Qt.Orientation.Vertical
+    )
     window.curves_action.trigger()
     curves, side = window.curves_dock.geometry(), window.side_dock.geometry()
     assert curves.right() < side.left() and abs(curves.height() - side.height()) < 3

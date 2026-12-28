@@ -264,3 +264,16 @@ def test_the_window_about_pyplek_tells_its_version(window, monkeypatch) -> None:
             assert shown[-1].startswith(f"pyplek {version('pyplek')}\n\n{words}")
     finally:
         language.use(before)
+
+
+def test_a_low_screen_holds_the_window(application, window) -> None:
+    window.open_file(CASES / "relay_coordination.sld")
+    window.run_fault("le")
+    for action, dock in (
+        (window.curves_action, window.curves_dock), (window.phasors_action, window.phasors_dock)
+    ):  # fmt: skip
+        action.trigger()
+        application.processEvents()
+        assert not dock.visibleRegion().isEmpty()  # and not behind the other
+        assert window.minimumSizeHint().height() < 690
+    assert window.side.minimumSizeHint().height() < 300  # its study is scrolled

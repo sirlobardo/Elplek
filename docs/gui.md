@@ -871,6 +871,7 @@ relays. The current of the summing current transformer was not read there.
 ![The phasors of a current transformer in a line-to-earth fault](images/gui-phasors.png)
 
 F11 shows the currents and the voltages of a component as phasors, after a fault or a load flow.
+They are below the relay curves, or in a tab beside them on a screen lower than 940 pixels.
 
 - Click a component in the diagram: a bus has its voltages, a current transformer its currents and
   the voltages there, and a relay those of its current transformer. Transformers, lines,
