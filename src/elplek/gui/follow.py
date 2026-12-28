@@ -73,6 +73,19 @@ def _into(point: Point, box: Box) -> Point:
     return min(max(point[0], box[0]), box[2]), min(max(point[1], box[1]), box[3])
 
 
+def _along(point: Point, line: Box) -> Point:
+    """The nearest point of a line where a wire can end, which is on the grid.
+
+    A file may have a bus that ends between two places of the grid.
+    """
+    found = list(_into(point, line))
+    for axis in (0, 1):
+        first, last = -(-line[axis] // GRID) * GRID, line[axis + 2] // GRID * GRID
+        if first <= last:
+            found[axis] = min(max(found[axis], first), last)
+    return found[0], found[1]
+
+
 @dataclass(eq=False)
 class _Part:
     """A connection point of a component or, if ``line``, a whole wire or bus."""
@@ -446,9 +459,9 @@ class _Router:
         ]  # fmt: skip
         if any(_touch(box, target) for _, box in at_start) or _touch(begin, target):
             return []
-        ends = [_into((end[0] + dx, end[1] + dy), target)]
+        ends = [_along((end[0] + dx, end[1] + dy), target)]
         if lines:
-            ends.append(_into(end, target))
+            ends.append(_along(end, target))
             if self.mover.kind(lines[0]) == "bus":
                 ends.reverse()
         rails = [box for part, box in at_start if part.line]
@@ -563,7 +576,7 @@ def _shapes(
         [across] if across is not None
         else [0, 1] if abs(end[0] - start[0]) > abs(end[1] - start[1]) else [1, 0]
     )  # fmt: skip
-    for begin in [*(_into(end, rail) for rail in rails), start]:
+    for begin in [*(_along(end, rail) for rail in rails), start]:
         if begin[0] == end[0] or begin[1] == end[1]:
             ways.append([begin, end])
             continue

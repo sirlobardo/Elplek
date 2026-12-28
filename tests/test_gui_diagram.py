@@ -15,7 +15,8 @@ from PySide6.QtGui import QDragEnterEvent, QDropEvent  # noqa: E402
 
 from elplek.gui import draw, edit  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
-from elplek.sld import read_sld  # noqa: E402
+from elplek.sld import parse_sld, read_sld  # noqa: E402
+from elplek.sld_write import format_sld  # noqa: E402
 
 FILES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
 LOADS = FILES / "lf_load_scaling.sld"
@@ -59,6 +60,15 @@ def test_the_title_is_changed_and_saved(window, tmp_path) -> None:
 def test_a_title_that_the_file_cannot_hold(title) -> None:
     with pytest.raises(ValueError):
         edit.change_title(draw.new_diagram(), title)
+
+
+def test_the_load_multiplier_is_the_same_in_the_file() -> None:
+    """Elplek writes it with five digits below 1 and with six above."""
+    for text, kept in (("0.123456789", 0.12346), ("1.23456789", 1.23457), ("12345.678", 12345.7),
+                       ("-0.5", -0.5), ("0", 0), ("0.000123456789", 0.000123457)):  # fmt: skip
+        diagram = edit.change_load_multiplier(draw.new_diagram(), text)
+        assert diagram.load_multiplier == pytest.approx(kept, rel=1e-12)
+        assert parse_sld(format_sld(diagram)).load_multiplier == diagram.load_multiplier
 
 
 def test_the_load_multiplier_calculates_again(window) -> None:

@@ -129,6 +129,19 @@ def test_what_is_not_in_use_connects_nothing() -> None:
     assert _nodes(after.diagram) == _nodes(diagram)
 
 
+def test_wires_stay_on_a_bus_that_ends_between_two_places_of_the_grid() -> None:
+    """The nearest place of the grid to the end of such a bus is beside it."""
+    diagram = _network()
+    components = list(diagram.components)
+    components[BUS] = replace(components[BUS], left=96, width=216)  # until 312, not 320
+    diagram = draw.add(replace(diagram, components=tuple(components)), "Load_d_img", 288, 160)
+    assert diagram.components[BUS].points[1] == (312, 160)
+    before, load = _nodes(diagram), len(diagram.components) - 1
+    for place, dx, dy in ((load, 96, 16), (load, 48, 96), (BUS, -64, 80), (BUS, -32, 48)):
+        after = follow(diagram, [place], dx, dy)
+        assert after.left == 0 and _nodes(after.diagram) == before, (place, dx, dy)
+
+
 def test_a_connection_that_cannot_follow_is_counted() -> None:
     diagram = read_sld(FILES / "earth_fault_z2.sld")
     kinds = [c.kind for c in diagram.components]

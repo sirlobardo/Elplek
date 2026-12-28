@@ -12,7 +12,7 @@ import tempfile
 from dataclasses import replace
 from pathlib import Path
 
-from ..delphi_format import remove_spaces
+from ..delphi_format import eng_format, remove_spaces
 from ..sld import SldComponent, SldDiagram, parse_sld
 from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import VERSION, format_sld
@@ -82,8 +82,12 @@ def change_title(diagram: SldDiagram, title: str) -> SldDiagram:
 
 
 def change_load_multiplier(diagram: SldDiagram, text: str) -> SldDiagram:
-    """The factor of all the loads. Elplek takes any number, also zero or a negative one."""
-    return replace(diagram, load_multiplier=number(text))
+    """The factor of all the loads. Elplek takes any number, also zero or a negative one.
+
+    It is kept as the file has it, below 1 with five digits, to calculate the same later.
+    """
+    kept = float(eng_format(number(text)))
+    return replace(diagram, load_multiplier=kept)
 
 
 def open_breakers(diagram: SldDiagram) -> list[int]:

@@ -14,6 +14,10 @@ Python functions may still change between minor versions.
 - The commands `iec`, `fault` and others ended with a Python traceback on a diagram with an
   unsymmetrical load, or with an open line fault to earth. They tell in one line that it is not
   ported.
+- Moving a component in the window could cut its connection to a bus that ends between two places
+  of the grid: the new wire ended beside the bus.
+- A load multiplier below 1 with more than five digits was used with six in the window and saved
+  with five, so that the opened file could give slightly other results.
 
 ## [0.3.5] - 2026-12-28
 
