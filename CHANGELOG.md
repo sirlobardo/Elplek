@@ -17,6 +17,8 @@ Python functions may still change between minor versions.
 - Why Elplek's load flow does not converge in `ex3.sld` and `GPP.sld` is known: a fault drawn on
   the bus of the generators, beside an auxiliary transformer, makes it take them for isolated ones.
   With the fault of `GPP.sld` on another bus Elplek converges, to the currents of pyplek.
+- The differences of up to 1.4 A in 8.1 kA in dynamic faults with D-Y transformers after a load flow
+  come from Elplek's inductances in 32 bits. pyplek keeps the exact values.
 
 ## [0.3.4] - 2026-12-28
 

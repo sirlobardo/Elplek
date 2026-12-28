@@ -22,12 +22,13 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
-from math import floor, log10
+from math import floor, log10, pi, sqrt
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+from elplek import sld_dynamic_fault
 from elplek.sld import read_sld
 from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
 from elplek.sld_initial_state import solve_sld_initial_state
@@ -127,6 +128,86 @@ def test_faults_from_the_load_flow_reproduce_elplek(diagram, load_flow, title):
         return [np.interp(float(time), fault.times, list(phase)) for phase in phases]
 
     assert _beyond_half_a_unit(REPORTED[title], shown) < 1.2e-4
+
+
+def _single(value) -> float:
+    return float(np.float32(value))
+
+
+def _elplek_part(data, place, tap, rows, earth, *, original=sld_dynamic_fault._passive_part):
+    """A D-Y transformer with the equations of `TrafoDYMat` and `TrfDYzero`.
+
+    `Trafoimp` holds the inductances in 32 bits, and the resistance is missing in the equation
+    of the wye.
+    """
+    part = original(data, place, tap, rows, earth)
+    component = data.diagram.components[place]
+    if component.kind != "Transformator D Y":
+        return part
+    v1, v2, x, r, no_load, x0 = component.parameters[:6]
+    power = component.parameters[SLD_PARAMETERS[component.kind][0].index("VAn")]
+    omega = _single(2 * pi * 50)
+    open_circuit = _single(0.57735 * v1 / max(no_load, _single(0.004 * power / (v1 * sqrt(3)))))
+    raw = _single(sqrt(open_circuit**2 - r**2) / omega)
+    l22, l11 = _single(v2**2 * raw / v1**2), _single(3 * raw)
+    half = _single(_single(x * sqrt(3) / (2 * omega)) * sqrt(3))
+    l12 = _single((l11 - half) * sqrt(l22 / l11))
+    x11, x22, x12 = omega * l11 / 3, omega * l22, omega * l12 / sqrt(3)
+    leakage, ratio = x11 * x22 - x12**2, v2 / v1
+    currents = [[1j * x12, 1j * x22], [0, r * ratio**2 * x11 + 1j * leakage]]
+    elplek = np.linalg.solve(np.array(currents), np.array([[0, 1], [-x12, x11]], dtype=complex))
+
+    def changed(matrix):
+        # its third row is a point inside the transformer, without a source
+        own = matrix[:2, :2] - np.outer(matrix[:2, 2], matrix[2, :2]) / matrix[2, 2]
+        turn = np.exp(1j * pi / 6 * round(np.angle(own[0, 1] / elplek[0, 1]) / (pi / 6)))
+        result = matrix.copy()
+        result[:2, :2] += elplek * np.array([[1, turn], [1 / turn, 1]]) - own
+        return result
+
+    zero = part.zero
+    if zero is not None:
+        zero = zero.copy()
+        zero[1, 1] = 1 / (1 / zero[1, 1] + 1j * x0 * (leakage / x11 / x - ratio**2))
+    return replace(
+        part, positive=changed(part.positive), negative=changed(part.negative), zero=zero
+    )
+
+
+def test_the_rest_is_the_transformers_of_elplek(diagram, load_flow, monkeypatch):
+    """The leakage reactance is the difference of numbers some 2900 times larger.
+
+    Only the fault has Elplek's transformers here; the load flow before it is the port's.
+    """
+
+    def beyond() -> list[float]:
+        found = []
+        for title in FAULTS:
+            at, time, name = re.match(r"fault on (\w+) at (\S+) s: (\w+)", title).groups()
+            if float(time):
+                continue
+            fault = solve_sld_dynamic_fault(
+                diagram,
+                FAULT_TYPES[name],
+                times=[0.0],
+                load_flow=load_flow,
+                fault_at=None if at == "TL1" else at,
+            )
+            for label, row in REPORTED[title].items():
+                mine = [part for i in fault.currents(label)[0] for part in (i.real, i.imag)]
+                largest = max(map(abs, mine))
+                for digits, value in zip(row, mine, strict=True):
+                    given = float(digits)
+                    half = 0.5 * 10.0 ** (floor(log10(abs(given))) - 3) if given else 5e-4
+                    if abs(value - given) > half and largest > 1:
+                        found.append((abs(value - given) - half) / largest)
+        return found
+
+    exact = beyond()
+    monkeypatch.setattr(sld_dynamic_fault, "_passive_part", _elplek_part)
+    rest = beyond()
+    assert len(exact) > 100 and max(exact) > 1e-4
+    assert len(rest) < 50 and max(rest) < 3.7e-5
 
 
 # "calculate 2": fault, current, setting at CT3, position, current at the other transformer

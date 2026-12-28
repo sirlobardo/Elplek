@@ -398,6 +398,15 @@ agree within half a unit of the last digit shown and 1.2e-4 of the largest curre
 row (1.4 A in 8.1 kA at most). At 0.1 s Elplek shows the values interpolated between two of
 its times; with the time given to the port the generator's current differs by 2 A in 4.1 kA.
 
+The 1.2e-4 are Elplek's transformers. `Trafoimp` holds the inductances in 32 bits, and
+`TrafoDYMat` takes the leakage reactance from `L11*L22 - L12*L12`. The no-load reactance is some
+2900 times the leakage reactance of T1, so the rounding changes the latter by 5.2e-5, and that of
+T2 by -4.1e-5. The resistance missing in the equation of the wye matters less. With both in the
+faults, 46 instead of 110 of the 576 values at 0 s are beyond half a unit, by 3.7e-5 of the
+largest current in the row at most (`test_the_rest_is_the_transformers_of_elplek`). In a trial
+with them in the load flow too, 31 were left, by 2.1e-5 at most. Without the rounding, Elplek's equations change
+almost nothing, which is why they were ruled out before. The port keeps the exact circuit.
+
 ## IEC 60909 path
 
 `src/elplek/elplek_iec60909.py` ports Elplek's "IEC 60909" mode. The sources are
