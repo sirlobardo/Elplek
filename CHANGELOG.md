@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-28
+
+Still alpha. No calculation has changed since 0.3.4. The setup program for Windows can be told from
+pyplek by its icon, and most of the known differences from Elplek were traced to their causes, most
+of them the 32 bits in which Elplek stores its numbers. `python-port/VALIDATION.md` has all of them.
+
 ### Changed
 
 - The setup program for Windows has an icon of its own, an arrow into a box. It had that of pyplek,
@@ -414,7 +420,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.4...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.5...python-port
+[0.3.5]: https://github.com/sirlobardo/Elplek/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/sirlobardo/Elplek/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/sirlobardo/Elplek/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/sirlobardo/Elplek/compare/v0.3.1...v0.3.2
