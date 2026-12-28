@@ -165,7 +165,7 @@ or that depends on the order of the drawing. The main ones:
 - machine data that Elplek replaces silently (slip, efficiency, power factor,
   locked-rotor current) and data that the machine model cannot take;
 - a fault at the bus of a terminating star, and two stars on one bus;
-- in the ATP and EMTP exports: synchronous motors, three-winding transformers (ATP),
-  mutual impedances (ATP), loads without voltage or current, more than 16 line sections;
+- in the ATP and EMTP exports: more than 16 line sections, for which Elplek writes empty
+  lines;
 - two inverse relays at one current transformer, and a delta at a summing current
   transformer.

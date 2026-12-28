@@ -8,7 +8,9 @@ impedance, an unsymmetrical load and an open line fault.
 
 from __future__ import annotations
 
+import cmath
 import dataclasses
+import math
 import re
 from pathlib import Path
 
@@ -16,6 +18,7 @@ import pytest
 
 from elplek.sld import SldError, read_sld
 from elplek.sld_emtp import fifteen_char, format_emtp, write_emtp
+from elplek.sld_initial_state import solve_sld_initial_state
 from elplek.sld_load_flow import solve_sld_load_flow
 from elplek.sld_relay_coordination import _at
 
@@ -124,9 +127,32 @@ def test_write_emtp(diagram, tmp_path):
     assert path.read_bytes() == format_emtp(diagram).encode("latin-1")
 
 
-def test_refuses_synchronous_motors(diagram):
-    with pytest.raises(SldError, match="not ported"):
-        format_emtp(_with_kind(diagram, "Asm1", "Synch.Motor"))
+def test_synchronous_motor():
+    """The internal voltage is V - (Rs + jXd) I, with the current into the motor
+    (``SMotRes``), and X0 the efficiency, 0.97, as in the ATP export."""
+    diagram = read_sld(ROOT / "sld" / "dynamic_two_synchronous_motors.sld")
+    state = solve_sld_initial_state(diagram)
+    internal = state.voltages("M1")[0] - complex(0.01, 4.4) * state.currents("M1")[0]
+    lines = format_emtp(diagram).split("\r\n")
+    start = next(i for i, line in enumerate(lines) if "synchronous machine M1 " in line)
+    block = lines[start : start + 11]
+    assert block[1] == "*  .   . Synchronous motor, constant speed assumed"
+    size, angle = float(block[2][24:34]), float(block[2][34:44])
+    assert size == pytest.approx(abs(internal), rel=1e-5)
+    assert angle == pytest.approx(math.degrees(cmath.phase(internal)), rel=1e-5)
+    assert block[6] == (
+        " 0.0100000 0.001           4.4       4.4 0.9000000       1.0 0.5510000 0.6000000"
+    )
+    assert block[8] == (
+        "      -1.0-0.6000000-0.0300000-0.0400000 0.9700000" + " 0        " * 3
+    )
+
+
+def test_load_without_voltage_has_its_nominal_impedance():
+    """``NominalLoadPar``: 6 kV, 1 MVA, cos phi 0.8, as in the ATP export."""
+    lines = format_emtp(read_sld(ROOT / "sld" / "lf_parallel_tap_limits.sld")).split("\r\n")
+    place = next(i for i, line in enumerate(lines) if line.startswith("*  Load  L1 "))
+    assert lines[place + 1].startswith("  A59   A61                 28.8  21.6")
 
 
 @pytest.mark.parametrize(
@@ -166,14 +192,6 @@ def test_reference_diagrams(path):
     """Elplek writes nothing for three-winding transformers and mutual impedances. Lines
     fit 80 columns, but for the faults commented out with "*", one longer in Elplek too."""
     diagram = read_sld(path)
-    if any(c.in_use and c.kind == "Synch.Motor" for c in diagram.components):
-        with pytest.raises(SldError, match="Synch.Motor"):
-            format_emtp(diagram)
-        return
-    if path.name == "lf_parallel_tap_limits.sld":
-        with pytest.raises(SldError, match="load L1 has no voltage or current"):
-            format_emtp(diagram)
-        return
     if path.name == "iec_low_voltage_side.sld":
         with pytest.raises(SldError, match="motor M[13]: .* the output in W"):
             format_emtp(diagram)

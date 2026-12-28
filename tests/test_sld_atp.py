@@ -11,15 +11,25 @@ an impedance and an open line fault.
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from pathlib import Path
 
 import pytest
 
 from elplek.sld import SldError, read_sld
-from elplek.sld_atp import format_atp, node_names, six_char, six_neg_char, ten_char, write_atp
+from elplek.sld_atp import (
+    _motor_parameters,
+    format_atp,
+    node_names,
+    six_char,
+    six_neg_char,
+    ten_char,
+    write_atp,
+)
 from elplek.sld_load_flow import solve_sld_load_flow
 from elplek.sld_relay_coordination import _at
+from elplek.sld_symbols import SLD_PARAMETERS
 
 ROOT = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
 DIAGRAM = ROOT / "sld" / "relay_coordination.sld"
@@ -107,15 +117,156 @@ def test_write_atp(diagram, tmp_path):
     assert path.read_bytes() == format_atp(diagram).encode("latin-1")
 
 
-def test_refuses_synchronous_motors(diagram):
-    import dataclasses
+def _block(text: str, start: str, count: int) -> list[str]:
+    lines = text.split("\r\n")
+    place = next(i for i, line in enumerate(lines) if start in line)
+    return lines[place : place + count]
 
+
+def test_synchronous_motor():
+    """``GeneratorATP`` writes a motor as a generator, with its efficiency, 0.97, for X0.
+
+    X" 0.551 of M1 is below X' 0.9, and T", Xq', Xq", Tq' and Tq" are in order, too.
+    """
+    text = format_atp(read_sld(ROOT / "sld" / "dynamic_two_synchronous_motors.sld"))
+    block = _block(text, "synchronous machine M1 ", 14)
+    assert block[1] == "C  .   . Synchronous motor, constant speed assumed"
+    assert block[2].startswith("59A4      ")
+    assert block[9] == (
+        " 0.0100000 0.0040901       4.4       4.4 0.9000000       1.0 0.5510000 0.6000000"
+    )
+    assert block[11] == (
+        "       1.0 0.6000000 0.0300000 0.0400000 0.9700000      1.E6      1.E6 0.0040901"
+    )
+
+
+def test_synchronous_motor_out_of_order():
+    """The replacements of ``GetSMotPar``, ``ReadSMotReact`` and ``ReadSMotqPar``."""
+    motor = read_sld(ROOT / "sld" / "dynamic_two_synchronous_motors.sld").find("M1")
+    zeros = dataclasses.replace(motor, parameters=(0.0,) * len(motor.parameters))
+    data = _motor_parameters(zeros, 50.0)
+    x = 314.159e-6
+    assert (data.rs, data.xd2d, data.xdd, data.xd) == pytest.approx(
+        (1e-4, x, 1.5 * x, 2.25 * x)
+    )
+    assert (data.xqd, data.xq2d) == pytest.approx((1.125 * x, 0.5625 * x))
+    assert (data.tdd, data.td2d, data.tqd, data.tq2d) == pytest.approx((0.01, 5e-3, 0.01, 5e-3))
+
+
+def test_three_winding_transformer():
+    """Y-Y-D of 158/38.5/11 kV. X1 is negative and becomes 1e-5 ohm; with X23 = 23.7752 ohm,
+    400.415 at 158 kV, X2 = (41.6067 - 71.3257 + 400.415) / 2 (38.5/158)^2 = 11.005 and
+    X3 = (400.415 - 41.6067 + 71.3257) / 2 (11/91.221)^2 = 3.1273 ohm."""
+    text = format_atp(read_sld(ROOT / "sld" / "gai_2021_fig6.sld"))
+    assert _block(text, "C Transformer T8-", 15) == [
+        "C Transformer T8- - - - - - - - - - - - - - ",
+        "  TRANSFORMER             0.6041290.37A8    " + " " * 35 + "0",
+        "          0.6041          290.37",
+        "            9999",
+        " 1A4                      0.89631.0E-591221.",
+        " 2A6                      0.053211.00522228.",
+        " 3A7    B7                0.00433.127311000.",
+        "  TRANSFORMER A8                      B8    ",
+        " 1B4          ",
+        " 2B6          ",
+        " 3B7    C7    ",
+        "  TRANSFORMER A8                      C8    ",
+        " 1C4          ",
+        " 2C6          ",
+        " 3C7    A7    ",
+    ]
+
+
+def test_three_winding_transformer_with_earthings():
+    """Y-Y-Y: the zero sequence is an earthing impedance, (Z0/Z - 1) Z / 3, and the
+    secondary has the ratio of "Z0_12" for its reactance."""
+    diagram = read_sld(ROOT / "sld" / "ampacity_limits.sld")
+    values = {"R1g": 2.0, "X2": 6.0, "X3": 20.0, "Z0_12": 4.0, "Z0_13": 7.0, "Z0_23": 0.25}
     components = list(diagram.components)
-    machine = "Asynchronous Motor or Generator"
-    place = next(i for i, c in enumerate(components) if c.kind == machine)
-    components[place] = dataclasses.replace(components[place], kind="Synch.Motor")
-    with pytest.raises(SldError, match="not ported"):
-        format_atp(dataclasses.replace(diagram, components=tuple(components)))
+    place = next(i for i, c in enumerate(components) if c.label == "W3")
+    unit = components[place]
+    parameters = list(unit.parameters)
+    for name, value in values.items():
+        parameters[SLD_PARAMETERS[unit.kind][0].index(name)] = value
+    components[place] = dataclasses.replace(unit, parameters=tuple(parameters))
+    text = format_atp(dataclasses.replace(diagram, components=tuple(components)))
+    block = _block(text, "C Transformer W3-", 21)
+    # X12 8, X13 20, X23 30.375 at 45 kV: X1 1e-5, X2 9.1875 (20/45)^2, X3 21.1875 (10/45)^2
+    assert block[4:7] == [
+        " 1A4    XX55              0.50001.0E-525981.",
+        " 2A50   XX56              0.10001.814811547.",
+        " 3A51   XX57              0.03001.04635773.5",
+    ]
+    assert block[15:21] == [
+        "C  prim. earthing impedance of trafo W3",
+        "  XX55  " + " " * 18 + "   2.51.0E-5",
+        "C  sec. earthing impedance of trafo W3",
+        "  XX56  " + " " * 18 + "0.20001.8148",
+        "C  tert. earthing impedance of trafo W3",
+        "  XX57  " + " " * 18 + "   0.0   0.0",
+    ]
+
+
+def test_mutual_impedance_has_independent_lines():
+    """``MutualLineATP``: 5 km split at 0.3, with (R0 - R1) / 3 and (X0 - X1) / 3 between the
+    phases, and nothing between the lines. The susceptance is not squared as a line's."""
+    text = format_atp(read_sld(ROOT / "sld" / "eight_coupled_lines.sld"))
+    assert text.count("C  transmission line   MU1 ") == 16
+    gap = " " * 12
+    own, mutual = "0.22500.9500 1500.", "0.07500.4250      "
+    assert _block(text, "transmission line   MU1 ", 4)[1:] == [
+        "1 A1    A3    " + gap + own,
+        "2 B1    B3    " + gap + mutual + own,
+        "3 C1    C3    " + gap + mutual * 2 + own,
+    ]
+    assert "1 A3    A2    " + gap + "0.52502.2167 3500." in text
+
+
+@pytest.mark.parametrize(
+    ("changes", "values"),
+    [
+        ({}, "  28.8  21.6      "),  # 6 kV, 1 MVA, cos phi 0.8
+        ({"m": 2.0}, "  14.4  10.8      "),
+        ({"pf": -0.8}, "   0.0   36.      "),
+    ],
+)
+def test_load_without_voltage_has_its_nominal_impedance(changes, values):
+    """``NominalLoadPar``."""
+    diagram = read_sld(ROOT / "sld" / "lf_parallel_tap_limits.sld")
+    components = list(diagram.components)
+    place = next(i for i, c in enumerate(components) if c.label == "L1")
+    parameters = dict(zip(("VA", "Vn", "pf", "m"), components[place].parameters, strict=True))
+    parameters.update(changes)
+    components[place] = dataclasses.replace(
+        components[place], parameters=tuple(parameters.values())
+    )
+    changed = dataclasses.replace(diagram, components=tuple(components))
+    line = "  A59   A61               " + values
+    assert _block(format_atp(changed), "C  Load  L1 ", 2)[1].startswith(line)
+
+
+def test_load_without_power_has_the_impedance_of_1_va():
+    """Ld1 has a voltage, 6 kV, but no current."""
+    diagram = read_sld(LOAD_FLOW_DIAGRAM)
+    components = list(diagram.components)
+    place = next(i for i, c in enumerate(components) if c.label == "Ld1")
+    values = (0.0, 6000.0, 1.0, 1.0)
+    components[place] = dataclasses.replace(components[place], parameters=values)
+    changed = dataclasses.replace(diagram, components=tuple(components))
+    line = _block(format_atp(changed), "C  Load  Ld1 ", 2)[1]
+    assert line.startswith("  A4    A10                3.6E7   0.0")
+
+
+def test_load_without_voltage_has_the_scenario():
+    """Scenario A of L1 is 1 VA at 1 V with cos phi 1: 1 ohm."""
+    diagram = read_sld(ROOT / "sld" / "lf_parallel_tap_limits.sld")
+    line = _block(format_atp(diagram, scenario="A"), "C  Load  L1 ", 2)[1]
+    assert line.startswith("  A59   A61               ") and line.split()[2] == "1."
+
+
+def test_refuses_more_than_16_line_sections():
+    with pytest.raises(SldError, match="at most 16 line sections"):
+        format_atp(read_sld(ROOT / "sld" / "coupled_lines_two_voltages.sld"))
 
 
 @pytest.mark.parametrize(
@@ -158,45 +309,14 @@ def test_node_names():
 
 
 REFUSED = {
-    "ampacity_limits.sld": "Three-winding transformer",
-    "coupled_lines_two_voltages.sld": "Mutual impedance",
-    "impedance_sum_loops.sld": "Three-winding transformer",
-    "distance_open_breakers.sld": "Synch.Motor",
-    "dynamic_two_synchronous_motors.sld": "Synch.Motor",
-    "coordination_lists.sld": "Mutual impedance",
-    "drawn_new_components.sld": "Mutual impedance",
-    "dynamic_unsupplied_loads.sld": "Synch.Motor",
-    "eight_coupled_lines.sld": "Mutual impedance",
-    "gai_2021_fig6.sld": "Three-winding transformer",
-    "iec_large_synchronous_motor.sld": "Synch.Motor",
+    "coupled_lines_two_voltages.sld": "at most 16 line sections",
     "iec_low_voltage_side.sld": "motor M[13]: .* the output in W",
-    "iec_coupled_voltage_levels.sld": "Mutual impedance",
-    "iec_four_coupled_lines.sld": "Mutual impedance",
-    "iec_negative_mutual_impedance.sld": "Mutual impedance",
-    "iec_open_line.sld": "Mutual impedance",
-    "iec_station_neighbours.sld": "Three-winding transformer",
-    "iec_station_rings.sld": "Synch.Motor",
-    "iec_synchronous_motor_ends_station.sld": "Synch.Motor",
-    "iec_synchronous_motor_system_voltages.sld": "Synch.Motor",
-    "iec_three_winding_earthed_delta.sld": "Three-winding transformer",
-    "iec_three_winding_low_voltage_primary.sld": "Three-winding transformer",
-    "iec_three_winding_system_voltages.sld": "Three-winding transformer",
-    "iec_terminating_star.sld": "Mutual impedance",
-    "lf_parallel_tap_limits.sld": "load L1 has no voltage or current",
-    "open_line_load_flow.sld": "Mutual impedance",
-    "relay_coordination_mutual.sld": "Mutual impedance",
-    "relay_parameter_groups_distance.sld": "Mutual impedance",
-    "relay_parameter_groups_recloser.sld": "Mutual impedance",
-    "relays_at_sum_transformers.sld": "Mutual impedance",
-    "relays_directional_pgq_em_ud.sld": "Mutual impedance",
-    "star_ground_current.sld": "Mutual impedance",
-    "z012_synchronous_motor.sld": "Synch.Motor",
 }
 
 
 @pytest.mark.parametrize("path", sorted((ROOT / "sld").glob("*.sld")), ids=lambda p: p.name)
 def test_reference_diagrams(path):
-    """Every line fits the 80 columns of ATP; the kinds not ported are refused."""
+    """Every line fits the 80 columns of ATP."""
     diagram = read_sld(path)
     if path.name in REFUSED:
         with pytest.raises(SldError, match=REFUSED[path.name]):
@@ -217,8 +337,6 @@ def test_reference_diagrams(path):
 def test_delta_windings(kind, closures):
     """``TrafoATP`` closes a primary delta on B, C, A in a D-D transformer and on C, A, B in
     a D-Y one, and earths the delta windings through 1 Mohm."""
-    import dataclasses
-
     diagram = read_sld(DIAGRAM)
     components = list(diagram.components)
     place = next(i for i, c in enumerate(components) if c.label == "T1")

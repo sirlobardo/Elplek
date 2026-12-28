@@ -12,11 +12,10 @@ feeder and the impedance of a load (voltage / current). A generator has its inte
 the parameters Vn / sqrt(3) and fi. After a load flow, given as ``load_flow``, the values are
 the load flow's, and a generator has its internal voltage from it.
 
-Elplek writes nothing for three-winding transformers and mutual impedances (``NoProc``);
-synchronous motors, whose parameters come from ``GetSMotPar``, are refused. Elplek's slips
-are kept: a line's capacitance is its susceptance squared, as in the ATP export, and the
-earthing impedance of a D-Y transformer's secondary is never written (``TrafoEMTP`` tests
-for "YY" twice).
+Elplek writes nothing for three-winding transformers and mutual impedances (``NoProc``).
+Elplek's slips are kept: a line's capacitance is its susceptance squared and a synchronous
+motor's X0 its efficiency, as in the ATP export, and the earthing impedance of a D-Y
+transformer's secondary is never written (``TrafoEMTP`` tests for "YY" twice).
 """
 
 from __future__ import annotations
@@ -29,7 +28,7 @@ from .sld import SldComponent, SldDiagram, SldError
 from .sld_atp import (
     _BIG,
     _BLANK,
-    _REFUSED,
+    _SYNCHRONOUS_MOTOR,
     _TRANSFORMERS,
     _add_decimal_point,
     _check_impedance,
@@ -38,7 +37,6 @@ from .sld_atp import (
     _LoadFlowState,
     _exponent,
     _fixed,
-    _generator_parameters,
     _impedance_lines,
     _sign,
     node_names,
@@ -52,7 +50,6 @@ from .sld_load_flow import SldLoadFlowResult, _fixed_tap, _motor_equivalent
 _SQRT3 = math.sqrt(3.0)
 _LMIN = 1.0e-6  # Lmin of elplex.pas
 _MAGNETIZING_FRACTION = 0.004  # CheckMagnetizingCurrent
-_NOT_WRITTEN = ("Three-winding transformer", "Mutual impedance")
 
 
 def fifteen_char(value: float) -> str:
@@ -150,7 +147,7 @@ class _EmtpExport(_Export):
             self.capacitor(place)
         elif kind == "Feeder":
             self.feeder(place)
-        elif kind == "Generator":
+        elif kind in ("Generator", _SYNCHRONOUS_MOTOR):
             self.generator(place)
         elif kind == "Asynchronous Motor or Generator":
             self.asynchronous_machine(place)
@@ -197,15 +194,8 @@ class _EmtpExport(_Export):
     def load(self, place: int) -> None:
         component = self.diagram.components[place]
         first = self._first()
-        voltage = complex(self.state.voltages(component.label)[0])
-        current = complex(self.state.currents(component.label)[0])
-        if voltage == 0 or current == 0:
-            raise SldError(
-                f"load {component.label} has no voltage or current: the nominal impedance of "
-                "the EMTP export (NominalLoadPar) is not ported"
-            )
-        impedance = voltage / current
-        r = impedance.real if impedance.real >= 0 else 0.001
+        impedance = self._load_impedance(component)
+        r = impedance.real
         x, c = (impedance.imag, 0.0) if impedance.imag >= 0 else (0.0, -1e6 / impedance.imag)
         self.lists.impedances.append(f"*  Load  {component.label}  - - - - - - - - - - - - - ")
         names = node_names(self.node(place, 0))
@@ -253,7 +243,7 @@ class _EmtpExport(_Export):
         r_, s, t = self.phase_names(place, 1)
         self.lists.branch += 1
         if self.lists.branch >= 48:
-            # LineEMTP writes the previous text again from here on
+            # LineEMTP adds empty lines from here on
             raise SldError("Elplek's EMTP export writes at most 16 lines")
         self.lists.branch += 2
         own = six_char(rii) + six_char(xii) + six_char(c)
@@ -292,19 +282,23 @@ class _EmtpExport(_Export):
     def generator(self, place: int) -> None:
         component = self.diagram.components[place]
         label = component.label
-        units = self._value(component, "paral")
-        units = units if units > 0 else 1.0
-        m = _generator_parameters(component, units, self.frequency)
-        # GetGenPar: Vpp = sqrt(3) |Vint|, written as Vpp / sqrt(3)
-        if isinstance(self.state, _LoadFlowState):
+        m, zero = self._synchronous_machine(component)
+        motor = component.kind == _SYNCHRONOUS_MOTOR
+        # GetGenPar and SMotRes: Vpp = sqrt(3) |Vint|, written as Vpp / sqrt(3)
+        if motor:
+            behind = complex(self._value(component, "Rs"), self._value(component, "Xd"))
+            internal = complex(self.state.voltages(label)[0]) - behind * complex(
+                self.state.currents(label)[0]
+            )
+            phase_voltage = single(abs(internal))
+            angle = single(math.degrees(math.atan2(internal.imag, internal.real)))
+        elif isinstance(self.state, _LoadFlowState):
             internal = self.state.internal_voltage(label)
             phase_voltage = single(abs(internal))
             angle = single(math.degrees(math.atan2(internal.imag, internal.real)))
         else:
             phase_voltage = single(self._value(component, "Vn") / _SQRT3)
             angle = self._value(component, "fi")
-        zero = self._value(component, "X0") / units
-        zero = zero if zero > 0 else 0.001
         earthing = self._earthing_at(place, 2)
         if earthing is not None:
             rg, xg = self._value(earthing, "R"), self._value(earthing, "X")
@@ -314,7 +308,10 @@ class _EmtpExport(_Export):
         out.append(f"*  synchronous machine {label} - - - - - - - - - - - ")
         a, b, c = self.phase_names(place, 0)
         star = node_names(self.node(place, 2))[0] if rg > 0 or xg > 0 else _BLANK
-        out.append("*  .   .   .   . Generator, constant speed assumed")
+        if motor:
+            out.append("*  .   . Synchronous motor, constant speed assumed")
+        else:
+            out.append("*  .   .   .   . Generator, constant speed assumed")
         out.append(
             "50" + a + star + ten_char(self.frequency) + ten_char(phase_voltage)
             + ten_char(angle) + " 0.001    "
@@ -458,19 +455,15 @@ def format_emtp(
 ) -> str:
     """The text of Elplek's EMTP file of ``diagram``, lines ending in CR LF.
 
-    The state is that of "Yv=i", or of ``load_flow``, a load flow of the same diagram.
+    The state is that of "Yv=i", or of ``load_flow``, a load flow of the same diagram;
+    ``scenario`` as in `format_atp`.
     """
-    for component in diagram.components:
-        if component.in_use and component.kind in _REFUSED and component.kind not in _NOT_WRITTEN:
-            raise SldError(
-                f"the EMTP export of {component.kind} {component.label} is not ported"
-            )
     state: SldInitialState | _LoadFlowState
     if load_flow is None:
         state = solve_sld_initial_state(diagram, scenario=scenario)
     else:
         state = _LoadFlowState(load_flow)
-    export = _EmtpExport(diagram, state)
+    export = _EmtpExport(diagram, state, scenario)
     for place, component in enumerate(diagram.components):
         if component.in_use:
             export.add(place)

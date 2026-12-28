@@ -32,7 +32,7 @@ _WORDS = {
 }  # fmt: skip
 _CLOSING = ("end", "else", "until", "finally", "except", ";")
 #: the arguments that these methods of Elplek's components change
-_RESULTS = {"getpar": (1,), "getvar": (1,), "getval": (1,)}
+_RESULTS = {"getpar": (1,), "getvar": (1,), "getval": (1,), "getnode": (1,)}
 
 
 @lru_cache

@@ -7,6 +7,15 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- The ATP export writes synchronous motors, three-winding transformers and mutual impedances, and
+  the EMTP export synchronous motors. Both write a load without voltage or current with its
+  nominal impedance. 31 of the 85 reference diagrams were refused for these. The lines follow
+  Elplek's source and are not yet compared with files that Elplek wrote. As in Elplek, the coupling
+  between the lines of a mutual impedance is not in the ATP file, and the EMTP file has neither
+  mutual impedances nor three-winding transformers.
+
 ### Changed
 
 - "Separate overlapping components" takes about a third less time, with the same drawings.

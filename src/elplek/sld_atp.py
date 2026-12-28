@@ -7,17 +7,23 @@ Elplek does after the button "Load Flow calculation", and the node numbers from 
 The node of number n is named A n, B n and C n in the three phases, ground has six spaces, and
 the numbers are written with the six and ten character formats of ``emtp.pas``.
 
-Ported: feeders, generators, asynchronous machines, transformers of two windings, lines,
-loads, unsymmetrical loads, impedances, capacitors, short circuits, open line faults and
-terminating stars. Synchronous motors, three-winding transformers and mutual impedances are
-refused, and so is a load without voltage or current, for which Elplek would use its nominal
-impedance (``NominalLoadPar``). A transformer's tap is its tap parameter (``TrafoTap``), the
-value Elplek keeps after a calculation without tap changers. A line's middle node splits it
-at its parameter s1, which Elplek's relay coordination calculator changes in memory.
+Ported: feeders, generators, synchronous motors, asynchronous machines, transformers of two
+and three windings, lines, mutual impedances, loads, unsymmetrical loads, impedances,
+capacitors, short circuits, open line faults and terminating stars. A load without voltage or
+current has its nominal impedance (``NominalLoadPar``). A transformer's tap is its tap
+parameter (``TrafoTap``), the value Elplek keeps after a calculation without tap changers. A
+line's middle node splits it at its parameter s1, which Elplek's relay coordination
+calculator changes in memory.
+
+The lines of a mutual impedance are written as lines of their own: **Elplek leaves the
+coupling between them out of the file** (``MutualLineATP``).
 
 Elplek's own slips are kept: a line's capacitance is its susceptance squared (``LineATP``
 reads the susceptance twice), and a D-Y transformer takes the parameters "tap" and "+30?" as
-its secondary earthing (``TrafoATP`` reads them with the indices of a Y-Y transformer).
+its secondary earthing (``TrafoATP`` reads them with the indices of a Y-Y transformer). A
+synchronous motor's X0 is its efficiency (``GeneratorATP`` reads the generator's X0, the
+ninth parameter), and the secondary of a three-winding transformer takes R0/R from "Z0_13"
+but X0/X from "Z0_12" (``Trafo3WATP``).
 """
 
 from __future__ import annotations
@@ -33,7 +39,16 @@ from .delphi_format import general, single
 from .elplek_unbalanced_fault import asynchronous_negative_sequence_impedance
 from .sld import SldComponent, SldDiagram, SldError, connect_sld
 from .sld_initial_state import SldInitialState, solve_sld_initial_state
-from .sld_load_flow import SldLoadFlowResult, _fixed_tap, _motor_equivalent
+from .sld_load_flow import (
+    _MUTUAL,
+    _MUTUAL_FIRST_LINE,
+    _MUTUAL_LINE_VALUES,
+    _MUTUAL_NODES,
+    SldLoadFlowResult,
+    _fixed_tap,
+    _load_scenarios,
+    _motor_equivalent,
+)
 from .synchronous_machine import (
     AxisReactanceData,
     SynchronousMachineParameters,
@@ -51,7 +66,9 @@ _TRANSFORMERS = {
     "Transformator D Y": "DY",
     "Transformator D D": "DD",
 }
-_REFUSED = ("Synch.Motor", "Three-winding transformer", "Mutual impedance")
+_SYNCHRONOUS_MOTOR = "Synch.Motor"
+_THREE_WINDING = "Three-winding transformer"
+_MOTOR_SMALLEST_REACTANCE = 314.159e-6  # omega_nom*Lmin of ReadSMotReact
 
 
 _TO_PHASE = complex(math.cos(math.pi / 6), -math.sin(math.pi / 6)) / _SQRT3
@@ -276,8 +293,13 @@ class _Lists:
 
 
 class _Export:
-    def __init__(self, diagram: SldDiagram, state: SldInitialState | _LoadFlowState) -> None:
-        self.diagram, self.state = diagram, state
+    def __init__(
+        self,
+        diagram: SldDiagram,
+        state: SldInitialState | _LoadFlowState,
+        scenario: str | None = None,
+    ) -> None:
+        self.diagram, self.state, self.scenario = diagram, state, scenario
         self.nodes = connect_sld(diagram)
         self.frequency = float(diagram.frequency)
         self.lists = _Lists()
@@ -358,18 +380,22 @@ class _Export:
             self.capacitor(place)
         elif kind == "Feeder":
             self.feeder(place)
-        elif kind == "Generator":
+        elif kind in ("Generator", _SYNCHRONOUS_MOTOR):
             self.generator(place)
         elif kind == "Asynchronous Motor or Generator":
             self.asynchronous_machine(place)
         elif kind in _TRANSFORMERS:
             self.transformer(place, _TRANSFORMERS[kind])
+        elif kind == _THREE_WINDING:
+            self.three_winding(place)
         elif kind == "Load":
             self.load(place)
         elif kind == "Unsymmetrical load":
             self.unsymmetrical_load(place)
         elif kind == "Transmission line/km":
             self.line(place)
+        elif kind == _MUTUAL:
+            self.mutual_lines(place)
         elif kind == "Short Circuit":
             self.fault(place)
         elif kind == "Open line fault":
@@ -443,15 +469,27 @@ class _Export:
                 return earthing
         return None
 
+    def _synchronous_machine(self, component: SldComponent) -> tuple[_GeneratorData, float]:
+        """The data of a generator or a synchronous motor, and X0.
+
+        X0 is parameter 9 and the number of parallel units parameter 19 of both, as in
+        Elplek: a motor's ninth parameter is its efficiency, and it has no nineteenth.
+        """
+        units = max(self._index(component, 19), 1.0)  # nGenP
+        if component.kind == _SYNCHRONOUS_MOTOR:
+            machine = _motor_parameters(component, self.frequency)
+        else:
+            machine = _generator_parameters(component, units, self.frequency)
+        zero = self._index(component, 9) / units
+        return machine, zero if zero > 0 else 0.001
+
     def generator(self, place: int) -> None:
         component = self.diagram.components[place]
         label = component.label
         voltage = self.state.voltages(label)[0]
         size = single(abs(voltage))
         angle = single(math.degrees(math.atan2(voltage.imag, voltage.real)))
-        units = self._value(component, "paral")
-        units = units if units > 0 else 1.0
-        machine = _generator_parameters(component, units, self.frequency)
+        machine, zero = self._synchronous_machine(component)
         physical = solve_synchronous_machine_parameters(machine.parameters)
         d_axis = physical.d_axis
         leakage = single(
@@ -459,8 +497,6 @@ class _Export:
             - 1.5 * d_axis.main_to_stator_mutual**2 / d_axis.main_inductance
         )
         leakage = leakage if leakage > 0.0001 else 0.0001
-        zero = self._value(component, "X0") / units
-        zero = zero if zero > 0 else 0.001
         earthing = self._earthing_at(place, 2)
         if earthing is not None:
             rg, xg = self._value(earthing, "R"), self._value(earthing, "X")
@@ -471,7 +507,10 @@ class _Export:
         tacs = f"XX{neutral}".ljust(6)
         out = self.lists.generators
         out.append(f"C  synchronous machine {label} - - - - - - - - - - - ")
-        out.append("C  .   .   .   . Generator, constant speed assumed")
+        if component.kind == _SYNCHRONOUS_MOTOR:
+            out.append("C  .   . Synchronous motor, constant speed assumed")
+        else:
+            out.append("C  .   .   .   . Generator, constant speed assumed")
         out.append(
             "59" + names[0] + "  " + ten_char(size) + ten_char(self.frequency) + ten_char(angle)
         )
@@ -717,20 +756,100 @@ class _Export:
                 out.append(f"C  large impedances to ground from D-winding{plural} ")
                 out.extend("  " + name + _BLANK * 3 + "1.0e+6" for name in winding)
 
-    def load(self, place: int) -> None:
+    def three_winding(self, place: int) -> None:
+        """``Trafo3WATP``."""
         component = self.diagram.components[place]
-        first = len(self.lists.impedances) <= 1
+        label = component.label
+
+        def value(name: str) -> float:
+            return self._value(component, name)
+
+        delta = value("type") == 2  # Y-Y-D
+        if value("V1") <= 0 or value("V2") <= 0:
+            raise SldError(f"{component.kind} {label}: the ATP export needs V1 and V2 above 0")
+        v1, v2 = value("V1") / _SQRT3, value("V2") / _SQRT3
+        v3 = value("V3") if delta else value("V3") / _SQRT3
+        x12, x13 = value("X1"), value("X3")
+        x23 = value("X2") * (v1 / v2) ** 2
+        reactances = (
+            (x12 + x13 - x23) / 2,
+            (x12 - x13 + x23) / 2 * (v2 / v1) ** 2,
+            (x23 - x12 + x13) / 2 * (v3 / v1) ** 2,
+        )
+        x1, x2, x3 = (x if x > 0 else 0.00001 for x in reactances)
+        r1, r2, r3 = value("R1"), value("R2"), value("R3")
+        ratios = [value(name) for name in ("Z0_12", "Z0_13", "Z0_23")]
+        z01, z02, z03 = (ratio if ratio > 0 else 1.0 for ratio in ratios)
+        # Z0 / Z1 is written as an earthing impedance; X2 has the ratio of winding 1
+        earthings = [
+            (value("R1g") + (z01 - 1) * r1 / 3, value("X1g") + (z01 - 1) * x1 / 3),
+            (value("R2g") + (z02 - 1) * r2 / 3, value("X2g") + (z01 - 1) * x2 / 3),
+        ]
+        if not delta:
+            earthings.append((value("R3g") + (z03 - 1) * r3 / 3, value("X3g") + (z03 - 1) * x3 / 3))
+        terminals = [node_names(self.node(place, i)) for i in range(3)]
+        la, lb, lc = node_names(self.node(place, 3))
+        neutrals = [
+            _neutral_name(self.node(place, 6 + i), r, x) for i, (r, x) in enumerate(earthings)
+        ]
+        ends = [(neutral,) * 3 for neutral in neutrals]
+        if delta:
+            a, b, c = terminals[2]
+            ends.append((b, c, a))
+        flux = v1 / (2 * math.pi * self.frequency)
+        no_load = max(0.002 * math.sqrt(v1), 0.04)  # guessed by Trafo3wimp
+        windings = ((r1, x1, v1), (r2, x2, v2), (r3, x3, v3))
+        out = self.lists.impedances
+        out.append(f"C Transformer {label}- - - - - - - - - - - - - - ")
+        out.append(
+            "  TRANSFORMER             " + six_char(no_load) + six_char(flux) + la
+            + " " * 35 + "0"
+        )  # fmt: skip
+        out.append(" " * 10 + six_char(no_load) + " " * 10 + six_char(flux))
+        out.append("            9999")
+        for number, (r, x, v) in enumerate(windings):
+            out.append(
+                f" {number + 1}" + terminals[number][0] + ends[number][0] + " " * 12
+                + six_char(r) + six_char(x) + six_char(v)
+            )  # fmt: skip
+        for phase, name in ((1, lb), (2, lc)):
+            out.append("  TRANSFORMER " + la + " " * 18 + name)
+            for number in range(3):
+                out.append(f" {number + 1}" + terminals[number][phase] + ends[number][phase])
+        for number, (r, x) in enumerate(earthings):
+            if r != 0 or x != 0:
+                side = ("prim", "sec", "tert")[number]
+                form = six_signed_char if number == 0 else six_char
+                out.append(f"C  {side}. earthing impedance of trafo {label}")
+                out.append("  " + neutrals[number] + _BLANK * 3 + form(r) + form(x))
+
+    def _load_impedance(self, component: SldComponent) -> complex:
+        """Voltage / current, or without one of them ``NominalLoadPar``."""
         voltage = complex(self.state.voltages(component.label)[0])
         current = complex(self.state.currents(component.label)[0])
         if voltage != 0 and current != 0:
             impedance = voltage / current
-            r = impedance.real if impedance.real >= 0 else 0.001
-            x1 = impedance.imag
-        else:
-            raise SldError(
-                f"load {component.label} has no voltage or current: the nominal impedance of "
-                "the ATP export (NominalLoadPar) is not ported"
+            return impedance if impedance.real >= 0 else complex(0.001, impedance.imag)
+        parameters = _load_scenarios(component, self.scenario).get(self.scenario or "")
+        if parameters is None:
+            power, voltage_, factor, multiplier = (
+                self._value(component, name) for name in ("VA", "Vn", "pf", "m")
             )
+        else:  # these are of one phase
+            power, voltage_ = 3 * parameters.apparent_power, _SQRT3 * parameters.nominal_voltage
+            factor, multiplier = parameters.power_factor, parameters.multiplier
+        power = power * multiplier * self.diagram.load_multiplier if power != 0 else 1.0
+        if power == 0:
+            raise SldError(f"load {component.label}: its multiplier is 0")
+        factor = min(max(factor, 0.0), 1.0)
+        square = voltage_ * voltage_ / power
+        return complex(square * factor, square * math.sqrt(1 - factor * factor))
+
+    def load(self, place: int) -> None:
+        component = self.diagram.components[place]
+        first = len(self.lists.impedances) <= 1
+        impedance = self._load_impedance(component)
+        r, x1 = impedance.real, impedance.imag
         if x1 >= 0.001:
             x, c = x1, 0.0
         elif x1 < -0.001:
@@ -772,7 +891,7 @@ class _Export:
         r, s, t = self.phase_names(place, end)
         self.lists.branch += 1
         if self.lists.branch >= 48:
-            # WriteATPline writes the previous text again from here on
+            # WriteATPline adds empty lines from here on
             raise SldError("Elplek's ATP export writes at most 16 line sections")
         own = six_char(rii) + six_char(xii) + six_char(c)
         mutual = six_signed_char(rij) + six_signed_char(xij) + _BLANK
@@ -806,6 +925,20 @@ class _Export:
                     place, share * r1, share * x1, share * r0_, share * x0_,
                     share * capacitance, start, end,
                 )  # fmt: skip
+
+    def mutual_lines(self, place: int) -> None:
+        """``MutualLineATP``: each line in two parts, without the coupling."""
+        component = self.diagram.components[place]
+        s = min(max(self._index(component, _MUTUAL_FIRST_LINE - 1), 0.001), 0.999)
+        for line in range(len(self.nodes[place]) // _MUTUAL_NODES):
+            first = _MUTUAL_FIRST_LINE + _MUTUAL_LINE_VALUES * line
+            length, r, x, r0, x0, b = (self._index(component, first + i) for i in range(6))
+            up, down, middle = (_MUTUAL_NODES * line + i for i in range(3))
+            for share, start, end in ((s, up, middle), (1 - s, middle, down)):
+                part = share * length
+                self._line_part(
+                    place, part * r, part * x, part * r0, part * x0, part * b * 1e6, start, end
+                )
 
     def fault(self, place: int) -> None:
         a, b, c = node_names(self.node(place, 0))
@@ -879,6 +1012,35 @@ def _generator_parameters(
     return _GeneratorData(parameters, rs, xd, xdd, xqd, xd2d, xq2d, tdd, tqd, td2d, tq2d)
 
 
+def _motor_parameters(component: SldComponent, frequency: float) -> _GeneratorData:
+    """``GetSMotPar`` (with ``ReadSMotReact`` and ``ReadSMotqPar``)."""
+
+    def value(name: str) -> float:
+        return single(float(component[name]))
+
+    def below(name: str, limit: float) -> float:
+        given = value(name)
+        return given if 0 < given < limit else 0.5 * limit
+
+    rs = value("Rs") if value("Rs") > 0 else _RMIN
+    xd2d = max(value('X"'), _MOTOR_SMALLEST_REACTANCE)
+    xdd = value("X'") if value("X'") > xd2d else 1.5 * xd2d
+    xd = value("Xd") if value("Xd") > xdd else 1.5 * xdd
+    tdd = max(value("T'"), 0.01)
+    td2d = below('T"', tdd)
+    xqd = below("Xq'", xd)
+    xq2d = below('Xq"', xqd)
+    tqd = value("Tq'") if value("Tq'") > 0 else tdd
+    tq2d = below('Tq"', tqd)
+    parameters = SynchronousMachineParameters(
+        stator_resistance=rs,
+        d_axis=AxisReactanceData(xd, xdd, xd2d, tdd, td2d),
+        q_axis=AxisReactanceData(xd, xqd, xq2d, tqd, tq2d),
+        frequency_hz=frequency,
+    )
+    return _GeneratorData(parameters, rs, xd, xdd, xqd, xd2d, xq2d, tdd, tqd, td2d, tq2d)
+
+
 def _neutral_name(node: int | None, r: float, x: float) -> str:
     """``NeutralName``: XX and the node number, blank when earthed directly."""
     if r == 0 and x == 0:
@@ -935,19 +1097,15 @@ def format_atp(
     """The text of Elplek's ATP file of ``diagram``, lines ending in CR LF.
 
     The voltages and currents are those of "Yv=i", or of ``load_flow``, a load flow of the
-    same diagram, as Elplek writes them after one.
+    same diagram, as Elplek writes them after one. ``scenario`` is the load scenario "A", "B"
+    or "C", also for the loads that a load flow leaves without voltage.
     """
-    for component in diagram.components:
-        if component.in_use and component.kind in _REFUSED:
-            raise SldError(
-                f"the ATP export of {component.kind} {component.label} is not ported"
-            )
     state: SldInitialState | _LoadFlowState
     if load_flow is None:
         state = solve_sld_initial_state(diagram, scenario=scenario)
     else:
         state = _LoadFlowState(load_flow)
-    export = _Export(diagram, state)
+    export = _Export(diagram, state, scenario)
     for place, component in enumerate(diagram.components):
         if component.in_use:
             export.add(place)

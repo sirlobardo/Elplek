@@ -1609,7 +1609,8 @@ checked" are not saved in the file; the first two are arguments and the third is
 transformer, in ohms of side 1, to 0.99 times the sum of the other two when it is not
 smaller than that sum, after the IEC correction and before the delta's factor 3; the
 mutual reactance 1-2 keeps the reactance of the file. Elplek's warning of such a
-transformer, which it gives with the option on or off, is not ported.
+transformer (`T3w_warn`), which it gives with the option on or off, is in
+`src/elplek/sld_warnings.py`.
 `reference-cases/compare_sld_three_winding_checked.py` compares the current at the feeder
 of `gai_2021_fig6.sld` in three-phase and line-to-earth faults at the 38.5 kV terminal of
 T3, whose X23 the option reduces, with the option off and on. All four agree within the
@@ -2002,9 +2003,9 @@ port keeps the exact circuit in load flows and dynamic faults; `IecTransformer` 
 equations. The difference grows with the resistance over the no-load impedance: in
 `iec_negative_no_load_current.sld`, with 30 ohm and 1 A at 13.8 kV, it is 0.4 % of the primary
 current (0.36 A of 96 A). No part of `dynamic_separate_parts.sld` was refused before, so the small
-admittance itself is not compared with Elplek. In 348 faults of the reference diagrams, each with one current transformer
-or breaker opened, the fault current is that of the diagram without the part within 1e-8
-(`tests/test_sld_without_supply.py` has 15 of them).
+admittance itself is not compared with Elplek. In 348 faults of the reference diagrams, each
+with one current transformer or breaker opened, the fault current is that of the diagram
+without the part within 1e-8 (`tests/test_sld_without_supply.py` has 15 of them).
 
 A synchronous motor without supply has no internal voltage either. `InitialRotorCurrents`
 then puts its D axis at zero degrees, and with no field current it stays at 0 V. A load
@@ -3055,9 +3056,29 @@ the same 128 lines, two of them differing in the sixth digit of a source's angle
 unsymmetrical load earthed through an impedance and an open line fault: the same 62 lines,
 one differing in the last digit of the feeder's angle (-0.0309970 for -0.0309969 degrees).
 Both files were predicted before Elplek's were read.
-Refused: synchronous motors, three-winding transformers (`Trafo3WATP`), mutual impedances
-(`MutualLineATP`), a load without voltage or current (`NominalLoadPar`) and more than 16
-line sections. A transformer's tap is its tap parameter; the position of a tap changer
+
+Synchronous motors (`GeneratorATP` with `GetSMotPar`, `ReadSMotReact` and `ReadSMotqPar`),
+three-winding transformers (`Trafo3WATP`), mutual impedances (`MutualLineATP`) and loads
+without voltage or current (`NominalLoadPar`) follow the source and are not compared with a
+file of Elplek. `tests/test_atp_against_elplek_source.py` runs Elplek's procedures from
+`elpleksource.zip` beside the port: `Trafo3WATP` writes the same lines for the 10 three-winding
+transformers of the reference diagrams with 40 sets of data each, but for last digits at a tie
+of the rounding, `MutualLineATP` with `WriteATPline` the same for their mutual impedances, and
+`GetSMotPar` gives the same data for 2000 motors, most of them out of order. The state of the
+network, the lines of `GeneratorATP` and `NominalLoadPar` are not in these tests. What Elplek
+writes is kept:
+
+- a mutual impedance is written as lines of their own, each in two parts at its middle node.
+  The coupling between the lines is not in the file, as the comment of `MutualLineATP` says;
+- X0 of a synchronous motor is its efficiency: `GeneratorATP` reads the parameter with the
+  number of the generator's X0;
+- the no-load current of a three-winding transformer is the one `Trafo3wimp` guesses, 0.002
+  times the root of the phase voltage and at least 0.04 A;
+- (Z0/Z - 1) Z / 3 of each winding in wye is added to its earthing impedance. For the
+  secondary R has the ratio "Z0_13" and X the ratio "Z0_12".
+
+Refused: more than 16 line sections, for which Elplek writes empty lines; each line of a
+mutual impedance takes two. A transformer's tap is its tap parameter; the position of a tap changer
 after a load flow with tap changers is not used.
 
 ### EMTP export
@@ -3088,8 +3109,10 @@ two of them differing in the sixth digit (the generator's 11209.8 V at 7.1725 de
 11209.9 V at 7.17249 degrees, and the feeder's angle). For
 `export_open_line_unsymmetrical.sld` after "Yv=i", with an impedance, an unsymmetrical load
 and an open line fault, the same 42 lines, one differing in the last digit of the feeder's
-angle, as in the ATP file. Refused: synchronous motors (`GetSMotPar`), a load without voltage or current
-(`NominalLoadPar`) and more than 16 lines.
+angle, as in the ATP file. A synchronous motor is written with its internal voltage (`SMotRes`) and,
+as in the ATP file, its efficiency as X0, and a load without voltage or current with its
+nominal impedance (`NominalLoadPar`); neither is compared with a file of Elplek. Refused: more
+than 16 lines.
 
 ### Save Currents with Time
 
