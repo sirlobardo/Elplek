@@ -1,7 +1,7 @@
 """Earth faults behind W7 of iec_station_neighbours.sld, repeated with Elplek's 32 bits.
 
-Elplek's parameter window showed 0 for Z0/Z1(2-3) of this Y-Y-D transformer, where the file has
-0.9, and Elplek takes 0 as 1 (`W3eq1and2` in `elplex.pas`). With 1 the port gives Elplek's currents
+Elplek 0.9945 lost Z0/Z1(2-3) of this Y-Y-D transformer when it opened the file: it had 0 in
+place of 0.9, and it takes 0 as 1 (`W3eq1and2` in `elplex.pas`). With 1 the port gives Elplek's currents
 at L7; at E7 up to 0.08 % are left. They are Elplek's rounding: its zero-sequence equations, with the
 components in the order of the file, give its currents there too when every stored number has
 32 bits. See "Neighbours of a power station" in `SOURCE_MAP.md`.

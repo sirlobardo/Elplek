@@ -1776,11 +1776,19 @@ the option "3w trafo impedances checked" off and on (`exports/iec_station_neighb
   and line-to-line faults agree.
 
 Elplek calculated W7 with another ratio Z0/Z1 for the windings 2-3. The file has 0.9 for all three
-pairs, but Elplek's parameter window showed 0 for this one after the calculation, and `W3eq1and2`
-takes 0 as 1. With 0 there the port gives Elplek's currents at L7, with the option off and on.
-How the 0 came there is not known: the source of 0.995 reads such a file correctly and changes
-this parameter only in that window, and the first transformer, W1, was calculated with the 0.9
-of the file. The comparison takes Elplek's value.
+pairs, but Elplek's parameter window showed 0 for this one, and `W3eq1and2` takes 0 as 1. With 0
+there the port gives Elplek's currents at L7, with the option off and on. The comparison takes
+Elplek's value.
+
+Elplek 0.9945 loses this parameter when it opens a file, before any calculation, in every
+three-winding transformer after the first one. This was read from the parameters it copies to the
+clipboard, with ten more transformers added to the diagram: a copy of W7, other ratios, a
+different number in nearly every parameter, a copy of the first transformer W1, and lines of 69,
+70, 71 and more than 100 characters. All ten and W7 had 0 for Z0/Z1(2-3) and every other
+parameter right, and W1 had its 0.9. So neither the values nor the way the port writes the file
+matter. The same parameters pasted into W7 in Elplek keep the 0.9. The source of 0.995 has nothing
+that would do this, and 0.995 itself was not tried. In a file with several three-winding
+transformers whose ratio 2-3 is not 1, earth faults of 0.9945 therefore differ from the port's.
 
 At E7 up to 0.08 % are left (10138.3 A here, 10131 A in Elplek), and they are Elplek's rounding.
 `TrfYYDzero` leaves the voltage of the delta bus in the equation of winding 2, and only 1 Mohm
