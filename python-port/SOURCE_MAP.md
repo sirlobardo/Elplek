@@ -414,8 +414,10 @@ the initial-state setting enters. Routines and values:
   R, X, R0 and X0, not on the no-load reactance or the neutral.
   `CheckMagnetizingCurrent` raises the no-load current to 0.4 % of nominal, or
   to 1 A when the nominal power is not given.
-  `Trafoimp` skips this for a negative current and takes the magnitude, and so does the port;
-  this is from the source and was not compared with Elplek itself.
+  `Trafoimp` skips this for a negative current and takes the magnitude, and so does the port.
+  `iec_negative_no_load_current.sld` has two equal transformers with -0.1 and 0.1 A side by side;
+  in two faults Elplek's 48 numbers agree to the last digit
+  (`tests/test_sld_negative_no_load_current.py`).
 - Induction motor: the impedance of its starting current with R/X 0.1, 0.15 or
   0.42; the negative sequence equals the positive. Load: 1e-6 S.
 - Peak current: the 20 Hz network has 0.4 times every reactance except that of
@@ -1997,8 +1999,10 @@ in 1 s. The 4e-5 come from the transformers: `TrafoDYMat` leaves the resistance 
 winding equation of the wye (`cc22.x` is R2, zero), and `TrafoDDMat` has R there instead of 3 R.
 With these equations 2e-6 are enough for all 72 numbers, which is Elplek's single precision. The
 port keeps the exact circuit in load flows and dynamic faults; `IecTransformer` has Elplek's
-equations. No part of this diagram was refused before, so the small admittance itself is not
-compared with Elplek. In 348 faults of the reference diagrams, each with one current transformer
+equations. The difference grows with the resistance over the no-load impedance: in
+`iec_negative_no_load_current.sld`, with 30 ohm and 1 A at 13.8 kV, it is 0.4 % of the primary
+current (0.36 A of 96 A). No part of `dynamic_separate_parts.sld` was refused before, so the small
+admittance itself is not compared with Elplek. In 348 faults of the reference diagrams, each with one current transformer
 or breaker opened, the fault current is that of the diagram without the part within 1e-8
 (`tests/test_sld_without_supply.py` has 15 of them).
 

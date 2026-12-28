@@ -62,7 +62,7 @@ def diagram(*components: str, version: str = "0.95") -> SldDiagram:
 
 def test_every_reference_diagram_is_read() -> None:
     paths = sorted((REFERENCE_CASES / "sld").glob("*.sld"))
-    assert len(paths) == 84
+    assert len(paths) == 85
     for path in paths:
         result = read_sld(path)
         # the files of the relay equations, of the generator without a zero sequence
@@ -100,6 +100,7 @@ def test_every_reference_diagram_is_read() -> None:
                 "iec_power_station_connections",
                 "iec_ideal_parallel_transformers",
                 "iec_auxiliary_breakers",
+                "iec_negative_no_load_current",
                 "iec_auxiliary_transformers",
                 "iec_transformer_shifts",
                 "iec_synchronous_motor_system_voltages",

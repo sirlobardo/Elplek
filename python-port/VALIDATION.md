@@ -55,7 +55,8 @@ its result in each of them.
 | `ex3.sld` and `GPP.sld` load flow | Elplek does not converge; the port finds a solution | not found |
 | Polygonal distance relay, a reversed zone with alpha of 90 degrees | Elplek's third corner is up to some ohms higher or lower | Elplek multiplies the rounding of R to 32 bits by the tangent of 90 degrees, 2.3e7; the port has the exact corner |
 | `distDemo.sld`, relay zm3 | 7.46E4 ohm against 74627 ohm | not known; single precision was not checked |
-| Dynamic faults from a load flow with D-Y transformers (`lf_delta_wye_earthed_generator.sld`) | up to 1.2e-4 of the largest current in the row beyond the last digit (1.4 A in 8.1 kA) | not established |
+| Dynamic faults from a load flow with D-Y transformers (`lf_delta_wye_earthed_generator.sld`) | up to 1.2e-4 of the largest current in the row beyond the last digit (1.4 A in 8.1 kA) | not established; Elplek's D-Y equations, below, do not explain it |
+| Dynamic faults, primary current of a D-Y transformer (`iec_negative_no_load_current.sld`) | 0.4 % (0.36 A in 96 A) with 30 ohm and a no-load current of 1 A at 13.8 kV; usually much less | Elplek leaves the resistance out of one of the two winding equations, and has a third of it there for D-D; with its equations the three-phase currents agree |
 | Relay coordination, "multi Z" with a line-to-earth fault in `beispiel.sld` | the impedance 5.5 to 7.5 % smaller in Elplek | Elplek's single precision near an end of that line fits; another network agrees |
 | Relay coordination, three-phase fault | Elplek's positions depend on where TL1's middle point was before the calculation | Elplek adds the solution saved before the fault, solved with the old middle point; started from that point it agrees |
 | "Save Currents with Time" from 0.332 s on | up to 0.16 % and 0.1 degree | not established |

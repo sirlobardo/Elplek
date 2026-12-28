@@ -17,7 +17,7 @@ Python functions may still change between minor versions.
 
 - IEC 60909 faults and dynamic faults to earth refused a two-winding transformer with a negative
   no-load current. As in Elplek, and as in the port's load flow, it is now taken as its magnitude,
-  without the lower limit.
+  without the lower limit. Elplek's IEC 60909 currents agree to the last digit.
 
 ## [0.3.2] - 2026-12-27
 
