@@ -194,8 +194,10 @@ def test_parallel_units(kind, symbol, side, units) -> None:
         assert current == pytest.approx(expected, rel=5e-3, abs=0.05), fault
 
 
+# the star of these windings has a negative reactance in winding 1, 2 or 3, or in none
+STARS = {"none": {}, "first": {"X2": 3}, "second": {"X2": 1}, "third": {"X1": 40}}
 THREE_WINDINGS = {"V1": 20000, "V2": 6000, "V3": 3000, "X1": 8, "X3": 20, "X2": 1.3,
-                  "R1": 0.3, "R2": 0.03, "R3": 0.008}  # fmt: skip
+                  "R1": 0.3, "R2": 0.03, "R3": 0.02}  # fmt: skip
 RATIOS = [
     (1, 1, 1),
     (0.9, 0.9, 0.9),
@@ -207,11 +209,12 @@ RATIOS = [
 EARTHINGS = [{}, {"R1g": 2, "X1g": 1, "R2g": 0.5, "X2g": 0.25, "R3g": 0.05, "X3g": 0.1}]
 
 
+@pytest.mark.parametrize("star", STARS)
 @pytest.mark.parametrize("earthing", EARTHINGS, ids=("direct", "impedances"))
 @pytest.mark.parametrize("ratios", RATIOS, ids=str)
 @pytest.mark.parametrize("side", [1, 2, 3])
 @pytest.mark.parametrize("kind", [1, 2], ids=("YYY", "YYD"))
-def test_three_windings(kind, side, ratios, earthing) -> None:
+def test_three_windings(kind, side, ratios, earthing, star) -> None:
     """Z0_12, Z0_13 and Z0_23 are those of the pairs of windings."""
     diagram = draw.add(draw.new_diagram(), "feeder_d_img", 160, 80)
     diagram = draw.add(diagram, "Trafo3w_d_img", 160, 80)
@@ -219,12 +222,16 @@ def test_three_windings(kind, side, ratios, earthing) -> None:
     x, y = transformer.points[side - 1]
     diagram = draw.add(diagram, "Short_d_img", x, y)
     feeder = FEEDER | {"R1": 0.1, "X1": 1, "R2": 0.1, "X2": 1, "R0": 0.1, "X0": 1}
-    values = THREE_WINDINGS | earthing | {"type": kind}
+    values = THREE_WINDINGS | STARS[star] | earthing | {"type": kind}
     values |= dict(zip(("Z0_12", "Z0_13", "Z0_23"), ratios, strict=True))
     for place, wanted in ((0, feeder), (1, values)):
         for name, value in wanted.items():
             diagram = edit.change_parameter(diagram, place, name, str(value))
     circuit = _atp(format_atp(diagram), 3)
+    # a calculation in time is stable: the transformer takes energy and gives none
+    for _, admittance in circuit.parts:
+        if len(admittance) == 3:
+            assert min(np.linalg.eigvalsh(np.linalg.inv(admittance).imag)) > 0
     nodes = connect_sld(diagram)
     behind = next(ends[0][0].strip()[1:] for ends, _ in circuit.parts
                   if ends[0][1].strip() == f"A{nodes[0][0]}")  # fmt: skip

@@ -15,6 +15,9 @@ Python functions may still change between minor versions.
 - The ATP file has the zero sequence impedances of three-winding transformers that the calculations
   have. "Z0/Z1" is given for the pairs of windings, and Elplek takes it for single windings, leaves
   out negative values and forgets the delta. Nothing changes when the three ratios are 1.
+- The ATP file has the negative reactance that one winding of a three-winding transformer often has
+  in its star, where Elplek writes 0.00001 ohm, and the whole resistance of a delta, where Elplek
+  writes a third. A reactance that no transformer can have stays 0.00001 ohm.
 
 ## [0.3.9] - 2026-12-29
 

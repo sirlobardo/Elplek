@@ -3209,9 +3209,16 @@ kept:
   file has to give the X0 of the motor too;
 - the no-load current of a three-winding transformer is the one `Trafo3wimp` guesses, 0.002
   times the root of the phase voltage and at least 0.04 A;
-- a three-winding transformer whose star has a negative reactance in one winding has 1e-5 ohm
-  there, and R3 of a delta is written as it is, though V3 is the voltage of the delta and R3
-  that of a phase: it is a third of what the calculations take.
+- a three-winding transformer whose three reactances no transformer can have together has 1e-5 ohm
+  for the negative one of its star, as T8 of `gai_2021_fig6.sld` with -143.7 ohm.
+
+Not kept: a negative reactance in the star of a three-winding transformer, and R3 of a delta.
+`Trafo3WATP` writes 1e-5 ohm for the first, and R3 as it is for the second, though V3 is the voltage
+of the delta there: a third of what the calculations take. The port writes both. A negative
+inductance in this model of ATP is known to make calculations in time unstable, so it is written
+only when the matrix of the inductances, with the magnetizing one, is positive definite
+(`_is_passive_star`): the transformer is passive then. The files have no saturation; who adds it
+should look at such a transformer again.
 
 Not kept: the zero sequence of a three-winding transformer. `Trafo3WATP` adds (Z0/Z - 1) Z / 3 of
 each winding in wye to its earthing impedance, with "Z0_12" for winding 1, "Z0_13" for winding 2 (but

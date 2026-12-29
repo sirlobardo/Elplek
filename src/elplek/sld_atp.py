@@ -19,8 +19,7 @@ The lines of a mutual impedance are written as lines of their own: **Elplek leav
 coupling between them out of the file** (``MutualLineATP``).
 
 Elplek's own slips are kept: a synchronous motor's X0 is its efficiency (``GeneratorATP`` reads
-the generator's X0, the ninth parameter), and a negative reactance in the star of a
-three-winding transformer is 1e-5 ohm (``Trafo3WATP``).
+the generator's X0, the ninth parameter).
 
 **The secondary earthing of a D-Y transformer is not what Elplek writes.** ``TrafoATP`` takes
 the parameters "tap" and "+30?" for it, with the indices of a Y-Y transformer, and a third of
@@ -29,7 +28,9 @@ that an earth fault has the current of the calculations. **It writes the paralle
 two-winding transformers too**, of which ``TrafoATP`` writes one. **The capacitance of a line**
 is its susceptance times the length and the parallel lines; ``LineATP`` reads the susceptance
 in place of the number of lines, and so squares it. **The zero sequence of a three-winding
-transformer** has the ratios of the pairs of windings, which ``Trafo3WATP`` takes for single ones.
+transformer** has the ratios of the pairs of windings, which ``Trafo3WATP`` takes for single ones. A
+negative reactance in its star is written where Elplek has 1e-5 ohm, if a transformer can have it, and
+R3 of a delta is that of its phase.
 """
 
 from __future__ import annotations
@@ -778,13 +779,16 @@ class _Export:
         v3 = value("V3") if delta else value("V3") / _SQRT3
         x12, x13 = value("X1"), value("X3")
         x23 = value("X2") * (v1 / v2) ** 2
-        reactances = (
-            (x12 + x13 - x23) / 2,
-            (x12 - x13 + x23) / 2 * (v2 / v1) ** 2,
-            (x23 - x12 + x13) / 2 * (v3 / v1) ** 2,
+        star = ((x12 + x13 - x23) / 2, (x12 - x13 + x23) / 2, (x23 - x12 + x13) / 2)
+        no_load = max(0.002 * math.sqrt(v1), 0.04)  # guessed by Trafo3wimp
+        # Trafo3WATP writes 1e-5 ohm for a negative one, which the star of three windings often has
+        allowed = _is_passive_star(star, v1 / no_load)
+        x1, x2, x3 = (
+            x * scale if x > 0 or (x < 0 and allowed) else 0.00001
+            for x, scale in zip(star, (1.0, (v2 / v1) ** 2, (v3 / v1) ** 2), strict=True)
         )
-        x1, x2, x3 = (x if x > 0 else 0.00001 for x in reactances)
-        r1, r2, r3 = value("R1"), value("R2"), value("R3")
+        # V3 of a delta is the voltage of its phase, which has three times R3
+        r1, r2, r3 = value("R1"), value("R2"), value("R3") * (3 if delta else 1)
         earthings, common = self._three_winding_earthings(
             component, (v1, v2, v3), delta
         )
@@ -802,7 +806,6 @@ class _Export:
             a, b, c = terminals[2]
             ends.append((b, c, a))
         flux = v1 / (2 * math.pi * self.frequency)
-        no_load = max(0.002 * math.sqrt(v1), 0.04)  # guessed by Trafo3wimp
         windings = ((r1, x1, v1), (r2, x2, v2), (r3, x3, v3))
         out = self.lists.impedances
         out.append(f"C Transformer {label}- - - - - - - - - - - - - - ")
@@ -815,7 +818,7 @@ class _Export:
         for number, (r, x, v) in enumerate(windings):
             out.append(
                 f" {number + 1}" + terminals[number][0] + ends[number][0] + " " * 12
-                + six_char(r) + six_char(x) + six_char(v)
+                + six_char(r) + six_signed_char(x) + six_char(v)
             )  # fmt: skip
         for phase, name in ((1, lb), (2, lc)):
             out.append("  TRANSFORMER " + la + " " * 18 + name)
@@ -1096,6 +1099,23 @@ def _motor_parameters(component: SldComponent, frequency: float) -> _GeneratorDa
         frequency_hz=frequency,
     )
     return _GeneratorData(parameters, rs, xd, xdd, xqd, xd2d, xq2d, tdd, tqd, td2d, tq2d)
+
+
+def _is_passive_star(star: Sequence[float], magnetizing: float) -> bool:
+    """Whether the inductances of the windings are those of a transformer that can exist.
+
+    A star may have one negative reactance, if it is smaller than the other two and the
+    magnetizing reactance in parallel: the matrix of the inductances is positive definite
+    then. Otherwise the transformer would give energy, and a calculation in time grows without
+    limit.
+    """
+    negative = [-x for x in star if x < 0]
+    if not negative:
+        return True
+    others = [x for x in star if x > 0]
+    if len(negative) > 1 or len(others) < 2:
+        return False
+    return negative[0] < 1 / (sum(1 / x for x in others) + 1 / magnetizing)
 
 
 def _without_residue(value: complex, size: float) -> complex:

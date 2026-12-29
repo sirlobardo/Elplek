@@ -108,6 +108,19 @@ def _without_zero_sequence(lines: list[str]) -> list[str]:
     ]
 
 
+def _as_in_elplek(lines: list[str], theirs: list[str], delta: bool) -> list[str]:
+    """The port's lines with Elplek's 1e-5 ohm for a negative reactance, and its R3 of a delta."""
+    result = list(lines)
+    for number in (4, 5, 6):
+        if "-" in lines[number][32:33] and theirs[number][32:38] == "1.0E-5":
+            result[number] = result[number][:32] + "1.0E-5" + result[number][38:]
+    if delta:
+        ours, other = (float(line[26:32]) for line in (lines[6], theirs[6]))
+        assert ours == pytest.approx(3 * other, abs=2e-3, rel=2e-3)
+        result[6] = result[6][:26] + theirs[6][26:32] + result[6][32:]
+    return result
+
+
 def test_three_winding_transformers() -> None:
     """All lines where Z0 is Z, and otherwise those that the zero sequence does not change:
     Elplek takes the ratios of the pairs of windings for single windings."""
@@ -139,6 +152,7 @@ def test_three_winding_transformers() -> None:
             reference.run(data, lbl=label)
             mine, theirs = export.lists.impedances, data.lines
             unit = _changed(original, place, values).components[place]
+            mine = _as_in_elplek(mine, theirs, unit["type"] == 2)
             # Elplek writes 0 for a negative earthing impedance of windings 2 and 3
             lost = any(unit[name] < 0 for name in ("R2g", "X2g", "R3g", "X3g"))
             if lost or any(unit[f"Z0_{n}"] not in (-1, 0, 1) for n in (12, 13, 23)):

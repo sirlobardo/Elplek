@@ -132,13 +132,17 @@ def test_impedance_unsymmetrical_load_and_open_line_match_elplek():
 
 
 def test_motors_three_winding_transformers_and_mutual_impedance_match_elplek():
-    """All lines are the same but those of the zero sequence of the transformers, which the
-    port writes for the pairs of windings (test_exported_transformers)."""
+    """All lines are the same but some of the transformers (test_exported_transformers): those
+    of the zero sequence, X1 of W1, which is negative, and R3 of the delta of W2."""
     text = format_atp(read_sld(ROOT / "sld" / f"{NEW_COMPONENTS}.sld"))
     reference = _reference(ROOT / "exports" / f"{NEW_COMPONENTS}.atp")
-    mine = without_earthing(text.split("\r\n"))
-    assert mine == without_earthing(reference)
-    assert len(mine) == len(reference) - 10
+    mine, reference = without_earthing(text.split("\r\n")), without_earthing(reference)
+    pairs = [(a, b) for a, b in zip(mine, reference, strict=True) if a != b]
+    first, delta = " 1A1    XX9   " + " " * 12, " 3A17   B17   " + " " * 12
+    assert pairs == [
+        (first + "0.5000-1.18825981.", first + "0.50001.0E-525981."),
+        (delta + "0.09000.5917 6000.", delta + "0.03000.5917 6000."),
+    ]
 
 
 def without_earthing(lines: list[str]) -> list[str]:
@@ -202,7 +206,9 @@ def test_synchronous_motor_out_of_order():
 
 
 def test_three_winding_transformer():
-    """Y-Y-D of 158/38.5/11 kV. X1 is negative and becomes 1e-5 ohm; with X23 = 23.7752 ohm,
+    """Y-Y-D of 158/38.5/11 kV. X1 is -143.7 ohm, more than a transformer can have beside the
+    others, and becomes 1e-5 ohm as in Elplek; R3 of the delta is three times 0.00434 ohm.
+    With X23 = 23.7752 ohm,
     400.415 at 158 kV, X2 = (41.6067 - 71.3257 + 400.415) / 2 (38.5/158)^2 = 11.005 and
     X3 = (400.415 - 41.6067 + 71.3257) / 2 (11/91.221)^2 = 3.1273 ohm."""
     text = format_atp(read_sld(ROOT / "sld" / "gai_2021_fig6.sld"))
@@ -213,7 +219,7 @@ def test_three_winding_transformer():
         "            9999",
         " 1A4                      0.89631.0E-591221.",
         " 2A6                      0.053211.00522228.",
-        " 3A7    B7                0.00433.127311000.",
+        " 3A7    B7                0.01303.127311000.",
         "  TRANSFORMER A8                      B8    ",
         " 1B4          ",
         " 2B6          ",
@@ -239,9 +245,9 @@ def test_three_winding_transformer_with_earthings():
     components[place] = dataclasses.replace(unit, parameters=tuple(parameters))
     text = format_atp(dataclasses.replace(diagram, components=tuple(components)))
     block = _block(text, "C Transformer W3-", 21)
-    # X12 8, X13 20, X23 30.375 at 45 kV: X1 1e-5, X2 9.1875 (20/45)^2, X3 21.1875 (10/45)^2
+    # X12 8, X13 20, X23 30.375 at 45 kV: X1 -1.1875, X2 9.1875 (20/45)^2, X3 21.1875 (10/45)^2
     assert block[4:7] == [
-        " 1A4    XX55              0.50001.0E-525981.",
+        " 1A4    XX55              0.5000-1.18825981.",
         " 2A50   XX56              0.10001.814811547.",
         " 3A51   XX57              0.03001.04635773.5",
     ]
