@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import math
 import warnings
+from codecs import BOM_UTF8
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from functools import cached_property
@@ -220,14 +221,17 @@ def _nearest_grid(value: int) -> int:
     return _GRID * ((value + _GRID // 2) // _GRID)
 
 
+_TOO_LARGE = 2.0**128  # for a number of single precision
+
+
 def _number(word: str, line: int) -> float:
     """A number with a decimal point or, as in old files, a decimal comma; Delphi's
-    StrToFloat reads neither NaN nor infinity, nor a number too large for a float."""
+    StrToFloat reads neither NaN nor infinity, and its variables have single precision."""
     try:
         value = float(word.replace(",", "."))
     except ValueError:
         value = math.nan
-    if not math.isfinite(value):
+    if not abs(value) < _TOO_LARGE:
         raise SldError(f"line {line}: {word!r} is not a number")
     return value
 
@@ -380,6 +384,10 @@ def _read_component(lines: _Lines, version: int) -> SldComponent:
     label, *descriptions = lines.next().split(";")
     label_position = [round(value) for value in lines.numbers(2)]
     status, _, identifier = lines.next().partition(";")
+    # a relay or a text has no two ends; those of a mutual impedance are in its parameters
+    no_wire = len(shape.points) < 2 and shape.kind != "Mutual impedance"
+    if no_wire and status in _WIRES + _CURRENT_TRANSFORMERS:
+        raise SldError(f"line {lines.number}: a {shape.kind} is not a {status}")
     comments = []
     line = lines.next()
     while line.startswith(_COMMENT):
@@ -476,7 +484,17 @@ def parse_sld(text: str) -> SldDiagram:
 
 def read_sld(path: str | PathLike[str]) -> SldDiagram:
     """Read an ``.sld`` file, which Elplek writes in a one-byte encoding."""
-    return parse_sld(Path(path).read_bytes().decode("latin-1"))
+    return parse_sld(decode_sld(Path(path).read_bytes()))
+
+
+def decode_sld(contents: bytes) -> str:
+    """The text of a file, which another editor may have saved as UTF-8 with its mark."""
+    if contents.startswith(BOM_UTF8):
+        try:
+            return contents.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            contents = contents.removeprefix(BOM_UTF8)
+    return contents.decode("latin-1")
 
 
 def _on_segment(

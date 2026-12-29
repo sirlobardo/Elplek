@@ -75,11 +75,18 @@ def test_iec_without_reactance_at_the_fault() -> None:
         solve_sld_iec_fault(diagram, "three_phase")
 
 
-def test_the_command_line_reports_an_overflow(capsys, tmp_path) -> None:
+def test_the_command_line_reports_a_number_that_is_too_large(capsys, tmp_path, monkeypatch) -> None:
     text = (SLD / "earth_fault_z2.sld").read_bytes()
     target = tmp_path / "large.sld"
     assert text.count(b"1E8  121000  0.85") == 1  # the load Ld1: VA, Vn and pf
     target.write_bytes(text.replace(b"1E8  121000  0.85", b"1E8  1e300  0.85"))
+    assert main(["initial-state", str(target)]) == 1
+    assert "'1e300' is not a number" in capsys.readouterr().err  # Elplek has single precision
+
+    def overflow(*_):
+        raise OverflowError("math range error")
+
+    monkeypatch.setattr("elplek.cli.read_sld", overflow)  # or in a calculation
     assert main(["initial-state", str(target)]) == 1
     assert "too large to calculate with" in capsys.readouterr().err
 

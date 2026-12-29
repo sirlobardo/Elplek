@@ -7,6 +7,17 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- A copy of a summing current transformer with only some of the current transformers that it adds
+  gave these the coefficients of each other, and so a wrong sum. Taking one of them out of use did
+  the same. Each keeps its own now.
+- A copy in another diagram does not name current transformers that are not there any more.
+- A diagram that another editor saved as UTF-8 with a byte order mark was read as an old file, and
+  could often not be saved.
+- A number above the range of Elplek in a file, such as 1e50, is told with its line. It could stop
+  the opening with an internal error, as could a relay that is said to be a wire.
+
 ## [0.3.7] - 2026-12-28
 
 Still alpha. No method of calculation has changed since 0.3.5. It has the changes of 0.3.6 too, which

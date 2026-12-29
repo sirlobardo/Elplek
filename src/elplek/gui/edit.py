@@ -14,9 +14,10 @@ from pathlib import Path
 
 from ..delphi_format import eng_format, remove_spaces
 from ..sld import SldComponent, SldDiagram, parse_sld
+from ..sld_summing import SUMMING_TRANSFORMER
 from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import VERSION, format_sld
-from .settings import changed, number
+from .settings import added_places, changed, coefficients, number, with_coefficients
 
 BREAKERS = ("Breaker", "breaker-2")
 
@@ -160,7 +161,13 @@ def change_use(diagram: SldDiagram, place: int, in_use: bool) -> SldDiagram:
     status = component.status
     if status in ("wire", "nowire"):  # also a closed breaker
         status = "wire" if in_use else "nowire"
-    return _changed(diagram, place, replace(component, in_use=in_use, status=status))
+    result = _changed(diagram, place, replace(component, in_use=in_use, status=status))
+    for index, summing in enumerate(diagram.components):  # its coefficients stay with theirs
+        if summing.kind == SUMMING_TRANSFORMER:
+            order = added_places(diagram, index)
+            if place in order:
+                result = with_coefficients(result, index, coefficients(summing, order))
+    return result
 
 
 def change_marked(diagram: SldDiagram, place: int, marked: bool) -> SldDiagram:

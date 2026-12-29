@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 import elplek.gui.window as window_module  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
-from elplek.sld import connect_sld  # noqa: E402
+from elplek.sld import connect_sld, decode_sld  # noqa: E402
 from elplek.sld_distance_relays import _iec_voltages  # noqa: E402
 from elplek.sld_iec60909 import solve_sld_iec_fault  # noqa: E402
 
@@ -264,6 +264,24 @@ def test_the_window_about_pyplek_tells_its_version(window, monkeypatch) -> None:
             assert shown[-1].startswith(f"pyplek {version('pyplek')}\n\n{words}")
     finally:
         language.use(before)
+
+
+def test_files_that_another_editor_changed(window, tmp_path, monkeypatch) -> None:
+    text = (CASES / "relay_coordination.sld").read_bytes().decode("latin-1")
+    marked = tmp_path / "marked.sld"
+    marked.write_bytes(text.encode("utf-8-sig"))  # as Notepad does with "UTF-8 with BOM"
+    assert window.open_file(marked) and window._write(tmp_path / "saved.sld")
+    assert (tmp_path / "saved.sld").read_bytes() == text.encode("latin-1")
+    assert decode_sld(b"\xef\xbb\xbf" + text.encode("latin-1")) == text
+    told = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *arguments: told.append(arguments[2]))
+    large = tmp_path / "large.sld"
+    large.write_bytes(text.replace("version 0.995", "version 1e39", 1).encode("latin-1"))
+    assert not window.open_file(large) and "1e39" in told[0]
+    relay = text.index("\r\nPGQ Overcurrent relay;")
+    large.write_bytes((text[:relay] + text[relay:].replace("PGQ Overcurrent relay;", "wire;", 1))
+                      .encode("latin-1"))  # fmt: skip
+    assert not window.open_file(large) and "is not a wire" in told[1]
 
 
 def test_a_low_screen_holds_the_window(application, window) -> None:

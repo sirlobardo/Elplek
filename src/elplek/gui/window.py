@@ -75,7 +75,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..sld import SldDiagram, parse_sld
+from ..sld import SldDiagram, decode_sld, parse_sld
 from ..sld_atp import write_atp
 from ..sld_emtp import write_emtp
 from ..sld_distance_markers import with_distance_markers
@@ -1647,7 +1647,7 @@ class MainWindow(QMainWindow):
                 return True
         try:
             contents = path.read_bytes()
-            diagram = parse_sld(contents.decode("latin-1"))
+            diagram = parse_sld(decode_sld(contents))
             if not diagram.components:  # as any other text, whose lines are ignored
                 raise ValueError("The file has no components.")
             scene = DiagramScene(diagram, self.display)

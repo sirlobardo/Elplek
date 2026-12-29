@@ -1488,6 +1488,7 @@ _REFUSED = {
     # a file that cannot be read
     "line {}: {~}": "linha {}: {~}",
     "'{}' is not a component of Elplek 0.995": "'{}' não é um componente do Elplek 0.995",
+    "a {} is not a {}": "um componente {} não é um {}",
     "the reference voltage and power are needed":
         "faltam a tensão e a potência de referência",
     "at least {} numbers are needed": "são necessários pelo menos {} números",

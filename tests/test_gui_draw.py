@@ -9,6 +9,7 @@ import pytest
 from elplek.gui import draw, edit
 from elplek.gui.study import Study, run_study
 from elplek.sld import connect_sld, parse_sld, read_sld
+from elplek.sld_summing import summed_currents
 from elplek.sld_symbols import SLD_SYMBOLS
 from elplek.sld_write import format_sld
 
@@ -189,6 +190,47 @@ def test_copies_refer_to_each_other_and_are_read_back() -> None:
         assert not any(line[3:] in old for line in added), file.name
         seen += 1
     assert seen > 20 and sums
+
+
+def _sum(diagram, place: int) -> dict[str, complex]:
+    return {diagram.components[i].label: factor for i, factor in summed_currents(diagram, place)}
+
+
+def test_a_copied_sum_keeps_the_coefficient_of_each_transformer() -> None:
+    """CT1 has 0.5 and CT2 has 1, also when only one of them is copied with the sum."""
+    diagram = read_sld(CASES / "coordination_lists.sld")
+    sct, ct1, ct2 = (
+        next(i for i, c in enumerate(diagram.components) if c.label == label)
+        for label in ("SCT1", "CT1", "CT2")
+    )
+    assert _sum(diagram, sct) == {"SCT1": 1, "CT1": 0.5, "CT2": 1}
+    for chosen in ([sct], [sct, ct1], [sct, ct2], [sct, ct1, ct2]):
+        copied = parse_sld(format_sld(draw.copy(diagram, chosen)))
+        labels = [diagram.components[place].label for place in sorted(chosen)]
+        here = draw.paste(diagram, copied, 0, 0)
+        there = draw.paste(draw.new_diagram(), copied, 0, 0)
+        names = dict(zip(labels, [c.label for c in here.components[len(diagram.components) :]]))
+        place = labels.index("SCT1")
+        assert _sum(here, len(diagram.components) + place) == {
+            names["SCT1"]: 1, names.get("CT1", "CT1"): 0.5, names.get("CT2", "CT2"): 1
+        }  # fmt: skip
+        expected = {"SCT1": 1, "CT1": 0.5, "CT2": 1}
+        assert _sum(there, place) == {label: expected[label] for label in labels}
+        known = {c.identifier for c in there.components}
+        named = there.components[place].descriptions[5].split("$")
+        assert {name for name in named if name} <= known
+
+
+def test_a_transformer_out_of_use_leaves_the_other_coefficients() -> None:
+    diagram = read_sld(CASES / "coordination_lists.sld")
+    sct, ct1 = (
+        next(i for i, c in enumerate(diagram.components) if c.label == label)
+        for label in ("SCT1", "CT1")
+    )
+    without = edit.change_use(diagram, ct1, False)
+    assert _sum(without, sct) == {"SCT1": 1, "CT2": 1}
+    again = edit.change_use(without, ct1, True)
+    assert _sum(again, sct) == {"SCT1": 1, "CT1": 0.5, "CT2": 1}
 
 
 def test_connections_attract_the_pointer() -> None:

@@ -19,7 +19,7 @@ This does not use Qt.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from math import isfinite, sqrt
 
@@ -508,6 +508,30 @@ def _with_added(diagram: SldDiagram, place: int, text: str) -> SldDiagram:
     if [index for index, _ in summed_currents(result, place)] != order:
         raise ValueError("The identifier of a current transformer is too short for Elplek")
     return result
+
+
+def added_places(diagram: SldDiagram, place: int) -> list[int]:
+    """The list of a summing current transformer, with those out of use at its end.
+
+    Its coefficients, after its own, belong to those in use in the order of the diagram, and
+    not to their names. So a change of that order has to move the coefficients too.
+    """
+    listed = _listed(diagram, diagram.components[place])
+    return sorted(listed, key=lambda i: (not diagram.components[i].in_use, i))
+
+
+def coefficients(summing: SldComponent, order: Sequence) -> dict:
+    """The size and the angle for each of those that it adds, which are in this order."""
+    return {one: summing.parameters[2 * n : 2 * n + 2]
+            for n, one in enumerate(order[:_MOST_ADDED], 1)}  # fmt: skip
+
+
+def with_coefficients(diagram: SldDiagram, place: int, pairs: Mapping) -> SldDiagram:
+    """Give a summing current transformer the coefficients of those at these places."""
+    values = {}
+    for n, index in enumerate(added_places(diagram, place)[:_MOST_ADDED], 1):
+        values[2 * n], values[2 * n + 1] = pairs.get(index, _DEFAULT_COEFFICIENT)
+    return _replaced(diagram, place, _with(diagram.components[place], values))
 
 
 # -- relays

@@ -19,6 +19,7 @@ from ..sld_load_flow import _NEW_LOAD_SCENARIO
 from ..sld_own_equations import equations_of, with_equations_of
 from ..sld_relays import _current_point
 from ..sld_saved_graphs import without_components
+from ..sld_summing import _IDENTIFIERS, SUMMING_TRANSFORMER
 from ..sld_symbols import SLD_PARAMETERS, SLD_SYMBOLS
 from .settings import (
     COMBINED,
@@ -26,8 +27,11 @@ from .settings import (
     DISTANCE,
     MUTUAL,
     _mutual_count,
+    added_places,
+    coefficients,
     initial,
     mutual_size,
+    with_coefficients,
 )
 
 GRID = 16
@@ -224,7 +228,7 @@ def delete(
             raise ValueError(f"{used.label} is used by the settings of a relay")
         lines.append(line)
     for component in kept:
-        if component.kind == "Summing Current Transformer":
+        if component.kind == SUMMING_TRANSFORMER:
             text = ";".join(component.descriptions)
             if used := next((c for i, c in identifiers.items() if i in text), None):
                 raise ValueError(f"{used.label} is added by {component.label}")
@@ -237,7 +241,7 @@ def copy(
     """A diagram of only these components, with the conditions and equations of their relays, and
     of these free drawings."""
     places = sorted(places)
-    components = tuple(diagram.components[place] for place in places)
+    components = tuple(_with_list_in_order(diagram, place) for place in places)
     identifiers = {component.identifier for component in components}
     lines, taking = [], False
     for line in diagram.other_lines:
@@ -253,10 +257,51 @@ def copy(
     return with_drawings(diagram, chosen)
 
 
+def _with_list_in_order(diagram: SldDiagram, place: int) -> SldComponent:
+    """The component; the list of a summing current transformer as its coefficients are, since
+    those that it adds may not be copied."""
+    component = diagram.components[place]
+    if component.kind != SUMMING_TRANSFORMER:
+        return component
+    names = [diagram.components[i].identifier for i in added_places(diagram, place)]
+    return _with_list(component, names)
+
+
+def _with_list(summing: SldComponent, names: Iterable[str]) -> SldComponent:
+    descriptions = list(summing.descriptions)
+    if len(descriptions) > _IDENTIFIERS:
+        descriptions[_IDENTIFIERS] = "".join(f"{name}$" for name in names)
+    return replace(summing, descriptions=tuple(descriptions))
+
+
+def _with_copied_sums(
+    result: SldDiagram, copied: SldDiagram, before: int, new: dict[str, str]
+) -> SldDiagram:
+    """The pasted summing current transformers add the copies, or what was not copied if it is
+    in this diagram, each with its coefficient."""
+    places = {c.identifier: i for i, c in enumerate(result.components)
+              if c.kind == CURRENT_TRANSFORMERS[0] and c.identifier}  # fmt: skip
+    for place, old in enumerate(copied.components, before):
+        if old.kind != SUMMING_TRANSFORMER or len(old.descriptions) <= _IDENTIFIERS:
+            continue
+        names = [name for name in old.descriptions[_IDENTIFIERS].split("$") if name]
+        order = [new.get(name, name) for name in names]
+        summing = _with_list(
+            result.components[place], sorted((n for n in order if n in places), key=places.get)
+        )
+        components = list(result.components)
+        components[place] = summing
+        result = replace(result, components=tuple(components))
+        pairs = {places[n]: pair for n, pair in coefficients(old, order).items() if n in places}
+        result = with_coefficients(result, place, pairs)
+    return result
+
+
 def paste(diagram: SldDiagram, copied: SldDiagram, dx: int, dy: int) -> SldDiagram:
     """Add copied components, with new identifiers, and new names for those in use.
 
-    What copied components say about each other is then about the new ones.
+    What copied components say about each other is then about the new ones. A summing current
+    transformer does not add one that is neither copied nor in this diagram.
     """
     more = [one.moved(nearest(dx), nearest(dy)) for one in drawings(copied)]
     if more:
@@ -273,15 +318,7 @@ def paste(diagram: SldDiagram, copied: SldDiagram, dx: int, dy: int) -> SldDiagr
         if label in used and label not in ("", "."):
             label = _free(used, label.rstrip("0123456789") or label + "_")
         used.add(label)
-        descriptions = list(component.descriptions)
-        if component.kind == "Summing Current Transformer":
-            descriptions = [  # the transformers that it adds: "identifier$identifier$"
-                "$".join(new.get(part, part) for part in text.split("$")) for text in descriptions
-            ]
-        components.append(
-            replace(component, identifier=identifier, label=label,
-                    descriptions=tuple(descriptions))
-        )  # fmt: skip
+        components.append(replace(component, identifier=identifier, label=label))
     lines = tuple(line[:3] + new.get(line[3:], line[3:]) for line in copied.other_lines)
     before = len(diagram.components)
     result = replace(
@@ -289,6 +326,7 @@ def paste(diagram: SldDiagram, copied: SldDiagram, dx: int, dy: int) -> SldDiagr
         components=(*diagram.components, *components),
         other_lines=(*diagram.other_lines, *lines),
     )
+    result = _with_copied_sums(result, copied, before, new)
     return move(result, range(before, before + number), dx, dy)
 
 
