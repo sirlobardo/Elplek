@@ -18,7 +18,7 @@ import pytest
 from test_sld_atp import without_capacitance
 
 from elplek.sld import SldError, read_sld
-from elplek.sld_emtp import fifteen_char, format_emtp, write_emtp
+from elplek.sld_emtp import _EmtpExport, fifteen_char, format_emtp, write_emtp
 from elplek.sld_initial_state import solve_sld_initial_state
 from elplek.sld_load_flow import solve_sld_load_flow
 from elplek.sld_relay_coordination import _at
@@ -120,9 +120,11 @@ def test_impedance_unsymmetrical_load_and_open_line_match_elplek():
         assert float(a) == pytest.approx(float(b), rel=1e-5)
 
 
-def test_synchronous_motors_and_load_without_supply_match_elplek():
-    """All 93 lines are the same. Elplek writes nothing for the three-winding transformers and
-    the mutual impedance of the diagram."""
+def test_synchronous_motors_and_load_without_supply_match_elplek(monkeypatch):
+    """All 93 lines are the same without the three-winding transformers and the mutual
+    impedance of the diagram, for which Elplek writes nothing."""
+    monkeypatch.setattr(_EmtpExport, "three_winding", lambda *_: None)
+    monkeypatch.setattr(_EmtpExport, "mutual_lines", lambda *_: None)
     name = "export_motors_three_winding_mutual"
     mine = format_emtp(read_sld(ROOT / "sld" / f"{name}.sld")).split("\r\n")
     path = ROOT / "exports" / f"{name}.dat"
@@ -209,8 +211,7 @@ def test_fifteen_char(value, text):
 
 @pytest.mark.parametrize("path", sorted((ROOT / "sld").glob("*.sld")), ids=lambda p: p.name)
 def test_reference_diagrams(path):
-    """Elplek writes nothing for three-winding transformers and mutual impedances. Lines
-    fit 80 columns, but for the faults commented out with "*", one longer in Elplek too."""
+    """Lines fit 80 columns, but for the faults commented out with "*", one longer in Elplek too."""
     diagram = read_sld(path)
     if path.name == "iec_low_voltage_side.sld":
         with pytest.raises(SldError, match="motor M[13]: .* the output in W"):

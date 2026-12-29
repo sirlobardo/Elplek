@@ -767,47 +767,14 @@ class _Export:
 
     def three_winding(self, place: int) -> None:
         """``Trafo3WATP``."""
-        component = self.diagram.components[place]
-        label = component.label
-
-        def value(name: str) -> float:
-            return self._value(component, name)
-
-        delta = value("type") == 2  # Y-Y-D
-        if value("V1") <= 0 or value("V2") <= 0:
-            raise SldError(f"{component.kind} {label}: the ATP export needs V1 and V2 above 0")
-        v1, v2 = value("V1") / _SQRT3, value("V2") / _SQRT3
-        v3 = value("V3") if delta else value("V3") / _SQRT3
-        x12, x13 = value("X1"), value("X3")
-        x23 = value("X2") * (v1 / v2) ** 2
-        star = ((x12 + x13 - x23) / 2, (x12 - x13 + x23) / 2, (x23 - x12 + x13) / 2)
-        no_load = max(0.002 * math.sqrt(v1), 0.04)  # guessed by Trafo3wimp
-        # Trafo3WATP writes 1e-5 ohm for a negative one, which the star of three windings often has
-        allowed = _is_passive_star(star, v1 / no_load)
-        x1, x2, x3 = (
-            x * scale if x > 0 or (x < 0 and allowed) else 0.00001
-            for x, scale in zip(star, (1.0, (v2 / v1) ** 2, (v3 / v1) ** 2), strict=True)
-        )
-        # V3 of a delta is the voltage of its phase, which has three times R3
-        r1, r2, r3 = value("R1"), value("R2"), value("R3") * (3 if delta else 1)
-        earthings, common = self._three_winding_earthings(
-            component, (v1, v2, v3), delta
-        )
+        label = self.diagram.components[place].label
+        windings, no_load, neutrals, earthings, common = self._three_winding_data(place)
+        v1 = windings[0][2]
+        joint = neutrals[-1]
         terminals = [node_names(self.node(place, i)) for i in range(3)]
+        ends = self._three_winding_ends(place, neutrals)
         la, lb, lc = node_names(self.node(place, 3))
-        neutrals = [
-            _neutral_name(self.node(place, 6 + i), z.real, z.imag)
-            for i, z in enumerate(earthings)
-        ]
-        # the third neutral, which a delta does not have, joins the other two
-        joint = _neutral_name(self.node(place, 8), common.real, common.imag)
-        neutrals = [joint if neutral == _BLANK else neutral for neutral in neutrals]
-        ends = [(neutral,) * 3 for neutral in neutrals]
-        if delta:
-            a, b, c = terminals[2]
-            ends.append((b, c, a))
         flux = v1 / (2 * math.pi * self.frequency)
-        windings = ((r1, x1, v1), (r2, x2, v2), (r3, x3, v3))
         out = self.lists.impedances
         out.append(f"C Transformer {label}- - - - - - - - - - - - - - ")
         out.append(
@@ -839,6 +806,58 @@ class _Export:
                 "  " + joint + _BLANK * 3
                 + six_signed_char(common.real) + six_signed_char(common.imag)
             )  # fmt: skip
+
+    def _three_winding_ends(
+        self, place: int, neutrals: Sequence[str]
+    ) -> list[tuple[str, str, str]]:
+        """The second end of each winding, for the phases A, B and C."""
+        ends = [(neutral,) * 3 for neutral in neutrals[:-1]]
+        if len(ends) == 2:  # Y-Y-D
+            a, b, c = node_names(self.node(place, 2))
+            ends.append((b, c, a))
+        return ends
+
+    def _three_winding_data(
+        self, place: int
+    ) -> tuple[list[tuple[float, float, float]], float, list[str], list[complex], complex]:
+        """R, X and the voltage of a phase of each winding, the no-load current, the names of
+        the neutrals and of the joint they have, the impedance of each neutral to the joint, and
+        that of the joint to earth. A delta has no neutral."""
+        component = self.diagram.components[place]
+        label = component.label
+
+        def value(name: str) -> float:
+            return self._value(component, name)
+
+        delta = value("type") == 2  # Y-Y-D
+        if value("V1") <= 0 or value("V2") <= 0:
+            raise SldError(f"{component.kind} {label}: the export needs V1 and V2 above 0")
+        v1, v2 = value("V1") / _SQRT3, value("V2") / _SQRT3
+        v3 = value("V3") if delta else value("V3") / _SQRT3
+        x12, x13 = value("X1"), value("X3")
+        x23 = value("X2") * (v1 / v2) ** 2
+        star = ((x12 + x13 - x23) / 2, (x12 - x13 + x23) / 2, (x23 - x12 + x13) / 2)
+        no_load = max(0.002 * math.sqrt(v1), 0.04)  # guessed by Trafo3wimp
+        # Trafo3WATP writes 1e-5 ohm for a negative one, which the star of three windings often has
+        allowed = _is_passive_star(star, v1 / no_load)
+        x1, x2, x3 = (
+            x * scale if x > 0 or (x < 0 and allowed) else 0.00001
+            for x, scale in zip(star, (1.0, (v2 / v1) ** 2, (v3 / v1) ** 2), strict=True)
+        )
+        # V3 of a delta is the voltage of its phase, which has three times R3
+        r1, r2, r3 = value("R1"), value("R2"), value("R3") * (3 if delta else 1)
+        earthings, common = self._three_winding_earthings(
+            component, (v1, v2, v3), delta
+        )
+        neutrals = [
+            _neutral_name(self.node(place, 6 + i), z.real, z.imag)
+            for i, z in enumerate(earthings)
+        ]
+        # the third neutral, which a delta does not have, joins the other two
+        joint = _neutral_name(self.node(place, 8), common.real, common.imag)
+        names = [joint if neutral == _BLANK else neutral for neutral in neutrals]
+        windings = [(r1, x1, v1), (r2, x2, v2), (r3, x3, v3)]
+        return windings, no_load, [*names, joint], earthings, common
 
     def _three_winding_earthings(
         self, component: SldComponent, voltages: Sequence[float], delta: bool
@@ -990,13 +1009,8 @@ class _Export:
     def mutual_lines(self, place: int) -> None:
         """``MutualLineATP``: each line in two parts. Elplek does not write the coupling."""
         component = self.diagram.components[place]
-        s = min(max(self._index(component, _MUTUAL_FIRST_LINE - 1), 0.001), 0.999)
-        count = len(self.nodes[place]) // _MUTUAL_NODES
-        coupling = np.zeros((count, count), dtype=complex)
-        pairs = [(i, j) for i in range(count) for j in range(i)]
-        for pair, (i, j) in enumerate(pairs):
-            length, r, x = (self._index(component, 2 + 3 * pair + k) for k in range(3))
-            coupling[i, j] = coupling[j, i] = length * complex(r, x)
+        s = self._middle(component)
+        coupling = self._coupling(place)
         if coupling.any():
             self._coupled_sections(place, s, coupling)
             return
@@ -1010,14 +1024,26 @@ class _Export:
                     place, part * r, part * x, part * r0, part * x0, part * b * 1e6, start, end
                 )
 
-    def _coupled_sections(self, place: int, middle: float, coupling: np.ndarray) -> None:
-        """The two parts of lines with mutual impedances, all phases of a part together.
+    def _middle(self, component: SldComponent) -> float:
+        """The share of the length up to the middle node of the lines."""
+        return min(max(self._index(component, _MUTUAL_FIRST_LINE - 1), 0.001), 0.999)
+
+    def _coupling(self, place: int) -> np.ndarray:
+        """The mutual impedance in the zero sequence of each pair of lines."""
+        component = self.diagram.components[place]
+        count = len(self.nodes[place]) // _MUTUAL_NODES
+        coupling = np.zeros((count, count), dtype=complex)
+        pairs = [(i, j) for i in range(count) for j in range(i)]
+        for pair, (i, j) in enumerate(pairs):
+            length, r, x = (self._index(component, 2 + 3 * pair + k) for k in range(3))
+            coupling[i, j] = coupling[j, i] = length * complex(r, x)
+        return coupling
+
+    def _coupled_phases(self, place: int, coupling: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """The impedances of all phases of the lines and the susceptance of each, in uS.
 
         The mutual impedance of two lines is one of the zero sequence: a third of it is
-        between each phase of one and each phase of the other. These are the branch cards of
-        a pi circuit with the format of "$VINTAGE, 1": the phase in columns 1-2, its nodes in
-        3-14, and R, X and the susceptance of one element in 27-42, 43-58 and 59-74. The
-        elements of a phase go on with the columns 1-26 blank, up to its own.
+        between each phase of one and each phase of the other.
         """
         component = self.diagram.components[place]
         count = len(coupling)
@@ -1030,6 +1056,19 @@ class _Export:
             phases = slice(3 * line, 3 * line + 3)
             impedance[phases, phases] = (zero - own) / 3 + np.diag([own] * 3)
             susceptance[phases] = length * b * 1e6
+        return impedance, susceptance
+
+    def _coupled_sections(self, place: int, middle: float, coupling: np.ndarray) -> None:
+        """The two parts of lines with mutual impedances, all phases of a part together.
+
+        These are the branch cards of
+        a pi circuit with the format of "$VINTAGE, 1": the phase in columns 1-2, its nodes in
+        3-14, and R, X and the susceptance of one element in 27-42, 43-58 and 59-74. The
+        elements of a phase go on with the columns 1-26 blank, up to its own.
+        """
+        component = self.diagram.components[place]
+        count = len(coupling)
+        impedance, susceptance = self._coupled_phases(place, coupling)
         out = self.lists.impedances
         for share, start, end in ((middle, 0, 2), (1 - middle, 2, 1)):
             out.append(f"C  coupled transmission lines   {component.label} - - - - - - - - - - ")

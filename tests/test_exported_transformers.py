@@ -78,6 +78,8 @@ def _number(text: str) -> float:
 
 def _branch(circuit: Circuit, line: str) -> None:
     impedance = complex(_number(line[26:32]), _number(line[32:38]))
+    if susceptance := _number(line[38:44]):
+        impedance -= 1e6j / susceptance
     circuit.add([(line[2:8], line[8:14])], impedance)
 
 
@@ -134,21 +136,34 @@ def _atp(text: str, count: int = 2) -> Circuit:
     return circuit
 
 
-def _emtp(text: str) -> Circuit:
-    circuit = Circuit()
+def _emtp(text: str, _count: int = 2) -> Circuit:
+    circuit, coils = Circuit(), []
     lines = text.split("\r\n")
     lines = iter(lines[lines.index("* impedances") + 1 : lines.index("$  end of branch data ")])
     for line in lines:
-        if line.startswith("51"):
-            second, third = next(lines), next(lines)
-            r1, x11 = _number(line[26:42]), _number(line[43:58])
-            x12, x22 = _number(second[43:58]), _number(third[43:58])
-            circuit.add([(line[2:8], line[8:14]), (second[2:8], second[8:14])],
-                        [[complex(r1, x11), 1j * x12], [1j * x12, 1j * x22]])  # fmt: skip
-        elif not line.startswith("*"):
-            _branch(circuit, line)
+        if line[:2].strip().isdigit():
+            if line.startswith("51"):
+                coils.append([])
+            assert int(line[:2]) == 51 + len(coils[-1])
+            coils[-1].append(((line[2:8], line[8:14]), []))
+        elif line.startswith("*") or line[2:8].strip():
+            if not line.startswith("*"):
+                _branch(circuit, line)
+            continue
+        coils[-1][-1][1].append(complex(_number(line[26:42]), _number(line[43:58])))
+    for rows in coils:
+        impedance = np.zeros((len(rows), len(rows)), dtype=complex)
+        for i, (_, elements) in enumerate(rows):
+            assert len(elements) == i + 1
+            impedance[i, : i + 1] = impedance[: i + 1, i] = elements
+        circuit.add([ends for ends, _ in rows], impedance)
     return circuit
 
+
+PROGRAMS = {
+    "atp": lambda diagram, count=2: _atp(format_atp(diagram), count),
+    "emtp": lambda diagram, count=2: _emtp(format_emtp(diagram), count),
+}
 
 CASES = [
     {},
@@ -237,12 +252,13 @@ RATIOS = [
 EARTHINGS = [{}, {"R1g": 2, "X1g": 1, "R2g": 0.5, "X2g": 0.25, "R3g": 0.05, "X3g": 0.1}]
 
 
+@pytest.mark.parametrize("program", ["atp", "emtp"])
 @pytest.mark.parametrize("star", STARS)
 @pytest.mark.parametrize("earthing", EARTHINGS, ids=("direct", "impedances"))
 @pytest.mark.parametrize("ratios", RATIOS, ids=str)
 @pytest.mark.parametrize("side", [1, 2, 3])
 @pytest.mark.parametrize("kind", [1, 2], ids=("YYY", "YYD"))
-def test_three_windings(kind, side, ratios, earthing, star) -> None:
+def test_three_windings(program, kind, side, ratios, earthing, star) -> None:
     """Z0_12, Z0_13 and Z0_23 are those of the pairs of windings."""
     diagram = draw.add(draw.new_diagram(), "feeder_d_img", 160, 80)
     diagram = draw.add(diagram, "Trafo3w_d_img", 160, 80)
@@ -255,7 +271,7 @@ def test_three_windings(kind, side, ratios, earthing, star) -> None:
     for place, wanted in ((0, feeder), (1, values)):
         for name, value in wanted.items():
             diagram = edit.change_parameter(diagram, place, name, str(value))
-    circuit = _atp(format_atp(diagram), 3)
+    circuit = PROGRAMS[program](diagram, 3)
     # a calculation in time is stable: the transformer takes energy and gives none
     for _, admittance in circuit.parts:
         if len(admittance) == 3:
@@ -272,10 +288,11 @@ def test_three_windings(kind, side, ratios, earthing, star) -> None:
         assert current == pytest.approx(expected, rel=4e-3, abs=0.05), fault
 
 
+@pytest.mark.parametrize("program", ["atp", "emtp"])
 @pytest.mark.parametrize("joined", [True, False], ids=("joined", "open"))
 @pytest.mark.parametrize("fault_at", ["end", "middle"])
 @pytest.mark.parametrize("lines", [2, 3, 8])
-def test_coupled_lines(lines, fault_at, joined) -> None:
+def test_coupled_lines(program, lines, fault_at, joined) -> None:
     """The mutual impedances of parallel lines, each of other data, in the zero sequence."""
     end = 160 + 32 * lines
     diagram = draw.add(draw.new_diagram(), "feeder_d_img", 160, 160)
@@ -295,7 +312,7 @@ def test_coupled_lines(lines, fault_at, joined) -> None:
     if joined:
         diagram = draw.add_line(diagram, "bus", [(144, 192), (end, 192)])
     diagram = draw.add(diagram, "Short_d_img", 192, 192 if fault_at == "end" else 176)
-    circuit = _atp(format_atp(diagram))
+    circuit = PROGRAMS[program](diagram)
     nodes = connect_sld(diagram)
     behind = next(ends[0][0].strip()[1:] for ends, _ in circuit.parts
                   if ends[0][1].strip() == f"A{nodes[0][0]}")  # fmt: skip

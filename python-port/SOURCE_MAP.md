@@ -3282,8 +3282,15 @@ export and `FifteenChar`. The procedures are those Elplek gives each type (`EMTP
 `AsynchMotEMTP`, `TrafoEMTP` with `Trafoimp` (the coupled coils, computed in single
 precision as Elplek does, with `CheckMagnetizingCurrent`), `LoadEMTP`, `UnsymmLoadEMTP`,
 `LineEMTP` (one section between the first two nodes), `FaultEMTP` and `OpenLineEMTP`.
-Three-winding transformers and mutual impedances have none, and nothing is written for
-them. A generator's voltage is its internal voltage (`GetGenPar`), in "Yv=i" its given
+Three-winding transformers and mutual impedances have none (`NoProc`), and Elplek writes nothing for
+them, so that the network of the file is not that of the diagram. The port writes both with the
+values of its ATP export: a three-winding transformer as three coupled coils for each phase, with
+its neutrals and, at a delta, the 1e6 ohm to earth that `TrafoEMTP` gives every delta; each part of
+the lines as coupled R and X of all phases, with their capacitances to earth as cards of
+`CapacitorEMTP`. The coils of `TrafoEMTP` have the cards 51 and 52 with one element of the lower
+triangle on each; the port goes on with 53, 54 and so on, up to 74 for eight lines. EMTP itself was
+not run with them. `test_three_windings` and `test_coupled_lines` compare both files with the
+calculations. A generator's voltage is its internal voltage (`GetGenPar`), in "Yv=i" its given
 voltage: the port writes Vn / sqrt(3) and fi. The capacitance of a line, which Elplek squares, and
 the earthing of a D-Y transformer's secondary, which Elplek never writes, are right (see the ATP
 export). Not kept either: `TrafoEMTP` divides R and X by the parallel units, but not R0, X0 and
@@ -3307,8 +3314,8 @@ and an open line fault, the same 42 lines, one differing in the last digit of th
 angle, as in the ATP file. A synchronous motor is written with its internal voltage (`SMotRes`) and,
 as in the ATP file, its efficiency as X0, and a load without voltage or current with its
 nominal impedance (`NominalLoadPar`). For `export_motors_three_winding_mutual.sld` (see the ATP
-export) the 93 lines are Elplek's byte for byte, after the same correction of the
-rounding. Refused: more than 16 lines.
+export), without these two kinds of components, the 93 lines are Elplek's byte for byte, after the same
+correction of the rounding. Refused: more than 16 lines.
 
 ### Save Currents with Time
 

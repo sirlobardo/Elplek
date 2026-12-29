@@ -12,7 +12,9 @@ feeder and the impedance of a load (voltage / current). A generator has its inte
 the parameters Vn / sqrt(3) and fi. After a load flow, given as ``load_flow``, the values are
 the load flow's, and a generator has its internal voltage from it.
 
-Elplek writes nothing for three-winding transformers and mutual impedances (``NoProc``).
+Elplek writes nothing for three-winding transformers and mutual impedances (``NoProc``), and
+the network of the file lacks them. **The port writes both**, with the values of the ATP export
+and the cards that Elplek has for the coupled coils of a transformer and for a capacitor.
 Elplek's slip in a synchronous motor is kept: its X0 is its efficiency, as in the ATP export.
 
 **The secondary earthing of a D-Y transformer is not in Elplek's file** (``TrafoEMTP`` tests for
@@ -27,18 +29,23 @@ from __future__ import annotations
 import math
 from os import PathLike
 
+import numpy as np
+
 from .delphi_format import general, single
 from .sld import SldComponent, SldDiagram, SldError
 from .sld_atp import (
     _BIG,
     _BLANK,
     _SYNCHRONOUS_MOTOR,
+    _THREE_WINDING,
     _TRANSFORMERS,
     _add_decimal_point,
     _check_impedance,
     _checked,
     _Export,
     _LoadFlowState,
+    _MUTUAL,
+    _MUTUAL_NODES,
     _exponent,
     _fixed,
     _impedance_lines,
@@ -164,6 +171,10 @@ class _EmtpExport(_Export):
             self.unsymmetrical_load(place)
         elif kind == "Transmission line/km":
             self.line(place)
+        elif kind == _THREE_WINDING:
+            self.three_winding(place)
+        elif kind == _MUTUAL:
+            self.mutual_lines(place)
         elif kind == "Short Circuit":
             self.fault(place)
         elif kind == "Open line fault":
@@ -255,6 +266,71 @@ class _EmtpExport(_Export):
         out.append(" 1" + a + r_ + _BLANK * 2 + own)
         out.append(" 2" + b + s + _BLANK * 2 + mutual + own)
         out.append(" 3" + c_ + t + _BLANK * 2 + mutual + mutual + own)
+
+    def _coupled_branches(self, ends, impedance: np.ndarray) -> None:
+        """Coupled R and X, as the coils of ``TrafoEMTP``: the cards 51, 52 and so on have one
+        element of the lower triangle each, and blank names for the rest of a row."""
+        for row, (start, end) in enumerate(ends):
+            names = f"{51 + row}{start}{end}"
+            for z in impedance[row, : row + 1]:
+                self.lists.impedances.append(
+                    names.ljust(26) + fifteen_char(z.real) + "  " + fifteen_char(z.imag) + "  "
+                )
+                names = ""
+
+    def mutual_lines(self, place: int) -> None:
+        """Lines with mutual impedances, for which Elplek writes nothing (``NoProc``).
+
+        Each of the two parts is one circuit of all phases. The capacitance is to earth, as
+        that of ``CapacitorEMTP``: half of it at the middle and the rest at the ends.
+        """
+        label = self.diagram.components[place].label
+        first = self._first()
+        middle = self._middle(self.diagram.components[place])
+        impedance, susceptance = self._coupled_phases(place, self._coupling(place))
+        names = [
+            [name for line in range(len(impedance) // 3)
+             for name in self.phase_names(place, _MUTUAL_NODES * line + node)]
+            for node in range(3)
+        ]  # fmt: skip
+        out = self.lists.impedances
+        for share, start, end in ((middle, 0, 2), (1 - middle, 2, 1)):
+            out.append(f"*  coupled transmission lines   {label} - - - - - - - - - - ")
+            self._coupled_branches(zip(names[start], names[end], strict=True), share * impedance)
+        out.append(f"*  capacitance of the lines   {label} - - - - - - - - - - ")
+        for node, share in ((0, middle), (2, 1.0), (1, 1 - middle)):
+            for name, b in zip(names[node], susceptance, strict=True):
+                if b > 0:  # a card without values would earth the node
+                    out += _impedance_lines((name,), (_BLANK,), first, 0.0, 0.0, share * b / 2)
+
+    def three_winding(self, place: int) -> None:
+        """A transformer with three windings, for which Elplek writes nothing (``NoProc``).
+
+        Three coupled coils for each phase, with the values of the ATP export.
+        """
+        label = self.diagram.components[place].label
+        first = self._first()
+        windings, no_load, neutrals, earthings, common = self._three_winding_data(place)
+        turns = np.array([v for _, _, v in windings]) / windings[0][2]
+        impedance = 1j * windings[0][2] / no_load * np.outer(turns, turns)
+        impedance += np.diag([complex(r, x) for r, x, _ in windings])
+        terminals = [node_names(self.node(place, i)) for i in range(3)]
+        ends = self._three_winding_ends(place, neutrals)
+        out = self.lists.impedances
+        out.append(f"*  Transformer  {label} - - - - - - - - - - ")
+        joint = neutrals[-1]
+        to_joint = [
+            (neutral, joint, z) for neutral, z in zip(neutrals[:-1], earthings, strict=True)
+        ]
+        for start, end, z in (*to_joint, (joint, _BLANK, common)):
+            if z != 0:
+                out += _impedance_lines((start,), (end,), first, z.real, z.imag, 0.0)
+        for phase in range(3):
+            self._coupled_branches(
+                [(terminals[i][phase], ends[i][phase]) for i in range(3)], impedance
+            )
+        if len(earthings) == 2:  # the delta has no other path to earth
+            out += _impedance_lines(terminals[2][:1], (_BLANK,), first, 1e6, 0.0, 0.0)
 
     def feeder(self, place: int) -> None:
         component = self.diagram.components[place]

@@ -1557,8 +1557,8 @@ _CALCULATIONS = {
     "the load flow needs a feeder": "o fluxo de carga precisa de um equivalente do sistema",
     "the load flow needs a generator or a load":
         "o fluxo de carga precisa de um gerador ou de uma carga",
-    "{k} {}: the ATP export needs V1 and V2 above 0":
-        "{k} {}: a exportação para o ATP precisa de V1 e V2 acima de 0",
+    "{k} {}: the export needs V1 and V2 above 0":
+        "{k} {}: a exportação precisa de V1 e V2 acima de 0",
     "load {}: its multiplier is 0": "carga {}: o multiplicador é 0",
     "{k} {} is not ported": "{k} {} não foi portado",
     "{} has an earthed terminal": "{} tem um terminal aterrado",
