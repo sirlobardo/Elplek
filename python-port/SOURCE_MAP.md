@@ -2719,6 +2719,26 @@ impedances set to 0 on the screen; the port gives 3589.81 A at -78.84 degrees, s
 "Dynamic faults from a diagram". The published values lie 0.27 and 0.29 A from Elplek
 0.995's and are compared within 0.05 %.
 
+### Networks of the literature
+
+`reference-cases/compare_published_networks.py` compares two networks whose published results do
+not come from Elplek; neither diagram was opened in it.
+
+`published/iec_tr_60909_4.sld` is the test network of IEC TR 60909-4. The report was not read: data
+and results are those of pandapower's test of its IEC 60909 calculation. Ik'' agrees within
+0.4 % at eight of ten buses. The other two show rules of Elplek that the standard has not: all KT of a
+three-winding transformer from the primary power (B8, 14 %), and KS in place of KSO for a
+station whose transformer has no on-load tap changer (HG2, 3.4 %). A third one changes Ip near the
+motors (B7, 1.5 %): their 50 Hz reactance in the 20 Hz network. With the standard's
+rules, in the tests only, Ik'' and Ip agree within 0.05 %, and line-to-earth faults at five buses
+within 0.1 %. The zero-sequence data were taken from the same file, where that comparison is switched off.
+
+`published/wscc_9_bus.sld` is the load flow of nine buses and three machines of P. M. Anderson and
+A. A. Fouad, "Power System Control and Stability", with the impedances as in MATPOWER's `case9.m`.
+The angles agree within half a unit of the last digit published and the sizes within one unit
+(B5: 0.9955 against 0.996). Elplek's transformers have a no-load current of at least 0.4 %, which
+the book's do not have; a larger one moves the voltages further away.
+
 ### Warnings about parameters
 
 `sld_warnings` (`elplek.sld_warnings`) ports the lines of Elplek's "Warnings" box

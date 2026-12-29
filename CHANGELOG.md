@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- Two networks of the literature are compared: the test network of IEC TR 60909-4 and the load flow
+  of nine buses of Anderson and Fouad. The first shows three rules in which Elplek, and so pyplek,
+  differs from the standard; `python-port/VALIDATION.md` describes them.
+
 ## [0.3.12] - 2026-12-29
 
 Still alpha. Common slips in a diagram, which gave wrong results without a word, have a message now:

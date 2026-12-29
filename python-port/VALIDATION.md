@@ -40,6 +40,28 @@ this page only gathers them. The port is not a certified engineering tool.
 | File format | diagrams that Elplek saved are written back as the same text, but for the version line and settings that their versions do not write | Writing diagrams |
 | Elplek's examples | `autotrafo`, `beispiel`, `distDemo`, `ex3`, `GPP` and others | The diagrams that come with Elplek |
 | Published calculations | Belyaeva's example 6; Gai, Bodunov et al. 2021, fig. 6 | Published calculations |
+| Published, not with Elplek | the test network of IEC TR 60909-4; the load flow of the nine buses of Anderson and Fouad | Networks of the literature |
+
+### Where Elplek and IEC 60909 differ
+
+The port gives Elplek's results, and Elplek has other rules than the standard in three places. The
+test network of IEC TR 60909-4 shows them (`tests/test_published_networks.py`):
+
+- **Three-winding transformers whose windings have different rated powers.** Elplek calculates all
+  three factors KT with the primary power, and that of X23 with the voltage of side 1. The
+  standard takes the smaller rated power of each pair of windings. With a tertiary of 50 of 350 MVA the
+  fault on its bus is 14 % larger in Elplek and here; on the other buses the three-phase
+  current changes by less than 0.01 %.
+- **Power stations without an on-load tap changer.** Elplek has the factor KS for all of them; the
+  standard has KSO, with the range pG of the generator's voltage. With 7.5 % the fault on
+  the generator's bus is 3.4 % smaller in Elplek and here, and on the nearest high-voltage bus
+  0.3 %.
+- **Ip near induction motors.** Elplek keeps their 50 Hz reactance in the 20 Hz network. Ip is 1.5 %
+  smaller on the bus of the motors and 0.9 % larger on the next one.
+
+With the rules of the standard in their place, the initial currents of three-phase and
+line-to-line faults at all ten buses, and Ip at the eight buses for which it is published, agree
+within 0.05 %.
 
 ## Known differences
 
