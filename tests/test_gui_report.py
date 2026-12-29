@@ -75,7 +75,8 @@ def test_a_load_flow_by_kind_with_taps_and_voltages_per_unit() -> None:
 
 
 @pytest.mark.parametrize(("nominal", "text", "limits"), [
-    (20e3, "1.000 pu", ""), (15e3, "1.333 pu", "outside the limits"), (1e3, "", "Vn is still 1000 V"),
+    (20e3, "1.000 pu", ""), (15e3, "1.333 pu", "outside the limits"),
+    (1e3, "", "Vn is still 1000 V"),
 ])  # fmt: skip
 def test_the_voltage_per_unit_of_a_bus(nominal: float, text: str, limits: str) -> None:
     diagram = read_sld(SLD / "lf_tap_changer.sld")
