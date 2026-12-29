@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,22 +29,23 @@ automatic tests.
 
 pyplek reproduces Elplek, the work of Ilkka Leikkonen, and is not a certified engineering tool."""
 
-# GitHub does not always have a machine for this one; a release may come without it.
-OPTIONAL = "pyplek-{0}-macos-x86_64.dmg"
-MISSING = """The installer for macOS on Intel is missing: it could not be built when this version
+# GitHub does not always have a machine for these; a release may come without them.
+OPTIONAL = {
+    "pyplek-{0}-macos-arm64.dmg": "macOS on Apple silicon",
+    "pyplek-{0}-macos-x86_64.dmg": "macOS on Intel",
+}
+MISSING = """The installer for {0} is missing: it could not be built when this version
 was published. pyplek runs there with Python, from the file for "others with Python"."""
 
 
-def files(version: str, missing: bool) -> str:
-    """The part about the files, without the row of `OPTIONAL` when it is ``missing``."""
-    text = FILES
-    if missing:
-        rows = [line for line in FILES.split("\n") if OPTIONAL not in line]
-        text = "\n".join(rows).replace("\n\nThe files", f"\n\n{MISSING}\n\nThe files")
-    return text.format(version)
+def files(version: str, missing: Sequence[str] = ()) -> str:
+    """The part about the files, without the rows of those of `OPTIONAL` that are ``missing``."""
+    rows = [line for line in FILES.split("\n") if not any(name in line for name in missing)]
+    told = "".join(f"\n\n{MISSING.format(OPTIONAL[name])}" for name in missing)
+    return "\n".join(rows).replace("\n\nThe files", f"{told}\n\nThe files").format(version)
 
 
-def notes(version: str, missing: bool = False) -> str:
+def notes(version: str, missing: Sequence[str] = ()) -> str:
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     found = re.search(
         rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|^\[Unreleased\]:)", text, re.M | re.S
@@ -65,12 +67,12 @@ def names(version: str) -> list[str]:
 
 if __name__ == "__main__":
     version, *folder = sys.argv[1:]
-    missing = False
+    missing: list[str] = []
     if folder:  # whether it has the files that the text names, and no other ones
         there = sorted(file.name for file in Path(folder[0]).iterdir())
-        optional = OPTIONAL.format(version)
-        missing = optional not in there
-        wanted = [name for name in names(version) if not (missing and name == optional)]
+        missing = [name for name in OPTIONAL if name.format(version) not in there]
+        without = [name.format(version) for name in missing]
+        wanted = [name for name in names(version) if name not in without]
         if there != wanted:
             raise SystemExit(f"Wanted {wanted}, but there are {there}")
     sys.stdout.reconfigure(encoding="utf-8")

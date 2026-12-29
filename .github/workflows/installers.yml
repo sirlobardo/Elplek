@@ -175,9 +175,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    # For the tag of a version, when all of the above work. GitHub often has no Intel Mac for
-    # hours, so that installer may be missing; release_notes.py stops when another file is.
-    # "Re-run failed jobs" adds it to the release later.
+    # For the tag of a version, when all of the above work. GitHub often has no Mac for
+    # hours, so those installers may be missing; release_notes.py stops when another file is.
+    # "Re-run failed jobs" adds them to the release later.
     if: >-
       !cancelled() && startsWith(github.ref, 'refs/tags/v')
       && needs.freebsd.result == 'success' && needs.wheel.result == 'success'

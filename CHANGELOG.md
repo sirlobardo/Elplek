@@ -7,6 +7,11 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-28
+
+Still alpha. No method of calculation has changed since 0.3.5. It has the changes of 0.3.6 too, which
+has no files to download: GitHub had no Mac to build one of its installers.
+
 ### Fixed
 
 - A marker of the R-X diagram, or a saved graph, with a character in its name that Elplek's files
@@ -23,6 +28,8 @@ Python functions may still change between minor versions.
 
 - Faults in diagrams with many hundred components no longer slow down on computers with many
   processors, where sharing the small matrices among them took longer than solving them.
+- A version is also published when GitHub has no Mac for its installers, and says that they are
+  missing.
 
 ## [0.3.6] - 2026-12-28
 
@@ -459,7 +466,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.6...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.7...python-port
+[0.3.7]: https://github.com/sirlobardo/Elplek/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/sirlobardo/Elplek/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/sirlobardo/Elplek/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/sirlobardo/Elplek/compare/v0.3.3...v0.3.4

@@ -15,9 +15,9 @@ ENDINGS = (
 ).split()
 
 
-def _notes(folder: Path, without: str = "") -> subprocess.CompletedProcess:
+def _notes(folder: Path, *without: str) -> subprocess.CompletedProcess:
     for ending in ENDINGS:
-        if ending != without:
+        if ending not in without:
             (folder / f"pyplek-0.3.4-{ending}").touch()
     command = [sys.executable, str(SCRIPT), "0.3.4", str(folder)]
     return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=60)
@@ -30,14 +30,17 @@ def test_a_release_with_all_files_names_them(tmp_path: Path) -> None:
     assert "is missing: it could not be built" not in done.stdout
 
 
-def test_only_the_installer_for_macos_on_intel_may_be_missing(tmp_path: Path) -> None:
-    done = _notes(tmp_path, "macos-x86_64.dmg")
+@pytest.mark.parametrize("without", [("arm64",), ("x86_64",), ("arm64", "x86_64")])
+def test_only_the_installers_for_macos_may_be_missing(tmp_path: Path, without) -> None:
+    done = _notes(tmp_path, *(f"macos-{machine}.dmg" for machine in without))
     assert done.returncode == 0
-    assert "macos-x86_64.dmg" not in done.stdout
-    assert "The installer for macOS on Intel is missing" in done.stdout
+    for machine, system in (("arm64", "Apple silicon"), ("x86_64", "Intel")):
+        assert (f"macos-{machine}.dmg" not in done.stdout) == (machine in without)
+        told = f"The installer for macOS on {system} is missing" in done.stdout
+        assert told == (machine in without)
 
 
-@pytest.mark.parametrize("ending", ["windows-setup.exe", "macos-arm64.dmg", "freebsd14.pkg"])
+@pytest.mark.parametrize("ending", ["windows-setup.exe", "linux-x86_64.deb", "freebsd14.pkg"])
 def test_a_release_needs_the_other_files(tmp_path: Path, ending: str) -> None:
     done = _notes(tmp_path, ending)
     assert done.returncode != 0
