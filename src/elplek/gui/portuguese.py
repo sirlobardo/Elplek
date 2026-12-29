@@ -874,8 +874,16 @@ _STUDIES = {
         "fechado liga uma à outra",
     "The voltage {} of {} is {} V, but the network has {} V there":
         "A tensão {} de {} é {} V, mas a rede tem {} V nesse ponto",
-    "{} more voltages are far from those of the network":
-        "Mais {} tensões estão longe das tensões da rede",
+    "The length of {} is {} km": "O comprimento de {} é {} km",
+    "The reactance of {} is {} Ω/km, more than any real line has: is it that of the whole line?":
+        "A reatância de {} é {} Ω/km, mais do que uma linha real tem: não é a da linha inteira?",
+    "The reactance of {} is {} Ω/km, less than any real line has":
+        "A reatância de {} é {} Ω/km, menos do que uma linha real tem",
+    "The susceptance of {} is {} S/km, more than any real line has":
+        "A susceptância de {} é {} S/km, mais do que uma linha real tem",
+    "The reactance {} of {} is {} % of its nominal impedance: check {}, {} and VAn":
+        "A reatância {} de {} é {} % da impedância nominal: confira {}, {} e VAn",
+    "{} more values are unusual": "Mais {} valores fora do comum",
     "The fault is at a part of the diagram that is not connected to a source":
         "O curto-circuito está em uma parte do diagrama que não está ligada a uma fonte",
     "The equations of the network have no solution": "As equações da rede não têm solução",

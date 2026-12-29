@@ -153,6 +153,34 @@ def test_a_voltage_far_from_that_of_the_network(value, wrong) -> None:
     assert not drawing_errors(change_parameter(diagram, 2, "VA", "0"))
 
 
+@pytest.mark.parametrize(("name", "kind", "parameter", "factor", "text"), [
+    ("relay_coordination.sld", "Transmission line/km", "X", 10, "is it that of the whole line?"),
+    ("relay_coordination.sld", "Transmission line/km", "X", 0.001, "less than any real line"),
+    ("relay_coordination.sld", "Transmission line/km", "X", -1, "less than any real line"),
+    ("relay_coordination.sld", "Transmission line/km", "S", 1e6, "S/km, more than any real line"),
+    ("relay_coordination.sld", "Transmission line/km", "len", 0, "is 0 km"),
+    ("iec_auxiliary_transformers.sld", "Transformator Y D", "X", 1000, "check X, V1 and VAn"),
+    ("iec_auxiliary_transformers.sld", "Transformator Y D", "VAn", 0.001, "check X, V1 and VAn"),
+    ("iec_auxiliary_transformers.sld", "Generator", 'X"', 0.001, 'check X", Vn and VAn'),
+    ("dynamic_two_synchronous_motors.sld", "Synch.Motor", 'X"', 1000, 'check X", Vn and VAn'),
+])  # fmt: skip
+def test_values_far_from_real_ones(name, kind, parameter, factor, text) -> None:
+    diagram = read_sld(FILES / name)
+    place = next(i for i, c in enumerate(diagram.components) if c.kind == kind and c.in_use)
+    value = float(diagram.components[place][parameter]) * factor
+    message, = drawing_errors(change_parameter(diagram, place, parameter, f"{value:.6g}"))
+    assert text in message
+    assert [one.place for one in named(diagram, message)] == [place]
+
+
+def test_a_line_of_one_kilometre_may_have_total_values() -> None:
+    diagram = read_sld(FILES / "relay_coordination.sld")
+    place = next(i for i, c in enumerate(diagram.components)
+                 if c.kind == "Transmission line/km" and c.in_use)  # fmt: skip
+    total = change_parameter(change_parameter(diagram, place, "len", "1"), place, "X", "25")
+    assert drawing_errors(total) == []
+
+
 def test_messages_of_slips_in_a_study(tmp_path, capsys) -> None:
     diagram = change_parameter(_network(), 2, "Vn", "2000")
     text = "but the network has 20000 V there"
@@ -177,8 +205,11 @@ def test_messages_of_slips_in_a_coordination() -> None:
 
 
 def test_no_false_alarm_in_the_reference_diagrams() -> None:
+    # G2 has X" = 0.11 ohm at 20 kV and 5 MVA, which its load flow does not use
+    made_up = {"lf_feeder_bus_generator.sld": ['The reactance X" of G2 is']}
     for path in sorted(FILES.glob("*.sld")):
-        assert drawing_errors(read_sld(path)) == [], path.name
+        found = [line[:25] for line in drawing_errors(read_sld(path))]
+        assert found == made_up.get(path.name, []), path.name
 
 
 @pytest.fixture

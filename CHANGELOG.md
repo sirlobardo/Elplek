@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- *Messages* and `pyplek info` tell of data that no real component has, as after an error of the
+  unit: the reactance of a whole line in place of that per kilometre, a line without a length, and
+  the reactances of transformers and synchronous machines.
+
 ### Fixed
 
 - The relay coordination, too, tells in *Messages* of components whose ends are joined and of

@@ -684,13 +684,18 @@ about have a red frame. When the equations of the network have no solution, the 
 know the reason; the window then shows what is not connected, which is the usual one. In
 *Messages* a click on the label of a component goes to it.
 
-*Messages* also names two slips with which a study still has results, but wrong ones:
+*Messages* also names slips with which a study still has results, but wrong ones:
 
 - a line, transformer or impedance whose two ends are joined by a wire, a bus or a closed breaker;
 - a nominal voltage more than three times as large or as small as that of the network there,
   such as 230 V in place of 230 kV. The network has the voltage of its transformers or, without
   one, that of its feeder or generator. IEC 60909 does not use the voltages of loads, and so it
-  says nothing about them.
+  says nothing about them;
+- a line without a length, or with a reactance below 0.01 or above 1.5 Ω/km or a susceptance above
+  0.001 S/km. The usual reason is the reactance of the whole line in place of that per kilometre. A
+  line of 1 km may have the values of the whole line, and nothing is said about these;
+- a reactance X of a two-winding transformer, or X" of a synchronous machine, below 0.5 % or above
+  150 % of the nominal impedance, if the nominal power is given.
 
 These are pyplek's own; Elplek has no such warnings. `pyplek info` prints them too.
 

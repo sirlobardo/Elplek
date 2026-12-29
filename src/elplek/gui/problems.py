@@ -143,6 +143,17 @@ def named(diagram: SldDiagram, text: str) -> list[Named]:
     return sorted(found, key=lambda n: n.start)
 
 
+_LINE_REACTANCES = (0.01, 1.5)  # ohm/km
+_LARGEST_SUSCEPTANCE = 1e-3  # S/km, some times that of a cable
+_REACTANCES = (0.005, 1.5)  # of the nominal impedance
+_NO_POWER = 100.0  # VA; new components have 1 VA
+_PER_UNIT = {
+    **dict.fromkeys(
+        ("Transformator", "Transformator Y D", "Transformator D Y", "Transformator D D"),
+        ("X", "V1"),
+    ),
+    **dict.fromkeys(("Generator", "Synch.Motor"), ('X"', "Vn")),
+}
 _LISTED = 6  # so many components are named, and the others are counted
 _NO_FAULT_PLACE = re.compile("Unknown fault bus|nothing in use is connected to the fault")
 _NO_SOLUTION = re.compile("[Ss]ingular|no connection to a source|did not converge")
@@ -168,6 +179,45 @@ def bridged(diagram: SldDiagram) -> tuple[int, ...]:
     return tuple(found)
 
 
+def unusual_values(diagram: SldDiagram) -> list[str]:
+    """Data far from those of any real line or machine, as after an error of the unit.
+
+    The limits are wide. The lines of the reference diagrams have from 0.077 to 1 ohm/km, their
+    transformers from 2.5 to 116 % and their machines a subtransient reactance from 5 to 20 %.
+    A line of 1 km may have the values of the whole line in place of those per kilometre.
+    """
+    lines = []
+    for place, component in enumerate(diagram.components):
+        if not component.in_use:
+            continue
+        name = _named_together(diagram, [place])
+        if component.kind == "Transmission line/km":
+            length, reactance = float(component["len"]), float(component["X"])
+            if length <= 0:
+                lines.append(f"The length of {name} is {length:.6g} km")
+            elif length != 1 and reactance > _LINE_REACTANCES[1]:
+                lines.append(f"The reactance of {name} is {reactance:.6g} Ω/km, more than any real "
+                             "line has: is it that of the whole line?")  # fmt: skip
+            elif length != 1 and reactance < _LINE_REACTANCES[0]:
+                lines.append(f"The reactance of {name} is {reactance:.6g} Ω/km, less than any real "
+                             "line has")  # fmt: skip
+            if length != 1 and (susceptance := float(component["S"])) > _LARGEST_SUSCEPTANCE:
+                lines.append(f"The susceptance of {name} is {susceptance:.6g} S/km, more than any "
+                             "real line has")  # fmt: skip
+            continue
+        reactance, voltage = _PER_UNIT.get(component.kind, ("", ""))
+        if not reactance:
+            continue
+        power, nominal = float(component["VAn"]), float(component[voltage])
+        if power <= _NO_POWER or nominal <= 0:  # the nominal power is not given
+            continue
+        share = float(component[reactance]) * power / nominal**2
+        if not _REACTANCES[0] <= abs(share) <= _REACTANCES[1]:
+            lines.append(f"The reactance {reactance} of {name} is {100 * share:.3g} % of its nominal "
+                         f"impedance: check {reactance}, {voltage} and VAn")  # fmt: skip
+    return lines
+
+
 def drawing_errors(diagram: SldDiagram, loads: bool = True) -> list[str]:
     """What is probably a slip in the diagram, although it can be calculated.
 
@@ -181,12 +231,14 @@ def drawing_errors(diagram: SldDiagram, loads: bool = True) -> list[str]:
         entry for entry in sld_wrong_voltages(diagram)
         if loads or diagram.components[entry[0]].kind != "Load"
     ]  # fmt: skip
-    for place, name, own, there in wrong[:_LISTED]:
-        lines.append(f"The voltage {name} of {_named_together(diagram, [place])} is "
+    values = []
+    for place, name, own, there in wrong:
+        values.append(f"The voltage {name} of {_named_together(diagram, [place])} is "
                      f"{own:.6g} V, but the network has {there:.6g} V there")  # fmt: skip
-    if len(wrong) > _LISTED:
-        lines.append(f"{len(wrong) - _LISTED} more voltages are far from those of the network")
-    return lines
+    values += unusual_values(diagram)
+    if len(values) > _LISTED:
+        values[_LISTED:] = [f"{len(values) - _LISTED} more values are unusual"]
+    return lines + values
 
 
 def _named_together(diagram: SldDiagram, places: Sequence[int]) -> str:
