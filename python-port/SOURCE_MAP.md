@@ -3200,8 +3200,6 @@ of the rounding, `MutualLineATP` with `WriteATPline` the same for their mutual i
 `GetSMotPar` gives the same data for 2000 motors, most of them out of order. What Elplek writes is
 kept:
 
-- a mutual impedance is written as lines of their own, each in two parts at its middle node.
-  The coupling between the lines is not in the file, as the comment of `MutualLineATP` says;
 - X0 of a synchronous motor is its efficiency: `GeneratorATP` reads the parameter with the
   number of the generator's X0. The diagram has no X0 of the motor, so there is no right value to
   write. It has no effect while the neutral is not earthed: the file has 1e6 + j1e6 ohm there, and an
@@ -3211,6 +3209,17 @@ kept:
   times the root of the phase voltage and at least 0.04 A;
 - a three-winding transformer whose three reactances no transformer can have together has 1e-5 ohm
   for the negative one of its star, as T8 of `gai_2021_fig6.sld` with -143.7 ohm.
+
+Not kept: the lines of a mutual impedance as lines of their own, each in two parts at its middle
+node, without the coupling between them, as the comment of `MutualLineATP` says. The port writes each
+part as one pi circuit of all phases, up to 24, with a third of the zero sequence mutual impedance
+between each phase of one line and each phase of another. The cards have the format of
+"$VINTAGE, 1", with one element on each. Their columns were read from the ATP files printed in the
+"EMTP Reference Models for Transmission Line Relay Testing" of the IEEE PSRC
+(https://www.pes-psrc.org/kb/report/074.pdf): a line of three phases with R, L and C, and a
+transformer of six phases with R and L; the Rule Book itself could not be read. When all mutual
+impedances are 0 the lines are Elplek's. `test_coupled_lines` compares faults at the end and at the
+middle of 2, 3 and 8 lines with the calculations, within 1e-5.
 
 Not kept: a negative reactance in the star of a three-winding transformer, and R3 of a delta.
 `Trafo3WATP` writes 1e-5 ohm for the first, and R3 as it is for the second, though V3 is the voltage
@@ -3261,7 +3270,7 @@ Elplek's files do not:
   directly.
 
 Refused: more than 16 line sections, for which Elplek writes empty lines; each line of a
-mutual impedance takes two. A transformer's tap is its tap parameter; the position of a tap changer
+mutual impedance without coupling takes two. A transformer's tap is its tap parameter; the position of a tap changer
 after a load flow with tap changers is not used.
 
 ### EMTP export

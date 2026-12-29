@@ -18,6 +18,7 @@ Python functions may still change between minor versions.
 - The ATP file has the negative reactance that one winding of a three-winding transformer often has
   in its star, where Elplek writes 0.00001 ohm, and the whole resistance of a delta, where Elplek
   writes a third. A reactance that no transformer can have stays 0.00001 ohm.
+- The ATP file has the coupling between the lines of a mutual impedance, which Elplek leaves out.
 
 ## [0.3.9] - 2026-12-29
 

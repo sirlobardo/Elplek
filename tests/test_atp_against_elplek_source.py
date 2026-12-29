@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 from pascal_source import SOURCE, Record, constants, procedure, single
+from test_sld_atp import without_coupling
 
 from elplek.sld import SldDiagram, read_sld
 from elplek.sld_atp import (
@@ -182,6 +183,10 @@ def test_mutual_impedances() -> None:
     others = _others()
     compared = 0
     for diagram, place in _places(MUTUAL):
+        # with mutual impedances the port writes the lines as one circuit, unlike Elplek
+        components = list(diagram.components)
+        components[place] = without_coupling(components[place])
+        diagram = replace(diagram, components=tuple(components))
         export = _Export(diagram, None)  # type: ignore[arg-type]
         export.mutual_lines(place)
         data = _data(export, place)

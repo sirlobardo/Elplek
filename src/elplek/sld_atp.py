@@ -15,8 +15,9 @@ parameter (``TrafoTap``), the value Elplek keeps after a calculation without tap
 line's middle node splits it at its parameter s1, which Elplek's relay coordination
 calculator changes in memory.
 
-The lines of a mutual impedance are written as lines of their own: **Elplek leaves the
-coupling between them out of the file** (``MutualLineATP``).
+**Elplek leaves the coupling between the lines of a mutual impedance out of the file**
+(``MutualLineATP``) and writes lines of their own. The port writes them as one pi circuit of
+all their phases, with the coupling in the zero sequence as in the calculations.
 
 Elplek's own slips are kept: a synchronous motor's X0 is its efficiency (``GeneratorATP`` reads
 the generator's X0, the ninth parameter).
@@ -987,9 +988,18 @@ class _Export:
                 )  # fmt: skip
 
     def mutual_lines(self, place: int) -> None:
-        """``MutualLineATP``: each line in two parts, without the coupling."""
+        """``MutualLineATP``: each line in two parts. Elplek does not write the coupling."""
         component = self.diagram.components[place]
         s = min(max(self._index(component, _MUTUAL_FIRST_LINE - 1), 0.001), 0.999)
+        count = len(self.nodes[place]) // _MUTUAL_NODES
+        coupling = np.zeros((count, count), dtype=complex)
+        pairs = [(i, j) for i in range(count) for j in range(i)]
+        for pair, (i, j) in enumerate(pairs):
+            length, r, x = (self._index(component, 2 + 3 * pair + k) for k in range(3))
+            coupling[i, j] = coupling[j, i] = length * complex(r, x)
+        if coupling.any():
+            self._coupled_sections(place, s, coupling)
+            return
         for line in range(len(self.nodes[place]) // _MUTUAL_NODES):
             first = _MUTUAL_FIRST_LINE + _MUTUAL_LINE_VALUES * line
             length, r, x, r0, x0, b = (self._index(component, first + i) for i in range(6))
@@ -999,6 +1009,48 @@ class _Export:
                 self._line_part(
                     place, part * r, part * x, part * r0, part * x0, part * b * 1e6, start, end
                 )
+
+    def _coupled_sections(self, place: int, middle: float, coupling: np.ndarray) -> None:
+        """The two parts of lines with mutual impedances, all phases of a part together.
+
+        The mutual impedance of two lines is one of the zero sequence: a third of it is
+        between each phase of one and each phase of the other. These are the branch cards of
+        a pi circuit with the format of "$VINTAGE, 1": the phase in columns 1-2, its nodes in
+        3-14, and R, X and the susceptance of one element in 27-42, 43-58 and 59-74. The
+        elements of a phase go on with the columns 1-26 blank, up to its own.
+        """
+        component = self.diagram.components[place]
+        count = len(coupling)
+        impedance = np.kron(coupling / 3, np.ones((3, 3)))
+        susceptance = np.zeros(3 * count)
+        for line in range(count):
+            first = _MUTUAL_FIRST_LINE + _MUTUAL_LINE_VALUES * line
+            length, r, x, r0, x0, b = (self._index(component, first + i) for i in range(6))
+            own, zero = length * complex(r, x), length * complex(r0, x0)
+            phases = slice(3 * line, 3 * line + 3)
+            impedance[phases, phases] = (zero - own) / 3 + np.diag([own] * 3)
+            susceptance[phases] = length * b * 1e6
+        out = self.lists.impedances
+        for share, start, end in ((middle, 0, 2), (1 - middle, 2, 1)):
+            out.append(f"C  coupled transmission lines   {component.label} - - - - - - - - - - ")
+            out.append("$VINTAGE, 1")
+            names = [
+                (one, other)
+                for line in range(count)
+                for one, other in zip(
+                    self.phase_names(place, _MUTUAL_NODES * line + start),
+                    self.phase_names(place, _MUTUAL_NODES * line + end),
+                    strict=True,
+                )
+            ]
+            for row, (one, other) in enumerate(names):
+                card = f"{row + 1:2d}{one}{other}".ljust(26)
+                for column in range(row + 1):
+                    z = impedance[row, column] * share
+                    b = susceptance[row] * share if column == row else 0.0
+                    out.append(card + "".join(f"{v:16.6E}" for v in (z.real, z.imag, b)))
+                    card = " " * 26
+            out.append("$VINTAGE, 0")
 
     def fault(self, place: int) -> None:
         a, b, c = node_names(self.node(place, 0))

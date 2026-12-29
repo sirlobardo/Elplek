@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import math
 from cmath import rect
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from elplek.gui import draw, edit
-from elplek.sld import connect_sld
+from elplek.sld import connect_sld, read_sld
 from elplek.sld_atp import format_atp
 from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
 from elplek.sld_emtp import format_emtp
@@ -80,13 +81,40 @@ def _branch(circuit: Circuit, line: str) -> None:
     circuit.add([(line[2:8], line[8:14])], impedance)
 
 
+def _pi_circuit(circuit: Circuit, rows) -> None:
+    """The rows of the lower triangle, and half of the susceptance at each end."""
+    impedance = np.zeros((len(rows), len(rows)), dtype=complex)
+    for i, (ends, elements) in enumerate(rows):
+        assert len(elements) == i + 1
+        for j, (z, b) in enumerate(elements):
+            impedance[i, j] = impedance[j, i] = z
+            assert b == 0 or i == j
+        for node in ends:
+            circuit.add([(node, "")], 1 / (0.5e-6j * elements[-1][1]))
+    circuit.add([ends for ends, _ in rows], impedance)
+
+
 def _atp(text: str, count: int = 2) -> Circuit:
     """``count`` is the number of windings of the transformers."""
-    circuit, windings, magnetizing = Circuit(), [], 0.0
+    circuit, windings, magnetizing, precise = Circuit(), [], 0.0, False
     lines = text.split("\r\n")
     lines = lines[lines.index("/BRANCH") + 1 :]
     for line in lines[: next(i for i, x in enumerate(lines) if x.startswith(("/", "BLANK")))]:
         if line.startswith("C") or line.strip() == "9999":
+            continue
+        if line.startswith("$VINTAGE"):
+            precise = line.endswith("1")
+            if precise:
+                pi: list[tuple[tuple[str, str], list[tuple[complex, float]]]] = []
+            else:
+                _pi_circuit(circuit, pi)
+            continue
+        if precise:
+            r, x, b = (float(line[i : i + 16]) for i in (26, 42, 58))
+            if line[:26].strip():
+                assert int(line[:2]) == len(pi) + 1
+                pi.append(((line[2:8], line[8:14]), []))
+            pi[-1][1].append((complex(r, x), b))
             continue
         if line.startswith("  TRANSFORMER"):
             if line[26:38].strip():
@@ -242,3 +270,55 @@ def test_three_windings(kind, side, ratios, earthing, star) -> None:
         faulted = [f"{p}{nodes[2][0]}" for p in phases]
         current = abs(circuit.currents(voltages, faulted)[0])
         assert current == pytest.approx(expected, rel=4e-3, abs=0.05), fault
+
+
+@pytest.mark.parametrize("joined", [True, False], ids=("joined", "open"))
+@pytest.mark.parametrize("fault_at", ["end", "middle"])
+@pytest.mark.parametrize("lines", [2, 3, 8])
+def test_coupled_lines(lines, fault_at, joined) -> None:
+    """The mutual impedances of parallel lines, each of other data, in the zero sequence."""
+    end = 160 + 32 * lines
+    diagram = draw.add(draw.new_diagram(), "feeder_d_img", 160, 160)
+    diagram = draw.add(diagram, "mutual8_d_img", 160, 160)
+    values = {"p1": lines, "p90": 0.3}
+    for pair in range(lines * (lines - 1) // 2):
+        values |= {f"p{2 + 3 * pair}": 9, f"p{3 + 3 * pair}": 0.14 + 0.01 * (pair % 3),
+                   f"p{4 + 3 * pair}": 0.4 + 0.03 * (pair % 7)}  # fmt: skip
+    for line in range(lines):
+        data = (10 + line, 0.1 + 0.01 * line, 0.35 + 0.01 * line, 0.3, 1.2 + 0.05 * line, 3e-6)
+        values |= {f"p{91 + 7 * line + i}": value for i, value in enumerate(data)}
+    feeder = FEEDER | {"R0": 0.4, "X0": 4}
+    for place, wanted in ((0, feeder), (1, values)):
+        for name, value in wanted.items():
+            diagram = edit.change_parameter(diagram, place, name, str(value))
+    diagram = draw.add_line(diagram, "bus", [(144, 160), (end, 160)])
+    if joined:
+        diagram = draw.add_line(diagram, "bus", [(144, 192), (end, 192)])
+    diagram = draw.add(diagram, "Short_d_img", 192, 192 if fault_at == "end" else 176)
+    circuit = _atp(format_atp(diagram))
+    nodes = connect_sld(diagram)
+    behind = next(ends[0][0].strip()[1:] for ends, _ in circuit.parts
+                  if ends[0][1].strip() == f"A{nodes[0][0]}")  # fmt: skip
+    voltages = {f"{p}{behind}": rect(20000 / math.sqrt(3), math.radians(angle))
+                for p, angle in (("A", 0), ("B", -120), ("C", 120))}  # fmt: skip
+    for fault, phases in (("single_line_to_ground", "A"), ("three_phase", "ABC")):
+        expected = abs(solve_sld_dynamic_fault(diagram, fault).fault_currents[0][0])
+        faulted = [f"{p}{nodes[-1][0]}" for p in phases]
+        current = abs(circuit.currents(voltages, faulted)[0])
+        assert current == pytest.approx(expected, rel=1e-5), fault
+
+
+def test_columns_of_a_coupled_circuit() -> None:
+    """The columns of the example of a line in the "EMTP Reference Models" of the IEEE PSRC."""
+    path = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases" / "sld"
+    lines = format_atp(read_sld(path / "eight_coupled_lines.sld")).split("\r\n")
+    start = lines.index("$VINTAGE, 1")
+    block = lines[start : lines.index("$VINTAGE, 0") + 1]
+    assert len(block) == 24 * 25 // 2 + 2
+    # MU1: 5 km with 0.1 + j0.35 and 0.25 + j1.2 ohm/km, 1 mS/km, and 30 % in this part
+    gap = " " * 12
+    assert block[1] == " 1A1    A3    " + gap + "    2.250000E-01    9.500001E-01    1.500000E+03"
+    assert block[2] == " 2B1    B3    " + gap + "    7.500000E-02    4.250000E-01    0.000000E+00"
+    assert block[3] == " " * 26 + "    2.250000E-01    9.500001E-01    1.500000E+03"
+    # with line 2: 4 km with 0.05 + j0.25 ohm/km, a third of 30 %
+    assert block[7][26:] == "    2.000000E-02    1.000000E-01    0.000000E+00"

@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from elplek.sld import SldError, read_sld
+from elplek.sld import SldComponent, SldError, read_sld
 from elplek.sld_atp import (
     _motor_parameters,
     format_atp,
@@ -133,10 +133,16 @@ def test_impedance_unsymmetrical_load_and_open_line_match_elplek():
 
 def test_motors_three_winding_transformers_and_mutual_impedance_match_elplek():
     """All lines are the same but some of the transformers (test_exported_transformers): those
-    of the zero sequence, X1 of W1, which is negative, and R3 of the delta of W2."""
+    of the zero sequence, X1 of W1, which is negative, and R3 of the delta of W2. The lines
+    with mutual impedances, which Elplek writes without them, are left out."""
     text = format_atp(read_sld(ROOT / "sld" / f"{NEW_COMPONENTS}.sld"))
     reference = _reference(ROOT / "exports" / f"{NEW_COMPONENTS}.atp")
     mine, reference = without_earthing(text.split("\r\n")), without_earthing(reference)
+    first, last = mine.index("$VINTAGE, 1") - 1, len(mine) - mine[::-1].index("$VINTAGE, 0")
+    assert last - first == 2 * (45 + 3)
+    del mine[first:last]
+    first = reference.index("C  transmission line   MU - - - - - - - - - - - - ")
+    del reference[first : first + 6 * 4]
     pairs = [(a, b) for a, b in zip(mine, reference, strict=True) if a != b]
     first, delta = " 1A1    XX9   " + " " * 12, " 3A17   B17   " + " " * 12
     assert pairs == [
@@ -261,10 +267,20 @@ def test_three_winding_transformer_with_earthings():
     ]
 
 
+def without_coupling(component: SldComponent) -> SldComponent:
+    """The parameters 2 to 85 are the length, R and X of the pairs of lines."""
+    given = component.parameters
+    return dataclasses.replace(component, parameters=(given[0], *(0.0,) * 84, *given[85:]))
+
+
 def test_mutual_impedance_has_independent_lines():
     """``MutualLineATP``: 5 km split at 0.3, with (R0 - R1) / 3 and (X0 - X1) / 3 between the
-    phases, and nothing between the lines. The susceptance is not squared as a line's."""
-    text = format_atp(read_sld(ROOT / "sld" / "eight_coupled_lines.sld"))
+    phases. Without mutual impedances the port writes the lines as Elplek does."""
+    diagram = read_sld(ROOT / "sld" / "eight_coupled_lines.sld")
+    components = list(diagram.components)
+    place = next(i for i, c in enumerate(components) if c.label == "MU1")
+    components[place] = without_coupling(components[place])
+    text = format_atp(dataclasses.replace(diagram, components=tuple(components)))
     assert text.count("C  transmission line   MU1 ") == 16
     gap = " " * 12
     own, mutual = "0.22500.9500 1500.", "0.07500.4250      "
@@ -319,8 +335,14 @@ def test_load_without_voltage_has_the_scenario():
 
 
 def test_refuses_more_than_16_line_sections():
+    """Lines with mutual impedances do not count: they are not written as Elplek does."""
+    diagram = read_sld(ROOT / "sld" / "coupled_lines_two_voltages.sld")
+    assert format_atp(diagram).count("$VINTAGE, 1") == 6
+    components = tuple(
+        without_coupling(c) if c.kind == "Mutual impedance" else c for c in diagram.components
+    )
     with pytest.raises(SldError, match="at most 16 line sections"):
-        format_atp(read_sld(ROOT / "sld" / "coupled_lines_two_voltages.sld"))
+        format_atp(dataclasses.replace(diagram, components=components))
 
 
 @pytest.mark.parametrize(
@@ -365,7 +387,6 @@ def test_node_names():
 
 
 REFUSED = {
-    "coupled_lines_two_voltages.sld": "at most 16 line sections",
     "iec_low_voltage_side.sld": "motor M[13]: .* the output in W",
 }
 

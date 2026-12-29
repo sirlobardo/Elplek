@@ -767,7 +767,8 @@ selected lines.
   zero sequence and earthing impedances in the EMTP file, and of three-winding transformers
   the zero sequence, a negative reactance of one winding and the resistance of a delta.
   A negative reactance can make a calculation in time unstable when saturation is added to the
-  file. The coupling of a mutual impedance is left out, as in Elplek,
+  file. The ATP file also has the coupling between the lines of a mutual impedance, which Elplek
+  leaves out. The EMTP file has neither these lines nor three-winding transformers, as in Elplek,
 - the currents of the current transformers, and what the distance relays measure, at each time of
   the dynamic fault that is shown. Elplek has no impedances after a three-phase fault for a relay
   at a sum current transformer.
