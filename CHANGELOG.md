@@ -7,6 +7,13 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.9] - 2026-12-29
+
+Still alpha. The files for ATP and EMTP are corrected where Elplek's own are wrong: the earthing of
+D-Y transformers and the parallel units of two-winding transformers. Files with these that were
+exported before give wrong fault currents, and should be exported again. The calculations are those
+of 0.3.8.
+
 ### Changed
 
 - The report of a load flow no longer calls a voltage outside the limits, such as 20 per unit, when
@@ -524,7 +531,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.8...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.9...python-port
+[0.3.9]: https://github.com/sirlobardo/Elplek/compare/v0.3.8...v0.3.9
 [0.3.8]: https://github.com/sirlobardo/Elplek/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/sirlobardo/Elplek/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/sirlobardo/Elplek/compare/v0.3.5...v0.3.6
