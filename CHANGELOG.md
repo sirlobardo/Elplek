@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.12] - 2026-12-29
+
+Still alpha. Common slips in a diagram, which gave wrong results without a word, have a message now:
+values in the wrong unit, voltages that no network would have, and components that are hidden, loose
+or out of use. The calculations are those of 0.3.11.
+
 ### Added
 
 - *Messages* and `pyplek info` tell of data that no real component has, as after an error of the
@@ -599,7 +605,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.11...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.12...python-port
+[0.3.12]: https://github.com/sirlobardo/Elplek/compare/v0.3.11...v0.3.12
 [0.3.11]: https://github.com/sirlobardo/Elplek/compare/v0.3.10...v0.3.11
 [0.3.10]: https://github.com/sirlobardo/Elplek/compare/v0.3.9...v0.3.10
 [0.3.9]: https://github.com/sirlobardo/Elplek/compare/v0.3.8...v0.3.9
