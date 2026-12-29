@@ -66,6 +66,21 @@ def test_values_have_a_suitable_prefix(number: float, text: str) -> None:
     assert calculators.value(number, "A") == text
 
 
+def test_a_tool_ends_the_choosing_in_the_diagram(window) -> None:
+    window.show_calculator(SUM)
+    window.calculators._buttons["add"].click()
+    assert window.view.picker is not None
+    window.view.set_tool("wire")
+    assert window.view.picker is None and not window.calculators.picking
+    assert window.view.tool == "wire" and "wire" in window.statusBar().currentMessage()
+    window.show_coordination()
+    next(iter(window.coordination._pickers)).click()  # which puts the tool away
+    assert window.view.picker is not None and not window.view.tool
+    window.view.set_tool("bus")
+    assert window.view.picker is None and window.coordination.picking is None
+    window.view.set_tool("")
+
+
 def test_the_sum_is_that_of_the_calculator(window) -> None:
     window.show_calculator(SUM)
     panel = window.calculators

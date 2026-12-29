@@ -28,6 +28,8 @@ Python functions may still change between minor versions.
   could show 706 A instead of 315 A. It has those before the fault now. The fault itself was right.
 - A relay equation that divides by zero hid the whole fault in the window. The fault is shown now,
   without the times of the overcurrent relays, and the messages name the relay.
+- Taking a tool while a component was to be chosen in the diagram, for the relay coordination or a
+  calculator, left that button pressed and the wrong cursor. It ends the choosing now.
 
 ## [0.3.7] - 2026-12-28
 

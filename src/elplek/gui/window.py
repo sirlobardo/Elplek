@@ -720,6 +720,9 @@ class MainWindow(QMainWindow):
             self.tools[kind].click()
 
     def _show_tool(self, tool: str) -> None:
+        if tool:  # the clicks are for the tool now, not for a panel that waits for one
+            self.coordination.stop_picking()
+            self.calculators.stop_picking()
         kind = SLD_SYMBOLS[tool].kind if tool in SLD_SYMBOLS else tool
         for name, button in self.tools.items():
             button.setChecked(name == kind)
