@@ -38,7 +38,7 @@ from .phasors import (
     load_flow_phasors,
     steady_phasors,
 )
-from .problems import drawing_errors, no_source, unsupplied
+from .problems import drawing_errors, far_voltages, no_source, unsupplied
 from .settings import loads_without
 
 FAULT_NAMES = {
@@ -749,6 +749,27 @@ def _coordination(diagram: SldDiagram, study: Study) -> StudyResult:
                        summary=found.summary, can_increase=found.can_increase)  # fmt: skip
 
 
+def _steady_voltage(source: PhasorSource) -> Callable[[int], complex | None]:
+    """The positive sequence voltage at the bus at a place."""
+
+    def read(place: int) -> complex | None:
+        found = source.at(place)
+        return found[0].sequences()[0] if found else None
+
+    return read
+
+
+def _voltage_before(fault: SldDynamicFault) -> Callable[[int], complex | None]:
+    """The voltage before the fault at the bus at a place."""
+    nodes = connect_sld(fault.data.diagram)
+
+    def read(place: int) -> complex | None:
+        row = fault._rows.get(nodes[place][0])
+        return None if row is None else complex(fault._prefault[row])
+
+    return read
+
+
 def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
     """Calculate a study. Its errors are those of the functions of the port."""
     if study.three_times_negative is not None:
@@ -776,6 +797,10 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
     if apart:  # the study leaves them out without a word
         messages.append(no_source(diagram, apart))
     messages += drawing_errors(diagram, loads=study.method != "iec")
+    if study.method in ("load-flow", "initial-state"):
+        messages += filter(None, [far_voltages(diagram, _steady_voltage(phasors))])
+    elif study.method == "dynamic" and others:
+        messages += filter(None, [far_voltages(diagram, _voltage_before(others[0]))])
     if study.method == "load-flow":
         place = None
         title = "Given terminal voltages" if study.output_voltages else "Load flow"

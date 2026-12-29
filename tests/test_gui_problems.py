@@ -173,6 +173,74 @@ def test_values_far_from_real_ones(name, kind, parameter, factor, text) -> None:
     assert [one.place for one in named(diagram, message)] == [place]
 
 
+@pytest.mark.parametrize(("name", "kind", "parameter", "value", "text"), [
+    ("eight_coupled_lines.sld", "Mutual impedance", "p93", 100, "The reactance of line 1 of MU1"),
+    ("eight_coupled_lines.sld", "Mutual impedance", "p103", 0.1, "susceptance of line 2 of MU1"),
+    ("eight_coupled_lines.sld", "Mutual impedance", "p4", 300, "of lines 1 and 2 of MU1"),
+    ("iec_three_winding_system_voltages.sld", "Three-winding transformer", "X2", 880, "X2, V2 and"),
+    ("iec_three_winding_system_voltages.sld", "Three-winding transformer", "X3", 0.1, "and VA"),
+    ("iec_three_winding_system_voltages.sld", "Feeder", "X1", -4, "X1 of F1 is negative"),
+    ("iec_three_winding_system_voltages.sld", "Feeder", "X1", 4000, "check Vpp, R1 and X1"),
+])  # fmt: skip
+def test_values_of_sources_and_of_components_with_more_ends(
+    name, kind, parameter, value, text
+) -> None:
+    diagram = read_sld(FILES / name)
+    place = next(i for i, c in enumerate(diagram.components) if c.kind == kind and c.in_use)
+    message, = drawing_errors(change_parameter(diagram, place, parameter, str(value)))
+    assert text in message
+    assert [one.place for one in named(diagram, message)] == [place]
+
+
+def test_an_infinite_bus_and_a_feeder_in_per_unit_are_no_slips() -> None:
+    diagram = read_sld(FILES / "iec_three_winding_system_voltages.sld")
+    place = next(i for i, c in enumerate(diagram.components) if c.kind == "Feeder")
+    infinite = change_parameter(change_parameter(diagram, place, "R1", "0"), place, "X1", "0")
+    assert drawing_errors(infinite) == []
+
+
+def _far(messages) -> list[str]:
+    return [line for line in messages if "far from the nominal" in line]
+
+
+def _with_large_load(name: str) -> tuple[SldDiagram, SldDiagram]:
+    diagram = read_sld(FILES / name)
+    place = next(i for i, c in enumerate(diagram.components) if c.kind == "Load" and c.in_use)
+    power = 1000 * float(diagram.components[place]["VA"])
+    return diagram, change_parameter(diagram, place, "VA", f"{power:.6g}")
+
+
+@pytest.mark.parametrize("study", [Study("initial-state"), Study("dynamic", "3ph", "B2")])
+def test_a_load_that_no_network_can_feed(study) -> None:
+    diagram, slip = _with_large_load("coordination_ground_current.sld")
+    assert _far(run_study(diagram, study).messages) == []
+    message, = _far(run_study(slip, study).messages)
+    assert _labels(diagram, [one.place for one in named(diagram, message)]) == ["B2", "B3"]
+
+
+def test_why_a_load_flow_has_no_solution() -> None:
+    _, slip = _with_large_load("coordination_ground_current.sld")
+    with pytest.raises(ValueError, match="did not converge") as error:
+        run_study(slip, Study("load-flow"))
+    lines = explain(slip, str(error.value)).lines
+    assert "did not converge" in lines[0]
+    assert len(_far(lines)) == 1
+
+
+def test_a_feeder_with_the_voltage_of_another_level() -> None:
+    diagram = read_sld(FILES / "lf_transformer_connections.sld")
+    place = next(i for i, c in enumerate(diagram.components) if c.kind == "Feeder")
+    voltage = 0.6 * float(diagram.components[place]["Vpp"])
+    slip = change_parameter(diagram, place, "Vpp", f"{voltage:.6g}")
+    assert len(_far(run_study(slip, Study("load-flow")).messages)) == 1
+
+
+def test_buses_behind_an_open_breaker_have_no_voltage() -> None:
+    diagram = read_sld(FILES / "iec_auxiliary_breakers.sld")
+    messages = run_study(diagram, Study("load-flow")).messages
+    assert _far(messages) == []
+
+
 def test_a_line_of_one_kilometre_may_have_total_values() -> None:
     diagram = read_sld(FILES / "relay_coordination.sld")
     place = next(i for i, c in enumerate(diagram.components)
@@ -206,7 +274,9 @@ def test_messages_of_slips_in_a_coordination() -> None:
 
 def test_no_false_alarm_in_the_reference_diagrams() -> None:
     # G2 has X" = 0.11 ohm at 20 kV and 5 MVA, which its load flow does not use
-    made_up = {"lf_feeder_bus_generator.sld": ['The reactance X" of G2 is']}
+    # and W3 has X3 = 0.5 ohm at 45 kV and 20 MVA, which has nothing to do with its ampacity
+    made_up = {"lf_feeder_bus_generator.sld": ['The reactance X" of G2 is'],
+               "ampacity_limits.sld": ["The reactance X3 of W3 is"]}  # fmt: skip
     for path in sorted(FILES.glob("*.sld")):
         found = [line[:25] for line in drawing_errors(read_sld(path))]
         assert found == made_up.get(path.name, []), path.name

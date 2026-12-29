@@ -881,8 +881,18 @@ _STUDIES = {
         "A reatância de {} é {} Ω/km, menos do que uma linha real tem",
     "The susceptance of {} is {} S/km, more than any real line has":
         "A susceptância de {} é {} S/km, mais do que uma linha real tem",
-    "The reactance {} of {} is {} % of its nominal impedance: check {}, {} and VAn":
-        "A reatância {} de {} é {} % da impedância nominal: confira {}, {} e VAn",
+    "The reactance {} of {} is {} % of its nominal impedance: check {}, {} and {}":
+        "A reatância {} de {} é {} % da impedância nominal: confira {}, {} e {}",
+    "The mutual reactance of lines {} and {} of {} is larger than their own X0 allow":
+        "A reatância mútua das linhas {} e {} de {} é maior do que as X0 delas permitem",
+    "line {} of {}": "linha {} de {}",
+    "The reactance X1 of {} is negative": "A reatância X1 de {} é negativa",
+    "The short-circuit current of {} is {} kA: check Vpp, R1 and X1":
+        "A corrente de curto-circuito de {} é {} kA: confira Vpp, R1 e X1",
+    "Without a fault, far from the nominal voltage at {}: "
+    "check the loads, sources and impedances":
+        "Sem curto-circuito, tensão longe da nominal em {}: "
+        "confira as cargas, as fontes e as impedâncias",
     "{} more values are unusual": "Mais {} valores fora do comum",
     "The fault is at a part of the diagram that is not connected to a source":
         "O curto-circuito está em uma parte do diagrama que não está ligada a uma fonte",

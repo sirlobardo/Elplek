@@ -89,6 +89,11 @@ def sld_voltage_levels(diagram: SldDiagram) -> tuple[float | None, ...]:
     return tuple(None if node is None else levels[node] for node in first_nodes)
 
 
+def sld_node_voltages(diagram: SldDiagram) -> dict[int, float]:
+    """The nominal voltage at each node of `connect_sld` that has one, phase to phase in V."""
+    return {node: level for node, level in _levels(diagram)[1].items() if level is not None}
+
+
 def sld_wrong_voltages(diagram: SldDiagram) -> tuple[tuple[int, str, float, float], ...]:
     """The components whose nominal voltage is far from that of the network at their terminal.
 

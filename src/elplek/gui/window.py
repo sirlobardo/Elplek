@@ -3653,7 +3653,7 @@ class MainWindow(QMainWindow):
         self._reset()
         self.study, self._error = study, text
         self._show_output()
-        problem = problems.explain(self.diagram, text)
+        problem = problems.explain(self.diagram, text, study.scenario)
         if study.method == "coordination":
             self.coordination.show_result(None, problem.lines[0])
         self._write_messages(problem.lines)

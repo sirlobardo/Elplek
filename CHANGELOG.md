@@ -11,7 +11,9 @@ Python functions may still change between minor versions.
 
 - *Messages* and `pyplek info` tell of data that no real component has, as after an error of the
   unit: the reactance of a whole line in place of that per kilometre, a line without a length, and
-  the reactances of transformers and synchronous machines.
+  the reactances of transformers, synchronous machines, feeders and coupled lines.
+- *Messages* names the buses whose voltage without a fault is far from the nominal one, as with a
+  load a thousand times too large. If a load flow does not converge, it tells this too.
 
 ### Fixed
 

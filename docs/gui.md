@@ -694,10 +694,22 @@ know the reason; the window then shows what is not connected, which is the usual
 - a line without a length, or with a reactance below 0.01 or above 1.5 Ω/km or a susceptance above
   0.001 S/km. The usual reason is the reactance of the whole line in place of that per kilometre. A
   line of 1 km may have the values of the whole line, and nothing is said about these;
-- a reactance X of a two-winding transformer, or X" of a synchronous machine, below 0.5 % or above
-  150 % of the nominal impedance, if the nominal power is given.
+- a reactance of a transformer with two or three windings, or X" of a synchronous machine, below
+  0.5 % or above 150 % of the nominal impedance, if the nominal power is given;
+- a feeder with a negative reactance, or with a short-circuit current below 50 A or above 1000 kA.
+  One without any impedance is an infinite bus, and one of 100 V or less may be in per unit;
+- in a mutual impedance the same values of each line, and a mutual reactance larger than the zero
+  sequence reactances of the two lines allow;
+- a voltage without a fault below 70 % or above 130 % of the nominal one at a bus or voltmeter, in a
+  load flow, in the network without a fault and before a dynamic fault. The usual reason is a load
+  or an impedance a thousand times too large. If a load flow does not converge, the voltages of the
+  network without a fault are told in its place.
 
-These are pyplek's own; Elplek has no such warnings. `pyplek info` prints them too.
+The data of autotransformers are not looked at, because they have no nominal power. IEC 60909 has no
+voltages without a fault.
+
+These are pyplek's own; Elplek has no such warnings. `pyplek info` prints those that need no
+calculation.
 
 ## Finding a component
 

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from itertools import combinations
 
 from ..sld import SldComponent, SldDiagram, connect_sld
-from ..sld_voltage_levels import sld_wrong_voltages
+from ..sld_voltage_levels import sld_node_voltages, sld_wrong_voltages
 from .draw import Point, direction
 from .edit import BREAKERS, is_closed
 from .follow import Box, _box, _touch
@@ -67,12 +68,8 @@ def loose_ends(components: Sequence[SldComponent]) -> list[Point]:
     return found
 
 
-def unsupplied(diagram: SldDiagram, breakers: bool = True) -> tuple[int, ...]:
-    """The components in use that no feeder or generator is connected to.
-
-    Without ``breakers`` the open ones count as closed, so that what is left has no
-    connection at all.
-    """
+def _without_source(diagram: SldDiagram, breakers: bool) -> list[list[int]]:
+    """The places of the parts of the network that no feeder or generator is connected to."""
     nodes = connect_sld(diagram)
     group: dict[int, int] = {}
 
@@ -106,9 +103,18 @@ def unsupplied(diagram: SldDiagram, breakers: bool = True) -> tuple[int, ...]:
     for place, node in found:
         if place not in fed:
             apart.setdefault(first(node), []).append(place)
+    return list(apart.values())
+
+
+def unsupplied(diagram: SldDiagram, breakers: bool = True) -> tuple[int, ...]:
+    """The components in use that no feeder or generator is connected to.
+
+    Without ``breakers`` the open ones count as closed, so that what is left has no
+    connection at all.
+    """
     kinds = diagram.components
     return tuple(sorted({
-        place for places in apart.values() for place in places
+        place for places in _without_source(diagram, breakers) for place in places
         if any(kinds[p].kind not in _NO_EQUIPMENT for p in places)
     }))  # fmt: skip
 
@@ -146,13 +152,18 @@ def named(diagram: SldDiagram, text: str) -> list[Named]:
 _LINE_REACTANCES = (0.01, 1.5)  # ohm/km
 _LARGEST_SUSCEPTANCE = 1e-3  # S/km, some times that of a cable
 _REACTANCES = (0.005, 1.5)  # of the nominal impedance
+_FEEDER_CURRENTS = (50.0, 1e6)  # A
+_NO_VOLTAGE = 100.0  # V; new feeders have 1 V
+_VOLTAGES = (0.7, 1.3)  # of the nominal voltage
+_FAR_VOLTAGES = "Without a fault, far from the nominal voltage at"
 _NO_POWER = 100.0  # VA; new components have 1 VA
 _PER_UNIT = {
     **dict.fromkeys(
         ("Transformator", "Transformator Y D", "Transformator D Y", "Transformator D D"),
-        ("X", "V1"),
+        (("X", "V1"),),
     ),
-    **dict.fromkeys(("Generator", "Synch.Motor"), ('X"', "Vn")),
+    "Three-winding transformer": (("X1", "V1"), ("X3", "V1"), ("X2", "V2")),
+    **dict.fromkeys(("Generator", "Synch.Motor"), (('X"', "Vn"),)),
 }
 _LISTED = 6  # so many components are named, and the others are counted
 _NO_FAULT_PLACE = re.compile("Unknown fault bus|nothing in use is connected to the fault")
@@ -179,6 +190,91 @@ def bridged(diagram: SldDiagram) -> tuple[int, ...]:
     return tuple(found)
 
 
+def far_voltages(diagram: SldDiagram, voltage: Callable[[int], complex | None]) -> str:
+    """Names the buses whose voltage without a fault is far from the nominal one, or nothing.
+
+    ``voltage`` gives that of phase a to earth at the bus at a place. A load with a thousand
+    times its power is not wrong by itself, but no network keeps its voltage with it. In the load
+    flows of the reference diagrams the voltages are from 79 to 104 % of the nominal ones.
+    """
+    nodes, levels = connect_sld(diagram), sld_node_voltages(diagram)
+    dead = {place for places in _without_source(diagram, True) for place in places}
+    found, seen = [], set()
+    for place, component in enumerate(diagram.components):
+        if component.kind not in ("bus", "Voltmeter") or not component.in_use or place in dead:
+            continue
+        node = nodes[place][0]
+        value = voltage(place) if node in levels and node not in seen else None
+        if value is None:
+            continue
+        seen.add(node)
+        share = abs(value) * 3**0.5 / levels[node]
+        if not _VOLTAGES[0] <= share <= _VOLTAGES[1]:
+            found.append(f"{_named_together(diagram, [place])} ({100 * share:.1f} %)")
+    if not found:
+        return ""
+    if len(found) > _LISTED:
+        found[_LISTED:] = [tr(f"{len(found) - _LISTED} more")]
+    return (f"{_FAR_VOLTAGES} {', '.join(found)}: "
+            "check the loads, sources and impedances")  # fmt: skip
+
+
+def _outside(name: str, unit: str, value: float, limits: tuple[float, float]) -> str:
+    """Tells of a reactance per kilometre that is outside the limits, or nothing."""
+    text = f"The reactance of {name} is {value:.6g} {unit}, "
+    if value > limits[1]:
+        return text + "more than any real line has: is it that of the whole line?"
+    return text + "less than any real line has" if value < limits[0] else ""
+
+
+def _line_values(name: str, length: float, reactance: float, susceptance: float) -> list[str]:
+    if length <= 0:
+        return [f"The length of {name} is {length:.6g} km"]
+    if length == 1:  # it may have the values of the whole line
+        return []
+    lines = [_outside(name, "Ω/km", reactance, _LINE_REACTANCES)]
+    if susceptance > _LARGEST_SUSCEPTANCE:
+        lines.append(f"The susceptance of {name} is {susceptance:.6g} S/km, more than any "
+                     "real line has")  # fmt: skip
+    return [line for line in lines if line]
+
+
+def _coupled_values(name: str, component: SldComponent) -> list[str]:
+    """The lines of a mutual impedance, and the coupling between them."""
+    count = round(float(component["p1"]))
+    if not 2 <= count <= 8:  # the calculation refuses it
+        return []
+    lines, zero = [], []
+    for number in range(count):
+        length, _, reactance, _, x0, susceptance = (
+            float(component[f"p{91 + 7 * number + i}"]) for i in range(6)
+        )
+        zero.append(length * x0)
+        lines += _line_values(tr(f"line {number + 1} of {name}"), length, reactance, susceptance)
+    pairs = combinations(range(count), 2)
+    for pair, (one, other) in enumerate(pairs):
+        mutual = float(component[f"p{2 + 3 * pair}"]) * float(component[f"p{4 + 3 * pair}"])
+        # with more, a current would give out reactive power in place of taking it
+        if min(zero) > 0 and mutual**2 > zero[one] * zero[other]:
+            lines.append(f"The mutual reactance of lines {one + 1} and {other + 1} of {name} is "
+                         "larger than their own X0 allow")  # fmt: skip
+    return lines
+
+
+def _feeder_values(name: str, component: SldComponent) -> list[str]:
+    voltage, x = float(component["Vpp"]), float(component["X1"])
+    impedance = abs(complex(float(component["R1"]), x))
+    if x < 0:
+        return [f"The reactance X1 of {name} is negative"]
+    if voltage <= _NO_VOLTAGE or not impedance:  # in per unit, or an infinite bus
+        return []
+    current = voltage / 3**0.5 / impedance
+    if _FEEDER_CURRENTS[0] <= current <= _FEEDER_CURRENTS[1]:
+        return []
+    return [f"The short-circuit current of {name} is {current / 1000:.3g} kA: "
+            "check Vpp, R1 and X1"]  # fmt: skip
+
+
 def unusual_values(diagram: SldDiagram) -> list[str]:
     """Data far from those of any real line or machine, as after an error of the unit.
 
@@ -192,29 +288,21 @@ def unusual_values(diagram: SldDiagram) -> list[str]:
             continue
         name = _named_together(diagram, [place])
         if component.kind == "Transmission line/km":
-            length, reactance = float(component["len"]), float(component["X"])
-            if length <= 0:
-                lines.append(f"The length of {name} is {length:.6g} km")
-            elif length != 1 and reactance > _LINE_REACTANCES[1]:
-                lines.append(f"The reactance of {name} is {reactance:.6g} Ω/km, more than any real "
-                             "line has: is it that of the whole line?")  # fmt: skip
-            elif length != 1 and reactance < _LINE_REACTANCES[0]:
-                lines.append(f"The reactance of {name} is {reactance:.6g} Ω/km, less than any real "
-                             "line has")  # fmt: skip
-            if length != 1 and (susceptance := float(component["S"])) > _LARGEST_SUSCEPTANCE:
-                lines.append(f"The susceptance of {name} is {susceptance:.6g} S/km, more than any "
-                             "real line has")  # fmt: skip
-            continue
-        reactance, voltage = _PER_UNIT.get(component.kind, ("", ""))
-        if not reactance:
-            continue
-        power, nominal = float(component["VAn"]), float(component[voltage])
-        if power <= _NO_POWER or nominal <= 0:  # the nominal power is not given
-            continue
-        share = float(component[reactance]) * power / nominal**2
-        if not _REACTANCES[0] <= abs(share) <= _REACTANCES[1]:
-            lines.append(f"The reactance {reactance} of {name} is {100 * share:.3g} % of its nominal "
-                         f"impedance: check {reactance}, {voltage} and VAn")  # fmt: skip
+            lines += _line_values(name, *(float(component[n]) for n in ("len", "X", "S")))
+        elif component.kind == MUTUAL:
+            lines += _coupled_values(name, component)
+        elif component.kind == "Feeder":
+            lines += _feeder_values(name, component)
+        nominal_power = "VA" if component.kind == "Three-winding transformer" else "VAn"
+        for reactance, voltage in _PER_UNIT.get(component.kind, ()):
+            power, nominal = float(component[nominal_power]), float(component[voltage])
+            if power <= _NO_POWER or nominal <= 0:  # the nominal power is not given
+                continue
+            share = float(component[reactance]) * power / nominal**2
+            if not _REACTANCES[0] <= abs(share) <= _REACTANCES[1]:
+                lines.append(f"The reactance {reactance} of {name} is {100 * share:.3g} % of its "
+                             f"nominal impedance: check {reactance}, {voltage} "
+                             f"and {nominal_power}")  # fmt: skip
     return lines
 
 
@@ -267,11 +355,29 @@ class Problem:
     places: tuple[int, ...] = ()
 
 
-def explain(diagram: SldDiagram, error: str) -> Problem:
+def _probable_reasons(diagram: SldDiagram, error: str, scenario: str | None) -> list[str]:
+    """The slips in the diagram, and the voltages that a load flow without a solution would have.
+
+    The network without a fault is linear in Elplek, with loads that are impedances, and so it
+    has a solution there too.
+    """
+    lines = drawing_errors(diagram)
+    if "did not converge" in error:
+        from .study import Study, run_study  # it needs this module
+
+        try:
+            found = run_study(diagram, Study("initial-state", scenario=scenario)).messages
+        except (ArithmeticError, LookupError, ValueError, RuntimeError):
+            found = ()
+        lines += [line for line in found if line.startswith(_FAR_VOLTAGES)]
+    return lines
+
+
+def explain(diagram: SldDiagram, error: str, scenario: str | None = None) -> Problem:
     """Tell what an error of a calculation is about.
 
     When the equations of a network have no solution, the calculation does not know why. What
-    is not connected can be the reason, and is told as something to look at.
+    is not connected can be the reason, and is told as something to look at, as are the slips.
     """
     places = tuple(dict.fromkeys(name.place for name in named(diagram, error)))
     if places:
@@ -292,4 +398,6 @@ def explain(diagram: SldDiagram, error: str) -> Problem:
     if loose:
         ends = "One end is" if len(loose) == 1 else f"{len(loose)} ends are"
         lines.append(f"{ends} not connected: see the orange rings in the diagram")
+    if not at_fault:
+        lines += _probable_reasons(diagram, error, scenario)
     return Problem(tuple(lines), apart)
