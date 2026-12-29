@@ -45,6 +45,7 @@ from compare_sld_dynamic_ex3 import _at  # noqa: E402
 from elplek import (  # noqa: E402
     elplek_nominal_load_admittance,
     solve_sld_dynamic_fault,
+    solve_sld_initial_state,
     solve_sld_load_flow,
 )
 from elplek.sld import connect_sld, read_sld  # noqa: E402
@@ -112,6 +113,26 @@ def test_a_part_with_a_source_of_its_own_keeps_its_state(name, opened, fault_typ
     assert np.array(result.fault_currents) == pytest.approx(
         np.array(alone.fault_currents), rel=1e-7, abs=1e-4
     )
+
+
+@pytest.mark.parametrize("fault_type", FAULTS)
+@pytest.mark.parametrize("first", [None, "A2"])
+def test_the_network_of_a_separate_part_has_the_currents_before_the_fault(fault_type, first):
+    """A2 has 1e6 S inside, 1e-7 of which to earth halved the voltages of its part once."""
+    drawing = read_sld(CASES / "sld" / "iec_station_neighbours.sld")
+    if first:  # the order of the components had changed the bus with the admittance
+        place = _place(drawing, first)
+        others = [c for i, c in enumerate(drawing.components) if i != place]
+        drawing = dataclasses.replace(drawing, components=(drawing.components[place], *others))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        before = solve_sld_initial_state(drawing)
+        fault = solve_sld_dynamic_fault(drawing, fault_type, times=[0.0, 0.05])
+    for label in ("CH2", "CL2", "CG2", "CX2", "CH4", "CL4"):
+        expected = np.array(before.currents(label))
+        assert np.abs(expected).min() > 20
+        for shown in fault.currents(label):
+            assert np.array(shown) == pytest.approx(expected, rel=1e-5), label
 
 
 def _separate_reports():

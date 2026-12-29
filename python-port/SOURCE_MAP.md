@@ -2079,6 +2079,8 @@ current (0.36 A of 96 A). No part of `dynamic_separate_parts.sld` was refused be
 admittance itself is not compared with Elplek. In 348 faults of the reference diagrams, each
 with one current transformer or breaker opened, the fault current is that of the diagram
 without the part within 1e-8 (`tests/test_sld_without_supply.py` has 15 of them).
+The admittance is only for the equations of the machines; the voltages of the part are solved
+without it. An autotransformer has 1e6 S inside, 1e-7 of which had taken a third of the voltage.
 
 A synchronous motor without supply has no internal voltage either. `InitialRotorCurrents`
 then puts its D axis at zero degrees, and with no field current it stays at 0 V. A load

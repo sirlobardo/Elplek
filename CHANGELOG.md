@@ -17,6 +17,9 @@ Python functions may still change between minor versions.
   could often not be saved.
 - A number above the range of Elplek in a file, such as 1e50, is told with its line. It could stop
   the opening with an internal error, as could a relay that is said to be a wire.
+- In a dynamic fault, a separate part of the diagram that the fault does not reach showed wrong
+  voltages and currents if it had an autotransformer and no path to earth: a current transformer
+  could show 706 A instead of 315 A. It has those before the fault now. The fault itself was right.
 
 ## [0.3.7] - 2026-12-28
 

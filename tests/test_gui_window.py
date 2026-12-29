@@ -267,7 +267,8 @@ def test_the_window_about_pyplek_tells_its_version(window, monkeypatch) -> None:
 
 
 def test_files_that_another_editor_changed(window, tmp_path, monkeypatch) -> None:
-    text = (CASES / "relay_coordination.sld").read_bytes().decode("latin-1")
+    text = (CASES / "relay_coordination.sld").read_text(encoding="latin-1")
+    text = text.replace("\n", "\r\n")  # as Elplek writes, also where git has other line ends
     marked = tmp_path / "marked.sld"
     marked.write_bytes(text.encode("utf-8-sig"))  # as Notepad does with "UTF-8 with BOM"
     assert window.open_file(marked) and window._write(tmp_path / "saved.sld")

@@ -801,8 +801,11 @@ def _unshifted(state: LoadFlowPrefaultState, phases: np.ndarray) -> LoadFlowPref
     )
 
 
-def _with_apart_earthed(state: LoadFlowPrefaultState, fault_row: int) -> LoadFlowPrefaultState:
-    """The state with an admittance to earth in the parts that need one apart from the fault.
+def _with_apart_earthed(
+    state: LoadFlowPrefaultState, fault_row: int
+) -> tuple[LoadFlowPrefaultState, LoadFlowPrefaultState]:
+    """The state with an admittance to earth in the parts that need one apart from the fault,
+    and the state before the fault, which has it only in the parts without voltage.
 
     A motor alone behind an open breaker has no path for a current, and the equations of
     the machines no solution. Elplek leaves such a motor out (``IsFaultFeltHere``). In a
@@ -810,7 +813,8 @@ def _with_apart_earthed(state: LoadFlowPrefaultState, fault_row: int) -> LoadFlo
 
     A part with voltage may have no path to earth but its machines, as a generator alone.
     Without the fault it keeps its state, but the equations of its machines have no solution
-    either. Its admittance is so small that it takes about 1e-7 of their short-circuit current.
+    either. The admittance for these is 1e-7 of the largest one, and that can be 1e6 S inside of
+    an autotransformer. So the voltages of such a part are never those with it.
     """
     matrix = state.node_admittance
     passive = matrix.copy()
@@ -821,7 +825,7 @@ def _with_apart_earthed(state: LoadFlowPrefaultState, fault_row: int) -> LoadFlo
         row = state.bus_index[machine.bus_id]
         voltages[row] = max(voltages[row], abs(voltage))
         passive[row, row] -= 1 / machine.equivalent.impedance
-    earthed = matrix.copy()
+    earthed, before = matrix.copy(), matrix.copy()
     waiting = set(range(len(matrix)))
     while waiting:
         first = min(waiting)
@@ -829,6 +833,7 @@ def _with_apart_earthed(state: LoadFlowPrefaultState, fault_row: int) -> LoadFlo
         inside = sorted(part)
         if not voltages[inside].any():
             earthed[first, first] += 1
+            before[first, first] += 1
         elif fault_row not in part:
             block = passive[np.ix_(inside, inside)]
             largest = max(
@@ -838,7 +843,7 @@ def _with_apart_earthed(state: LoadFlowPrefaultState, fault_row: int) -> LoadFlo
             if np.linalg.svd(block, compute_uv=False)[-1] < _NO_EARTH * largest:
                 earthed[first, first] += _APART_ADMITTANCE * largest
         waiting -= part
-    return replace(state, node_admittance=earthed)
+    return replace(state, node_admittance=earthed), replace(state, node_admittance=before)
 
 
 def _with_apart_unchanged(
@@ -915,6 +920,7 @@ def _results(
     sequences: Sequence[tuple[complex, complex]],
     load_admittances: Sequence[complex],
     state: LoadFlowPrefaultState,
+    undisturbed: LoadFlowPrefaultState,
     phases: np.ndarray,
     unbalanced: UnbalancedLoadFlowFault | None,
     samples: Sequence[MixedFaultSample],
@@ -923,6 +929,7 @@ def _results(
     """Node voltages and component currents of every sample.
 
     ``state`` and the samples are without the phase shifts; ``phases`` has them.
+    ``undisturbed`` is the state before the fault.
     ``passive`` has the negative and zero sequences without the sources that have no
     impedance there; their currents are what the rest of their bus takes.
     """
@@ -963,7 +970,7 @@ def _results(
                 solved.fault.zero_current,
             )
 
-    before = state.bus_voltages()
+    before = undisturbed.bus_voltages()
     prefault = np.array([before[bus] for bus in rows])
     apart = rows_apart(state.node_admittance, rows[fault_bus])
     voltages[:, 0, apart] = prefault[apart]
@@ -1088,7 +1095,7 @@ def solve_sld_dynamic_fault(
     try:
         state = _prefault_state(data, load_flow, positive, load_admittances, rows)
         phases = _relative_phases(data, parts, rows, fault_bus)
-        state = _with_apart_earthed(_unshifted(state, phases), rows[fault_bus])
+        state, undisturbed = _with_apart_earthed(_unshifted(state, phases), rows[fault_bus])
         for load, value in zip(data.loads, load_admittances, strict=True):
             negative[rows[load.bus_id], rows[load.bus_id]] += value
         for source, (second, earthed) in zip(state.sources, sequences, strict=True):
@@ -1127,7 +1134,7 @@ def solve_sld_dynamic_fault(
             fault = unbalanced.machines
         instants = list(elplek_fault_time_grid() if times is None else times)
         samples = mixed_machine_fault_at(fault, instants[:1])
-        if _is_felt(fault, state, samples[0]):
+        if _is_felt(fault, state, _with_apart_unchanged(state, samples[0], rows[fault_bus])):
             samples = mixed_machine_fault_at(fault, instants)
         else:
             samples = [replace(samples[0], time_s=time) for time in instants]
@@ -1136,5 +1143,5 @@ def solve_sld_dynamic_fault(
         raise SldError("a part of the diagram has no connection to a source or to earth") from exc
     return _results(
         data, fault_type, fault_bus, fault_place, parts, sequences, load_admittances,
-        state, phases, unbalanced, samples, (passive_negative, passive_zero),
+        state, undisturbed, phases, unbalanced, samples, (passive_negative, passive_zero),
     )  # fmt: skip
