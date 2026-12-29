@@ -132,9 +132,19 @@ def test_impedance_unsymmetrical_load_and_open_line_match_elplek():
 
 
 def test_motors_three_winding_transformers_and_mutual_impedance_match_elplek():
-    """All 201 lines are the same."""
+    """All lines are the same but those of the zero sequence of the transformers, which the
+    port writes for the pairs of windings (test_exported_transformers)."""
     text = format_atp(read_sld(ROOT / "sld" / f"{NEW_COMPONENTS}.sld"))
-    assert text.split("\r\n") == _reference(ROOT / "exports" / f"{NEW_COMPONENTS}.atp")
+    reference = _reference(ROOT / "exports" / f"{NEW_COMPONENTS}.atp")
+    mine = without_earthing(text.split("\r\n"))
+    assert mine == without_earthing(reference)
+    assert len(mine) == len(reference) - 10
+
+
+def without_earthing(lines: list[str]) -> list[str]:
+    """The lines without the impedances between the neutrals of transformers and earth."""
+    marks = [n for n, line in enumerate(lines) if "earthing impedance of trafo" in line]
+    return [line for n, line in enumerate(lines) if n not in marks and n - 1 not in marks]
 
 
 def test_file_after_yv_i_has_nominal_loads():
@@ -216,8 +226,8 @@ def test_three_winding_transformer():
 
 
 def test_three_winding_transformer_with_earthings():
-    """Y-Y-Y: the zero sequence is an earthing impedance, (Z0/Z - 1) Z / 3, and the
-    secondary has the ratio of "Z0_12" for its reactance."""
+    """Y-Y-Y: (Z0 - Z) / 3 is an earthing impedance. At 45 kV Z0 - Z is 3 (1.00625 + j8) for the
+    windings 1-2, 6 (1.1075 + j20) for 1-3 and -0.75 (1.11375 + j30.375) for 2-3."""
     diagram = read_sld(ROOT / "sld" / "ampacity_limits.sld")
     values = {"R1g": 2.0, "X2": 6.0, "X3": 20.0, "Z0_12": 4.0, "Z0_13": 7.0, "Z0_23": 0.25}
     components = list(diagram.components)
@@ -237,11 +247,11 @@ def test_three_winding_transformer_with_earthings():
     ]
     assert block[15:21] == [
         "C  prim. earthing impedance of trafo W3",
-        "  XX55  " + " " * 18 + "   2.51.0E-5",
+        "  XX55  " + " " * 18 + "3.749827.797",
         "C  sec. earthing impedance of trafo W3",
-        "  XX56  " + " " * 18 + "0.20001.8148",
+        "  XX56  " + " " * 18 + "-0.147 -3.91",
         "C  tert. earthing impedance of trafo W3",
-        "  XX57  " + " " * 18 + "   0.0   0.0",
+        "  XX57  " + " " * 18 + "0.02300.6026",
     ]
 
 

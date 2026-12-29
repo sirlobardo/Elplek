@@ -19,8 +19,8 @@ The lines of a mutual impedance are written as lines of their own: **Elplek leav
 coupling between them out of the file** (``MutualLineATP``).
 
 Elplek's own slips are kept: a synchronous motor's X0 is its efficiency (``GeneratorATP`` reads
-the generator's X0, the ninth parameter), and the secondary of a three-winding transformer
-takes R0/R from "Z0_13" but X0/X from "Z0_12" (``Trafo3WATP``).
+the generator's X0, the ninth parameter), and a negative reactance in the star of a
+three-winding transformer is 1e-5 ohm (``Trafo3WATP``).
 
 **The secondary earthing of a D-Y transformer is not what Elplek writes.** ``TrafoATP`` takes
 the parameters "tap" and "+30?" for it, with the indices of a Y-Y transformer, and a third of
@@ -28,7 +28,8 @@ the zero sequence impedance. The port writes the earthing and the impedance of t
 that an earth fault has the current of the calculations. **It writes the parallel units of
 two-winding transformers too**, of which ``TrafoATP`` writes one. **The capacitance of a line**
 is its susceptance times the length and the parallel lines; ``LineATP`` reads the susceptance
-in place of the number of lines, and so squares it.
+in place of the number of lines, and so squares it. **The zero sequence of a three-winding
+transformer** has the ratios of the pairs of windings, which ``Trafo3WATP`` takes for single ones.
 """
 
 from __future__ import annotations
@@ -784,20 +785,18 @@ class _Export:
         )
         x1, x2, x3 = (x if x > 0 else 0.00001 for x in reactances)
         r1, r2, r3 = value("R1"), value("R2"), value("R3")
-        ratios = [value(name) for name in ("Z0_12", "Z0_13", "Z0_23")]
-        z01, z02, z03 = (ratio if ratio > 0 else 1.0 for ratio in ratios)
-        # Z0 / Z1 is written as an earthing impedance; X2 has the ratio of winding 1
-        earthings = [
-            (value("R1g") + (z01 - 1) * r1 / 3, value("X1g") + (z01 - 1) * x1 / 3),
-            (value("R2g") + (z02 - 1) * r2 / 3, value("X2g") + (z01 - 1) * x2 / 3),
-        ]
-        if not delta:
-            earthings.append((value("R3g") + (z03 - 1) * r3 / 3, value("X3g") + (z03 - 1) * x3 / 3))
+        earthings, common = self._three_winding_earthings(
+            component, (v1, v2, v3), delta
+        )
         terminals = [node_names(self.node(place, i)) for i in range(3)]
         la, lb, lc = node_names(self.node(place, 3))
         neutrals = [
-            _neutral_name(self.node(place, 6 + i), r, x) for i, (r, x) in enumerate(earthings)
+            _neutral_name(self.node(place, 6 + i), z.real, z.imag)
+            for i, z in enumerate(earthings)
         ]
+        # the third neutral, which a delta does not have, joins the other two
+        joint = _neutral_name(self.node(place, 8), common.real, common.imag)
+        neutrals = [joint if neutral == _BLANK else neutral for neutral in neutrals]
         ends = [(neutral,) * 3 for neutral in neutrals]
         if delta:
             a, b, c = terminals[2]
@@ -822,12 +821,65 @@ class _Export:
             out.append("  TRANSFORMER " + la + " " * 18 + name)
             for number in range(3):
                 out.append(f" {number + 1}" + terminals[number][phase] + ends[number][phase])
-        for number, (r, x) in enumerate(earthings):
-            if r != 0 or x != 0:
+        for number, z in enumerate(earthings):
+            if z != 0:
                 side = ("prim", "sec", "tert")[number]
-                form = six_signed_char if number == 0 else six_char
                 out.append(f"C  {side}. earthing impedance of trafo {label}")
-                out.append("  " + neutrals[number] + _BLANK * 3 + form(r) + form(x))
+                out.append(
+                    "  " + neutrals[number] + joint + _BLANK * 2
+                    + six_signed_char(z.real) + six_signed_char(z.imag)
+                )  # fmt: skip
+        if common != 0:
+            out.append(f"C  common earthing impedance of trafo {label}")
+            out.append(
+                "  " + joint + _BLANK * 3
+                + six_signed_char(common.real) + six_signed_char(common.imag)
+            )  # fmt: skip
+
+    def _three_winding_earthings(
+        self, component: SldComponent, voltages: Sequence[float], delta: bool
+    ) -> tuple[list[complex], complex]:
+        """What the neutrals need for the zero sequence impedances of the diagram.
+
+        Z0_12, Z0_13 and Z0_23 belong to the pairs of windings, as in the calculations. They
+        give the three impedances of the zero sequence, and a third of their difference from
+        those of the positive one goes between neutral and earth. A delta has no neutral: its
+        difference is an impedance that is common to the other two neutrals.
+        """
+
+        def value(name: str) -> float:
+            return self._value(component, name)
+
+        v1, v2, v3 = voltages
+        to_first = (1.0, (v1 / v2) ** 2, (v1 / v3) ** 2 if v3 > 0 else 1.0)
+        r1, r2, r3 = value("R1"), value("R2") * to_first[1], value("R3")
+        r3 *= to_first[2] * (3 if delta else 1)
+        # Z0 - Z of each pair, at the voltage of winding 1
+        more12, more13, more23 = (
+            impedance * (value(name) - 1 if value(name) > 0 else 0.0)
+            for name, impedance in (
+                ("Z0_12", complex(r1 + r2, value("X1"))),
+                ("Z0_13", complex(r1 + r3, value("X3"))),
+                ("Z0_23", complex(r2 + r3, value("X2") * to_first[1])),
+            )
+        )
+        size = abs(more12) + abs(more13) + abs(more23)
+        missing = [
+            _without_residue(more / 2, size)
+            for more in (
+                more12 + more13 - more23, more12 - more13 + more23, more13 + more23 - more12
+            )
+        ]  # fmt: skip
+        grounds = [complex(value(f"R{n}g"), value(f"X{n}g")) for n in (1, 2, 3)]
+        if not delta:
+            return [
+                ground + z / scale / 3
+                for ground, z, scale in zip(grounds, missing, to_first, strict=True)
+            ], 0j
+        common = missing[2] * (v2 / v1) / 3
+        first = grounds[0] + (missing[0] + missing[2]) / 3 - common
+        second = grounds[1] + (missing[1] + missing[2]) / to_first[1] / 3 - common
+        return [first, second], common
 
     def _load_impedance(self, component: SldComponent) -> complex:
         """Voltage / current, or without one of them ``NominalLoadPar``."""
@@ -1044,6 +1096,15 @@ def _motor_parameters(component: SldComponent, frequency: float) -> _GeneratorDa
         frequency_hz=frequency,
     )
     return _GeneratorData(parameters, rs, xd, xdd, xqd, xd2d, xq2d, tdd, tqd, td2d, tq2d)
+
+
+def _without_residue(value: complex, size: float) -> complex:
+    """The difference of two equal numbers is 0 and not what their rounding leaves."""
+    smallest = 1e-6 * size
+    return complex(
+        value.real if abs(value.real) > smallest else 0.0,
+        value.imag if abs(value.imag) > smallest else 0.0,
+    )
 
 
 def delta_wye_earthing(

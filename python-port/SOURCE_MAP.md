@@ -3209,8 +3209,19 @@ kept:
   file has to give the X0 of the motor too;
 - the no-load current of a three-winding transformer is the one `Trafo3wimp` guesses, 0.002
   times the root of the phase voltage and at least 0.04 A;
-- (Z0/Z - 1) Z / 3 of each winding in wye is added to its earthing impedance. For the
-  secondary R has the ratio "Z0_13" and X the ratio "Z0_12".
+- a three-winding transformer whose star has a negative reactance in one winding has 1e-5 ohm
+  there, and R3 of a delta is written as it is, though V3 is the voltage of the delta and R3
+  that of a phase: it is a third of what the calculations take.
+
+Not kept: the zero sequence of a three-winding transformer. `Trafo3WATP` adds (Z0/Z - 1) Z / 3 of
+each winding in wye to its earthing impedance, with "Z0_12" for winding 1, "Z0_13" for winding 2 (but
+"Z0_12" for its X) and "Z0_23" for winding 3. These are ratios of the pairs of windings: that is
+how the calculations take them, for the impedances 1-2, 1-3 and 2-3. It also writes 0 for a negative
+value of windings 2 and 3, and nothing for a delta. The port takes Z0 - Z of the three pairs apart
+into the three windings; what belongs to a delta is between the common point of the other two
+neutrals and earth. With all ratios at 1 the lines are Elplek's.
+`tests/test_exported_transformers.py` compares three-phase and earth faults on the three sides of
+Y-Y-Y and Y-Y-D transformers with the calculations, within 0.4 %.
 
 Not kept: the capacitance of a line. `LineATP` and `LineEMTP` read `gTrliS_S` twice, as the
 number of parallel lines too, and so write the susceptance squared: 9.0E-5 uS for 10 km with

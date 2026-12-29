@@ -12,6 +12,9 @@ Python functions may still change between minor versions.
 - The ATP and EMTP files have the capacitance of the lines. Elplek squares the susceptance, and
   30 uS become 0.00009 uS, so that a line has practically no charging current there. This differs
   from Elplek on purpose.
+- The ATP file has the zero sequence impedances of three-winding transformers that the calculations
+  have. "Z0/Z1" is given for the pairs of windings, and Elplek takes it for single windings, leaves
+  out negative values and forgets the delta. Nothing changes when the three ratios are 1.
 
 ## [0.3.9] - 2026-12-29
 

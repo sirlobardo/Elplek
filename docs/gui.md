@@ -761,10 +761,11 @@ selected lines.
 *File > Export data* writes the text files of Elplek:
 
 - the input files for ATP and EMTP, with the initial state for the chosen loads. They are those of
-  Elplek but for three errors that are corrected: the capacitance of lines, which Elplek writes
+  Elplek but for four errors that are corrected: the capacitance of lines, which Elplek writes
   as practically nothing, the earthing of the secondary of D-Y transformers,
   and the parallel units of transformers, of which Elplek writes one in the ATP file and forgets the
-  zero sequence and earthing impedances in the EMTP file. The coupling of a mutual impedance is
+  zero sequence and earthing impedances in the EMTP file, and the zero sequence of three-winding
+  transformers, for which Elplek takes the ratios of the wrong windings. The coupling of a mutual impedance is
   left out, as in Elplek,
 - the currents of the current transformers, and what the distance relays measure, at each time of
   the dynamic fault that is shown. Elplek has no impedances after a three-phase fault for a relay

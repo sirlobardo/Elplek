@@ -98,7 +98,19 @@ def _places(kind: str) -> list[tuple[SldDiagram, int]]:
     ]
 
 
+def _without_zero_sequence(lines: list[str]) -> list[str]:
+    """The lines without the neutrals and what is between them and earth."""
+    marks = [n for n, line in enumerate(lines) if "earthing impedance of trafo" in line]
+    kept = [line for n, line in enumerate(lines) if n not in marks and n - 1 not in marks]
+    return [
+        line[:8] + " " * 6 + line[14:] if line[8:10] in ("XX", "  ") and line[0] == " " else line
+        for line in kept
+    ]
+
+
 def test_three_winding_transformers() -> None:
+    """All lines where Z0 is Z, and otherwise those that the zero sequence does not change:
+    Elplek takes the ratios of the pairs of windings for single windings."""
     known = {
         "nodenames": Changing(lambda node, *_: node_names(node), 1, 2, 3),
         "neutralname": Changing(lambda node, r, x, _: _neutral_name(node, r, x), 3),
@@ -106,7 +118,7 @@ def test_three_winding_transformers() -> None:
     chosen = random.Random(3)
     names = SLD_PARAMETERS[THREE_WINDING][0]
     numbers = {name: names.index(name) + 1 for name in names}
-    compared = 0
+    compared = whole = 0
     for original, place in _places(THREE_WINDING):
         label = original.components[place].label
         others = _others() | {"lbl": label}
@@ -125,9 +137,18 @@ def test_three_winding_transformers() -> None:
             export.three_winding(place)
             data = _data(export, place)
             reference.run(data, lbl=label)
-            _same(export.lists.impedances, data.lines)
+            mine, theirs = export.lists.impedances, data.lines
+            unit = _changed(original, place, values).components[place]
+            # Elplek writes 0 for a negative earthing impedance of windings 2 and 3
+            lost = any(unit[name] < 0 for name in ("R2g", "X2g", "R3g", "X3g"))
+            if lost or any(unit[f"Z0_{n}"] not in (-1, 0, 1) for n in (12, 13, 23)):
+                mine, theirs = _without_zero_sequence(mine), _without_zero_sequence(theirs)
+            else:
+                whole += 1
+            _same(mine, theirs)
             compared += 1
     assert compared == 480
+    assert whole > 60
 
 
 def _same(mine: list[str], theirs: list[str]) -> None:

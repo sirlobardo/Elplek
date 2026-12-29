@@ -51,7 +51,8 @@ class Circuit:
         """The currents into the nodes that are earthed, with these voltages of the sources."""
         names = sorted({n.strip() for ends, _ in self.parts for pair in ends for n in pair} - {""})
         at = {name: i for i, name in enumerate(names)}
-        matrix = np.zeros((len(names), len(names)), dtype=complex)
+        # the delta of a three-winding transformer has no path to earth in the file
+        matrix = 1e-9 * np.eye(len(names), dtype=complex)
         for ends, admittance in self.parts:
             incidence = np.zeros((len(ends), len(names)))
             for row, (one, other) in enumerate(ends):
@@ -79,7 +80,8 @@ def _branch(circuit: Circuit, line: str) -> None:
     circuit.add([(line[2:8], line[8:14])], impedance)
 
 
-def _atp(text: str) -> Circuit:
+def _atp(text: str, count: int = 2) -> Circuit:
+    """``count`` is the number of windings of the transformers."""
     circuit, windings, magnetizing = Circuit(), [], 0.0
     lines = text.split("\r\n")
     lines = lines[lines.index("/BRANCH") + 1 :]
@@ -90,19 +92,15 @@ def _atp(text: str) -> Circuit:
             if line[26:38].strip():
                 magnetizing = OMEGA * float(line[32:38]) / float(line[26:32])
                 windings = []
-        elif line[:2] in (" 1", " 2"):
+            ends = []
+        elif line[:2] in (" 1", " 2", " 3"):
             if line[26:].strip():
                 windings.append(tuple(map(_number, (line[26:32], line[32:38], line[38:44]))))
-            ends = (line[2:8], line[8:14])
-            if line[1] == "1":
-                first = ends
-                continue
-            (r1, x1, v1), (r2, x2, v2) = windings
-            ratio, inside = v2 / v1, 1j * magnetizing
-            circuit.add([first, ends], [
-                [complex(r1, x1) + inside, inside * ratio],
-                [inside * ratio, complex(r2, x2) + inside * ratio**2],
-            ])  # fmt: skip
+            ends.append((line[2:8], line[8:14]))
+            if len(ends) == count:
+                turns = np.array([v for _, _, v in windings]) / windings[0][2]
+                leakage = np.diag([complex(r, x) for r, x, _ in windings])
+                circuit.add(ends, leakage + 1j * magnetizing * np.outer(turns, turns))
         elif not line.startswith(" " * 13) and line[26:].strip():
             _branch(circuit, line)
     return circuit
@@ -194,3 +192,46 @@ def test_parallel_units(kind, symbol, side, units) -> None:
         faulted = [f"{p}{nodes[3][0]}" for p in phases]
         current = abs(circuit.currents(voltages, faulted)[0])
         assert current == pytest.approx(expected, rel=5e-3, abs=0.05), fault
+
+
+THREE_WINDINGS = {"V1": 20000, "V2": 6000, "V3": 3000, "X1": 8, "X3": 20, "X2": 1.3,
+                  "R1": 0.3, "R2": 0.03, "R3": 0.008}  # fmt: skip
+RATIOS = [
+    (1, 1, 1),
+    (0.9, 0.9, 0.9),
+    (0.85, 0.9, 0.9),
+    (1.5, 3, 2),
+    (0.8, 1, 1),
+    (1, 1, 1.4),
+]
+EARTHINGS = [{}, {"R1g": 2, "X1g": 1, "R2g": 0.5, "X2g": 0.25, "R3g": 0.05, "X3g": 0.1}]
+
+
+@pytest.mark.parametrize("earthing", EARTHINGS, ids=("direct", "impedances"))
+@pytest.mark.parametrize("ratios", RATIOS, ids=str)
+@pytest.mark.parametrize("side", [1, 2, 3])
+@pytest.mark.parametrize("kind", [1, 2], ids=("YYY", "YYD"))
+def test_three_windings(kind, side, ratios, earthing) -> None:
+    """Z0_12, Z0_13 and Z0_23 are those of the pairs of windings."""
+    diagram = draw.add(draw.new_diagram(), "feeder_d_img", 160, 80)
+    diagram = draw.add(diagram, "Trafo3w_d_img", 160, 80)
+    transformer = diagram.components[1]
+    x, y = transformer.points[side - 1]
+    diagram = draw.add(diagram, "Short_d_img", x, y)
+    feeder = FEEDER | {"R1": 0.1, "X1": 1, "R2": 0.1, "X2": 1, "R0": 0.1, "X0": 1}
+    values = THREE_WINDINGS | earthing | {"type": kind}
+    values |= dict(zip(("Z0_12", "Z0_13", "Z0_23"), ratios, strict=True))
+    for place, wanted in ((0, feeder), (1, values)):
+        for name, value in wanted.items():
+            diagram = edit.change_parameter(diagram, place, name, str(value))
+    circuit = _atp(format_atp(diagram), 3)
+    nodes = connect_sld(diagram)
+    behind = next(ends[0][0].strip()[1:] for ends, _ in circuit.parts
+                  if ends[0][1].strip() == f"A{nodes[0][0]}")  # fmt: skip
+    voltages = {f"{p}{behind}": rect(20000 / math.sqrt(3), math.radians(angle))
+                for p, angle in (("A", 0), ("B", -120), ("C", 120))}  # fmt: skip
+    for fault, phases in (("single_line_to_ground", "A"), ("three_phase", "ABC")):
+        expected = abs(solve_sld_dynamic_fault(diagram, fault).fault_currents[0][0])
+        faulted = [f"{p}{nodes[2][0]}" for p in phases]
+        current = abs(circuit.currents(voltages, faulted)[0])
+        assert current == pytest.approx(expected, rel=4e-3, abs=0.05), fault
