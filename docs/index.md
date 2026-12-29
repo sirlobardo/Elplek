@@ -11,6 +11,9 @@ line, in Python and in a [window](gui.md).
     reached. The Apache License 2.0 in this repository came with the copy of Elplek that it was
     forked from. It must not be taken as a confirmed permission of the author.
 
+**[Install pyplek](getting-started.md#install)**: there are installers for Windows, macOS, Linux and
+FreeBSD, which need no Python, and it can be installed with pip.
+
 ```powershell
 pyplek iec network.sld --type 3ph --at B2
 ```

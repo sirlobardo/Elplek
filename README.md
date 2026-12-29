@@ -24,6 +24,10 @@ Linux and FreeBSD in the [releases](https://github.com/sirlobardo/Elplek/release
 
 ![A load flow in the window of pyplek](docs/images/gui-load-flow.png)
 
+The installers need no Python;
+[Getting started](https://sirlobardo.github.io/Elplek/getting-started/#install) tells which file is
+for which system. With Python, pip installs the commands:
+
 ```powershell
 python -m pip install "git+https://github.com/sirlobardo/Elplek@python-port"
 pyplek load-flow network.sld
