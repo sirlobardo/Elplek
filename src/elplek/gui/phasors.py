@@ -72,7 +72,7 @@ class PhasorSource:
         try:
             return self.read(place, step)
         except (KeyError, StopIteration, SldError):
-            # without values, its label is not unique, or it is bridged
+            # without values, or it is bridged
             return ()
 
 
@@ -99,13 +99,13 @@ def dynamic_phasors(fault: SldDynamicFault) -> PhasorSource:
             row = fault._rows.get(nodes[place][0]) if component.in_use else None
             voltages = [] if row is None else [_phases(fault._voltages[:, :, row])]
             measured = component.kind not in ("bus", "Voltmeter") and component.in_use
-            return ([fault.currents(component.label)] if measured else []), voltages
+            return ([fault.currents(place)] if measured else []), voltages
         if place not in fault._into:
             return [], []
         ends = range(len(fault.data._terminals(place)))
         return (
-            [fault.currents(component.label, end) for end in ends],
-            [fault.voltages(component.label, end) for end in ends],
+            [fault.currents(place, end) for end in ends],
+            [fault.voltages(place, end) for end in ends],
         )
 
     def read(place: int | None, step: int) -> tuple[Phasors, ...]:
@@ -134,17 +134,17 @@ def steady_phasors(state: SldInitialState | SldOpenLineFault) -> PhasorSource:
         if place is None:
             return ()
         component = diagram.components[place]
-        label, currents, voltages = component.label, [], []
+        currents, voltages = [], []
         if component.kind in _AT_NODES:
             row = state._rows.get(nodes[place][0]) if component.in_use else None
             if row is not None:
                 voltages = [_phases(state._voltages[:, :, row])[0]]
             if component.kind not in ("bus", "Voltmeter") and component.in_use:
-                currents = [state.currents(label)]
+                currents = [state.currents(place)]
         elif place in state._into:
             ends = range(len(state.data._terminals(place)))
-            currents = [state.currents(label, end) for end in ends]
-            voltages = [state.voltages(label, end) for end in ends]
+            currents = [state.currents(place, end) for end in ends]
+            voltages = [state.voltages(place, end) for end in ends]
         name = _name(diagram, place)
         return tuple(_named(name, "A", currents) + _named(name, "V", voltages))
 
@@ -173,7 +173,7 @@ def iec_phasors(fault: SldIecFault) -> PhasorSource:
         voltages = voltage(nodes[place][0]) if component.kind in _AT_NODES else []
         if component.kind in ("bus", "Voltmeter"):
             return tuple(_named(name, "V", voltages))
-        currents = list(fault[component.label])
+        currents = list(fault[place])
         shifted = {p for group in fault._transformer_currents() for p in fault.data.places[group]}
         if place in shifted or component.kind in _MOTORS:
             # these are given as currents into the bus
@@ -201,7 +201,7 @@ def load_flow_phasors(result: SldLoadFlowResult) -> PhasorSource:
             voltage = result.load_flow.bus_voltages.get(result.data.nodes[place][0])
             found = [] if voltage is None else [Phasors(name, "V", balanced(voltage))]
             if component.kind not in ("bus", "Voltmeter"):
-                current = sld_load_flow_current(result, component.label)
+                current = sld_load_flow_current(result, place)
                 found.insert(0, Phasors(name, "A", balanced(current)))
             return tuple(found)
         if state is None:

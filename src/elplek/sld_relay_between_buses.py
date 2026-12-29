@@ -38,6 +38,7 @@ of ``CreateMarkers`` and the button "check parallel paths").
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -349,10 +350,13 @@ def _find_link(
     diagram: SldDiagram, upstream: str, downstream: str, forbidden: tuple[str, ...]
 ) -> tuple[list[SldLinkLine], str]:
     nodes = connect_sld(diagram)
-    places = {c.label: i for i, c in enumerate(diagram.components)}
+    found = [(c.label, i) for i, c in enumerate(diagram.components) if c.kind == _BUS]
+    places, count = dict(found), Counter(label for label, _ in found)
     for label in (upstream, downstream, *forbidden):
-        if label not in places or diagram.components[places[label]].kind != _BUS:
+        if label not in places:
             raise ValueError(f"{label} is not a bus")
+        if count[label] > 1:
+            raise ValueError(f"{count[label]} buses are labelled {label!r}")
     up, down = (nodes[places[label]][0] for label in (upstream, downstream))
     buses = [
         nodes[i][0]

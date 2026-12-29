@@ -231,8 +231,9 @@ class SldIecFault:
     solution: ElplekIecFault
     fault_type: FaultType = "three_phase"
 
-    def __getitem__(self, label: str) -> tuple[PhaseCurrents, ...]:
-        """The initial phase currents of a component, by its label.
+    def __getitem__(self, label: str | int) -> tuple[PhaseCurrents, ...]:
+        """The initial phase currents of a component, by its label or, as labels may
+        repeat, by its place in the diagram.
 
         Feeders, generators and motors have one entry, the current into their
         bus. Lines, impedances and capacitors have two, into the first end and out of
@@ -242,7 +243,8 @@ class SldIecFault:
         has one, from its first terminal to its second one. A summing current transformer
         has its weighted sum.
         """
-        component = self.data.diagram.find(label)
+        diagram = self.data.diagram
+        component = diagram.components[label] if isinstance(label, int) else diagram.find(label)
         if component.kind in _MEASURING and component.in_use:
             place = next(i for i, c in enumerate(self.data.diagram.components) if c is component)
             return (self._measured(place),)

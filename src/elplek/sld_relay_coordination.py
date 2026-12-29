@@ -283,8 +283,8 @@ class _Faults:
         if self.old is None:
             first = 3 * index  # the terminals of a mutual impedance: three for each line
             return (
-                self.state.voltages(component.label, first)[0],
-                self.state.voltages(component.label, first + 1)[0],
+                self.state.voltages(line, first)[0],
+                self.state.voltages(line, first + 1)[0],
             )
         nodes = connect_sld(self.diagram)[line]
         first = _MUTUAL_NODES * index if component.kind == _MUTUAL else 0

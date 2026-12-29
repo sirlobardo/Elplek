@@ -80,7 +80,7 @@ from __future__ import annotations
 import warnings
 from cmath import exp, phase
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from math import cos, pi, radians, sqrt
 
 import numpy as np
@@ -150,6 +150,9 @@ class SldRelayActivation:
     A combined relay has one entry for each of its modules: ``quantity`` is "P", "G" or
     "Q", and ``unit`` 2 for the second one of a recloser or user defined relay. ``reverse``
     tells that a directional one would act, but for a fault in the other direction.
+
+    Labels may repeat in a diagram: ``place``, ``relay_places`` and ``acting_place`` are the
+    places of the same components in ``diagram.components``.
     """
 
     current_transformer: str
@@ -159,6 +162,9 @@ class SldRelayActivation:
     quantity: str | None = None
     unit: int = 1
     reverse: bool = False
+    place: int | None = field(default=None, compare=False)
+    relay_places: tuple[int, ...] = field(default=(), compare=False)
+    acting_place: int | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -490,6 +496,7 @@ def _constant_definite_time(
 def _simple_activation(
     transformer: SldComponent,
     relays: Sequence[SldComponent],
+    places: Sequence[int],
     times: Sequence[float] | None,
     currents: Sequence[float],
 ) -> SldRelayActivation:
@@ -526,6 +533,7 @@ def _simple_activation(
         tuple(relay.label for relay in relays),
         time,
         acting.label if acting is not None else None,
+        acting_place=next((i for i, r in zip(places, relays) if r is acting), None),
     )
 
 
@@ -592,6 +600,7 @@ def _module_curve(
 def _combined_activation(
     transformer: SldComponent,
     relay: SldComponent,
+    acting_place: int,
     times: Sequence[float] | None,
     currents: dict[str, list[float]],
     module: int,
@@ -650,6 +659,7 @@ def _combined_activation(
         quantity,
         module % 2 + 1 if two_units else 1,
         reverse,
+        acting_place=acting_place if time is not None else None,
     )
 
 
@@ -774,9 +784,11 @@ def sld_relay_activations(
     grouped = dict(
         zip(map(id, diagram.components), sld_relay_parameter_groups(diagram).components)
     )
-    activations = []
+    activations: list[SldRelayActivation] = []
     directional: list[str] = []
+    places = {id(component): place for place, component in enumerate(diagram.components)}
     for place, relays in _relay_groups(diagram):
+        before = len(activations)
         transformer = diagram.components[place]
         if isinstance(fault, SldDynamicFault):
             currents = {
@@ -787,8 +799,11 @@ def sld_relay_activations(
             }
         else:
             currents = _initial_relay_currents(transformer, fault._measured(place))
+        at = tuple(places[id(relay)] for relay in relays)
         if relays[0].kind in _SIMPLE:
-            activations.append(_simple_activation(transformer, relays, times, currents["P"]))
+            activations.append(
+                _simple_activation(transformer, relays, at, times, currents["P"])
+            )
         else:
             measured = (
                 _measured_by(fault, place, relays[0])
@@ -800,6 +815,7 @@ def sld_relay_activations(
                     _combined_activation(
                         transformer,
                         grouped[id(relays[0])],
+                        at[0],
                         times,
                         currents,
                         module,
@@ -815,6 +831,9 @@ def sld_relay_activations(
             if times is None and _is_directional(grouped[id(relays[0])]):
                 if relays[0].label not in directional:
                     directional.append(relays[0].label)
+        activations[before:] = [
+            replace(one, place=place, relay_places=at) for one in activations[before:]
+        ]
     if directional:
         # ``dir_warn`` of ``RelayTime`` (``shortcmp.pas``), shown by ``ShowWarnings``
         warnings.warn(

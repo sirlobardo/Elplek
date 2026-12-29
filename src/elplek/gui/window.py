@@ -3167,16 +3167,14 @@ class MainWindow(QMainWindow):
         """The curves or the zones of what is selected, if it has any."""
         if self.curves_dock.isHidden():
             return False
-        components = self.diagram.components
         places = self.view.selected_places()
-        labels = {components[place].label for place in places} - {""}
-        if self.curves.has_relays(labels):
-            self.curves.show_labels(labels)
+        if self.curves.has_relays(places):
+            self.curves.show_places(places)
             self.curve_tabs.setCurrentWidget(self.curves)
         elif self.distances.show_places(places):
             self.curve_tabs.setCurrentWidget(self.distances)
         else:  # a transformer, line or motor; it does not hide the R-X diagram
-            return self.curves.show_labels(labels)
+            return self.curves.show_places(places)
         return True
 
     # -- the coordination of relays
@@ -3234,7 +3232,10 @@ class MainWindow(QMainWindow):
         wanted = self.study.coordination
         if self.curves_dock.isHidden():
             self.curves_action.trigger()
-        self.curves.show_labels({wanted.downstream, wanted.upstream})
+        self.curves.show_places([
+            place for place, component in enumerate(self.diagram.components)
+            if component.label in (wanted.downstream, wanted.upstream)
+        ])  # fmt: skip
         self.curve_tabs.setCurrentWidget(self.curves)
 
     # -- the calculators

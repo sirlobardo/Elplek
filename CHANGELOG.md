@@ -11,6 +11,14 @@ Python functions may still change between minor versions.
 
 - The ATP and EMTP files of a diagram in which two loads or sources have the same label are written.
   The export stopped with "2 components are labelled".
+- Components whose labels repeat, which Elplek allows, all show their results in the window. Their
+  notes at the drawing, their phasors and their lines in the table were left out without a word,
+  and relays with the same label shared one time. The lists of the relay curves and of the R-X
+  diagram tell them apart as "R1" and "R1 [2]".
+- `fault --ct`, `iec --ct`, `initial-state`, `open-line` and the files of currents and impedances
+  with time also work with labels that repeat, and so does the relay coordination for all
+  components except the current transformers and buses that it is asked about. "Calculate 1" took
+  the last one of several buses with the same label, and now it says that there are several.
 
 ## [0.3.10] - 2026-12-29
 

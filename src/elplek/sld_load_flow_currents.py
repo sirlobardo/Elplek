@@ -11,14 +11,15 @@ from .sld_load_flow import _MUTUAL, _STAR, SldLoadFlowResult, _gives_out, _termi
 from .sld_summing import SUMMING_TRANSFORMER, summed_currents
 
 
-def sld_load_flow_current(result: SldLoadFlowResult, label: str) -> complex:
+def sld_load_flow_current(result: SldLoadFlowResult, label: str | int) -> complex:
     """The current of phase a in A from the first terminal of a current transformer to its
-    second one, or the weighted sum of a summing current transformer.
+    second one, or the weighted sum of a summing current transformer. It is given by its label
+    or by its place in the diagram, as labels may repeat.
 
     Raises KeyError for another component, or if the label is not unique.
     """
     diagram = result.data.diagram
-    component = diagram.find(label)
+    component = diagram.components[label] if isinstance(label, int) else diagram.find(label)
     if "Current Transformer" not in component.kind or not component.in_use:
         raise KeyError(f"{component.kind} {label} measures no current")
     place = next(i for i, c in enumerate(diagram.components) if c is component)

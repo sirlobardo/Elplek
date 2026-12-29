@@ -219,8 +219,13 @@ def _dynamic(arguments: argparse.Namespace, diagram: SldDiagram) -> SldDynamicFa
     )
 
 
-def _transformers(diagram: SldDiagram) -> list[str]:
-    return [c.label for c in diagram.components if c.kind in _MEASURING and c.in_use and c.label]
+def _transformers(diagram: SldDiagram) -> list[tuple[int, str]]:
+    """The places of the current transformers, as labels may repeat, and their labels."""
+    return [
+        (place, c.label)
+        for place, c in enumerate(diagram.components)
+        if c.kind in _MEASURING and c.in_use and c.label
+    ]
 
 
 def _info(arguments: argparse.Namespace, out: _Output) -> None:
@@ -243,11 +248,11 @@ def _fault(arguments: argparse.Namespace, out: _Output) -> None:
     diagram = _diagram(arguments)
     fault = _dynamic(arguments, diagram)
     out.header("t (s)", "place", complex_names=[f"I{p}" for p in _PHASES])
-    labels = _transformers(diagram) if arguments.ct else []
+    transformers = _transformers(diagram) if arguments.ct else []
     for index, time in enumerate(fault.times):
         out.add(f"{time:g}", "fault", values=fault.fault_currents[index], unit=" A")
-        for label in labels:
-            out.add(f"{time:g}", label, values=fault.currents(label)[index], unit=" A")
+        for place, label in transformers:
+            out.add(f"{time:g}", label, values=fault.currents(place)[index], unit=" A")
     out.write(sys.stdout)
     if arguments.save_currents:
         write_currents_with_time(fault, arguments.save_currents)
@@ -267,8 +272,8 @@ def _iec(arguments: argparse.Namespace, out: _Output) -> None:
     solution = fault.solution
     out.header("place", complex_names=[f"I{p}" for p in _PHASES])
     out.add("fault", values=solution.fault.phase_currents, unit=" A")
-    for label in _transformers(diagram) if arguments.ct else []:
-        out.add(label, values=fault[label][0], unit=" A")
+    for place, label in _transformers(diagram) if arguments.ct else []:
+        out.add(label, values=fault[place][0], unit=" A")
     out.write(sys.stdout)
     print(f"ip: {solution.peak_current:.6g} A (kappa {solution.peak_factor:.4g})")
     if arguments.type == "3ph":  # Elplek calculates it for this fault only
@@ -352,12 +357,12 @@ def _or_none(value):
 def _steady(diagram: SldDiagram, state, out: _Output) -> None:
     """The phase voltages and currents of every component that has them, by terminal."""
     out.header("component", "terminal", "phase", complex_names=["V", "I"])
-    for component in diagram.components:
+    for place, component in enumerate(diagram.components):
         if not component.label:
             continue
         for terminal in range(len(component.points)):
-            voltages = _or_none(lambda: state.voltages(component.label, terminal))
-            currents = _or_none(lambda: state.currents(component.label, terminal))
+            voltages = _or_none(lambda: state.voltages(place, terminal))
+            currents = _or_none(lambda: state.currents(place, terminal))
             if voltages is None and currents is None:
                 continue
             for index, name in enumerate(_PHASES):

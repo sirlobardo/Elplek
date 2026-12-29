@@ -115,7 +115,7 @@ def solve_sld_iec_all_buses(
         station_fault, at_auxiliary = first.fault_bus_id, first.fault_at_auxiliary
     currents: dict[int, tuple[float, float, float]] = {}
     equipment = uncorrected = None
-    others: dict[str, float] = {}  # labels, with the difference to the fault alone
+    others: dict[int, float] = {}  # places, with the difference to the fault alone
     for place in found:
         data = sld_iec_network(diagram, fault_at=place)
         if equipment is None:
@@ -147,10 +147,11 @@ def solve_sld_iec_all_buses(
                 phases = fault_currents(fault_type, voltage, *impedances, fault_impedance)
                 largest, single = max(currents[place]), max(abs(value) for value in phases)
                 if abs(largest - single) > _NOTICED * single:
-                    others[components[place].label] = abs(largest / single - 1)
+                    others[place] = abs(largest / single - 1)
     if others:
+        labels = ", ".join(components[place].label for place in others)
         warnings.warn(
-            f"a fault alone at {', '.join(others)} has another current, by up to "
+            f"a fault alone at {labels} has another current, by up to "
             f"{100 * max(others.values()):.0f} %: like Elplek, the calculation takes the factors "
             "of a power station once for all buses",
             PowerStationWarning,

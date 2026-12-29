@@ -110,7 +110,8 @@ class SldDistanceMeasurement:
 class SldDistanceRelay:
     """A distance relay as a ground and as a phase relay.
 
-    ``function`` is the one that Elplek shows with its button "auto".
+    ``function`` is the one that Elplek shows with its button "auto". ``place`` is that of the
+    relay in the diagram, where labels may repeat.
     """
 
     relay: str
@@ -118,6 +119,7 @@ class SldDistanceRelay:
     ground: SldDistanceMeasurement
     phase: SldDistanceMeasurement
     function: Literal["ground", "phase"]
+    place: int | None = field(default=None, compare=False)
 
     @property
     def shown(self) -> SldDistanceMeasurement:
@@ -680,6 +682,7 @@ def sld_distance_relays(
                 _measurement(relay, ground, True, measured, zero_voltage),
                 _measurement(relay, between, False, measured, zero_voltage),
                 "ground" if fault.fault_type == "single_line_to_ground" else "phase",
+                index,
             )
         )
     return tuple(results)

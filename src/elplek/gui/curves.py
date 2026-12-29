@@ -34,11 +34,11 @@ from ..relay_curves import MAX_TIME
 from ..sld import SldDiagram
 from ..sld_equipment_curves import SldEquipmentCurve, sld_equipment_curves
 from ..sld_relay_characteristics import SldRelayCharacteristic, sld_relay_characteristics
-from ..sld_relays import relays_at_transformers
 from ..sld_saved_graphs import COORDINATION, SavedGraph, saved_graphs
 from .curves_page import curves_page
 from .document import DocumentWidget
 from .language import tr
+from .names import distinct_names
 from .saved_graphs import SavedGraphsButton
 from .study import RelayTrace, quantity
 from .theme import tone
@@ -62,11 +62,11 @@ _LEFT, _TOP, _RIGHT, _BOTTOM = 52, 14, 16, 44
 Curve = SldRelayCharacteristic | SldEquipmentCurve
 
 
-def _labels(curve: Curve) -> tuple[str, ...]:
+def _places(curve: Curve) -> set[int | None]:
     """Those of the relays and their current transformer, or of the equipment."""
     if isinstance(curve, SldEquipmentCurve):
-        return (curve.component,)
-    return (*curve.relays, curve.current_transformer)
+        return {curve.place}
+    return {*curve.relay_places, curve.place}
 
 
 def _kind(curve: Curve) -> str:
@@ -603,6 +603,11 @@ class CurvePanel(QWidget):
         if diagram is not None:
             try:
                 curves = sld_relay_characteristics(diagram)
+                names = distinct_names(diagram, [i for c in curves for i in c.relay_places])
+                curves = [
+                    replace(c, relays=tuple(names[place] for place in c.relay_places))
+                    for c in curves
+                ]
             except (ArithmeticError, LookupError, ValueError) as error:
                 self._message = str(error)
                 curves = ()
@@ -629,62 +634,49 @@ class CurvePanel(QWidget):
             curves = sld_equipment_curves(diagram)
         except (ArithmeticError, LookupError, TypeError, ValueError):
             return []  # the study tells what is wrong with the diagram
+        names = distinct_names(diagram, [curve.place for curve in curves])
         return [
-            (f"{curve.component} {curve.number}" if curve.number > 1 else curve.component, curve)
+            (names[curve.place] + (f" {curve.number}" if curve.number > 1 else ""), curve)
             for curve in curves
         ]
 
-    def show_labels(self, labels: Collection[str]) -> bool:
-        """Only the curves of these relays or current transformers, if they are any."""
-        labels = {label for label in labels if label}
-        chosen = [
-            (name, curve) for name, curve in self._all
-            if labels & {*_labels(curve)}
-        ]  # fmt: skip
+    def show_places(self, places: Collection[int]) -> bool:
+        """Only the curves of the relays or current transformers at these places, if any."""
+        chosen = [(name, curve) for name, curve in self._all if {*places} & _places(curve)]
         if not chosen:
             return False
         self._visible = {name for name, curve in chosen if curve.points}
-        relays = dict.fromkeys(_labels(curve)[0] for _, curve in chosen)
+        relays = dict.fromkeys(
+            curve.component if isinstance(curve, SldEquipmentCurve) else curve.relays[0]
+            for _, curve in chosen
+        )
         self._message = f"No curve is set in {', '.join(relays)}."
         self._update()
         return True
 
     def shown_relays(self) -> tuple[int, ...]:
         """The places of the relays whose curves are shown, those of a transformer together."""
-        shown = {
-            (curve.current_transformer, curve.relays) for name, curve in self._all
+        shown = dict.fromkeys(
+            curve.relay_places for name, curve in self._all
             if name in self._visible and isinstance(curve, SldRelayCharacteristic)
-        }  # fmt: skip
-        if not shown or self._diagram is None:
-            return ()
-        return tuple(
-            place for transformer, relays in relays_at_transformers(self._diagram)
-            if (self._diagram.components[transformer].label,
-                tuple(self._diagram.components[place].label for place in relays)) in shown
-            for place in relays
         )  # fmt: skip
+        return tuple(place for relays in shown for place in relays)
 
     def _show_saved(self, graph: SavedGraph) -> None:
         """The curves of these relays only. Those of equipment are not in Elplek's list, and
         stay as they are."""
-        chosen = {
-            (self._diagram.components[transformer].label,
-             tuple(self._diagram.components[place].label for place in relays))
-            for transformer, relays in relays_at_transformers(self._diagram)
-            if {*relays} & {*graph.relays}
-        }  # fmt: skip
         self._set_visible(
             name for name, curve in self._all
             if curve.points and (
-                (curve.current_transformer, curve.relays) in chosen
+                bool({*curve.relay_places} & {*graph.relays})
                 if isinstance(curve, SldRelayCharacteristic) else name in self._visible
             )
         )  # fmt: skip
 
-    def has_relays(self, labels: Collection[str] | None = None) -> bool:
-        """Whether there are curves of relays, or those of one with one of these labels."""
+    def has_relays(self, places: Collection[int] | None = None) -> bool:
+        """Whether there are curves of relays, or those of one at one of these places."""
         return any(
-            labels is None or {*labels} & {*_labels(curve)}
+            places is None or {*places} & _places(curve)
             for _, curve in self._all if isinstance(curve, SldRelayCharacteristic)
         )  # fmt: skip
 

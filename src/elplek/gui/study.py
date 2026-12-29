@@ -287,24 +287,21 @@ def _relay_times(
     unit of a recloser relay after the first one. None of them is the first to act if a
     distance relay does so ``before``.
     """
-    times: dict[str, dict[tuple[str, int], tuple[str, str]]] = {}
+    times: dict[int, dict[tuple[str, int], tuple[str, str]]] = {}
     first, shortest = None, before
     for activation in activations:
-        if activation.time_s is not None and activation.relay is not None:
-            label, time = activation.relay, activation.time_s
+        if activation.time_s is not None and activation.acting_place is not None:
+            place, time = activation.acting_place, activation.time_s
             texts = (f"{time:.2f}", f"{time:.4g} s")
             if time < shortest:
-                first, shortest = (label, activation.quantity or "", activation.unit), time
+                first, shortest = (place, activation.quantity or "", activation.unit), time
         elif activation.reverse:
-            label, texts = activation.relays[0], ("R", "R")
+            place, texts = activation.relay_places[0], ("R", "R")
         else:
             continue
-        times.setdefault(label, {})[activation.quantity or "", activation.unit] = texts
+        times.setdefault(place, {})[activation.quantity or "", activation.unit] = texts
     notes = {}
-    for index, component in enumerate(diagram.components):
-        if component.label not in times or "elay" not in component.kind:
-            continue
-        modules = times[component.label]
+    for index, modules in times.items():
         pieces: list[tuple[str, str]] = []
         for name in dict.fromkeys(name for name, _ in modules):
             units = [modules.get((name, unit), ("–", ""))[0] for unit in (1, 2)]
@@ -315,7 +312,7 @@ def _relay_times(
             for number, text in enumerate(units, start=1):
                 if number == 2:
                     pieces.append((" · ", name))
-                is_first = (component.label, name, number) == first
+                is_first = (index, name, number) == first
                 pieces.append((text, "first" if is_first else name))
             pieces.append((unit, name))
         notes[index] = tuple(pieces)
@@ -325,21 +322,16 @@ def _relay_times(
         for unit in (1, 2)
         if any((name, unit) in modules for modules in times.values())
     ]
-    at = {
-        component.label: index
-        for index, component in enumerate(diagram.components)
-        if "elay" in component.kind
-    }
     lines = [
         {
-            "Component": label,
-            _AT: at.get(label),
+            "Component": diagram.components[place].label,
+            _AT: place,
             **{
                 f"t{name}" + (" (2)" if unit == 2 else ""): modules.get((name, unit), ("", ""))[1]
                 for name, unit in columns
             },
         }
-        for label, modules in times.items()
+        for place, modules in times.items()
     ]
     return notes, lines
 
@@ -400,17 +392,11 @@ def _distance(
                 line["t"] = f"{shown.time_s:.4g} s"
         elif any(z is not None and abs(z) < _NO_CURRENT for z in shown.impedances):
             text = tr("outside the zones")
-        found = (i for i, c in enumerate(diagram.components)
-                 if c.label == relay.relay and "distance relay" in c.kind)  # fmt: skip
-        line[_AT] = next(found, None)
+        line[_AT] = relay.place
         lines.append(line)
         if text:
             kind = "first" if shown.time_s is not None and shown.time_s <= shortest else ""
-            notes |= {
-                index: ((text, kind),)
-                for index, component in enumerate(diagram.components)
-                if component.label == relay.relay and "distance relay" in component.kind
-            }
+            notes[relay.place] = ((text, kind),)
     return notes, lines
 
 
@@ -458,7 +444,7 @@ def _dynamic(
     currents = {
         index: (component, values)
         for index, component in _measuring(diagram)
-        if (values := _available(lambda c=component: fault.currents(c.label))) is not None
+        if (values := _available(lambda i=index: fault.currents(i))) is not None
     }
     source, frames = dynamic_phasors(fault), []
     for step, time in enumerate(fault.times):
@@ -492,7 +478,7 @@ def _iec(diagram: SldDiagram, study: Study) -> _Results:
     if study.fault == "3ph":  # Elplek calculates it for this fault only
         lines[0]["Breaking Ib"] = quantity(solution.breaking_current, "A")
     for index, component in _measuring(diagram):
-        values = _available(lambda c=component: fault[c.label])
+        values = _available(lambda i=index: fault[i])
         if values is not None:
             notes[index] = _measured(component, values[0])
             lines.append(_measured_line(component, values[0], "I″") | {_AT: index})
@@ -526,8 +512,8 @@ def _load_flow(diagram: SldDiagram, study: Study) -> _Results:
             continue
         if component.kind in _CURRENT_TRANSFORMERS and component.in_use and label:
             try:
-                current = sld_load_flow_current(result, label)
-            except (KeyError, ValueError):  # the label is not unique, or it is bridged
+                current = sld_load_flow_current(result, index)
+            except (KeyError, ValueError):  # it is bridged
                 continue
             phases = balanced(current)
             notes[index] = _measured(component, phases)

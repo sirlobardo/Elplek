@@ -120,12 +120,12 @@ def _degrees(value: float) -> str:
 
 
 def _rows(
-    result: SldDynamicFault, label: str, unsymmetrical: bool
+    result: SldDynamicFault, place: int, unsymmetrical: bool
 ) -> list[tuple[float, ...]]:
     """Magnitudes and angles of phases a, b, c and of the sum, at each time."""
     rows = []
-    zeros = [zero for _, _, zero in result.sequence_currents(label)]
-    for (a, b, c), zero in zip(result.currents(label), zeros, strict=True):
+    zeros = [zero for _, _, zero in result.sequence_currents(place)]
+    for (a, b, c), zero in zip(result.currents(place), zeros, strict=True):
         if not unsymmetrical:
             size, angle = single(abs(a)), _angle(a)
             rows.append((size, angle, size, angle - 120, size, angle + 120, 0.0, 0.0))
@@ -179,14 +179,14 @@ def format_currents_with_time(
     lines = [*_head(result, when), fault_position_text(result)]
     unsymmetrical = result.fault_type != "three_phase"
     chosen = None if labels is None else set(labels)
-    for component in diagram.components:
+    for place, component in enumerate(diagram.components):
         if not component.in_use or component.kind not in _WRITTEN:
             continue
         if chosen is not None and component.label not in chosen:
             continue
         lines.append(component.label)
         lines.append(_HEADER + (_SEQUENCES if unsymmetrical else ""))
-        for time, row in zip(result.times, _rows(result, component.label, unsymmetrical),
+        for time, row in zip(result.times, _rows(result, place, unsymmetrical),
                              strict=True):  # fmt: skip
             text = fixed(single(time), 3).rjust(7)
             for size, angle in zip(row[0::2], row[1::2], strict=True):
@@ -292,7 +292,7 @@ def format_impedances_with_time(
                     f"{relay.label}: Elplek keeps no phase currents of {transformer.label} "
                     "after a three-phase fault"
                 )
-            rows = _rows(result, transformer.label, unsymmetrical)
+            rows = _rows(result, place, unsymmetrical)
         k0 = cmath.rect(_setting(relay, "p1"), math.radians(_setting(relay, "p2")))
         lines += [relay.label, _TITLE]
         for time, voltage, row in zip(result.times, voltages, rows, strict=True):

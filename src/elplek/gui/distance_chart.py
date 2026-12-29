@@ -51,6 +51,7 @@ from ..sld_saved_graphs import COORDINATION, saved_graphs
 from .document import DocumentWidget
 from .language import tr
 from .markers import LINE_COLORS, MarkerDialog, draw_symbol
+from .names import distinct_names
 from .saved_graphs import SavedGraphsButton
 from .theme import tone
 
@@ -904,13 +905,18 @@ class DistancePanel(QWidget):
                         function: sld_distance_characteristics(diagram, function)
                         for function in ("phase", "ground")
                     }
+                    names = distinct_names(diagram, [c.place for c in self._all["phase"]])
+                    self._all = {  # by names that the list can tell apart
+                        function: tuple(replace(c, relay=names[c.place]) for c in found)
+                        for function, found in self._all.items()
+                    }
                     self._groups = other_groups(diagram)
             except (ArithmeticError, LookupError, ValueError) as error:
                 self._all, self._problem = {}, str(error)
             relays = self._all.get("phase", ())
             self.relays.clear()
             for characteristic in relays:
-                self.relays.addItem(characteristic.relay or "–", characteristic.place)
+                self.relays.addItem(characteristic.relay, characteristic.place)
         self._update()
 
     def has_relays(self) -> bool:
@@ -952,8 +958,8 @@ class DistancePanel(QWidget):
         self._update()
 
     def _placed(self, row: int) -> Placed:
-        label = self._all["phase"][row].relay
-        measured = next((r for r in self._measured if r.relay == label), None)
+        place = self._all["phase"][row].place
+        measured = next((r for r in self._measured if r.place == place), None)
         automatic = measured.function if measured is not None else self._automatic
         function = self.function.currentData() or automatic
         measurement = getattr(measured, function) if measured is not None else None

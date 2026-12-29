@@ -14,7 +14,7 @@ currents with the ratio of the voltage levels, as Elplek does (``TransformCurr``
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from math import exp, log
 
 from .relay_curves import MAX_TIME
@@ -101,6 +101,8 @@ class SldRelayCharacteristic(TimeCurrentCurve):
 
     ``quantity`` and ``unit`` are those of `elplek.sld_relays.SldRelayActivation`. ``voltage``
     is the nominal voltage in V that the currents are at, or ``None`` if it is not known.
+    ``place`` and ``relay_places`` are the places of the components in the diagram, where
+    labels may repeat.
     """
 
     current_transformer: str
@@ -109,6 +111,8 @@ class SldRelayCharacteristic(TimeCurrentCurve):
     quantity: str | None = None
     unit: int = 1
     voltage: float | None = None
+    place: int | None = field(default=None, compare=False)
+    relay_places: tuple[int, ...] = field(default=(), compare=False)
 
 
 def _primary_ratio(transformer: SldComponent) -> float:
@@ -219,18 +223,20 @@ def sld_relay_characteristics(
         zip(map(id, diagram.components), sld_relay_parameter_groups(diagram).components)
     )
     voltages = sld_voltage_levels(diagram)
+    places = {id(component): place for place, component in enumerate(diagram.components)}
     found = []
     for place, relays in _relay_groups(diagram):
         transformer = diagram.components[place]
         ratio = _primary_ratio(transformer)
         end = LARGEST_CURRENT / ratio
         labels = tuple(relay.label for relay in relays)
+        at = tuple(places[id(relay)] for relay in relays)
 
-        def add(points, quantity=None, unit=1, voltage=voltages[place]):
+        def add(points, quantity=None, unit=1, place=place, at=at):
             primary = tuple((current * ratio, time) for current, time in points)
             found.append(
                 SldRelayCharacteristic(
-                    transformer.label, labels, primary, quantity, unit, voltage
+                    transformer.label, labels, primary, quantity, unit, voltages[place], place, at
                 )
             )
 
