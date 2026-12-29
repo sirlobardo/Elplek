@@ -88,8 +88,9 @@ class _SteadyState(_ComponentResults):
     _voltages: np.ndarray = field(repr=False)  # one time, sequence, row
     _into: dict[int, dict[int, np.ndarray]] = field(repr=False)
 
-    def currents(self, label: str, terminal: int = 0) -> PhaseCurrents:
-        """Phase currents of a component, counted as in `SldDynamicFault.currents`.
+    def currents(self, label: str | int, terminal: int = 0) -> PhaseCurrents:
+        """Phase currents of a component, by its label or its place in the diagram, counted
+        as in `SldDynamicFault.currents`.
 
         An unsymmetrical load takes its current.
         """
@@ -98,8 +99,8 @@ class _SteadyState(_ComponentResults):
     def sequence_currents(self, label: str, terminal: int = 0) -> PhaseCurrents:
         return _sequences(self._component_currents(label, terminal))[0]
 
-    def voltages(self, label: str, terminal: int = 0) -> PhaseCurrents:
-        """Phase voltages at a component's terminal, by its label."""
+    def voltages(self, label: str | int, terminal: int = 0) -> PhaseCurrents:
+        """Phase voltages at a component's terminal, by its label or its place."""
         return _phases(self._component_voltages(label, terminal))[0]
 
     def sequence_voltages(self, label: str, terminal: int = 0) -> PhaseCurrents:

@@ -180,7 +180,10 @@ class _ComponentResults:
         """The current into a fault on this side of a current transformer."""
         raise NotImplementedError
 
-    def _find(self, label: str) -> int:
+    def _find(self, label: str | int) -> int:
+        """The place of a component by its label, or its place itself: labels may repeat."""
+        if isinstance(label, int):
+            return label
         components = self.data.diagram.components
         component = self.data.diagram.find(label)
         # `is`, because equal components may be drawn twice
@@ -196,7 +199,7 @@ class _ComponentResults:
             raise KeyError(f"{label} has no terminal {terminal}")
         return nodes
 
-    def _component_voltages(self, label: str, terminal: int) -> np.ndarray:
+    def _component_voltages(self, label: str | int, terminal: int) -> np.ndarray:
         place = self._find(label)
         if place not in self._into:
             raise KeyError(f"{label} has no voltage")
@@ -205,7 +208,7 @@ class _ComponentResults:
             return np.zeros_like(self._voltages[:, :, 0])
         return self._voltages[:, :, self._rows[node]]
 
-    def _component_currents(self, label: str, terminal: int) -> np.ndarray:
+    def _component_currents(self, label: str | int, terminal: int) -> np.ndarray:
         place = self._find(label)
         component = self.data.diagram.components[place]
         if component.kind in _CURRENT_TRANSFORMERS and component.in_use:

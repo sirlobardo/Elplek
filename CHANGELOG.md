@@ -7,6 +7,11 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- The ATP and EMTP files of a diagram in which two loads or sources have the same label are written.
+  The export stopped with "2 components are labelled".
+
 ## [0.3.10] - 2026-12-29
 
 Still alpha. The files for ATP and EMTP are corrected further where Elplek's own are wrong: the

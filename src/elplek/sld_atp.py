@@ -93,17 +93,17 @@ class _LoadFlowState:
 
     result: SldLoadFlowResult
 
-    def voltages(self, label: str, terminal: int = 0) -> tuple[complex, ...]:
-        voltage = self.result[label].voltages[terminal] * _TO_PHASE
+    def voltages(self, place: int, terminal: int = 0) -> tuple[complex, ...]:
+        voltage = self.result[place].voltages[terminal] * _TO_PHASE
         return tuple(voltage * turn for turn in _ROTATIONS)
 
-    def currents(self, label: str, terminal: int = 0) -> tuple[complex, ...]:
-        current = self.result[label].currents[terminal]
+    def currents(self, place: int, terminal: int = 0) -> tuple[complex, ...]:
+        current = self.result[place].currents[terminal]
         return tuple(current * turn for turn in _ROTATIONS)
 
-    def internal_voltage(self, label: str) -> complex:
+    def internal_voltage(self, place: int) -> complex:
         """The phase voltage behind a generator's or feeder's impedance, of phase a."""
-        voltage = self.result[label].internal_voltage
+        voltage = self.result[place].internal_voltage
         assert voltage is not None
         return voltage * _TO_PHASE
 
@@ -437,8 +437,8 @@ class _Export:
         component = self.diagram.components[place]
         label = component.label
         names = node_names(self.node(place, 0))
-        voltage = self.state.voltages(label)[0]
-        current = self.state.currents(label)[0]
+        voltage = self.state.voltages(place)[0]
+        current = self.state.currents(place)[0]
         r, x = self._value(component, "R1"), self._value(component, "X1")
         internal = voltage + current * complex(r, x)
         size = single(abs(internal))
@@ -494,7 +494,7 @@ class _Export:
     def generator(self, place: int) -> None:
         component = self.diagram.components[place]
         label = component.label
-        voltage = self.state.voltages(label)[0]
+        voltage = self.state.voltages(place)[0]
         size = single(abs(voltage))
         angle = single(math.degrees(math.atan2(voltage.imag, voltage.real)))
         machine, zero = self._synchronous_machine(component)
@@ -567,8 +567,8 @@ class _Export:
         x3 = equivalent.magnetizing_reactance
         slip = equivalent.slip
         power = self._value(component, "P")
-        current = complex(self.state.currents(label)[0])
-        voltage = complex(self.state.voltages(label)[0])
+        current = complex(self.state.currents(place)[0])
+        voltage = complex(self.state.voltages(place)[0])
         if abs(current) > 0.1 and abs(voltage) > 0.1:
             apparent = voltage / current
         else:
@@ -904,10 +904,11 @@ class _Export:
         second = grounds[1] + (missing[1] + missing[2]) / to_first[1] / 3 - common
         return [first, second], common
 
-    def _load_impedance(self, component: SldComponent) -> complex:
+    def _load_impedance(self, place: int) -> complex:
         """Voltage / current, or without one of them ``NominalLoadPar``."""
-        voltage = complex(self.state.voltages(component.label)[0])
-        current = complex(self.state.currents(component.label)[0])
+        component = self.diagram.components[place]
+        voltage = complex(self.state.voltages(place)[0])
+        current = complex(self.state.currents(place)[0])
         if voltage != 0 and current != 0:
             impedance = voltage / current
             return impedance if impedance.real >= 0 else complex(0.001, impedance.imag)
@@ -929,7 +930,7 @@ class _Export:
     def load(self, place: int) -> None:
         component = self.diagram.components[place]
         first = len(self.lists.impedances) <= 1
-        impedance = self._load_impedance(component)
+        impedance = self._load_impedance(place)
         r, x1 = impedance.real, impedance.imag
         if x1 >= 0.001:
             x, c = x1, 0.0

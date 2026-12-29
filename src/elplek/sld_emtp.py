@@ -210,7 +210,7 @@ class _EmtpExport(_Export):
     def load(self, place: int) -> None:
         component = self.diagram.components[place]
         first = self._first()
-        impedance = self._load_impedance(component)
+        impedance = self._load_impedance(place)
         r = impedance.real
         x, c = (impedance.imag, 0.0) if impedance.imag >= 0 else (0.0, -1e6 / impedance.imag)
         self.lists.impedances.append(f"*  Load  {component.label}  - - - - - - - - - - - - - ")
@@ -336,8 +336,8 @@ class _EmtpExport(_Export):
         component = self.diagram.components[place]
         label = component.label
         names = node_names(self.node(place, 0))
-        voltage = self.state.voltages(label)[0]
-        current = self.state.currents(label)[0]
+        voltage = self.state.voltages(place)[0]
+        current = self.state.currents(place)[0]
         r, x = self._value(component, "R1"), self._value(component, "X1")
         internal = voltage + current * complex(r, x)
         size = single(abs(internal))
@@ -367,13 +367,13 @@ class _EmtpExport(_Export):
         # GetGenPar and SMotRes: Vpp = sqrt(3) |Vint|, written as Vpp / sqrt(3)
         if motor:
             behind = complex(self._value(component, "Rs"), self._value(component, "Xd"))
-            internal = complex(self.state.voltages(label)[0]) - behind * complex(
-                self.state.currents(label)[0]
+            internal = complex(self.state.voltages(place)[0]) - behind * complex(
+                self.state.currents(place)[0]
             )
             phase_voltage = single(abs(internal))
             angle = single(math.degrees(math.atan2(internal.imag, internal.real)))
         elif isinstance(self.state, _LoadFlowState):
-            internal = self.state.internal_voltage(label)
+            internal = self.state.internal_voltage(place)
             phase_voltage = single(abs(internal))
             angle = single(math.degrees(math.atan2(internal.imag, internal.real)))
         else:

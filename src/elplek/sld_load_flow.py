@@ -849,13 +849,18 @@ class SldLoadFlowResult:
     states: tuple[SldComponentState | None, ...]
     tap_load_flow: ElplekTapLoadFlowResult | None = None
 
-    def __getitem__(self, label: str) -> SldComponentState:
-        component = self.data.diagram.find(label)
-        # `is`, because equal components may be drawn twice
-        index = next(i for i, c in enumerate(self.data.diagram.components) if c is component)
+    def __getitem__(self, label: str | int) -> SldComponentState:
+        """The state of a component, by its label or by its place in the diagram."""
+        components = self.data.diagram.components
+        if isinstance(label, int):
+            index = label
+        else:
+            component = self.data.diagram.find(label)
+            # `is`, because equal components may be drawn twice
+            index = next(i for i, c in enumerate(components) if c is component)
         state = self.states[index]
         if state is None:
-            raise KeyError(f"{component.kind} {label} has no result")
+            raise KeyError(f"{components[index].kind} {components[index].label} has no result")
         return state
 
     @property

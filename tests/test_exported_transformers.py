@@ -20,6 +20,7 @@ from elplek.sld import connect_sld, read_sld
 from elplek.sld_atp import format_atp
 from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
 from elplek.sld_emtp import format_emtp
+from elplek.sld_load_flow import solve_sld_load_flow
 
 OMEGA = 2 * math.pi * 50
 FEEDER = {"Vpp": 20000, "R1": 0.4, "X1": 4, "R2": 0.4, "X2": 4, "R0": 1, "X0": 9}
@@ -339,3 +340,25 @@ def test_columns_of_a_coupled_circuit() -> None:
     assert block[3] == " " * 26 + "    2.250000E-01    9.500001E-01    1.500000E+03"
     # with line 2: 4 km with 0.05 + j0.25 ohm/km, a third of 30 %
     assert block[7][26:] == "    2.000000E-02    1.000000E-01    0.000000E+00"
+
+
+@pytest.mark.parametrize("after", ["Yv=i", "load flow"])
+@pytest.mark.parametrize("write", [format_atp, format_emtp], ids=("atp", "emtp"))
+def test_loads_with_the_same_label(write, after) -> None:
+    """Elplek lets labels repeat, and each load keeps its own impedance."""
+    diagram = draw.add(draw.new_diagram(), "feeder_d_img", 160, 160)
+    diagram = draw.add_line(diagram, "bus", [(144, 160), (320, 160)])
+    diagram = draw.add(diagram, "Load_d_img", 192, 160)
+    diagram = draw.add(diagram, "Load_d_img", 256, 160)
+    for place, values in ((0, FEEDER), (2, {"VA": 1e6, "Vn": 20000}), (3, {"VA": 4e6, "Vn": 20000})):
+        for name, value in values.items():
+            diagram = edit.change_parameter(diagram, place, name, str(value))
+
+    def text(diagram):
+        flow = solve_sld_load_flow(diagram) if after == "load flow" else None
+        return write(diagram, load_flow=flow)
+
+    first, second = (edit.change_label(diagram, 3, label) for label in ("other", "same"))
+    second = edit.change_label(second, 2, "same")
+    first = edit.change_label(first, 2, "same")
+    assert text(second) == text(first).replace("other", "same")
