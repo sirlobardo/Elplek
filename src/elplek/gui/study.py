@@ -231,11 +231,14 @@ def _phases(label: str, values: Sequence[complex], letter: str) -> dict[str, str
     return {"Component": label, **currents}
 
 
+def _sum(component: SldComponent, currents: Sequence[complex]) -> dict[str, str]:
+    """What a sum current transformer measures, which its phase currents do not tell."""
+    summed = component.kind == "Sum Current Transformer"
+    return {"Sum": _polar(sum(currents), "A")} if summed else {}
+
+
 def _measured_line(component: SldComponent, values: Sequence[complex], letter: str):
-    line = _phases(component.label, values, letter)
-    if component.kind == "Sum Current Transformer":
-        line["Sum"] = _polar(sum(values), "A")
-    return line
+    return _phases(component.label, values, letter) | _sum(component, values)
 
 
 def _bus_voltages(diagram: SldDiagram, source: PhasorSource, step: int) -> list[dict[str, str]]:
@@ -526,8 +529,10 @@ def _load_flow(diagram: SldDiagram, study: Study) -> _Results:
                 current = sld_load_flow_current(result, label)
             except (KeyError, ValueError):  # the label is not unique, or it is bridged
                 continue
-            notes[index] = _measured(component, balanced(current))
+            phases = balanced(current)
+            notes[index] = _measured(component, phases)
             lines.append({"Component": label, _AT: index, "I": _polar(current, "A")})
+            lines[-1] |= _sum(component, phases)
             continue
         if state is None or not label:
             continue
@@ -637,6 +642,7 @@ def _steady(diagram: SldDiagram, study: Study) -> _Results:
             }
         limit = 0
         if current := next((e for e in entries if e.unit == "A"), None):
+            next(iter(found.values())).update(_sum(component, current.phases))
             if limit := exceeded_ampacity(component, current.phases):
                 next(iter(found.values()))["Limit"] = _limit_text(component, limit)
         lines += found.values()

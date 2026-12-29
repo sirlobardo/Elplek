@@ -100,6 +100,19 @@ def test_labels_that_share_a_position_go_to_their_components() -> None:
             assert place == component.label_position
 
 
+@pytest.mark.parametrize("method", ["load-flow", "initial-state"])
+def test_a_sum_current_transformer_has_its_sum_without_a_fault(method) -> None:
+    diagram = read_sld(CASES / "relays_at_sum_transformers.sld")
+    kinds = {c.label: c.kind for c in diagram.components if c.in_use}
+    frame = run_study(diagram, Study(method)).frames[0]
+    summed = [r for r in frame.rows if kinds.get(r[0]) == "Sum Current Transformer"]
+    others = [r for r in frame.rows if kinds.get(r[0]) == "Current Transformer"]
+    column = frame.columns.index("Sum")
+    assert summed and others
+    assert all(row[column] == "0 A ∠ 0.0°" for row in summed)
+    assert all(row[column] == "" for row in others)
+
+
 def test_all_reference_diagrams_can_be_drawn() -> None:
     files = sorted(CASES.glob("*.sld"))
     assert files

@@ -16,6 +16,8 @@ Python functions may still change between minor versions.
 - A new diagram has the frequency that was chosen last, and not always 50 Hz.
 - The labels of relays in two rows near each other stay at their relays: that of an upper one goes
   above it when there is no room below.
+- The table and the report of a load flow, and of the network without a fault, have the sum of a
+  sum current transformer beside its phase current. Its relays act on the sum, which is zero there.
 
 ## [0.3.8] - 2026-12-29
 

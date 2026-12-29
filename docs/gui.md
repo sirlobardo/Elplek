@@ -760,7 +760,11 @@ selected lines.
 
 *File > Export data* writes the text files of Elplek:
 
-- the input files for ATP and EMTP, with the initial state for the chosen loads,
+- the input files for ATP and EMTP, with the initial state for the chosen loads. They are those of
+  Elplek, with its errors. The earthing of the secondary of a D-Y transformer is wrong in both: the
+  ATP file has the tap and "+30?" in place of its resistance and reactance, and a third of the
+  zero sequence impedance, and the EMTP file leaves the earthing out. Correct these lines before
+  an earth fault is calculated with them,
 - the currents of the current transformers, and what the distance relays measure, at each time of
   the dynamic fault that is shown. Elplek has no impedances after a three-phase fault for a relay
   at a sum current transformer.

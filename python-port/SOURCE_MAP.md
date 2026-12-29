@@ -3209,6 +3209,18 @@ kept:
 - (Z0/Z - 1) Z / 3 of each winding in wye is added to its earthing impedance. For the
   secondary R has the ratio "Z0_13" and X the ratio "Z0_12".
 
+- the zero sequence impedance of a D-Y transformer is a third of what it should be. `TrafoATP`
+  takes 3 X and 3 R for the winding in delta, but X0 and R0 as they are, and writes (R0 - 3 R) / 3
+  and (X0 - 3 X) / 3 as the earthing of the secondary, with the ratio of the voltages. With X0 = X
+  this is a negative impedance and not zero. An earth fault behind the transformer has too much
+  current in ATP; faults without earth are not affected. The calculations of Elplek and of the port
+  take X0 and R0 as they are given;
+- the earthing impedance of a D-Y transformer is not that of the diagram. `TrafoATP` reads the
+  parameters 10 and 11, which are Rg2 and Xg2 of a Y-Y transformer; a D-Y transformer has them at 8
+  and 9, and at 10 and 11 its tap in percent and its "+30?". In `lf_transformer_connections.atp`
+  Elplek wrote T1, with 1e6 ohm, a tap of 2.5 % and "+30?" of 1, as 2.5044 + j0.9490 ohm: 2.5 and 1,
+  with 0.0044 and -0.0510 of the zero sequence impedance above.
+
 Refused: more than 16 line sections, for which Elplek writes empty lines; each line of a
 mutual impedance takes two. A transformer's tap is its tap parameter; the position of a tap changer
 after a load flow with tap changers is not used.
