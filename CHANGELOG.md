@@ -7,18 +7,18 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
-### Added
-
-- The EMTP file has three-winding transformers and the lines of a mutual impedance with their
-  coupling. Elplek writes nothing for them there, so that its file lacks a part of the network.
-
 ## [0.3.10] - 2026-12-29
 
 Still alpha. The files for ATP and EMTP are corrected further where Elplek's own are wrong: the
 capacitance of lines in both, and three-winding transformers and the coupling of parallel lines in
-that of ATP. Files with these that were exported before should be exported again. The new files were
-compared with the calculations of pyplek, but not yet opened in ATP or EMTP. The calculations are
-those of 0.3.9.
+that of ATP. That of EMTP has the last two for the first time. Files with these that were exported
+before should be exported again. The new files were compared with the calculations of pyplek, but
+not yet opened in ATP or EMTP. The calculations are those of 0.3.9.
+
+### Added
+
+- The EMTP file has three-winding transformers and the lines of a mutual impedance with their
+  coupling. Elplek writes nothing for them there, so that its file lacks a part of the network.
 
 ### Fixed
 
