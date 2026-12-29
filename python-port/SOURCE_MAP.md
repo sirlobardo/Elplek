@@ -3203,7 +3203,10 @@ kept:
 - a mutual impedance is written as lines of their own, each in two parts at its middle node.
   The coupling between the lines is not in the file, as the comment of `MutualLineATP` says;
 - X0 of a synchronous motor is its efficiency: `GeneratorATP` reads the parameter with the
-  number of the generator's X0;
+  number of the generator's X0. The diagram has no X0 of the motor, so there is no right value to
+  write. It has no effect while the neutral is not earthed: the file has 1e6 + j1e6 ohm there, and an
+  earth fault at 10.5 kV takes 1.4 mA from the motor with any X0. Who earths the neutral in the
+  file has to give the X0 of the motor too;
 - the no-load current of a three-winding transformer is the one `Trafo3wimp` guesses, 0.002
   times the root of the phase voltage and at least 0.04 A;
 - (Z0/Z - 1) Z / 3 of each winding in wye is added to its earthing impedance. For the
