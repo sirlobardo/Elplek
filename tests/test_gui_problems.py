@@ -175,6 +175,7 @@ def test_values_far_from_real_ones(name, kind, parameter, factor, text) -> None:
 
 @pytest.mark.parametrize(("name", "kind", "parameter", "value", "text"), [
     ("eight_coupled_lines.sld", "Mutual impedance", "p93", 100, "The reactance of line 1 of MU1"),
+    ("lf_transformer_connections.sld", "Capacitor", "C", 20, "20 F: is it in microfarads?"),
     ("eight_coupled_lines.sld", "Mutual impedance", "p103", 0.1, "susceptance of line 2 of MU1"),
     ("eight_coupled_lines.sld", "Mutual impedance", "p4", 300, "of lines 1 and 2 of MU1"),
     ("iec_three_winding_system_voltages.sld", "Three-winding transformer", "X2", 880, "X2, V2 and"),

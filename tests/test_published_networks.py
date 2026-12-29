@@ -18,7 +18,10 @@ from elplek.sld_iec60909 import solve_sld_iec_fault  # noqa: E402
 LINE_TO_EARTH = (24.6526, 15.9722, 10.4106, 9.0498, 17.0452)  # kA at B1 to B5
 
 
-@pytest.mark.parametrize("compare", [published.compare_iec, published.compare_load_flow])
+@pytest.mark.parametrize(
+    "compare",
+    [published.compare_iec, published.compare_load_flow, published.compare_fourteen_buses],
+)
 def test_published_results(compare) -> None:
     errors = compare()
     assert not {name: pair for name, pair in errors.items() if not pair[0] <= pair[1]}

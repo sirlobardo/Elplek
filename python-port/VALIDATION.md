@@ -40,7 +40,7 @@ this page only gathers them. The port is not a certified engineering tool.
 | File format | diagrams that Elplek saved are written back as the same text, but for the version line and settings that their versions do not write | Writing diagrams |
 | Elplek's examples | `autotrafo`, `beispiel`, `distDemo`, `ex3`, `GPP` and others | The diagrams that come with Elplek |
 | Published calculations | Belyaeva's example 6; Gai, Bodunov et al. 2021, fig. 6 | Published calculations |
-| Published, not with Elplek | the test network of IEC TR 60909-4; the load flow of the nine buses of Anderson and Fouad | Networks of the literature |
+| Published, not with Elplek | the test network of IEC TR 60909-4; the load flows of the nine buses of Anderson and Fouad and of the IEEE 14-bus system | Networks of the literature |
 
 ### Where Elplek and IEC 60909 differ
 

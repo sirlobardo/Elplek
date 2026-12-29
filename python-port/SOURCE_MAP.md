@@ -2721,8 +2721,8 @@ impedances set to 0 on the screen; the port gives 3589.81 A at -78.84 degrees, s
 
 ### Networks of the literature
 
-`reference-cases/compare_published_networks.py` compares two networks whose published results do
-not come from Elplek; neither diagram was opened in it.
+`reference-cases/compare_published_networks.py` compares three networks whose published results do
+not come from Elplek; none of the diagrams was opened in it.
 
 `published/iec_tr_60909_4.sld` is the test network of IEC TR 60909-4. The report was not read: data
 and results are those of pandapower's test of its IEC 60909 calculation. Ik'' agrees within
@@ -2738,6 +2738,15 @@ A. A. Fouad, "Power System Control and Stability", with the impedances as in MAT
 The angles agree within half a unit of the last digit published and the sizes within one unit
 (B5: 0.9955 against 0.996). Elplek's transformers have a no-load current of at least 0.4 %, which
 the book's do not have; a larger one moves the voltages further away.
+
+`published/ieee_14_bus.sld` is the load flow of the IEEE 14-bus test system, with the data and
+voltages of MATPOWER's `case14.m`. The angles agree within 0.025 degree and the voltages within
+0.0015, at bus 4. The archive's voltages are not an exact solution of its rounded data: the port is
+within 0.0003 of a separate Newton solution of them. Elplek takes neither a generator without active
+power nor a capacitive load, so the condensers give 1 kW and a capacitor stands for the -3.9 Mvar
+of bus 4. The reactances of the machines are not in the archive. They matter only if Elplek takes a
+generator for an unconnected one, which then does not hold its voltage: here G2 from three
+times the reactance on.
 
 ### Warnings about parameters
 

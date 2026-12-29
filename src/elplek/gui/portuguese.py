@@ -889,6 +889,8 @@ _STUDIES = {
         "A reatância de {} é {} Ω/km, menos do que uma linha real tem",
     "The susceptance of {} is {} S/km, more than any real line has":
         "A susceptância de {} é {} S/km, mais do que uma linha real tem",
+    "The capacitance of {} is {} F: is it in microfarads?":
+        "A capacitância de {} é {} F: ela está em microfarads?",
     "The reactance {} of {} is {} % of its nominal impedance: check {}, {} and {}":
         "A reatância {} de {} é {} % da impedância nominal: confira {}, {} e {}",
     "The mutual reactance of lines {} and {} of {} is larger than their own X0 allow":

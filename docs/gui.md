@@ -665,6 +665,7 @@ circuit or a source is missing, those that are not in use are named. In
   line of 1 km may have the values of the whole line, and nothing is said about these;
 - a reactance of a transformer with two or three windings, or X" of a synchronous machine, below
   0.5 % or above 150 % of the nominal impedance, if the nominal power is given;
+- a capacitor of 1 F or more, as when the value is typed in microfarads;
 - a feeder with a negative reactance, or with a short-circuit current below 50 A or above 1000 kA.
   One without any impedance is an infinite bus, and one of 100 V or less may be in per unit;
 - in a mutual impedance the same values of each line, and a mutual reactance larger than the zero

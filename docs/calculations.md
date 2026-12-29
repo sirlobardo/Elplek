@@ -518,8 +518,8 @@ published with Elplek in 2021 by Gai, Bodunov and Zhiltsov, and the same network
 Elplek 0.995, also with a feeder without impedance, which the dynamic faults take as a
 voltage source, as Elplek does.
 `python-port/reference-cases/compare_published_networks.py` compares results that are not from
-Elplek: the test network of IEC TR 60909-4 and the load flow of nine buses of Anderson and Fouad.
-They also show where [Elplek and the standard differ](validation.md#where-elplek-and-iec-60909-differ).
+Elplek: the test network of IEC TR 60909-4 and the load flows of nine buses of Anderson and
+Fouad and of the IEEE 14-bus system. They also show where [Elplek and the standard differ](validation.md#where-elplek-and-iec-60909-differ).
 
 The format and the checks are in `python-port/SLD_FORMAT.md`.
 

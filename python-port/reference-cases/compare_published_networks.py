@@ -1,4 +1,4 @@
-"""Compare two networks of the literature, whose published results are not from Elplek.
+"""Compare three networks of the literature, whose published results are not from Elplek.
 
 Run from the repository root after installing the Python package:
     python python-port/reference-cases/compare_published_networks.py
@@ -16,7 +16,15 @@ transformers are Y-D here, which turns the high-voltage side by 30 degrees; that
 They have a no-load current of 1.01 A, just above the least that Elplek takes (0.4 %); the book's
 have none.
 
-Neither diagram was opened in Elplek. Elplek's rules, which the port follows, are not those of
+`published/ieee_14_bus.sld` is the IEEE test system of 14 buses, with the data and the solved
+voltages of the archive of the University of Washington as in MATPOWER's `case14.m`. Per unit
+values belong to 132 kV at buses 1 to 5 and 33 kV at the others, which the archive does not give.
+Elplek has no generator without active power and no capacitive load: the synchronous condensers
+give 1 kW, and the -3.9 Mvar at bus 4 are a capacitor. The archive's own voltages are not an exact
+solution of its rounded data: a separate Newton solution of `case14.m` has 1.0177 at bus 4, where
+the archive has 1.019. The port is compared with both.
+
+None of the diagrams was opened in Elplek. Elplek's rules, which the port follows, are not those of
 the standard in three places, which show here:
 
 * Elplek relates all three reactances of a three-winding transformer to the primary power, and
@@ -44,6 +52,7 @@ from elplek.sld_load_flow import solve_sld_load_flow
 
 PUBLISHED = Path(__file__).resolve().parent / "published"
 IEC, NINE_BUSES = PUBLISHED / "iec_tr_60909_4.sld", PUBLISHED / "wscc_9_bus.sld"
+FOURTEEN_BUSES = PUBLISHED / "ieee_14_bus.sld"
 
 BUSES = ("B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "HG1", "HG2")
 # in kA; Ip is that of method c, Ib that at 0.1 s
@@ -61,6 +70,13 @@ VOLTAGES = {
     "B5": (0.996, -4.0), "B6": (1.013, -3.7), "B7": (1.026, 3.7), "B8": (1.016, 0.7),
     "B9": (1.032, 2.0),
 }  # fmt: skip
+# the archive's voltage and angle, and the voltage of the separate solution
+FOURTEEN = (
+    (1.06, 0.0, 1.06), (1.045, -4.98, 1.045), (1.01, -12.72, 1.01), (1.019, -10.33, 1.0177),
+    (1.02, -8.78, 1.0195), (1.07, -14.22, 1.07), (1.062, -13.37, 1.0615), (1.09, -13.36, 1.09),
+    (1.056, -14.94, 1.0559), (1.051, -15.10, 1.0510), (1.057, -14.79, 1.0569),
+    (1.055, -15.07, 1.0552), (1.05, -15.16, 1.0504), (1.036, -16.04, 1.0355),
+)  # fmt: skip
 RATED = {"B1": 16.5e3, "B2": 18e3, "B3": 13.8e3}
 
 
@@ -91,15 +107,32 @@ def compare_iec() -> dict[str, tuple[float, float]]:
     return errors
 
 
-def compare_load_flow() -> dict[str, tuple[float, float]]:
-    """Error and limit of every voltage: one unit of the last digit that is published for its
-    size, because of the no-load currents, and half a unit for its angle."""
-    diagram, errors = read_sld(NINE_BUSES), {}
+def bus_voltages(diagram: SldDiagram) -> dict[str, complex]:
+    """The load flow's voltage to earth of every bus of the diagram."""
     result = solve_sld_load_flow(diagram)
-    voltages = {
+    return {
         component.label: result.load_flow.bus_voltages[result.data.nodes[place][0]]
         for place, component in enumerate(diagram.components) if component.kind == "bus"
     }  # fmt: skip
+
+
+def compare_fourteen_buses() -> dict[str, tuple[float, float]]:
+    """Error and limit of every voltage, from the archive and from the separate solution."""
+    voltages, errors = bus_voltages(read_sld(FOURTEEN_BUSES)), {}
+    for number, (size, angle, solution) in enumerate(FOURTEEN, 1):
+        value = voltages[f"B{number}"]
+        found = abs(value) * sqrt(3) / (132e3 if number < 6 else 33e3)
+        name = f"14 buses, B{number}"
+        errors[f"{name}, voltage"] = abs(found - size), 1.6e-3
+        errors[f"{name}, voltage of the solution"] = abs(found - solution), 3e-4
+        errors[f"{name}, angle"] = abs(degrees(phase(value / voltages["B1"])) - angle), 0.025
+    return errors
+
+
+def compare_load_flow() -> dict[str, tuple[float, float]]:
+    """Error and limit of every voltage: one unit of the last digit that is published for its
+    size, because of the no-load currents, and half a unit for its angle."""
+    voltages, errors = bus_voltages(read_sld(NINE_BUSES)), {}
     for bus, (size, angle) in VOLTAGES.items():
         turned = degrees(phase(voltages[bus] / voltages["B1"])) - (0 if bus in RATED else 30)
         errors[f"{bus}, voltage"] = (
@@ -110,7 +143,7 @@ def compare_load_flow() -> dict[str, tuple[float, float]]:
 
 
 def main() -> None:
-    errors = compare_iec() | compare_load_flow()
+    errors = compare_iec() | compare_load_flow() | compare_fourteen_buses()
     for name, (error, allowed) in errors.items():
         print(f"{name}: error {error:.3g} (limit {allowed:.3g})")
     failed = [name for name, (error, allowed) in errors.items() if not error <= allowed]

@@ -205,6 +205,7 @@ def named(diagram: SldDiagram, text: str) -> list[Named]:
 _LINE_REACTANCES = (0.01, 1.5)  # ohm/km
 _LARGEST_SUSCEPTANCE = 1e-3  # S/km, some times that of a cable
 _REACTANCES = (0.005, 1.5)  # of the nominal impedance
+_LARGEST_CAPACITANCE = 1.0  # F; one microfarad typed in uF is there already
 _FEEDER_CURRENTS = (50.0, 1e6)  # A
 _NO_VOLTAGE = 100.0  # V; new feeders have 1 V
 _VOLTAGES = (0.7, 1.3)  # of the nominal voltage
@@ -347,6 +348,9 @@ def unusual_values(diagram: SldDiagram) -> list[str]:
             lines += _coupled_values(name, component)
         elif component.kind == "Feeder":
             lines += _feeder_values(name, component)
+        elif component.kind == "Capacitor" and float(component["C"]) >= _LARGEST_CAPACITANCE:
+            lines.append(f"The capacitance of {name} is {float(component['C']):.3g} F: "
+                         "is it in microfarads?")  # fmt: skip
         nominal_power = "VA" if component.kind == "Three-winding transformer" else "VAn"
         for reactance, voltage in _PER_UNIT.get(component.kind, ()):
             power, nominal = float(component[nominal_power]), float(component[voltage])
