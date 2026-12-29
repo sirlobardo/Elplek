@@ -762,9 +762,9 @@ selected lines.
 
 - the input files for ATP and EMTP, with the initial state for the chosen loads. They are those of
   Elplek but for two errors that are corrected: the earthing of the secondary of D-Y transformers,
-  and in the ATP file the parallel units of transformers, of which Elplek writes one. Other errors
-  are kept: the EMTP file does not divide the zero sequence and earthing impedances of Y-Y and Y-D
-  transformers by their parallel units, and the coupling of a mutual impedance is left out,
+  and the parallel units of transformers, of which Elplek writes one in the ATP file and forgets the
+  zero sequence and earthing impedances in the EMTP file. The coupling of a mutual impedance is
+  left out, as in Elplek,
 - the currents of the current transformers, and what the distance relays measure, at each time of
   the dynamic fault that is shown. Elplek has no impedances after a three-phase fault for a relay
   at a sum current transformer.

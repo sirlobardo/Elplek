@@ -170,8 +170,8 @@ WINDINGS = {
 @pytest.mark.parametrize("symbol", WINDINGS)
 @pytest.mark.parametrize("kind", ["atp", "emtp"])
 def test_parallel_units(kind, symbol, side, units) -> None:
-    """Elplek's EMTP file does not divide R0, X0 and the earthing of a primary in wye by the
-    units, and the port keeps that: the earth faults of these cases are left out."""
+    """Elplek's ATP file has one unit, and its EMTP file does not divide R0, X0 and the earthing
+    of a primary in wye by the units."""
     diagram = draw.add(draw.new_diagram(), "feeder_d_img", 160, 80)
     diagram = draw.add(diagram, symbol, 160, 80)
     diagram = draw.add_line(diagram, "bus", [(96, 112), (320, 112)])
@@ -189,9 +189,7 @@ def test_parallel_units(kind, symbol, side, units) -> None:
                   if ends[0][1].strip() == f"A{nodes[0][0]}")  # fmt: skip
     voltages = {f"{p}{behind}": rect(20000 / math.sqrt(3), math.radians(angle))
                 for p, angle in (("A", 0), ("B", -120), ("C", 120))}  # fmt: skip
-    kept = kind == "emtp" and units > 1 and symbol in ("trafoyy_d_img", "TrafoYD_d_img")
-    faults = {"three_phase": "ABC"} | ({} if kept else {"single_line_to_ground": "A"})
-    for fault, phases in faults.items():
+    for fault, phases in (("single_line_to_ground", "A"), ("three_phase", "ABC")):
         expected = abs(solve_sld_dynamic_fault(diagram, fault).fault_currents[0][0])
         faulted = [f"{p}{nodes[3][0]}" for p in phases]
         current = abs(circuit.currents(voltages, faulted)[0])

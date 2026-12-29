@@ -3251,10 +3251,10 @@ Three-winding transformers and mutual impedances have none, and nothing is writt
 them. A generator's voltage is its internal voltage (`GetGenPar`), in "Yv=i" its given
 voltage: the port writes Vn / sqrt(3) and fi. Elplek's slips are kept: a line's
 capacitance is its susceptance squared. The earthing of a D-Y transformer's secondary, which
-Elplek never writes, is written (see the ATP export). Kept as well: `TrafoEMTP` divides R and X by
-the parallel units, but not R0, X0 and the earthing impedances of a Y-Y or Y-D transformer, so that
+Elplek never writes, is written (see the ATP export). Not kept either: `TrafoEMTP`
+divides R and X by the parallel units, but not R0, X0 and the earthing impedances of a Y-Y or Y-D transformer, so that
 an earth fault with more than one unit has too little current. With two Y-Y units in
-`tests/test_exported_transformers.py` it is 19.6 kA instead of 28.3 kA.
+`tests/test_exported_transformers.py` it was 19.6 kA instead of 28.3 kA. The port divides them all.
 
 Compared with the file Elplek 0.995 wrote for `relay_coordination.sld`: the same 187 lines;
 five differ in the last digit of a number, within 1e-6, from the equivalent circuits of the

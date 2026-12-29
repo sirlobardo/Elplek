@@ -18,6 +18,8 @@ motor's X0 its efficiency, as in the ATP export.
 
 **The secondary earthing of a D-Y transformer is not in Elplek's file** (``TrafoEMTP`` tests for
 "YY" twice). The port writes it, with the zero sequence impedance, as in the ATP export.
+**It divides the zero sequence and earthing impedances by the parallel units** of a transformer
+too, which Elplek forgets.
 """
 
 from __future__ import annotations
@@ -389,23 +391,25 @@ class _EmtpExport(_Export):
         out = self.lists.impedances
         out.append(f"*  Transformer  {component.label} - - - - - - - - - - ")
         primary_neutral = secondary_neutral = _BLANK
+        # TrafoEMTP divides R and X by the units, but not what is between the neutral and earth
+        units = max(_Export._value(component, "parall"), 1.0)
         blanks = (_BLANK,) * 3
         if connection in ("YY", "YD"):
-            r1g, x1g, x0, r0 = (value(component, i) for i in (8, 9, 6, 7))
+            r1g, x1g, x0, r0 = (value(component, i) / units for i in (8, 9, 6, 7))
             if r1g > 0 or x1g > 0 or r0 > 0 or x0 > 0:
                 primary_neutral = node_names(self.node(place, 4))[0]
                 rn = r1g + (r0 - r1) / 3
                 xn = x1g + (x0 - leakage) / 3
                 out.append(_impedance_lines((primary_neutral,) * 3, blanks, first, rn, xn, 0)[0])
         if connection == "YY":
-            r2g, x2g = value(component, 10), value(component, 11)
+            r2g, x2g = value(component, 10) / units, value(component, 11) / units
             if x2g > 0 or r2g > 0:
                 secondary_neutral = node_names(self.node(place, 5))[0]
                 out.append(
                     _impedance_lines((secondary_neutral,) * 3, blanks, first, r2g, x2g, 0)[0]
                 )
         elif connection == "DY":
-            tap, units = _fixed_tap(component), max(_Export._value(component, "parall"), 1.0)
+            tap = _fixed_tap(component)
             v1 = max(value(component, 1), 1.0) / (1 + tap)
             r2g, x2g = delta_wye_earthing(component, v1, value(component, 2) / _SQRT3, tap, units)
             if r2g != 0 or x2g != 0:

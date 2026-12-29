@@ -27,6 +27,8 @@ Python functions may still change between minor versions.
   from Elplek's on purpose.
 - The ATP file has all parallel units of two-winding transformers. Elplek writes one, so that a
   fault behind two units has too little current there. This differs from Elplek on purpose as well.
+- The EMTP file has the zero sequence and earthing impedances of Y-Y and Y-D transformers divided by
+  their parallel units. Elplek divides only R and X, and an earth fault has too little current.
 
 ## [0.3.8] - 2026-12-29
 
