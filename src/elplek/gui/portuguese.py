@@ -831,6 +831,7 @@ _STUDIES = {
     "zone {}": "zona {}",
     "outside the zones": "fora das zonas",
     "Without the distance relays: {~}": "Sem os relés de distância: {~}",
+    "Without the overcurrent relays: {~}": "Sem os relés de sobrecorrente: {~}",
     "The sequence impedances have no phasors.": "As impedâncias de sequência não têm fasores.",
     "the diagram has no bus with a source": "o diagrama não tem barra com fonte",
     "the diagram has {} open line faults instead of one":

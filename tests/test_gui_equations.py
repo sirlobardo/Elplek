@@ -70,6 +70,16 @@ def test_it_begins_with_the_equation_of_the_relay(dialog) -> None:
     assert _can_use(dialog) and dialog.times.text().startswith("t(2·Is) = ")
 
 
+def test_a_fault_is_shown_without_relays_whose_times_have_no_value(window) -> None:
+    """R5 divides by zero with the constant current of an IEC 60909 fault."""
+    window.method_actions.actions()[1].trigger()
+    window.run_fault("3ph")
+    assert window.study.method == "iec" and window.result is not None
+    assert window.table.item(0, 2).text().startswith("2.872 kA")
+    assert "Without the overcurrent relays: R5: Elplek stops" in window.messages.toPlainText()
+    assert window.result.traces == ()
+
+
 def test_the_names_follow_the_text(dialog) -> None:
     dialog.known.setCurrentIndex(0)
     dialog._show_known()

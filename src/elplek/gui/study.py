@@ -266,6 +266,14 @@ def _measuring(diagram: SldDiagram) -> list[tuple[int, SldComponent]]:
     ]
 
 
+def _activations(fault: SldDynamicFault | SldIecFault) -> tuple[SldRelayActivation, ...]:
+    try:
+        return sld_relay_activations(fault)
+    except SldError as error:  # the currents are of use without them
+        warnings.warn(f"Without the overcurrent relays: {error}", stacklevel=2)
+        return ()
+
+
 def _relay_times(
     diagram: SldDiagram, activations: Sequence[SldRelayActivation], before: float = inf
 ) -> tuple[dict[int, Pieces], list[dict[str, str]]]:
@@ -421,6 +429,8 @@ def _traces(
     fault: SldDynamicFault | SldIecFault, activations: Sequence[SldRelayActivation]
 ) -> tuple[RelayTrace, ...]:
     traces = []
+    if not activations:  # there are no relays, or their times could not be calculated
+        return ()
     for points, activation in zip(sld_relay_fault_currents(fault), activations):
         if activation.time_s is None:
             traces.append(RelayTrace(points))
@@ -441,7 +451,7 @@ def _dynamic(
         diagram, _FAULT_TYPES[study.fault], fault_at=study.fault_at, scenario=study.scenario
     )
     place = _fault_place(diagram, study)
-    activations = sld_relay_activations(fault)
+    activations = _activations(fault)
     currents = {
         index: (component, values)
         for index, component in _measuring(diagram)
@@ -471,7 +481,7 @@ def _iec(diagram: SldDiagram, study: Study) -> _Results:
         impedance_correction=study.impedance_correction,
     )  # fmt: skip
     solution = fault.solution
-    activations = sld_relay_activations(fault)
+    activations = _activations(fault)
     relay_notes, relay_lines, distances = _relays(fault, activations)
     notes = {}
     lines = [_phases("Fault", solution.fault.phase_currents, "I″")]
