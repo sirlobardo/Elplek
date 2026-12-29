@@ -219,6 +219,9 @@ def test_the_diagram_has_the_place_of_a_closed_panel(application, monkeypatch, t
         QTest.qWait(50)
         return window.side_dock.width()
 
+    def becomes(window, width: int) -> bool:  # which takes longer on a slow computer
+        return any(side(window) == width for _ in range(100))
+
     first = MainWindow()
     first.take_place()
     first.resize(1700, 900)
@@ -230,7 +233,7 @@ def test_the_diagram_has_the_place_of_a_closed_panel(application, monkeypatch, t
         action.trigger()
         assert side(first) <= usual  # less if the graph needs more than there is
         action.trigger()
-        assert side(first) == usual
+        assert becomes(first, usual)
     first.curves_action.trigger()  # it is open when the window is closed
     side(first)
     first._side_width = usual + 60  # as after dragging the line between the panels
@@ -242,5 +245,5 @@ def test_the_diagram_has_the_place_of_a_closed_panel(application, monkeypatch, t
     least = second.side.minimumSizeHint().width()  # the names of the tabs
     assert second.curves_dock.isHidden() and side(second) <= max(second.width() // 3, least)
     second.resize(1700, 900)
-    assert side(second) == usual + 60
+    assert becomes(second, usual + 60), second.side_dock.width()
     second.close()
