@@ -2859,10 +2859,35 @@ wire to its generator or star, only for the faults 'LE' and 'LLE', and `SolveNet
 port took the shares from a three-phase and a line-line-earth fault, of which only the second
 gives the wire a current, so those of ST5 in `star_ground_current.sld` were wrong. With such a
 wire the two faults are now both to earth or both not, like the one that is calculated, and the
-currents are within 0.3 % of those of the dynamic fault at the same place (CT37 0.1 %). From the
-source only: the first calculation after opening the file has no link yet when Elplek solves the
-state before the fault, so its current lacks what the star had before the fault. The port has it, as in the dynamic fault
-and as Elplek has it from the second calculation on.
+currents are within 0.3 % of those of the dynamic fault at the same place (CT37 0.1 %).
+
+Compared with Elplek 0.9945 on 2026-12-29 with `coordination_ground_current.sld`, which is
+`lf_delta_wye_earthed_generator.sld` with a "Ground current trafo" at the earthing of G1 and the
+current transformer CT9 on its wire (the calculator lists no sum current transformers). CT3 has
+the setting, CT9 measures, "calculate 2" on TL1:
+
+| fault, current, setting | Elplek: position, CT9 | port | port before the correction |
+|---|---|---|---|
+| line to earth, largest phase, 3000 A | 0.490, 976.567 A | 0.4904, 976.49 A | 806.37 A |
+| line to earth, largest phase, 4000 A | 0.331, 1324.08 A | 0.3314, 1323.98 A | 1103.87 A |
+| line to earth, positive sequence, 3000 A | 0.068, 875.082 A | 0.0684, 875.01 A | 1653.45 A |
+| line to earth, negative sequence, 3000 A | 0.065, 889.755 A | 0.0648, 889.67 A | 889.67 A |
+| line-line-earth, largest phase, 3000 A | 0.698, 888.314 A | 0.6978, 888.25 A | 1393.00 A |
+| line-line-earth, largest phase, 4000 A | 0.461, 1187.53 A | 0.4614, 1187.44 A | 1934.88 A |
+| line-line-earth, positive sequence, 3000 A | 0.370, 859.534 A | 0.3702, 859.46 A | 1267.80 A |
+| line-line-earth, negative sequence, 3000 A | 0.112, 889.751 A | 0.1120, 889.68 A | 889.68 A |
+| line-line-earth, 3 x zero sequence, 3000 A | 0.357, 1330.12 A | 0.3573, 1330.01 A | 1330.01 A |
+
+The order of the calculations changes Elplek's result, because it keeps the link once it has it:
+
+- The first calculation after opening the file has no link yet when Elplek solves the state
+  before the fault, so its current lacks what the generator had before the fault. The first of
+  the table showed 1027.92 A that way (1027.84 A in the port without that state) and 976.567 A
+  when repeated. The port has the state, as in the dynamic fault.
+- After an earth fault the wire has a current in the faults without earth too: CT9 showed
+  852.394 A (three-phase, 0.798) and 925.734 A (line to line, 0.663) with 3000 A, the first
+  being the current of the generator, 852.395 A at CT4 in the table below. The port has none, as
+  the source gives for a file just opened; that was not read in Elplek.
 
 **The shares of the fault current.** `lf_delta_wye_earthed_generator.sld` showed an error of the
 port. `SolveNet` with `Superpos` has a synchronous machine as Rs + jX" in the positive
