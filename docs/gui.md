@@ -779,7 +779,9 @@ selected lines.
   A negative reactance can make a calculation in time unstable when saturation is added to the
   file. The ATP file also has the coupling between the lines of a mutual impedance, which Elplek
   leaves out, and the EMTP file has these lines and three-winding transformers, for which Elplek
-  writes nothing there;
+  writes nothing there. The files were compared with Elplek's own and, where they differ from
+  them, solved again and compared with pyplek's fault currents, but nobody has opened them in ATP
+  or EMTP yet;
 - the currents of the current transformers, and what the distance relays measure, at each time of
   the dynamic fault that is shown. Elplek has no impedances after a three-phase fault for a relay
   at a sum current transformer.
