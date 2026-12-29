@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.11] - 2026-12-29
+
+Still alpha. Diagrams in which several components have the same label, as Elplek allows, show the
+results of every one of them; before, some were missing without a word. Two frequent slips in a
+diagram have a message now. The calculations are those of 0.3.10.
+
 ### Added
 
 - *Messages* and `pyplek info` tell of two slips in a diagram that make the results wrong: a line,
@@ -576,7 +582,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.10...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.11...python-port
+[0.3.11]: https://github.com/sirlobardo/Elplek/compare/v0.3.10...v0.3.11
 [0.3.10]: https://github.com/sirlobardo/Elplek/compare/v0.3.9...v0.3.10
 [0.3.9]: https://github.com/sirlobardo/Elplek/compare/v0.3.8...v0.3.9
 [0.3.8]: https://github.com/sirlobardo/Elplek/compare/v0.3.7...v0.3.8
