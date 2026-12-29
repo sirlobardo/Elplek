@@ -11,6 +11,11 @@ Python functions may still change between minor versions.
 
 - The report of a load flow no longer calls a voltage outside the limits, such as 20 per unit, when
   the nominal voltage of the bus was never set. It says that Vn is still 1000 V.
+- A breaker that is drawn is closed. In Elplek it is open, and a network that was just drawn had no
+  voltage until each one was closed.
+- A new diagram has the frequency that was chosen last, and not always 50 Hz.
+- The labels of relays in two rows near each other stay at their relays: that of an upper one goes
+  above it when there is no room below.
 
 ## [0.3.8] - 2026-12-29
 

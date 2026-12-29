@@ -108,6 +108,8 @@ def test_open_breakers_are_listed(window) -> None:
     window.new_diagram()
     for number, symbol in enumerate(("Switch_d_img", "Switch_r_img", "Load_d_img")):
         window._add(symbol, 160 + 96 * number, 160)
+    window.view.select([0, 1])
+    window._change_breaker(False)  # new ones are closed
     places = edit.open_breakers(window.diagram)
     assert places
     assert not window.breaker_button.isHidden()

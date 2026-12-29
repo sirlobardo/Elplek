@@ -18,6 +18,7 @@ from .symbols import Shape
 Box = tuple[float, float, float, float]
 Taken = tuple[Box, float]  # with how much it counts to cover it
 WIRE = 0.5  # for a result, which may cover a wire rather than a symbol
+DOUBTFUL = 60.0  # a label that is nearer to another component than to its own
 TEXT = 4.0  # against 1 for the drawing: a wire is still clear when a text covers a part of it
 _STEP = 4
 _REACH = (44, 32)  # farther away a text would seem to belong to another component
@@ -89,13 +90,25 @@ def within_reach(box: Box) -> Box:
     return left - _REACH[0], top - _REACH[1], right + _REACH[0], bottom + _REACH[1]
 
 
-def free_place(box: Box, taken: Sequence[Taken]) -> Box:
+def _gap(a: Box, b: Box) -> float:
+    return hypot(max(a[0] - b[2], b[0] - a[2], 0.0), max(a[1] - b[3], b[1] - a[3], 0.0))
+
+
+def free_place(
+    box: Box, taken: Sequence[Taken], area: Box | None = None, others: Sequence[Box] = ()
+) -> Box:
     """The box moved to the nearest place where it covers nothing.
 
-    When there is none within reach it goes where it covers least.
+    When there is none within reach it goes where it covers least. With the ``area`` of its
+    component it goes above that if there is room, and else not nearer to one of the ``others``.
     """
     left, top, right, bottom = box
     reach = within_reach(box)
+    if area is not None and any(_overlap(box, other) for other, _ in taken):
+        for dx in (0, 4, -4, 8, -8, 12, -12):
+            above = (left + dx, area[1] - 1 - (bottom - top), right + dx, area[1] - 1)
+            if not any(_overlap(above, other) for other, _ in taken):
+                return above
     near = [(other, weight) for other, weight in taken if _overlap(reach, other)]
     best, least = box, float("inf")
     for dx, dy in _MOVES:
@@ -106,6 +119,9 @@ def free_place(box: Box, taken: Sequence[Taken]) -> Box:
         covered = sum(weight * _overlap(moved, other) for other, weight in near)
         # what is covered counts more than any distance within reach
         cost = distance + (100 + covered if covered else 0)
+        if area is not None and distance and others:
+            own = _gap(moved, area)
+            cost += DOUBTFUL * any(_gap(moved, other) < own for other in others)
         if cost < least:
             best, least = moved, cost
     return best

@@ -14,7 +14,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QPointF, Qt  # noqa: E402
 
 from elplek.gui import draw, several  # noqa: E402
-from elplek.gui.edit import change_use, is_closed, save_diagram  # noqa: E402
+from elplek.gui.edit import change_breaker, change_use, is_closed, save_diagram  # noqa: E402
 from elplek.gui.follow import follow  # noqa: E402
 from elplek.gui.settings import value  # noqa: E402
 from elplek.gui.symbols import drawing  # noqa: E402
@@ -101,7 +101,7 @@ def test_symbols_are_drawn_and_saved(symbol, number, tmp_path) -> None:
     assert read_sld(tmp_path / "a.sld").components[0].extra_parameter == number
     drawn = {drawing(component)}
     if component.kind != "Transmission line/km":
-        status = "wire" if component.kind == "Breaker" else "open"
+        status = "Breaker" if component.kind == "Breaker" else "open"
         other = replace(component, status=status)
         assert is_closed(other) != is_closed(component)
         drawn.add(drawing(other))
@@ -116,8 +116,12 @@ def test_each_symbol_is_another_one() -> None:
         diagram = _with(symbols[0])
         drawn = {drawing(several.change_symbol(diagram, (0,), n).components[0])
                  for n in several.SYMBOLS[kind]}  # fmt: skip
-        # an open breaker whose closed contact is an arc is drawn without the arc, as in Elplek
-        assert len(drawn) == len(several.SYMBOLS[kind]) - (kind == "Breaker")
+        assert len(drawn) == len(several.SYMBOLS[kind])
+    # an open breaker whose closed contact is an arc is drawn without the arc, as in Elplek
+    diagram = change_breaker(_with(SYMBOLS["Breaker"][0]), 0, False)
+    drawn = {drawing(several.change_symbol(diagram, (0,), n).components[0])
+             for n in several.SYMBOLS["Breaker"]}  # fmt: skip
+    assert len(drawn) == len(several.SYMBOLS["Breaker"]) - 1
 
 
 def test_symbols_that_elplek_does_not_have() -> None:

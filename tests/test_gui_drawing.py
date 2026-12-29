@@ -533,3 +533,39 @@ def test_a_far_diagram_is_moved_in_the_file_only(window, tmp_path, monkeypatch) 
     window._move(16, 0)  # it can be saved again, without a question about the file
     window.save_action.trigger()
     assert read_sld(file) == saved
+
+
+def test_a_new_breaker_is_closed(window, tmp_path) -> None:
+    from elplek.gui.edit import is_closed, save_diagram
+
+    window.tools["Breaker"].click()
+    _click(window, 160, 80)
+    breaker = window.diagram.components[0]
+    assert breaker.status == "wire" and is_closed(breaker)
+    assert window.breaker_button.isHidden()
+    save_diagram(window.diagram, tmp_path / "breaker.sld")
+    assert is_closed(read_sld(tmp_path / "breaker.sld").components[0])
+
+
+def test_a_new_diagram_has_the_frequency_that_was_chosen_last(window) -> None:
+    assert window.diagram.frequency == 50
+    window.frequency.setCurrentIndex(1)
+    window.frequency.activated.emit(1)
+    window.changes.setClean()  # it is closed without a question
+    window.new_diagram()
+    assert window.diagram.frequency == 60 and window.frequency.currentText() == "60 Hz"
+
+
+def test_the_labels_of_relays_in_two_rows_stay_at_their_relays(window) -> None:
+    for y in (160, 192):
+        for x, tool in ((160, "relay"), (176, "relay (very inverse)")):
+            window.tools[tool].click()
+            _click(window, x, y)
+    scene = window.view.scene()
+    boxes = [item.boundingRect() for item in scene.items_by_index]
+    labels = [scene.label_items[i].sceneBoundingRect() for i in range(4)]
+    for number, box in enumerate(boxes):
+        middle = labels[number].center()
+        assert abs(middle.x() - box.center().x()) < 16
+        assert (middle.y() < box.top() + 3) == (number < 2)  # the upper ones above
+        assert abs(middle.y() - box.center().y()) < 36

@@ -782,11 +782,12 @@ them, without a limit, until another diagram is opened.
 The tab *Study* has what belongs to the whole diagram, which the file keeps and Ctrl+Z undoes too:
 
 - **Title.** It is also shown at the tab of the diagram and on what is printed.
-- **Frequency**, 50 or 60 Hz.
+- **Frequency**, 50 or 60 Hz. The next new diagram has the one that was chosen last.
 - **All loads ×**, Elplek's global load scaling factor. It multiplies the power of all the loads, in the
   load flow and in the state before a dynamic fault. When it is not 1 the status bar tells it.
 
-When breakers are open the status bar tells how many. A click there has their list, also in *Edit > Open
+A breaker that is drawn is closed, while in Elplek it is open. When breakers are open the status
+bar tells how many. A click there has their list, also in *Edit > Open
 breakers*: each one leads to its place in the diagram, and *Select all of them* selects
 them, for example to close them together with *Breakers closed*.
 

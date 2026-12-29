@@ -230,6 +230,11 @@ class DiagramScene(QGraphicsScene):
         self._taken: Near[Taken] = Near(
             (box, (box, 1.0)) for item in self.items_by_index for box in obstacles(item.shapes)
         )
+        self._relays = {  # they often touch each other, and then their labels have little room
+            index: item.boundingRect().adjusted(3, 3, -3, -3).getCoords()
+            for index, item in enumerate(self.items_by_index)
+            if "relay" in item.component.kind
+        }  # fmt: skip
         self._labels: dict[int, Box] = {}
         self.label_items: dict[int, QGraphicsSimpleTextItem] = {}
         for index, place in enumerate(label_places(components)):
@@ -255,7 +260,7 @@ class DiagramScene(QGraphicsScene):
     def _add_label(self, index: int, component: SldComponent, x: float, y: float) -> Box:
         label = self.addSimpleText(component.label, label_font())
         label.setBrush(tone(_INK if component.in_use else _NOT_IN_USE))
-        taken = self._place(label, x, y)
+        taken = self._place(label, x, y, relay=self._relays.get(index))
         self._taken.add(taken[0], taken)
         label.setZValue(2)
         self.label_items[index] = label
@@ -266,17 +271,29 @@ class DiagramScene(QGraphicsScene):
         self._place(self.label_items[index], round(x), round(y), self._labels[index])
 
     def _place(
-        self, text: QGraphicsSimpleTextItem, x: float, y: float, own: Box | None = None
+        self,
+        text: QGraphicsSimpleTextItem,
+        x: float,
+        y: float,
+        own: Box | None = None,
+        relay: Box | None = None,
     ) -> Taken:
         """Put a text at this place or, if it covers something there, near it.
 
-        ``own`` is where it was before, which does not count.
+        ``own`` is where it was before, which does not count. ``relay`` is what it is the label
+        of, so that it does not go to another relay.
         """
         size = text.boundingRect()
         # a font has some room above and below its letters
         box = (x - 2, y + 2, x + size.width() + 2, y + size.height() - 2)
-        near = self._taken.around(within_reach(box))
-        place = free_place(box, [entry for entry in near if entry[0] is not own])
+        reach, others = within_reach(box), []
+        if relay is not None:
+            reach = (reach[0], min(reach[1], relay[1] - size.height()), *reach[2:])
+            others = [one for one in self._relays.values() if one is not relay
+                      and one[0] < reach[2] and one[2] > reach[0]
+                      and one[1] < reach[3] and one[3] > reach[1]]  # fmt: skip
+        near = [entry for entry in self._taken.around(reach) if entry[0] is not own]
+        place = free_place(box, near, relay, others)
         text.setPos(place[0] + 2, place[1] - 2)
         return place, TEXT
 

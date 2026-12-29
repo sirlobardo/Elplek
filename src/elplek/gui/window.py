@@ -1668,7 +1668,7 @@ class MainWindow(QMainWindow):
 
     def new_diagram(self) -> None:
         """An empty diagram, which has no file until it is saved."""
-        diagram = draw.new_diagram()
+        diagram = draw.new_diagram(60.0 if preferences().value("frequency") == "60" else 50.0)
         self._begin(diagram, None, DiagramScene(diagram, self.display))
         self.view.begin_at(-32, -32)
         self._tell("Choose a component on the left and click where it goes")
@@ -2685,6 +2685,7 @@ class MainWindow(QMainWindow):
 
     def _change_frequency(self) -> None:
         value = self.frequency.currentData()
+        preferences().setValue("frequency", f"{value:g}")  # of the next new diagram
         self._change("frequency", lambda d: replace(d, frequency=value))
 
     def _change_title(self) -> None:

@@ -134,9 +134,9 @@ PALETTE: dict[str, tuple[str, dict[str, Point]]] = {
 _LABELS = {symbol: place for _, places in PALETTE.values() for symbol, place in places.items()}
 
 
-def new_diagram() -> SldDiagram:
+def new_diagram(frequency: float = 50.0) -> SldDiagram:
     return SldDiagram(
-        version=0.995, title="", frequency=50.0, load_multiplier=1.0, scenarios=(),
+        version=0.995, title="", frequency=frequency, load_multiplier=1.0, scenarios=(),
         three_times_negative=None, notes=(), components=(), other_lines=(), ignored_lines=(),
     )  # fmt: skip
 
@@ -376,10 +376,12 @@ def _component(symbol: str, left: int, top: int, **values) -> SldComponent:
         "parameters": tuple(SLD_PARAMETERS[shape.kind][1]),
         "sections": sections.get(shape.kind, ()),
         **(mutual_size(symbol, 2) if shape.kind == MUTUAL else {}),
+        # Elplek makes a breaker open, and then a network that was just drawn has no voltage
+        "status": "wire" if shape.kind == "Breaker" else shape.kind,
         **initial(shape.kind), **values,
     }  # fmt: skip
     return SldComponent(
-        symbol=symbol, kind=shape.kind, status=shape.kind, comments=(),
+        symbol=symbol, kind=shape.kind, comments=(),
         left=left, top=top, color=1, reference_voltage=1.0,
         reference_power=1.0, extra_parameter=0, in_use=True, **settings,
     )  # fmt: skip
