@@ -744,6 +744,7 @@ def _coordination(diagram: SldDiagram, study: Study) -> StudyResult:
         texts = [quantity(value, "A") for value in found.currents]
         lines = [{"Component": label, "I": text} for label, text in zip(labels, texts)]
         frames = (_frame(None, dict(zip(places, texts)), lines),)
+    messages += tuple(drawing_errors(diagram))
     return StudyResult(title, frames, messages, place, traces, phasors,
                        summary=found.summary, can_increase=found.can_increase)  # fmt: skip
 

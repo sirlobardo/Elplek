@@ -15,6 +15,7 @@ from PySide6.QtCore import QUrl  # noqa: E402
 
 from elplek.gui import draw  # noqa: E402
 from elplek.cli import main  # noqa: E402
+from elplek.gui.coordination import Coordination  # noqa: E402
 from elplek.gui.edit import change_parameter  # noqa: E402
 from elplek.gui.problems import (  # noqa: E402
     bridged, drawing_errors, explain, loose_ends, named, no_source, unsupplied,
@@ -159,6 +160,20 @@ def test_messages_of_slips_in_a_study(tmp_path, capsys) -> None:
     write_sld(diagram, tmp_path / "slip.sld")
     assert main(["info", str(tmp_path / "slip.sld")]) == 0
     assert text in capsys.readouterr().out
+
+
+def test_messages_of_slips_in_a_coordination() -> None:
+    """They come after the result, which they may explain."""
+    diagram = read_sld(FILES / "relay_coordination.sld")
+    first, second = [c.label for c in diagram.components if "Current Transformer" in c.kind][:2]
+    study = Study("coordination", coordination=Coordination(first, second, 1000.0))
+    before = run_study(diagram, study)
+    place = next(i for i, c in enumerate(diagram.components) if c.kind == "Load" and c.in_use)
+    slip = change_parameter(change_parameter(diagram, place, "VA", "1"), place, "Vn", "1")
+    result = run_study(slip, study)
+    assert drawing_errors(slip) and not drawing_errors(diagram)
+    assert result.messages[-1:] == tuple(drawing_errors(slip))
+    assert not any("the network has" in line for line in (*before.messages, *result.summary))
 
 
 def test_no_false_alarm_in_the_reference_diagrams() -> None:

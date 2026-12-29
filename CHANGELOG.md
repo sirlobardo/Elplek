@@ -7,6 +7,11 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- The relay coordination, too, tells in *Messages* of components whose ends are joined and of
+  voltages far from that of the network.
+
 ## [0.3.11] - 2026-12-29
 
 Still alpha. Diagrams in which several components have the same label, as Elplek allows, show the
