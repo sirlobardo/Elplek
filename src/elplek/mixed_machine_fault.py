@@ -508,6 +508,9 @@ def step_mixed_fault_state(
     return MixedFaultState(rotors, states.astype(complex))
 
 
+_LONGEST_FAULT_S = 3600.0  # nothing changes any more long before, and each step takes time
+
+
 def _step_limit(fault: MixedMachineFault) -> float:
     """``TraFDQPVolt``'s longest local time step."""
     machines = fault.network.machines
@@ -573,6 +576,8 @@ def mixed_machine_fault_at(
         raise AsynchronousMotorError("times must be finite")
     if any(after <= before for before, after in zip(times, times[1:])):
         raise AsynchronousMotorError("times must increase")
+    if times[-1] > _LONGEST_FAULT_S:
+        raise AsynchronousMotorError(f"times above {_LONGEST_FAULT_S:g} s are not calculated")
     count = 1
     while elplek_fault_time_grid(count)[-1] < times[-1]:
         count += 1

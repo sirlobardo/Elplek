@@ -105,6 +105,10 @@ def test_export(capsys, tmp_path) -> None:
         (("fault", GAI, "--at", "XX"), "0 components are labelled 'XX'"),
         (("fault", SLD / "README.md"), "line 2"),
         (("info", SLD / "missing.sld"), "missing.sld"),
+        (("fault", GAI, "--times", "0,1e9"), "times above 3600 s are not calculated"),
+        (("fault", GAI, "--times", "0,nan"), "times must be finite"),
+        (("complex", "add", "1+2j", "nan+1j"), "'nan+1j' is not R+Xj"),
+        (("complex", "scale", "1+2j", "inf"), "'inf' is not a number"),
     ],
 )
 def test_errors_end_with_status_1(capsys, arguments, message) -> None:
@@ -117,6 +121,23 @@ def test_the_type_must_be_known(capsys) -> None:
     with pytest.raises(SystemExit) as stop:
         main(["fault", GAI, "--type", "abc"])
     assert stop.value.code == 2
+
+
+@pytest.mark.parametrize(
+    ("arguments", "kind"),
+    [
+        (("capacitor", "--steps", "nan"), "float"),
+        (("per-unit", "--base-kv", "1", "--base-mva", "1", "--first", "inf"), "float"),
+        (("all-buses", GAI, "--method", "superposition", "--fault-impedance", "nan"), "complex"),
+        (("all-buses", GAI, "--method", "superposition", "--fault-impedance", "1+1e999j"),
+         "complex"),
+    ],
+)  # fmt: skip
+def test_options_must_have_finite_numbers(capsys, arguments, kind) -> None:
+    with pytest.raises(SystemExit) as stop:
+        main([str(argument) for argument in arguments])
+    assert stop.value.code == 2
+    assert f"invalid {kind} value: '{arguments[-1]}'" in capsys.readouterr().err
 
 
 def test_distance_relays(capsys, monkeypatch) -> None:

@@ -35,7 +35,7 @@ import warnings
 from cmath import phase
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from math import degrees
+from math import degrees, isfinite
 from pathlib import Path
 
 from .bench import CALCULATIONS, benchmark
@@ -171,6 +171,24 @@ def _in_elpleks_order(caught: Sequence[warnings.WarningMessage]) -> list[str]:
     place = later[0] if later else len(others)
     ordered = others[:place] + directional + others[place:]
     return list(dict.fromkeys(str(w.message) for w in ordered))
+
+
+def _real(text: str) -> float:
+    """A number of an option, which is not nan nor inf."""
+    if not isfinite(value := float(text)):
+        raise ValueError(f"{text!r} is not a number that can be calculated with")
+    return value
+
+
+def _rectangular(text: str) -> complex:
+    value = complex(text)
+    if not (isfinite(value.real) and isfinite(value.imag)):
+        raise ValueError(f"{text!r} is not a number that can be calculated with")
+    return value
+
+
+# what argparse calls them: "invalid float value"
+_real.__name__, _rectangular.__name__ = "float", "complex"
 
 
 def _times(text: str | None) -> list[float] | None:
@@ -472,8 +490,8 @@ def _calculator_number(text: str) -> CalculatorNumber:
     try:
         if "@" in text:
             magnitude, _, degrees = text.partition("@")
-            return CalculatorNumber.polar(float(magnitude), float(degrees))
-        value = complex(text.replace(" ", ""))
+            return CalculatorNumber.polar(_real(magnitude), _real(degrees))
+        value = _rectangular(text.replace(" ", ""))
     except ValueError:
         raise ValueError(f"{text!r} is not R+Xj nor MAG@DEG") from None
     return CalculatorNumber.rectangular(value.real, value.imag)
@@ -489,7 +507,7 @@ def _complex(arguments: argparse.Namespace, out: _Output) -> None:
     if operation == "scale":
         b = None
         numbers = [numbers[0], numbers[1].removeprefix("(").removesuffix(")")]
-        result = a.scaled(float(numbers[1]))
+        result = a.scaled(_real(numbers[1]))
         rows.append(("factor", None))
     elif operation == "conj":
         result = a.conjugate()
@@ -776,7 +794,7 @@ def _parser() -> argparse.ArgumentParser:
     sub = command("distance", _distance, "what the distance relays measure, and their zone")
     fault_options(sub)
     sub.add_argument("--iec", action="store_true", help="with the IEC 60909 fault")
-    sub.add_argument("--at-time", type=float, default=0.0, metavar="T",
+    sub.add_argument("--at-time", type=_real, default=0.0, metavar="T",
                      help="Elplek's \"show at time\", in seconds of the dynamic fault")  # fmt: skip
     sub.add_argument("--zero-voltage", choices=("sequence", "phase"), default="sequence",
                      help="direction at zero voltage: Elplek's \"+-\" or phase button")  # fmt: skip
@@ -797,13 +815,13 @@ def _parser() -> argparse.ArgumentParser:
                      help="the current transformer whose relay has the setting (zone C-D)")
     sub.add_argument("--measurement", required=True, metavar="CT",
                      help="the current transformer whose current is calculated (zone A-B)")
-    sub.add_argument("--setting", required=True, type=float, metavar="A",
+    sub.add_argument("--setting", required=True, type=_real, metavar="A",
                      help="the setting of the reference relay, in amperes")
     sub.add_argument("--type", choices=FAULT_TYPES, default="3ph",
                      help="3ph, ll (a-b), le (a to earth) or lle (a-b to earth)")
     sub.add_argument("--current", choices=CURRENTS, default="positive",
                      help="the sequence or phase current that is compared")
-    sub.add_argument("--fault-impedance", type=complex, default=0j, metavar="R+Xj",
+    sub.add_argument("--fault-impedance", type=_rectangular, default=0j, metavar="R+Xj",
                      help="impedance of the fault in ohm, for example 0.5+1j")
     sub.add_argument("--multi-z", action="store_true",
                      help="the button \"multi Z\": the fault impedance for the end of the zone")
@@ -838,7 +856,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--of", choices=_REPORTS, default="dynamic",
                      help="a calculation, or the parameters of the components")
     fault_options(sub, dynamic=False)
-    sub.add_argument("--time", type=float, metavar="S",
+    sub.add_argument("--time", type=_real, metavar="S",
                      help="one of the times of a dynamic fault, in seconds")
     sub.add_argument("--scenario", choices=("A", "B", "C"), help="load scenario")
     sub.add_argument("--tap-changers", action="store_true", help="load flow with tap changers")
@@ -858,23 +876,23 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--separate", action="store_true",
                      help="take components apart that are drawn on top of each other")
     sub = command("capacitor", _capacitor, "Elplek's shunt capacitor calculator", file=False)
-    sub.add_argument("--voltage", type=float, default=7620.0,
+    sub.add_argument("--voltage", type=_real, default=7620.0,
                      help="nominal voltage of one capacitor (V)")
-    sub.add_argument("--reactive-power", type=float, default=200000.0,
+    sub.add_argument("--reactive-power", type=_real, default=200000.0,
                      help="nominal reactive power of one capacitor (var)")
-    sub.add_argument("--parallel", type=float, default=2.0, help="capacitors in parallel")
-    sub.add_argument("--series", type=float, default=4.0, help="capacitors in series")
-    sub.add_argument("--steps", type=float, default=1.0, help="steps of the bank")
-    sub.add_argument("--line-voltage", type=float, default=44000.0, help="line voltage (V)")
+    sub.add_argument("--parallel", type=_real, default=2.0, help="capacitors in parallel")
+    sub.add_argument("--series", type=_real, default=4.0, help="capacitors in series")
+    sub.add_argument("--steps", type=_real, default=1.0, help="steps of the bank")
+    sub.add_argument("--line-voltage", type=_real, default=44000.0, help="line voltage (V)")
     sub.add_argument("--connection", choices=CONNECTIONS, default="wye")
-    sub.add_argument("--frequency", type=float, default=50.0)
-    sub.add_argument("--faulted", type=float, default=0.0,
+    sub.add_argument("--frequency", type=_real, default=50.0)
+    sub.add_argument("--faulted", type=_real, default=0.0,
                      help="faulted capacitors, for two_wyes")
     sub = command("per-unit", _per_unit, "Elplek's per unit calculator", file=False)
-    sub.add_argument("--base-kv", type=float, required=True)
-    sub.add_argument("--base-mva", type=float, required=True)
-    sub.add_argument("--first", type=float, required=True, help="first impedance in %%")
-    sub.add_argument("--second", type=float, default=1.0, help="second impedance in %%")
+    sub.add_argument("--base-kv", type=_real, required=True)
+    sub.add_argument("--base-mva", type=_real, required=True)
+    sub.add_argument("--first", type=_real, required=True, help="first impedance in %%")
+    sub.add_argument("--second", type=_real, default=1.0, help="second impedance in %%")
     sub = command("bench", _bench, "time the calculations on diagrams, in one process",
                   file=False)  # fmt: skip
     sub.add_argument("paths", nargs="+", type=Path, metavar="PATH",
@@ -892,7 +910,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("-k", nargs="+", metavar="TEXT",
                      help="only the comparators whose names have one of these texts")
     sub.add_argument("--jobs", type=int, help="comparators at a time; processors by default")
-    sub.add_argument("--timeout", type=float, default=600.0,
+    sub.add_argument("--timeout", type=_real, default=600.0,
                      help="seconds a comparator may take")
     sub.add_argument("--verbose", action="store_true",
                      help="also the whole output of the comparators that fail")
@@ -905,7 +923,7 @@ def _parser() -> argparse.ArgumentParser:
                      help="IEC 60909, superposition, or the sequence impedances")
     sub.add_argument("--type", choices=FAULT_TYPES, default="3ph",
                      help="3ph, ll (a-b), le (a to earth) or lle (a-b to earth)")
-    sub.add_argument("--fault-impedance", type=complex, default=0j, metavar="R+Xj",
+    sub.add_argument("--fault-impedance", type=_rectangular, default=0j, metavar="R+Xj",
                      help="impedance of the fault in ohm, for example 0.5+1j")
     sub.add_argument("--places", choices=("buses", "voltmeters", "both"), default="buses",
                      help="where the faults are")

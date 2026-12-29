@@ -31,6 +31,8 @@ Python functions may still change between minor versions.
 - The relay coordination calculator gave a relay behind a "Ground current trafo" a wrong current:
   112 A instead of 101 A in a line-to-line-to-earth fault, and one in the faults without earth,
   where it has none.
+- The command line took `nan` and `inf` as numbers, and wrote currents of "nan A". It refuses them.
+  A dynamic fault up to a time such as 1e9 s was calculated without an end; 3600 s is the limit.
 - Taking a tool while a component was to be chosen in the diagram, for the relay coordination or a
   calculator, left that button pressed and the wrong cursor. It ends the choosing now.
 
