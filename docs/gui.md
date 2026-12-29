@@ -5,25 +5,19 @@ the components.
 
 ![A load flow in the window](images/gui-load-flow.png)
 
-## Install and start
+## Start
 
-The installers for Windows, macOS, Linux and FreeBSD have the window and everything that it needs,
-also Python: see [Install](getting-started.md#install). Then start *pyplek* from the menu of the
-system. With Python it can also be installed by pip, with PySide6, which the calculations do not
-need:
+[Getting started](getting-started.md#install) tells how to install it. Then start *pyplek* from the
+menu of the system, or in a terminal, with or without a diagram:
 
 ```powershell
-python -m pip install "pyplek[gui] @ git+https://github.com/sirlobardo/Elplek@python-port"
 pyplek-gui network.sld
 ```
 
-`python -m elplek.gui` does the same. PySide6 has packages for Windows, Linux and macOS. The
-window was used on Windows. On the other systems nobody has used it yet: its automatic tests run on
-Linux, and the installers are installed and started on each system, on BSD without a screen.
+`python -m elplek.gui` does the same if it was installed with pip.
 
-### Installers
-
-They are in [Getting started](getting-started.md#installers), with what to do in each system.
+The window was used on Windows. On the other systems nobody has used it yet: its automatic tests
+run on Linux, and the installers are installed and started on each system, on BSD without a screen.
 
 ## Several diagrams
 
