@@ -264,6 +264,10 @@ table has the currents of its phases.
 - With DYN it is Elplek's method "Superpos", whose currents are those at the beginning of a dynamic
   fault, except for small differences. With IEC it is that of IEC 60909, which gives only their
   sizes.
+- Elplek chooses the correction factors of IEC 60909 for a power station once for all buses. At a
+  bus between its generators and the unit transformer, a fault alone can so have another current,
+  usually by some percent, but 50 kA instead of 32 kA in one of the reference diagrams. From 1 % on
+  the messages name such buses; calculate the fault at each of them alone.
 - A short circuit that is drawn apart from the buses is one more place.
 - There are no phasors, relay times or currents at current transformers: for these, choose one
   place.

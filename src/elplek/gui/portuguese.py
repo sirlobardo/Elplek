@@ -1660,6 +1660,11 @@ _CALCULATIONS = {
     "all of it":
         "{} ({} V) e {} ({} V) estão no mesmo nível de tensão; como o Elplek, o cálculo usa {} V "
         "para todo ele",
+    "a fault alone at {} has another current, by up to {} %: like Elplek, the calculation takes "
+    "the factors of a power station once for all buses":
+        "um curto-circuito calculado sozinho em {} tem outra corrente, com diferença de até {} %: "
+        "como o Elplek, o cálculo escolhe os fatores de correção da usina uma só vez para todas "
+        "as barras",
     "Elplek leaves out the terminating star in IEC 60909 faults":
         "O Elplek deixa de fora a estrela terminal nos curtos-circuitos pela IEC 60909",
     "Elplek's currents of the unsymmetrical loads are wrong, because a transformer between them "

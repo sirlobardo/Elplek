@@ -9,7 +9,7 @@ import pytest
 
 from elplek.sld import SldError, read_sld
 from elplek.sld_iec60909 import solve_sld_iec_fault
-from elplek.sld_iec_all_buses import solve_sld_iec_all_buses
+from elplek.sld_iec_all_buses import PowerStationWarning, solve_sld_iec_all_buses
 
 REFERENCE_CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
 sys.path.insert(0, str(REFERENCE_CASES))
@@ -96,7 +96,9 @@ def test_beispiel_reproduces_elplek(position: int) -> None:
     36481 A of a single fault. The limits are those of `compare_sld_beispiel`: 2e-4 of the
     current and 0.05 A, for the port's IEC 60909 faults of this diagram."""
     diagram = beispiel.diagram()
-    result = solve_sld_iec_all_buses(diagram, FAULTS[position])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", PowerStationWarning)
+        result = solve_sld_iec_all_buses(diagram, FAULTS[position])
     found = [
         (diagram.components[place].label, values)
         for place, values in result.currents.items()
@@ -120,6 +122,22 @@ def test_a_bus_without_a_station_is_a_single_fault(fault_type: str) -> None:
     assert not others
     single = solve_sld_iec_fault(diagram, fault_type, fault_at=place)
     assert values == pytest.approx([abs(x) for x in single.solution.fault.phase_currents])
+
+
+def test_a_bus_where_the_fault_alone_has_another_current_is_told() -> None:
+    """The unit transformer of this station is far from the voltages around it."""
+    diagram = read_sld(REFERENCE_CASES / "sld" / "earth_fault_base.sld")
+    with pytest.warns(PowerStationWarning, match=r"alone at B3 has .* up to 36 %"):
+        result = solve_sld_iec_all_buses(diagram)
+    single = solve_sld_iec_fault(diagram, fault_at="B3").solution.fault.phase_currents
+    assert result["B3"][0] / abs(single[0]) == pytest.approx(0.64, abs=0.005)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", PowerStationWarning)
+        result = solve_sld_iec_all_buses(diagram, impedance_correction=False)
+    single = solve_sld_iec_fault(
+        diagram, fault_at="B3", impedance_correction=False
+    ).solution.fault.phase_currents
+    assert result["B3"][0] == pytest.approx(abs(single[0]))
 
 
 def test_places_and_wrong_arguments() -> None:

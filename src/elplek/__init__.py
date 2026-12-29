@@ -107,6 +107,7 @@ from .sld_distance_relays import (
 from .sld_relays import SldRelayActivation, sld_relay_activations
 from .sld_warnings import sld_warning_kinds, sld_warnings
 from .sld_equipment_curves import SldEquipmentCurve, sld_equipment_curves
+from .sld_iec_all_buses import PowerStationWarning
 from .sld_iec60909 import (
     SldIecFault,
     NoVoltageLevelWarning,
@@ -211,6 +212,7 @@ __all__ = [
     "AsynchronousMotorError",
     "MachineCouplingWarning",
     "NoVoltageLevelWarning",
+    "PowerStationWarning",
     "SourceVoltageWarning",
     "TerminatingStarWarning",
     "AutotransformerCurrentWarning",

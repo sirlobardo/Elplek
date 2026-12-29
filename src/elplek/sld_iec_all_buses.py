@@ -18,15 +18,17 @@ use. Elplek neglects those short circuits in the network.
 
 The correction factors of a power station are those of ``FindPowerStations``, which runs
 once: a fault is between the generators and the unit transformer only if a short
-circuit drawn in the diagram is at the generators' bus, and then for every place.
+circuit drawn in the diagram is at the generators' bus, and then for every place. The
+current there can so be far from that of the fault alone: a `PowerStationWarning` tells where.
 """
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 from math import sqrt
 
-from .elplek_iec60909 import _equipment, iec_voltage_factor
+from .elplek_iec60909 import _Equipment, _equipment, iec_voltage_factor
 from .sld import SldDiagram, SldError
 from .sld_all_buses import FAULTS as _FAULTS
 from .sld_all_buses import fault_currents, places_of_faults
@@ -38,6 +40,15 @@ _SEQUENCES = {
     "single_line_to_ground": ("positive", "negative", "zero"),
     "double_line_to_ground_ab": ("positive", "negative", "zero"),
 }
+_NOTICED = 0.01  # of a current, the difference to the fault alone that is worth a warning
+
+
+class PowerStationWarning(UserWarning):
+    """The fault at a bus has another current if it is calculated alone.
+
+    IEC 60909 has other correction factors for a power station if the fault is between its
+    generators and the unit transformer. Elplek chooses them once for the faults at all buses.
+    """
 
 
 @dataclass(frozen=True)
@@ -68,6 +79,15 @@ def _fault(
     return abs(a), abs(b), abs(c)
 
 
+def _impedances(equipment: _Equipment, bus: int, fault_type: str) -> list[complex]:
+    """Z1, Z2 and Z0 at a bus, as far as the fault has them."""
+    impedances = [0j, 0j, 0j]
+    for position, sequence in enumerate(_SEQUENCES[fault_type]):
+        transfer, index, _, _ = equipment.transfer(bus, sequence)
+        impedances[position] = complex(transfer[index[bus]])
+    return impedances
+
+
 def solve_sld_iec_all_buses(
     diagram: SldDiagram,
     fault_type: str = "three_phase",
@@ -94,16 +114,18 @@ def solve_sld_iec_all_buses(
         first = sld_iec_network(diagram, fault_at=drawn[0])
         station_fault, at_auxiliary = first.fault_bus_id, first.fault_at_auxiliary
     currents: dict[int, tuple[float, float, float]] = {}
-    equipment = None
+    equipment = uncorrected = None
+    others: dict[str, float] = {}  # labels, with the difference to the fault alone
     for place in found:
         data = sld_iec_network(diagram, fault_at=place)
         if equipment is None:
             arguments = data._arguments()
             for name in ("fault_bus_id", "system_voltage", "fault_at_auxiliary"):
                 del arguments[name]
-            equipment = _equipment(**arguments, ideal_transformers=ideal_transformers)
+            uncorrected = _equipment(**arguments, ideal_transformers=ideal_transformers)
+            equipment = uncorrected
             if impedance_correction:
-                equipment = equipment.corrected(station_fault, at_auxiliary)
+                equipment = uncorrected.corrected(station_fault, at_auxiliary)
         bus = data.fault_bus_id
         if bus not in equipment.buses:
             raise SldError(f"nothing in use is connected to {components[place].label}")
@@ -115,10 +137,23 @@ def solve_sld_iec_all_buses(
                 f"{components[place].kind} {components[place].label} is at a feeder without "
                 "impedance: its current has no limit"
             )
-        impedances = [0j, 0j, 0j]
-        for position, sequence in enumerate(_SEQUENCES[fault_type]):
-            transfer, index, _, _ = equipment.transfer(bus, sequence)
-            impedances[position] = complex(transfer[index[bus]])
         voltage = iec_voltage_factor(data.system_voltage) * data.system_voltage / sqrt(3)
+        impedances = _impedances(equipment, bus, fault_type)
         currents[place] = _fault(fault_type, voltage, *impedances, fault_impedance)
+        if impedance_correction:
+            alone = uncorrected.corrected(bus, data.fault_at_auxiliary)
+            if alone != equipment:
+                impedances = _impedances(alone, bus, fault_type)
+                phases = fault_currents(fault_type, voltage, *impedances, fault_impedance)
+                largest, single = max(currents[place]), max(abs(value) for value in phases)
+                if abs(largest - single) > _NOTICED * single:
+                    others[components[place].label] = abs(largest / single - 1)
+    if others:
+        warnings.warn(
+            f"a fault alone at {', '.join(others)} has another current, by up to "
+            f"{100 * max(others.values()):.0f} %: like Elplek, the calculation takes the factors "
+            "of a power station once for all buses",
+            PowerStationWarning,
+            stacklevel=2,
+        )
     return SldAllBusesFault(diagram, fault_type, fault_impedance, currents)

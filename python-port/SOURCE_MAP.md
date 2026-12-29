@@ -2169,7 +2169,8 @@ circuits in use; a place at a feeder without impedance is refused.
 The correction factors of a power station come from `FindPowerStations` (`nodes.pas`), which
 runs once: a fault is in the station only if the drawn short circuit is at its generators
 (`short_pwr`, `short_aux`), and then at every place. So in all-bus mode a fault at a station's
-generator bus can differ from a single fault there.
+generator bus can differ from a single fault there. The port gives Elplek's values, with a
+`PowerStationWarning` for the places where the difference is more than 1 %.
 
 Compared with Elplek 0.995's report: `ex3.sld`, whose short circuit is at the generator by
 the auxiliary transformer, with the four fault types at its six buses, with Zf = 0 and

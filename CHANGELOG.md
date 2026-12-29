@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- An IEC 60909 fault at every bus tells at which buses of a power station a fault alone has another
+  current, because Elplek chooses the correction factors once for all buses. It can be 50 kA
+  instead of 32 kA.
+
 ### Fixed
 
 - A copy of a summing current transformer with only some of the current transformers that it adds
