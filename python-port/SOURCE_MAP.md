@@ -2854,6 +2854,16 @@ the form (`relcalc.dfm`), and nothing in the source makes the menu visible. The 
 impedance that the calculation uses, `fault_imped`, was compared with "multi Z" instead, see
 below. A typed impedance of the port therefore has no counterpart on Elplek's screen.
 
+**A "Ground current trafo".** `AsymmFaults` builds the zero sequence, and with it the link of the
+wire to its generator or star, only for the faults 'LE' and 'LLE', and `SolveNet` never does. The
+port took the shares from a three-phase and a line-line-earth fault, of which only the second
+gives the wire a current, so those of ST5 in `star_ground_current.sld` were wrong. With such a
+wire the two faults are now both to earth or both not, like the one that is calculated, and the
+currents are within 0.3 % of those of the dynamic fault at the same place (CT37 0.1 %). From the
+source only: the first calculation after opening the file has no link yet when Elplek solves the
+state before the fault, so its current lacks what the star had before the fault. The port has it, as in the dynamic fault
+and as Elplek has it from the second calculation on.
+
 **The shares of the fault current.** `lf_delta_wye_earthed_generator.sld` showed an error of the
 port. `SolveNet` with `Superpos` has a synchronous machine as Rs + jX" in the positive
 sequence. The port took the shares of the current transformers from the dynamic fault, which

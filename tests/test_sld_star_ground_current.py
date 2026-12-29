@@ -13,9 +13,13 @@ from __future__ import annotations
 import warnings
 from pathlib import Path
 
+import pytest
+
 from elplek.sld import read_sld
 from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
 from elplek.sld_iec60909 import solve_sld_iec_fault
+from elplek.sld_relay_between_buses import _short_at
+from elplek.sld_relay_coordination import _at, sld_fault_on_line
 
 CASES = Path(__file__).resolve().parents[1] / "python-port" / "reference-cases"
 SLD = CASES / "sld" / "star_ground_current.sld"
@@ -50,6 +54,25 @@ def test_the_dynamic_fault_gives_the_stars_current() -> None:
     assert _within_the_display(fault.currents("CT37", 0)[0][0], shown["CT37"])
     # 3I0 of the star, which is only a small part of the fault's
     assert _within_the_display(sum(fault.currents("ST5", 0)[0]), shown["ST5"])
+
+
+@pytest.mark.parametrize(
+    "kind", ["three_phase", "line_to_line_ab", "single_line_to_ground", "double_line_to_ground_ab"]
+)
+def test_the_coordination_calculator_has_the_currents_of_the_fault(kind: str) -> None:
+    """No machine is in the diagram. The calculator takes the voltage before the fault between
+    those at the ends of the line, which leaves a small difference."""
+    diagram = read_sld(SLD)
+    place, line = next((i, c) for i, c in enumerate(diagram.components) if c.label == "M2")
+    short = next(i for i, c in enumerate(diagram.components) if c.kind == "Short Circuit")
+    diagram = _short_at(diagram, short, line.points[2])  # the middle of the first line
+    found = sld_fault_on_line(diagram, "CT37", "ST5", 0.3, kind)
+    fault = solve_sld_dynamic_fault(_at(diagram, place, 0.3), kind, times=[0.0])
+    for label, currents in (("CT37", found.reference), ("ST5", found.measurement)):
+        expected = fault.currents(label)[0]
+        assert currents == pytest.approx(expected, rel=4e-3, abs=0.02)
+    # the wire at the earthing has a current in the faults to earth only
+    assert (max(map(abs, found.measurement)) > 10) == ("ground" in kind)
 
 
 def test_the_iec_60909_fault_leaves_the_star_out() -> None:

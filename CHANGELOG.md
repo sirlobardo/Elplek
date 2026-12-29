@@ -28,6 +28,9 @@ Python functions may still change between minor versions.
   could show 706 A instead of 315 A. It has those before the fault now. The fault itself was right.
 - A relay equation that divides by zero hid the whole fault in the window. The fault is shown now,
   without the times of the overcurrent relays, and the messages name the relay.
+- The relay coordination calculator gave a relay behind a "Ground current trafo" a wrong current:
+  112 A instead of 101 A in a line-to-line-to-earth fault, and one in the faults without earth,
+  where it has none.
 - Taking a tool while a component was to be chosen in the diagram, for the relay coordination or a
   calculator, left that button pressed and the wrong cursor. It ends the choosing now.
 

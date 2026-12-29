@@ -21,7 +21,8 @@ others, with ``appl_op = 18``. Elplek then
 
 The port takes each current transformer's share of the fault current of each sequence from
 the dynamic fault at t = 0 (`solve_sld_dynamic_fault`), which is the same linear network, by
-two faults: three-phase and line-line-earth. In the positive sequence the superposition has
+two faults: three-phase and line-line-earth, or two of one kind with a "Ground current trafo".
+In the positive sequence the superposition has
 the synchronous machines as Rs + jX", so the faults are calculated with Xq" = X" there. With
 the method "Superpos" the two then differ only where asynchronous machines are near, by about
 2e-5 of the current in ``beispiel.sld``.
@@ -76,6 +77,8 @@ _MUTUAL_FIRST_LINE = 91  # gMutuStrt: the first line's length, R and X
 _MUTUAL_LINE_VALUES = 7  # gMutuNpar
 _SHORT = "Short Circuit"
 _SYNCHRONOUS = ("Generator", "Synch.Motor")
+_GROUND_CURRENT = "Ground current trafo"
+_TO_EARTH = ("single_line_to_ground", "double_line_to_ground_ab")
 _S1 = SLD_PARAMETERS[_LINE][0].index("s1")
 _NEAR = 1.0e-3  # gssmin of imagodef.pas
 _FAR = single(0.999)  # gssmax
@@ -175,28 +178,38 @@ def _without_saliency(diagram: SldDiagram) -> SldDiagram:
     return replace(diagram, components=tuple(components))
 
 
+def _has_ground_current(diagram: SldDiagram) -> bool:
+    return any(c.kind == _GROUND_CURRENT and c.in_use for c in diagram.components)
+
+
 def _shares(
     diagram: SldDiagram,
     labels: tuple[str, str],
+    fault_type: str,
     load_flow: SldLoadFlowResult | None = None,
     before: list[np.ndarray] | None = None,
 ) -> list[np.ndarray]:
     """Each current transformer's current per ampere of fault current, by sequence: the
     differences of a three-phase and a line-line-earth fault at t = 0. With ``before``,
-    its positive sequence current before the fault is put there."""
-    both = solve_sld_dynamic_fault(
-        diagram, "double_line_to_ground_ab", load_flow=load_flow, times=[0.0]
-    )
+    its positive sequence current before the fault is put there.
+
+    A "Ground current trafo" has the current of its generator or star in the earth faults only
+    (``grCTres``), so with one the two faults are both to earth or both not, as ``fault_type``."""
+    unsymmetrical, other = "double_line_to_ground_ab", "three_phase"
+    if _has_ground_current(diagram):
+        if fault_type in _TO_EARTH:
+            other = "single_line_to_ground"
+        else:
+            unsymmetrical = "line_to_line_ab"
+    both = solve_sld_dynamic_fault(diagram, unsymmetrical, load_flow=load_flow, times=[0.0])
     round_rotor, linear = _without_saliency(diagram), both
     if round_rotor is not diagram:  # the positive sequence with X" in both axes
         if load_flow is not None:
             load_flow = replace(load_flow, data=replace(load_flow.data, diagram=round_rotor))
         linear = solve_sld_dynamic_fault(
-            round_rotor, "double_line_to_ground_ab", load_flow=load_flow, times=[0.0]
+            round_rotor, unsymmetrical, load_flow=load_flow, times=[0.0]
         )
-    three = solve_sld_dynamic_fault(
-        round_rotor, "three_phase", load_flow=load_flow, times=[0.0]
-    )
+    three = solve_sld_dynamic_fault(round_rotor, other, load_flow=load_flow, times=[0.0])
     fault_three, fault_both, fault_linear = three._fault[0], both._fault[0], linear._fault[0]
     shares = []
     for label in labels:
@@ -250,10 +263,13 @@ class _Faults:
                 self.before = [
                     np.array([self.state.currents(label)[0], 0, 0]) for label in self.labels
                 ]
+            if fault_type in _TO_EARTH and _has_ground_current(diagram):
+                self.before = []  # the state without a fault has none in the wire
+                _shares(diagram, self.labels, fault_type, before=self.before)
         else:  # PrefaultState with "use old initial state": the calculation again
             self.flow = self._load_flow(diagram)
             self.before = []
-            _shares(diagram, self.labels, self.flow, self.before)
+            _shares(diagram, self.labels, fault_type, self.flow, self.before)
 
     def _load_flow(self, diagram: SldDiagram) -> SldLoadFlowResult:
         calculation, _, taps = (self.old or "").partition("_with_")
@@ -298,7 +314,8 @@ class _Faults:
         a, b, c = phases
         sequences = np.array([a + _A * b + _A**2 * c, a + _A**2 * b + _A * c, a + b + c]) / 3
         currents = []
-        for before, share in zip(self.before, _shares(diagram, self.labels, flow), strict=True):
+        shares = _shares(diagram, self.labels, self.fault_type, flow)
+        for before, share in zip(self.before, shares, strict=True):
             positive, negative, zero = before + share * sequences
             currents.append(sequence_to_phase_currents(zero, positive, negative))
         return SldFaultOnLine(position, phases, currents[0], currents[1])

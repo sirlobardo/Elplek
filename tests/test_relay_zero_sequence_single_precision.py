@@ -178,7 +178,7 @@ def near(on_tl1):  # noqa: F811
 def test_the_equations_are_those_of_the_port(near) -> None:
     zero, *currents = elplek_values(near, exact)
     assert zero == pytest.approx(solve_sld_sequence_impedances(near).zero, rel=1e-8)
-    shares = coordination._shares(near, ("CT7", "CT8"))
+    shares = coordination._shares(near, ("CT7", "CT8"), "single_line_to_ground")
     assert [abs(i) for i in currents] == pytest.approx([abs(s[2]) for s in shares], rel=1e-8)
 
 
