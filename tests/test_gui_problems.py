@@ -14,10 +14,15 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QUrl  # noqa: E402
 
 from elplek.gui import draw  # noqa: E402
-from elplek.gui.problems import explain, loose_ends, named, no_source, unsupplied  # noqa: E402
+from elplek.cli import main  # noqa: E402
+from elplek.gui.edit import change_parameter  # noqa: E402
+from elplek.gui.problems import (  # noqa: E402
+    bridged, drawing_errors, explain, loose_ends, named, no_source, unsupplied,
+)  # fmt: skip
 from elplek.gui.study import Study, run_study  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
 from elplek.sld import SldDiagram, read_sld  # noqa: E402
+from elplek.sld_write import write_sld  # noqa: E402
 
 FILES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
 
@@ -102,6 +107,63 @@ def test_errors_are_explained(diagram) -> None:
     assert fault.lines[0].startswith("The fault is at a part")
     names = named(apart, "generator P: the voltage of Ld1 is wrong")
     assert not names  # what follows a colon has the names of parameters
+
+
+def _network() -> SldDiagram:
+    """A 20 kV feeder, a line and a load."""
+    drawn = draw.add(draw.new_diagram(), "feeder_d_img", 160, 160)
+    drawn = draw.add_line(drawn, "bus", [(144, 160), (480, 160)])
+    drawn = draw.add(drawn, "Load_d_img", 192, 160)
+    values = ((0, "Vpp", 20000), (2, "VA", 1e6), (2, "Vn", 20000))
+    for place, name, value in values:
+        drawn = change_parameter(drawn, place, name, str(value))
+    return drawn
+
+
+def test_a_line_that_is_bridged() -> None:
+    diagram = read_sld(FILES / "relay_coordination.sld")
+    assert not bridged(diagram) and not drawing_errors(diagram)
+    place = next(i for i, c in enumerate(diagram.components)
+                 if c.kind == "Transmission line/km" and c.in_use)  # fmt: skip
+    line = diagram.components[place]
+    (x, y), (to_x, to_y) = line.points[:2]
+    joined = draw.add_line(diagram, "wire", [(x, y), (to_x, to_y)])
+    assert bridged(joined) == (place,)
+    message, = drawing_errors(joined)
+    assert message.startswith(f"Both ends of {line.label} are at the same point of the network")
+    assert [name.place for name in named(joined, message)] == [place]
+    off = list(joined.components)
+    off[place] = replace(line, in_use=False)
+    assert not bridged(replace(joined, components=tuple(off)))
+
+
+@pytest.mark.parametrize(("value", "wrong"), [
+    ("20000", False), ("11547", False), ("34641", False), ("20", True), ("230000", True),
+])  # fmt: skip
+def test_a_voltage_far_from_that_of_the_network(value, wrong) -> None:
+    """Neither the voltage from phase to earth nor sqrt(3) times it is a typing error."""
+    diagram = change_parameter(_network(), 2, "Vn", value)
+    found = drawing_errors(diagram)
+    assert bool(found) is wrong
+    assert not drawing_errors(diagram, loads=False)
+    if wrong:
+        assert found == [f"The voltage Vn of {diagram.components[2].label} is {value} V, "
+                         "but the network has 20000 V there"]  # fmt: skip
+    assert not drawing_errors(change_parameter(diagram, 2, "VA", "0"))
+
+
+def test_messages_of_slips_in_a_study(tmp_path, capsys) -> None:
+    diagram = change_parameter(_network(), 2, "Vn", "2000")
+    text = "but the network has 20000 V there"
+    assert any(text in line for line in run_study(diagram, Study("initial-state")).messages)
+    write_sld(diagram, tmp_path / "slip.sld")
+    assert main(["info", str(tmp_path / "slip.sld")]) == 0
+    assert text in capsys.readouterr().out
+
+
+def test_no_false_alarm_in_the_reference_diagrams() -> None:
+    for path in sorted(FILES.glob("*.sld")):
+        assert drawing_errors(read_sld(path)) == [], path.name
 
 
 @pytest.fixture

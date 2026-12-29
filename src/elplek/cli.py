@@ -236,6 +236,10 @@ def _info(arguments: argparse.Namespace, out: _Output) -> None:
 
     if pairs := len(overlaps(diagram)):
         print(f"pairs of components on top of each other: {pairs} (see write --separate)")
+    from .gui.problems import drawing_errors
+
+    for line in drawing_errors(diagram):
+        print(f"warning: {line}")
     out.header("kind", "count", "labels")
     counts = Counter(c.kind for c in diagram.components)
     for kind, count in sorted(counts.items()):

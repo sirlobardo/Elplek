@@ -38,7 +38,7 @@ from .phasors import (
     load_flow_phasors,
     steady_phasors,
 )
-from .problems import no_source, unsupplied
+from .problems import drawing_errors, no_source, unsupplied
 from .settings import loads_without
 
 FAULT_NAMES = {
@@ -774,6 +774,7 @@ def run_study(diagram: SldDiagram, study: Study) -> StudyResult:
     apart = unsupplied(diagram, breakers=False)
     if apart:  # the study leaves them out without a word
         messages.append(no_source(diagram, apart))
+    messages += drawing_errors(diagram, loads=study.method != "iec")
     if study.method == "load-flow":
         place = None
         title = "Given terminal voltages" if study.output_voltages else "Load flow"

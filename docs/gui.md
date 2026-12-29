@@ -684,6 +684,16 @@ about have a red frame. When the equations of the network have no solution, the 
 know the reason; the window then shows what is not connected, which is the usual one. In
 *Messages* a click on the label of a component goes to it.
 
+*Messages* also names two slips with which a study still has results, but wrong ones:
+
+- a line, transformer or impedance whose two ends are joined by a wire, a bus or a closed breaker;
+- a nominal voltage more than three times as large or as small as that of the network there,
+  such as 230 V in place of 230 kV. The network has the voltage of its transformers or, without
+  one, that of its feeder or generator. IEC 60909 does not use the voltages of loads, and so it
+  says nothing about them.
+
+These are pyplek's own; Elplek has no such warnings. `pyplek info` prints them too.
+
 ## Finding a component
 
 Ctrl+F opens a field at the corner of the diagram. While a label is typed there, the first

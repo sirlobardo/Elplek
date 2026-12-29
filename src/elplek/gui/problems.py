@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ..sld import SldComponent, SldDiagram, connect_sld
+from ..sld_voltage_levels import sld_wrong_voltages
 from .draw import Point, direction
 from .edit import BREAKERS, is_closed
 from .follow import Box, _box, _touch
@@ -23,7 +24,9 @@ _ONE_TERMINAL = (
 _NO_EQUIPMENT = ("wire", "bus", "Short Circuit", "Voltmeter", *BREAKERS, *CURRENT_TRANSFORMERS)
 _THREE_TERMINALS = ("Three-winding transformer", "Autotrafo")
 _NOT_CONNECTED = ("Text", "Ground current trafo", *COMBINED, *DISTANCE)  # or not always
-_PARAMETERS = re.compile(r"\b(voltage|power|current|tensão|potência|corrente) (V1|Vpp|P|Io1)\b")
+_PARAMETERS = re.compile(
+    r"\b(voltage|power|current|tensão|potência|corrente) (V[123n]|Vpp|P|Io1)\b"
+)
 
 
 def terminals(component: SldComponent) -> tuple[Point, ...]:
@@ -145,8 +148,49 @@ _NO_FAULT_PLACE = re.compile("Unknown fault bus|nothing in use is connected to t
 _NO_SOLUTION = re.compile("[Ss]ingular|no connection to a source|did not converge")
 
 
-def no_source(diagram: SldDiagram, places: Sequence[int]) -> str:
-    """Tells which components have no source."""
+def bridged(diagram: SldDiagram) -> tuple[int, ...]:
+    """The lines, transformers and impedances whose two ends are joined in the drawing."""
+    nodes = connect_sld(diagram)
+    found = []
+    for place, component in enumerate(diagram.components):
+        if (
+            not component.in_use
+            or component.kind in (*_NO_EQUIPMENT, *_NOT_CONNECTED, *_ONE_TERMINAL)
+            or len(terminals(component)) < 2
+        ):
+            continue
+        size = 5 if component.kind == MUTUAL else max(len(nodes[place]), 1)
+        for begin in range(0, len(nodes[place]), size):
+            first, second = nodes[place][begin : begin + 2]
+            if first and first == second:  # not 0, the earth
+                found.append(place)
+                break
+    return tuple(found)
+
+
+def drawing_errors(diagram: SldDiagram, loads: bool = True) -> list[str]:
+    """What is probably a slip in the diagram, although it can be calculated.
+
+    Without ``loads`` their voltages are not looked at, as IEC 60909 does not use them.
+    """
+    lines = []
+    if places := bridged(diagram):
+        lines.append(f"Both ends of {_named_together(diagram, places)} are at the same point of "
+                     "the network: a wire, a bus or a closed breaker joins them")  # fmt: skip
+    wrong = [
+        entry for entry in sld_wrong_voltages(diagram)
+        if loads or diagram.components[entry[0]].kind != "Load"
+    ]  # fmt: skip
+    for place, name, own, there in wrong[:_LISTED]:
+        lines.append(f"The voltage {name} of {_named_together(diagram, [place])} is "
+                     f"{own:.6g} V, but the network has {there:.6g} V there")  # fmt: skip
+    if len(wrong) > _LISTED:
+        lines.append(f"{len(wrong) - _LISTED} more voltages are far from those of the network")
+    return lines
+
+
+def _named_together(diagram: SldDiagram, places: Sequence[int]) -> str:
+    """The names of these components in a sentence."""
     components = diagram.components
     chosen = [place for place in places if components[place].kind != "wire"]
     names = list(dict.fromkeys(
@@ -155,8 +199,12 @@ def no_source(diagram: SldDiagram, places: Sequence[int]) -> str:
     )) or [tr("a wire")]  # fmt: skip
     if len(names) > _LISTED:
         names[_LISTED:] = [tr(f"{len(names) - _LISTED} more")]
-    text = tr(" and ").join(filter(None, (", ".join(names[:-1]), names[-1])))
-    return tr(f"No feeder or generator is connected to {text}")
+    return tr(" and ").join(filter(None, (", ".join(names[:-1]), names[-1])))
+
+
+def no_source(diagram: SldDiagram, places: Sequence[int]) -> str:
+    """Tells which components have no source."""
+    return tr(f"No feeder or generator is connected to {_named_together(diagram, places)}")
 
 
 @dataclass(frozen=True)

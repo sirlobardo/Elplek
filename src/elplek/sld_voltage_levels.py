@@ -22,7 +22,10 @@ _WINDINGS = {
     "Three-winding transformer": ("V1", "V2", "V3"),
 }
 _SOURCES = {"Generator": "Vn", "Feeder": "Vpp"}
+_WITH_POWER = ("Load",)  # without a power it is nothing
+_LOADS = (*_WITH_POWER, "Synch.Motor", "Asynchronous Motor or Generator")
 _MUTUAL = "Mutual impedance"
+FAR = 3.0
 
 
 def _connections(component: SldComponent, nodes: tuple[int | None, ...]) -> list[list[int]]:
@@ -38,12 +41,8 @@ def _connections(component: SldComponent, nodes: tuple[int | None, ...]) -> list
     return [[node for node in part if node] for part in parts]
 
 
-def sld_voltage_levels(diagram: SldDiagram) -> tuple[float | None, ...]:
-    """The nominal voltage of each component, phase to phase in V, as in ``diagram.components``.
-
-    It is that of a component's first terminal, so of a transformer's primary. ``None`` is a
-    component without a node or a part of the network without a transformer and a source.
-    """
+def _levels(diagram: SldDiagram) -> tuple[list[list[list[int]]], dict[int, float | None]]:
+    """The connections of each component, and the nominal voltage at each node."""
     components, nodes = diagram.components, connect_sld(diagram)
     at_node: dict[int, list[tuple[int, int]]] = {}
     parts = [_connections(component, entry) for component, entry in zip(components, nodes)]
@@ -76,5 +75,39 @@ def sld_voltage_levels(diagram: SldDiagram) -> tuple[float | None, ...]:
                     if other not in found and other not in waiting:
                         waiting.append(other)
         levels.update(dict.fromkeys(found, winding if winding is not None else source))
+    return parts, levels
+
+
+def sld_voltage_levels(diagram: SldDiagram) -> tuple[float | None, ...]:
+    """The nominal voltage of each component, phase to phase in V, as in ``diagram.components``.
+
+    It is that of a component's first terminal, so of a transformer's primary. ``None`` is a
+    component without a node or a part of the network without a transformer and a source.
+    """
+    parts, levels = _levels(diagram)
     first_nodes = [next((n for ends in connected for n in ends), None) for connected in parts]
     return tuple(None if node is None else levels[node] for node in first_nodes)
+
+
+def sld_wrong_voltages(diagram: SldDiagram) -> tuple[tuple[int, str, float, float], ...]:
+    """The components whose nominal voltage is far from that of the network at their terminal.
+
+    Each entry has the place of the component, the name of the parameter, its value and the
+    voltage of the network, both in V. Far is more than `FAR` times as much or as little: a
+    typing error such as 230 V in place of 230 kV, but not a voltage from phase to earth. The
+    voltages of buses and voltmeters are not among them, because no calculation uses them.
+    """
+    parts, levels = _levels(diagram)
+    found = []
+    for place, (component, connected) in enumerate(zip(diagram.components, parts)):
+        kind = component.kind
+        names = _WINDINGS.get(kind) or (
+            (_SOURCES[kind],) if kind in _SOURCES else ("Vn",) if kind in _LOADS else ()
+        )
+        if not component.in_use or kind in _WITH_POWER and not float(component["VA"]):
+            continue
+        for name, ends in zip(names, connected):
+            own, there = float(component[name]), levels.get(ends[0]) if ends else None
+            if there and own > 0 and not 1 / FAR <= own / there <= FAR:
+                found.append((place, name, own, there))
+    return tuple(found)

@@ -868,6 +868,14 @@ _STUDIES = {
     "a {k}": "{k}",
     " and ": " e ",
     "{} more": "mais {}",
+    "Both ends of {} are at the same point of the network: a wire, a bus or a closed breaker "
+    "joins them":
+        "As duas pontas de {} estão no mesmo ponto da rede: um fio, uma barra ou um disjuntor "
+        "fechado liga uma à outra",
+    "The voltage {} of {} is {} V, but the network has {} V there":
+        "A tensão {} de {} é {} V, mas a rede tem {} V nesse ponto",
+    "{} more voltages are far from those of the network":
+        "Mais {} tensões estão longe das tensões da rede",
     "The fault is at a part of the diagram that is not connected to a source":
         "O curto-circuito está em uma parte do diagrama que não está ligada a uma fonte",
     "The equations of the network have no solution": "As equações da rede não têm solução",

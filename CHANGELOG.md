@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- *Messages* and `pyplek info` tell of two slips in a diagram that make the results wrong: a line,
+  transformer or impedance whose two ends are joined in the drawing, and a nominal voltage more
+  than three times as large or as small as that of the network there.
+
 ### Fixed
 
 - The ATP and EMTP files of a diagram in which two loads or sources have the same label are written.
