@@ -3209,6 +3209,11 @@ kept:
 - (Z0/Z - 1) Z / 3 of each winding in wye is added to its earthing impedance. For the
   secondary R has the ratio "Z0_13" and X the ratio "Z0_12".
 
+Not kept: the capacitance of a line. `LineATP` and `LineEMTP` read `gTrliS_S` twice, as the
+number of parallel lines too, and so write the susceptance squared: 9.0E-5 uS for 10 km with
+3 uS/km. The port writes 30 uS, times the parallel lines, as the calculations have
+(`tests/test_exported_lines.py`). The comparisons with Elplek's files leave this field out.
+
 Not kept: the parallel units of a two-winding transformer. `TrafoATP` does not read "parall" and
 writes one unit. The port divides the impedances, also those to earth, and multiplies the no-load
 current by the units, as the calculations do. T2 of `lf_transformer_connections.sld` has two units,
@@ -3249,10 +3254,10 @@ precision as Elplek does, with `CheckMagnetizingCurrent`), `LoadEMTP`, `UnsymmLo
 `LineEMTP` (one section between the first two nodes), `FaultEMTP` and `OpenLineEMTP`.
 Three-winding transformers and mutual impedances have none, and nothing is written for
 them. A generator's voltage is its internal voltage (`GetGenPar`), in "Yv=i" its given
-voltage: the port writes Vn / sqrt(3) and fi. Elplek's slips are kept: a line's
-capacitance is its susceptance squared. The earthing of a D-Y transformer's secondary, which
-Elplek never writes, is written (see the ATP export). Not kept either: `TrafoEMTP`
-divides R and X by the parallel units, but not R0, X0 and the earthing impedances of a Y-Y or Y-D transformer, so that
+voltage: the port writes Vn / sqrt(3) and fi. The capacitance of a line, which Elplek squares, and
+the earthing of a D-Y transformer's secondary, which Elplek never writes, are right (see the ATP
+export). Not kept either: `TrafoEMTP` divides R and X by the parallel units, but not R0, X0 and
+the earthing impedances of a Y-Y or Y-D transformer, so that
 an earth fault with more than one unit has too little current. With two Y-Y units in
 `tests/test_exported_transformers.py` it was 19.6 kA instead of 28.3 kA. The port divides them all.
 

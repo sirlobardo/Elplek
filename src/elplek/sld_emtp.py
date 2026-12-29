@@ -13,13 +13,13 @@ the parameters Vn / sqrt(3) and fi. After a load flow, given as ``load_flow``, t
 the load flow's, and a generator has its internal voltage from it.
 
 Elplek writes nothing for three-winding transformers and mutual impedances (``NoProc``).
-Elplek's slips are kept: a line's capacitance is its susceptance squared and a synchronous
-motor's X0 its efficiency, as in the ATP export.
+Elplek's slip in a synchronous motor is kept: its X0 is its efficiency, as in the ATP export.
 
 **The secondary earthing of a D-Y transformer is not in Elplek's file** (``TrafoEMTP`` tests for
 "YY" twice). The port writes it, with the zero sequence impedance, as in the ATP export.
 **It divides the zero sequence and earthing impedances by the parallel units** of a transformer
-too, which Elplek forgets.
+too, which Elplek forgets. **A line has its capacitance**, as in the ATP export; Elplek squares
+the susceptance.
 """
 
 from __future__ import annotations
@@ -234,9 +234,8 @@ class _EmtpExport(_Export):
             r, x, r0, x0 = r / parallel, x / parallel, r0 / parallel, x0 / parallel
         positive = _check_impedance(single(r * length), single(x * length))
         zero = _check_impedance(single(max(r0, 0.0) * length), single(max(x0, 0.0) * length))
-        susceptance = self._value(component, "S")
-        # LineEMTP reads the susceptance as the number of parallel lines too
-        capacitance = susceptance * susceptance if susceptance > 0 else susceptance
+        # LineEMTP reads the susceptance as the number of parallel lines too, and squares it
+        capacitance = self._value(component, "S") * (parallel if parallel > 0 else 1.0)
         c = max(capacitance, 0.0) * length * 1e6
         rii = (zero.real + 2 * positive.real) / 3.0
         xii = (zero.imag + 2 * positive.imag) / 3.0

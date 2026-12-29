@@ -18,17 +18,17 @@ calculator changes in memory.
 The lines of a mutual impedance are written as lines of their own: **Elplek leaves the
 coupling between them out of the file** (``MutualLineATP``).
 
-Elplek's own slips are kept: a line's capacitance is its susceptance squared (``LineATP``
-reads the susceptance twice). A
-synchronous motor's X0 is its efficiency (``GeneratorATP`` reads the generator's X0, the
-ninth parameter), and the secondary of a three-winding transformer takes R0/R from "Z0_13"
-but X0/X from "Z0_12" (``Trafo3WATP``).
+Elplek's own slips are kept: a synchronous motor's X0 is its efficiency (``GeneratorATP`` reads
+the generator's X0, the ninth parameter), and the secondary of a three-winding transformer
+takes R0/R from "Z0_13" but X0/X from "Z0_12" (``Trafo3WATP``).
 
 **The secondary earthing of a D-Y transformer is not what Elplek writes.** ``TrafoATP`` takes
 the parameters "tap" and "+30?" for it, with the indices of a Y-Y transformer, and a third of
 the zero sequence impedance. The port writes the earthing and the impedance of the diagram, so
 that an earth fault has the current of the calculations. **It writes the parallel units of
-two-winding transformers too**, of which ``TrafoATP`` writes one.
+two-winding transformers too**, of which ``TrafoATP`` writes one. **The capacitance of a line**
+is its susceptance times the length and the parallel lines; ``LineATP`` reads the susceptance
+in place of the number of lines, and so squares it.
 """
 
 from __future__ import annotations
@@ -916,9 +916,8 @@ class _Export:
             r, x, r0, x0 = r / parallel, x / parallel, r0 / parallel, x0 / parallel
         positive = _check_impedance(single(r * length), single(x * length))
         zero = _check_impedance(single(max(r0, 0.0) * length), single(max(x0, 0.0) * length))
-        susceptance = self._value(component, "S")
-        # LineATP reads the susceptance as the number of parallel lines too
-        capacitance = susceptance * susceptance if susceptance > 0 else susceptance
+        # LineATP reads the susceptance as the number of parallel lines too, and squares it
+        capacitance = self._value(component, "S") * (parallel if parallel > 0 else 1.0)
         capacitance = max(capacitance, 0.0) * length * 1e6
         r1, x1, r0_, x0_ = positive.real, positive.imag, zero.real, zero.imag
         if len(self.nodes[place]) == 2:

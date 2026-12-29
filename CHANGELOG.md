@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- The ATP and EMTP files have the capacitance of the lines. Elplek squares the susceptance, and
+  30 uS become 0.00009 uS, so that a line has practically no charging current there. This differs
+  from Elplek on purpose.
+
 ## [0.3.9] - 2026-12-29
 
 Still alpha. The files for ATP and EMTP are corrected where Elplek's own are wrong: the earthing of
