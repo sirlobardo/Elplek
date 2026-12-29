@@ -23,7 +23,7 @@ FILES = """## Files
 | OpenBSD and others with Python | `pyplek-{0}-py3-none-any.whl` |
 
 The files are not signed, so Windows and macOS warn before the first start. The
-[guide](https://github.com/sirlobardo/Elplek/blob/v{0}/docs/gui.md#installers) tells how to install
+[guide](https://github.com/sirlobardo/Elplek/blob/v{0}/docs/getting-started.md#installers) tells how to install
 each. The window was used on Windows; on the other systems it was only installed and started by
 automatic tests.
 
