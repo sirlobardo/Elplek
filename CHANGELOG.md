@@ -7,6 +7,14 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.10] - 2026-12-29
+
+Still alpha. The files for ATP and EMTP are corrected further where Elplek's own are wrong: the
+capacitance of lines in both, and three-winding transformers and the coupling of parallel lines in
+that of ATP. Files with these that were exported before should be exported again. The new files were
+compared with the calculations of pyplek, but not yet opened in ATP or EMTP. The calculations are
+those of 0.3.9.
+
 ### Fixed
 
 - The ATP and EMTP files have the capacitance of the lines. Elplek squares the susceptance, and
@@ -544,7 +552,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.9...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.10...python-port
+[0.3.10]: https://github.com/sirlobardo/Elplek/compare/v0.3.9...v0.3.10
 [0.3.9]: https://github.com/sirlobardo/Elplek/compare/v0.3.8...v0.3.9
 [0.3.8]: https://github.com/sirlobardo/Elplek/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/sirlobardo/Elplek/compare/v0.3.6...v0.3.7
