@@ -7,6 +7,11 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- The report of a load flow no longer calls a voltage outside the limits, such as 20 per unit, when
+  the nominal voltage of the bus was never set. It says that Vn is still 1000 V.
+
 ## [0.3.8] - 2026-12-29
 
 Still alpha. It corrects two wrong results: the currents of the relay coordination calculator behind

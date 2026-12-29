@@ -32,6 +32,7 @@ from .study import (
 
 _CURRENT_TRANSFORMERS = settings.CURRENT_TRANSFORMERS
 _WITHOUT_REPORT = ("wire", "Ground", "Text", "Terminating Star", "Short Circuit", "Open line fault")
+_NEW_BUS = 1000.0  # V, the nominal voltage of a bus until it is changed
 _FEW = 8  # parameters, up to which each component has a line, and not a column
 _WIDE = 100  # characters of a line of a table, above which a page is turned
 # of the withstand curves of transformers: how they are drawn, and the factors of 1
@@ -150,6 +151,10 @@ def _per_unit(source: PhasorSource, component: SldComponent, place: int, step: i
     if voltage is None or settings.value_or_zero(component, "Vn") <= 0:
         return {}
     text, outside = _voltage_text(component, voltage, Shown(voltage="pu"))
+    nominal = settings.value_or_zero(component, "Vn")
+    least = min(map(abs, voltage.between_phases())) / nominal
+    if nominal == _NEW_BUS and (0.01 < least < 0.5 or least > 2):
+        return {"Limits": tr("Vn is still 1000 V")}
     return {"Per unit": text, "Limits": tr("outside the limits") if outside else ""}
 
 

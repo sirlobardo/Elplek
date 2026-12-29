@@ -696,6 +696,7 @@ _REPORTS = {
     "Limits": "Limites",
     "Limit": "Limite",
     "outside the limits": "fora dos limites",
+    "Vn is still 1000 V": "Vn ainda é 1000 V",
     "Kind": "Tipo",
     "Number": "Quantidade",
     "State": "Estado",

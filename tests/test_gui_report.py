@@ -2,6 +2,7 @@
 
 import os
 import re
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -66,9 +67,27 @@ def test_a_load_flow_by_kind_with_taps_and_voltages_per_unit() -> None:
     report = _report("lf_tap_changer.sld", Study("load-flow", tap_changers=True))
     tables = _tables(report)
     assert tables["Transformator"].columns[-1] == "Tap"
-    assert tables["Voltages of the buses"].columns == ("Component", "U", "Per unit", "Limits")
+    buses = tables["Voltages of the buses"]  # of 20 kV, with the nominal voltage of a new bus
+    assert buses.columns == ("Component", "U", "Limits")
+    assert buses.rows[0][2] == "Vn is still 1000 V"
     assert "Time" not in dict(report.facts)
     assert len(tables["Load"].rows) == 2
+
+
+@pytest.mark.parametrize(("nominal", "text", "limits"), [
+    (20e3, "1.000 pu", ""), (15e3, "1.333 pu", "outside the limits"), (1e3, "", "Vn is still 1000 V"),
+])  # fmt: skip
+def test_the_voltage_per_unit_of_a_bus(nominal: float, text: str, limits: str) -> None:
+    diagram = read_sld(SLD / "lf_tap_changer.sld")
+    place = _place(diagram, "B3")
+    bus = replace(diagram.components[place], parameters=(nominal, 0.95, 1.05))
+    components = (*diagram.components[:place], bus, *diagram.components[place + 1 :])
+    diagram, study = replace(diagram, components=components), Study("load-flow", tap_changers=True)
+    table = _tables(results_report(diagram, run_study(diagram, study), study))[
+        "Voltages of the buses"
+    ]
+    row = dict(zip(table.columns, next(row for row in table.rows if row[0] == "B3")))
+    assert (row.get("Per unit", ""), row.get("Limits", "")) == (text, limits)
 
 
 @pytest.mark.parametrize("study, title", [
