@@ -1,0 +1,166 @@
+"""Earth faults behind a D-Y transformer in the circuits that the exported files describe.
+
+ATP and EMTP are not here. The branches and transformers of the files are read back and solved
+at the frequency of the network, and the faults compared with the port's calculation. Elplek's own
+files fail this: they have the tap and "+30?" as the earthing, or no earthing.
+"""
+
+from __future__ import annotations
+
+import math
+from cmath import rect
+
+import numpy as np
+import pytest
+
+from elplek.gui import draw, edit
+from elplek.sld import connect_sld
+from elplek.sld_atp import format_atp
+from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
+from elplek.sld_emtp import format_emtp
+
+OMEGA = 2 * math.pi * 50
+FEEDER = {"Vpp": 20000, "R1": 0.4, "X1": 4, "R2": 0.4, "X2": 4, "R0": 1, "X0": 9}
+TRANSFORMER = {"V1": 20000, "V2": 400, "R": 2, "X": 24, "R0": 2, "X0": 24, "Io1": 0.5,
+               "VAn": 1000, "Rg2": 0, "Xg2": 0}  # fmt: skip
+
+
+def _diagram(**values):
+    diagram = draw.add(draw.new_diagram(), "feeder_d_img", 160, 80)
+    diagram = draw.add(diagram, "TrafoDY_d_img", 160, 80)
+    diagram = draw.add_line(diagram, "bus", [(96, 112), (320, 112)])
+    diagram = draw.add(diagram, "Short_d_img", 160, 112)
+    for place, wanted in ((0, FEEDER), (1, TRANSFORMER | values)):
+        for name, value in wanted.items():
+            diagram = edit.change_parameter(diagram, place, name, str(value))
+    return diagram
+
+
+class Circuit:
+    """The admittances between the named nodes of a file."""
+
+    def __init__(self) -> None:
+        self.parts: list[tuple[list[tuple[str, str]], np.ndarray]] = []
+
+    def add(self, ends: list[tuple[str, str]], impedance) -> None:
+        impedance = np.atleast_2d(np.array(impedance, dtype=complex))
+        self.parts.append((ends, np.linalg.inv(impedance)))
+
+    def currents(self, sources: dict[str, complex], faulted: list[str]) -> list[complex]:
+        """The currents into the nodes that are earthed, with these voltages of the sources."""
+        names = sorted({n.strip() for ends, _ in self.parts for pair in ends for n in pair} - {""})
+        at = {name: i for i, name in enumerate(names)}
+        matrix = np.zeros((len(names), len(names)), dtype=complex)
+        for ends, admittance in self.parts:
+            incidence = np.zeros((len(ends), len(names)))
+            for row, (one, other) in enumerate(ends):
+                for name, sign in ((one, 1), (other, -1)):
+                    if name.strip():
+                        incidence[row, at[name.strip()]] += sign
+            matrix += incidence.T @ admittance @ incidence
+        known = {at[n]: v for n, v in sources.items()} | {at[n]: 0j for n in faulted}
+        free = [i for i in range(len(names)) if i not in known]
+        voltage = np.zeros(len(names), dtype=complex)
+        for i, value in known.items():
+            voltage[i] = value
+        voltage[free] = np.linalg.solve(
+            matrix[np.ix_(free, free)], -matrix[np.ix_(free, list(known))] @ voltage[list(known)]
+        )
+        return [-(matrix @ voltage)[at[name]] for name in faulted]
+
+
+def _number(text: str) -> float:
+    return float(text) if text.strip() else 0.0
+
+
+def _branch(circuit: Circuit, line: str) -> None:
+    impedance = complex(_number(line[26:32]), _number(line[32:38]))
+    circuit.add([(line[2:8], line[8:14])], impedance)
+
+
+def _atp(text: str) -> Circuit:
+    circuit, windings, magnetizing = Circuit(), [], 0.0
+    lines = text.split("\r\n")
+    lines = lines[lines.index("/BRANCH") + 1 :]
+    for line in lines[: next(i for i, x in enumerate(lines) if x.startswith(("/", "BLANK")))]:
+        if line.startswith("C") or line.strip() == "9999":
+            continue
+        if line.startswith("  TRANSFORMER"):
+            if line[26:38].strip():
+                magnetizing = OMEGA * float(line[32:38]) / float(line[26:32])
+                windings = []
+        elif line[:2] in (" 1", " 2"):
+            if line[26:].strip():
+                windings.append(tuple(map(_number, (line[26:32], line[32:38], line[38:44]))))
+            ends = (line[2:8], line[8:14])
+            if line[1] == "1":
+                first = ends
+                continue
+            (r1, x1, v1), (r2, x2, v2) = windings
+            ratio, inside = v2 / v1, 1j * magnetizing
+            circuit.add([first, ends], [
+                [complex(r1, x1) + inside, inside * ratio],
+                [inside * ratio, complex(r2, x2) + inside * ratio**2],
+            ])  # fmt: skip
+        elif not line.startswith(" " * 13) and line[26:].strip():
+            _branch(circuit, line)
+    return circuit
+
+
+def _emtp(text: str) -> Circuit:
+    circuit = Circuit()
+    lines = text.split("\r\n")
+    lines = iter(lines[lines.index("* impedances") + 1 : lines.index("$  end of branch data ")])
+    for line in lines:
+        if line.startswith("51"):
+            second, third = next(lines), next(lines)
+            r1, x11 = _number(line[26:42]), _number(line[43:58])
+            x12, x22 = _number(second[43:58]), _number(third[43:58])
+            circuit.add([(line[2:8], line[8:14]), (second[2:8], second[8:14])],
+                        [[complex(r1, x11), 1j * x12], [1j * x12, 1j * x22]])  # fmt: skip
+        elif not line.startswith("*"):
+            _branch(circuit, line)
+    return circuit
+
+
+CASES = [
+    {},
+    {"X0": 20, "R0": 1.5},  # below Z, so that a negative impedance is at the neutral
+    {"X0": 60, "R0": 9},
+    {"Rg2": 0.05, "Xg2": 0.02},
+    {"Rg2": 0.05, "tap": 5, "+30?": 1, "X0": 21},
+    {"X0": 0.01, "R0": 0},
+    {"Rg2": 1e6, "Xg2": 1e6, "tap": 2.5, "+30?": 1},  # not earthed
+]
+
+
+@pytest.mark.parametrize("kind", ["atp", "emtp"])
+@pytest.mark.parametrize("values", CASES, ids=str)
+def test_faults_have_the_currents_of_the_calculation(kind, values) -> None:
+    diagram = _diagram(**values)
+    text, read = (format_atp(diagram), _atp) if kind == "atp" else (format_emtp(diagram), _emtp)
+    circuit = read(text)
+    source, *_ = connect_sld(diagram)[0]
+    bus = connect_sld(diagram)[2][0]
+    # the feeder is A2 behind its impedance to A1; its neutral has the zero sequence
+    behind = next(ends[0][0].strip()[1:] for ends, _ in circuit.parts
+                  if ends[0][1].strip() == f"A{source}")  # fmt: skip
+    voltages = {f"{p}{behind}": rect(20000 / math.sqrt(3), math.radians(angle))
+                for p, angle in (("A", 0), ("B", -120), ("C", 120))}  # fmt: skip
+    for fault, phases in (("single_line_to_ground", "A"), ("three_phase", "ABC")):
+        known = solve_sld_dynamic_fault(diagram, fault)
+        expected = abs(known.fault_currents[0][0])
+        current = abs(circuit.currents(voltages, [f"{p}{bus}" for p in phases])[0])
+        # ATP's file has the reactance of the secondary with two digits, 0.0013 for 0.00126
+        tolerance = 4e-3 if kind == "atp" else 1e-3
+        assert current == pytest.approx(expected, rel=tolerance, abs=0.05), fault
+
+
+def test_parallel_units_of_the_emtp_file() -> None:
+    """The ATP file has one unit, as Elplek's."""
+    diagram = _diagram(parall=2, Rg2=0.05, X0=60)
+    voltages = {f"{p}2": rect(20000 / math.sqrt(3), math.radians(angle))
+                for p, angle in (("A", 0), ("B", -120), ("C", 120))}  # fmt: skip
+    current = abs(_emtp(format_emtp(diagram)).currents(voltages, ["A4"])[0])
+    known = solve_sld_dynamic_fault(diagram, "single_line_to_ground")
+    assert current == pytest.approx(abs(known.fault_currents[0][0]), rel=1e-3)

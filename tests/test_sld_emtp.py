@@ -69,9 +69,15 @@ def test_file_matches_elplek(diagram):
 def test_file_after_a_load_flow_matches_elplek():
     """The same lines. Two differ in the sixth digit: the angle of the feeder, 0.1528148 for
     0.1528178 degrees, and the generator's internal voltage from the load flow, 11209.8 V at
-    7.1725 degrees for 11209.9 V at 7.17249 degrees. In "Yv=i" it is Vn / sqrt(3) at fi."""
+    7.1725 degrees for 11209.9 V at 7.17249 degrees. In "Yv=i" it is Vn / sqrt(3) at fi.
+    The earthing of T1's secondary, which Elplek leaves out, is there on purpose."""
     diagram = read_sld(LOAD_FLOW_DIAGRAM)
     mine = format_emtp(diagram, load_flow=solve_sld_load_flow(diagram)).split("\r\n")
+    earthing = mine.pop(mine.index("*  Transformer  T1 - - - - - - - - - - ") + 1)
+    assert earthing.split() == ["A8", "1.E6", "1.E6", "0"]
+    for phase in "ABC":
+        place = next(i for i, line in enumerate(mine) if line.startswith(f"52{phase}4    A8"))
+        mine[place] = mine[place].replace("A8", "  ")
     reference = (
         LOAD_FLOW_REFERENCE.read_bytes().decode("latin-1").replace("\r\n", "\n").split("\n")
     )
@@ -174,7 +180,7 @@ def test_load_without_voltage_has_its_nominal_impedance():
 )
 def test_delta_windings(diagram, kind, closures):
     """``TrafoEMTP`` closes a primary delta on B, C, A in a D-D transformer and on C, A, B in
-    a D-Y one, whose secondary it earths directly: the test of its earthing is for "YY"."""
+    a D-Y one, whose secondary is earthed directly, as Rg2 and Xg2 are 0 and X0 is X."""
     lines = format_emtp(_with_kind(diagram, "T1", kind)).split("\r\n")
     start = lines.index("*  Transformer  T1 - - - - - - - - - - ")
     block = lines[start : start + 14]

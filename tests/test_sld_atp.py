@@ -88,10 +88,16 @@ def test_file_matches_elplek(diagram):
 
 def test_file_after_a_load_flow_matches_elplek():
     """The two lines that differ are the angles of the sources, 0.1528148 for 0.1528178 and
-    1.23366 for 1.23365 degrees."""
+    1.23366 for 1.23365 degrees. The earthing of T1's secondary is that of the diagram on
+    purpose, 1e6 + j1e6 ohm; Elplek has the tap and "+30?" there (test_exported_delta_wye)."""
     diagram = read_sld(LOAD_FLOW_DIAGRAM)
-    text = format_atp(diagram, load_flow=solve_sld_load_flow(diagram))
-    assert _differences(text.split("\r\n"), _reference(LOAD_FLOW_REFERENCE)) == 2
+    lines = format_atp(diagram, load_flow=solve_sld_load_flow(diagram)).split("\r\n")
+    reference = _reference(LOAD_FLOW_REFERENCE)
+    earthing = lines.index("C  sec. earthing impedance of trafo T1") + 1
+    assert lines[earthing].split() == ["XX8", "1.E6", "1.E6"]
+    assert reference[earthing].split() == ["XX8", "2.50440.9490"]
+    del lines[earthing], reference[earthing]
+    assert _differences(lines, reference) == 2
 
 
 def test_impedance_unsymmetrical_load_and_open_line_match_elplek():
@@ -342,12 +348,13 @@ def test_reference_diagrams(path):
     ("kind", "closures"),
     [
         ("Transformator D D", [" 1A2    B2", " 1B2    C2", " 1C2    A2", " 2A5    B5"]),
-        ("Transformator D Y", [" 1A2    C2", " 1B2    A2", " 1C2    B2", " 2A5    XX9"]),
+        ("Transformator D Y", [" 1A2    C2", " 1B2    A2", " 1C2    B2", " 2A5          "]),
     ],
 )
 def test_delta_windings(kind, closures):
     """``TrafoATP`` closes a primary delta on B, C, A in a D-D transformer and on C, A, B in
-    a D-Y one, and earths the delta windings through 1 Mohm."""
+    a D-Y one, and earths the delta windings through 1 Mohm. The secondary of the D-Y one is
+    earthed directly, as Rg2 and Xg2 are 0 and X0 is X."""
     diagram = read_sld(DIAGRAM)
     components = list(diagram.components)
     place = next(i for i, c in enumerate(components) if c.label == "T1")

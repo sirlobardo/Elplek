@@ -19,6 +19,13 @@ Python functions may still change between minor versions.
 - The table and the report of a load flow, and of the network without a fault, have the sum of a
   sum current transformer beside its phase current. Its relays act on the sum, which is zero there.
 
+### Fixed
+
+- The ATP and EMTP files have the right earthing of the secondary of D-Y transformers, with their
+  zero sequence impedance. Elplek writes the tap and "+30?" as the earthing in the ATP file and
+  none in the EMTP file, so that an earth fault has a wrong current there. These lines now differ
+  from Elplek's on purpose.
+
 ## [0.3.8] - 2026-12-29
 
 Still alpha. It corrects two wrong results: the currents of the relay coordination calculator behind

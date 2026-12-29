@@ -14,8 +14,10 @@ the load flow's, and a generator has its internal voltage from it.
 
 Elplek writes nothing for three-winding transformers and mutual impedances (``NoProc``).
 Elplek's slips are kept: a line's capacitance is its susceptance squared and a synchronous
-motor's X0 its efficiency, as in the ATP export, and the earthing impedance of a D-Y
-transformer's secondary is never written (``TrafoEMTP`` tests for "YY" twice).
+motor's X0 its efficiency, as in the ATP export.
+
+**The secondary earthing of a D-Y transformer is not in Elplek's file** (``TrafoEMTP`` tests for
+"YY" twice). The port writes it, with the zero sequence impedance, as in the ATP export.
 """
 
 from __future__ import annotations
@@ -39,6 +41,7 @@ from .sld_atp import (
     _fixed,
     _impedance_lines,
     _sign,
+    delta_wye_earthing,
     node_names,
     six_char,
     six_signed_char,
@@ -397,6 +400,15 @@ class _EmtpExport(_Export):
         if connection == "YY":
             r2g, x2g = value(component, 10), value(component, 11)
             if x2g > 0 or r2g > 0:
+                secondary_neutral = node_names(self.node(place, 5))[0]
+                out.append(
+                    _impedance_lines((secondary_neutral,) * 3, blanks, first, r2g, x2g, 0)[0]
+                )
+        elif connection == "DY":
+            tap, units = _fixed_tap(component), max(_Export._value(component, "parall"), 1.0)
+            v1 = max(value(component, 1), 1.0) / (1 + tap)
+            r2g, x2g = delta_wye_earthing(component, v1, value(component, 2) / _SQRT3, tap, units)
+            if r2g != 0 or x2g != 0:
                 secondary_neutral = node_names(self.node(place, 5))[0]
                 out.append(
                     _impedance_lines((secondary_neutral,) * 3, blanks, first, r2g, x2g, 0)[0]

@@ -19,11 +19,15 @@ The lines of a mutual impedance are written as lines of their own: **Elplek leav
 coupling between them out of the file** (``MutualLineATP``).
 
 Elplek's own slips are kept: a line's capacitance is its susceptance squared (``LineATP``
-reads the susceptance twice), and a D-Y transformer takes the parameters "tap" and "+30?" as
-its secondary earthing (``TrafoATP`` reads them with the indices of a Y-Y transformer). A
+reads the susceptance twice). A
 synchronous motor's X0 is its efficiency (``GeneratorATP`` reads the generator's X0, the
 ninth parameter), and the secondary of a three-winding transformer takes R0/R from "Z0_13"
 but X0/X from "Z0_12" (``Trafo3WATP``).
+
+**The secondary earthing of a D-Y transformer is not what Elplek writes.** ``TrafoATP`` takes
+the parameters "tap" and "+30?" for it, with the indices of a Y-Y transformer, and a third of
+the zero sequence impedance. The port writes the earthing and the impedance of the diagram, so
+that an earth fault has the current of the calculations.
 """
 
 from __future__ import annotations
@@ -694,11 +698,11 @@ class _Export:
             r1g = x1g = 0.0
             primary_neutral = _BLANK
         if secondary_wye:
-            r2g, x2g = value(component, 10), value(component, 11)
             if connection == "DY":
-                secondary_neutral = _neutral_name(nodes[5], r2g + rz, x2g + xz)
+                r2g, x2g = delta_wye_earthing(component, v1, v2, tap)
             else:
-                secondary_neutral = _neutral_name(nodes[5], r2g, x2g)
+                r2g, x2g = value(component, 10), value(component, 11)
+            secondary_neutral = _neutral_name(nodes[5], r2g, x2g)
         else:
             r2g = x2g = 0.0
             secondary_neutral = _BLANK
@@ -738,13 +742,11 @@ class _Export:
         if connection == "YY" and (r2g != 0 or x2g != 0):
             out.append(f"C  sec. earthing impedance of trafo {label}")
             out.append("  " + secondary_neutral + _BLANK * 3 + six_char(r2g) + six_char(x2g))
-        elif connection == "DY" and (r2g + rz != 0 or x2g + xz != 0):
-            ratio = (v2 / v1) ** 2 if v1 > 0 and v2 > 0 else 1.0
+        elif connection == "DY" and (r2g != 0 or x2g != 0):
             out.append(f"C  sec. earthing impedance of trafo {label}")
             out.append(
-                "  " + secondary_neutral + _BLANK * 3
-                + six_signed_char(r2g + rz * ratio) + six_signed_char(x2g + xz * ratio)
-            )  # fmt: skip
+                "  " + secondary_neutral + _BLANK * 3 + six_signed_char(r2g) + six_signed_char(x2g)
+            )
         deltas = []
         if connection in ("DY", "DD"):
             deltas.append((pa, pb, pc))
@@ -1039,6 +1041,24 @@ def _motor_parameters(component: SldComponent, frequency: float) -> _GeneratorDa
         frequency_hz=frequency,
     )
     return _GeneratorData(parameters, rs, xd, xdd, xqd, xd2d, xq2d, tdd, tqd, td2d, tq2d)
+
+
+def delta_wye_earthing(
+    component: SldComponent, primary: float, secondary: float, tap: float, units: float = 1.0
+) -> tuple[float, float]:
+    """R and X from the neutral of a D-Y transformer to earth, with the zero sequence in them.
+
+    The windings have R and X, and three times what is at the neutral adds up to them: with
+    (Z0 - Z) / 3 there the zero sequence impedance is Z0. ``primary`` is the voltage of the
+    delta winding at the tap and ``secondary`` that of a phase.
+    """
+    r, x, r0, x0, rg, xg = (
+        _Export._value(component, name) for name in ("R", "X", "R0", "X0", "Rg2", "Xg2")
+    )
+    # a phase of the delta has three times the impedance of the parameters
+    ratio = (secondary / primary) ** 2 if primary > 0 and secondary > 0 else 1.0
+    scale = ratio / ((1 + tap) * units)
+    return rg / units + (r0 - r) * scale, xg / units + (x0 - x) * scale
 
 
 def _neutral_name(node: int | None, r: float, x: float) -> str:

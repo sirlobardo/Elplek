@@ -3207,7 +3207,15 @@ kept:
 - the no-load current of a three-winding transformer is the one `Trafo3wimp` guesses, 0.002
   times the root of the phase voltage and at least 0.04 A;
 - (Z0/Z - 1) Z / 3 of each winding in wye is added to its earthing impedance. For the
-  secondary R has the ratio "Z0_13" and X the ratio "Z0_12".
+  secondary R has the ratio "Z0_13" and X the ratio "Z0_12";
+- the parallel units of a transformer are not in the file: `TrafoATP` does not read "parall", and
+  writes one unit. `TrafoEMTP` takes them.
+
+Not kept: the earthing of the secondary of a D-Y transformer. The port writes Rg2 + jXg2 and
+(Z0 - Z), at the secondary voltage and the tap, in both files (`delta_wye_earthing`). ATP and EMTP
+themselves were not run; `tests/test_exported_delta_wye.py` solves the circuits that the files
+describe, and their three-phase and earth faults have the currents of the port's calculations.
+Elplek's files do not:
 
 - the zero sequence impedance of a D-Y transformer is a third of what it should be. `TrafoATP`
   takes 3 X and 3 R for the winding in delta, but X0 and R0 as they are, and writes (R0 - 3 R) / 3
@@ -3219,7 +3227,9 @@ kept:
   parameters 10 and 11, which are Rg2 and Xg2 of a Y-Y transformer; a D-Y transformer has them at 8
   and 9, and at 10 and 11 its tap in percent and its "+30?". In `lf_transformer_connections.atp`
   Elplek wrote T1, with 1e6 ohm, a tap of 2.5 % and "+30?" of 1, as 2.5044 + j0.9490 ohm: 2.5 and 1,
-  with 0.0044 and -0.0510 of the zero sequence impedance above.
+  with 0.0044 and -0.0510 of the zero sequence impedance above;
+- `TrafoEMTP` leaves the earthing out, since it tests for "YY" twice, and earths the secondary
+  directly.
 
 Refused: more than 16 line sections, for which Elplek writes empty lines; each line of a
 mutual impedance takes two. A transformer's tap is its tap parameter; the position of a tap changer
@@ -3237,8 +3247,8 @@ precision as Elplek does, with `CheckMagnetizingCurrent`), `LoadEMTP`, `UnsymmLo
 Three-winding transformers and mutual impedances have none, and nothing is written for
 them. A generator's voltage is its internal voltage (`GetGenPar`), in "Yv=i" its given
 voltage: the port writes Vn / sqrt(3) and fi. Elplek's slips are kept: a line's
-capacitance is its susceptance squared, and the earthing of a D-Y transformer's secondary is
-never written (`TrafoEMTP` tests for "YY" twice).
+capacitance is its susceptance squared. The earthing of a D-Y transformer's secondary, which
+Elplek never writes, is written (see the ATP export).
 
 Compared with the file Elplek 0.995 wrote for `relay_coordination.sld`: the same 187 lines;
 five differ in the last digit of a number, within 1e-6, from the equivalent circuits of the
