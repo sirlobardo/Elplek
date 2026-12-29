@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.8] - 2026-12-29
+
+Still alpha. It corrects two wrong results: the currents of the relay coordination calculator behind
+a "Ground current trafo", and the voltages and currents of parts of a diagram that a dynamic fault
+does not reach. The other results are those of 0.3.7.
+
 ### Added
 
 - An IEC 60909 fault at every bus tells at which buses of a power station a fault alone has another
@@ -495,7 +501,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.7...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.8...python-port
+[0.3.8]: https://github.com/sirlobardo/Elplek/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/sirlobardo/Elplek/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/sirlobardo/Elplek/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/sirlobardo/Elplek/compare/v0.3.4...v0.3.5
