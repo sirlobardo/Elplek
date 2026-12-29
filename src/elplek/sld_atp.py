@@ -27,7 +27,8 @@ but X0/X from "Z0_12" (``Trafo3WATP``).
 **The secondary earthing of a D-Y transformer is not what Elplek writes.** ``TrafoATP`` takes
 the parameters "tap" and "+30?" for it, with the indices of a Y-Y transformer, and a third of
 the zero sequence impedance. The port writes the earthing and the impedance of the diagram, so
-that an earth fault has the current of the calculations.
+that an earth fault has the current of the calculations. **It writes the parallel units of
+two-winding transformers too**, of which ``TrafoATP`` writes one.
 """
 
 from __future__ import annotations
@@ -678,6 +679,9 @@ class _Export:
         io_n = value(component, 5)
         r1n = value(component, 4) * (3 if not primary_wye else 1)
         tap = single(_fixed_tap(component))
+        # TrafoATP leaves "parall" out and writes one unit; TrafoEMTP has them all
+        units = max(self._value(component, "parall"), 1.0)
+        xln, r1n, io_n = xln / units, r1n / units, io_n * units
         v1, r1, xl, io = (single(q / (1 + tap)) for q in (v1n, r1n, xln, io_n))
         if xl <= 0:
             x1 = x2 = 0.00001
@@ -686,22 +690,22 @@ class _Export:
             x1, x2 = xl * 0.875, xl * (1 - 0.875) / ratio
         else:
             x1, x2 = xl, 0.00001
-        x0, r0 = value(component, 6), value(component, 7)
+        x0, r0 = value(component, 6) / units, value(component, 7) / units
         rz, xz = (r0 - r1) / 3, (x0 - xl) / 3
         nodes = [self.node(place, i) for i in range(6)]
         pa, pb, pc = node_names(nodes[0])
         sa, sb, sc = node_names(nodes[1])
         if primary_wye:
-            r1g, x1g = value(component, 8), value(component, 9)
+            r1g, x1g = value(component, 8) / units, value(component, 9) / units
             primary_neutral = _neutral_name(nodes[4], r1g + rz, x1g + xz)
         else:
             r1g = x1g = 0.0
             primary_neutral = _BLANK
         if secondary_wye:
             if connection == "DY":
-                r2g, x2g = delta_wye_earthing(component, v1, v2, tap)
+                r2g, x2g = delta_wye_earthing(component, v1, v2, tap, units)
             else:
-                r2g, x2g = value(component, 10), value(component, 11)
+                r2g, x2g = value(component, 10) / units, value(component, 11) / units
             secondary_neutral = _neutral_name(nodes[5], r2g, x2g)
         else:
             r2g = x2g = 0.0

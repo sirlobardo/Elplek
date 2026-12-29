@@ -25,6 +25,8 @@ Python functions may still change between minor versions.
   zero sequence impedance. Elplek writes the tap and "+30?" as the earthing in the ATP file and
   none in the EMTP file, so that an earth fault has a wrong current there. These lines now differ
   from Elplek's on purpose.
+- The ATP file has all parallel units of two-winding transformers. Elplek writes one, so that a
+  fault behind two units has too little current there. This differs from Elplek on purpose as well.
 
 ## [0.3.8] - 2026-12-29
 

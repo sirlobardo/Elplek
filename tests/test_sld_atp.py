@@ -89,14 +89,25 @@ def test_file_matches_elplek(diagram):
 def test_file_after_a_load_flow_matches_elplek():
     """The two lines that differ are the angles of the sources, 0.1528148 for 0.1528178 and
     1.23366 for 1.23365 degrees. The earthing of T1's secondary is that of the diagram on
-    purpose, 1e6 + j1e6 ohm; Elplek has the tap and "+30?" there (test_exported_delta_wye)."""
+    purpose, 1e6 + j1e6 ohm; Elplek has the tap and "+30?" there (test_exported_transformers).
+    T2 has two parallel units, and Elplek writes one of them."""
     diagram = read_sld(LOAD_FLOW_DIAGRAM)
     lines = format_atp(diagram, load_flow=solve_sld_load_flow(diagram)).split("\r\n")
     reference = _reference(LOAD_FLOW_REFERENCE)
     earthing = lines.index("C  sec. earthing impedance of trafo T1") + 1
     assert lines[earthing].split() == ["XX8", "1.E6", "1.E6"]
     assert reference[earthing].split() == ["XX8", "2.50440.9490"]
-    del lines[earthing], reference[earthing]
+    second = lines.index("C Transformer T2- - - - - - - - - - - - - - ") + 1
+    for line, mine, elplek in (
+        (second, "1.95 62.07A12", "0.9750 62.07A12"),
+        (second + 1, "1.95           62.07", "0.9750           62.07"),
+        (second + 3, "0.29252.559419500.", "0.58505.118819500."),
+        (second + 4, "0.00.0346 6000.", "0.00.0692 6000."),
+    ):
+        assert mine in lines[line]
+        assert elplek in reference[line]
+    for line in (second + 4, second + 3, second + 1, second, earthing):
+        del lines[line], reference[line]
     assert _differences(lines, reference) == 2
 
 

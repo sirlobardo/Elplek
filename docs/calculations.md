@@ -281,8 +281,8 @@ the relay calculations use it. `relay_conditions` gives the conditions of a rela
 `with_relay_conditions` changes them.
 `write_atp(diagram, path)` (`elplek.sld_atp`) writes the ATP input file that Elplek's
 "Export diagram" writes after "Yv=i", and `write_emtp(diagram, path)` (`elplek.sld_emtp`)
-its EMTP input file, both with the right earthing of D-Y transformers, which Elplek's files do
-not have. `write_currents_with_time(result, path)` (`elplek.sld_results_export`)
+its EMTP input file, both with the right earthing of D-Y transformers, and the first with their
+parallel units, which Elplek's files do not have. `write_currents_with_time(result, path)` (`elplek.sld_results_export`)
 writes the currents of the current transformers of a dynamic fault as Elplek's "Save
 Currents with Time" does, and `write_impedances_with_time` the impedances of the distance
 relays as its "Save Impedances with Time".

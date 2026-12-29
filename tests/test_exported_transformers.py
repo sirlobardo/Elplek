@@ -1,8 +1,9 @@
-"""Earth faults behind a D-Y transformer in the circuits that the exported files describe.
+"""Faults at transformers in the circuits that the exported files describe.
 
 ATP and EMTP are not here. The branches and transformers of the files are read back and solved
 at the frequency of the network, and the faults compared with the port's calculation. Elplek's own
-files fail this: they have the tap and "+30?" as the earthing, or no earthing.
+files fail this: they have the tap and "+30?" as the earthing of a D-Y transformer, or no
+earthing, and the ATP file has one unit of transformers in parallel.
 """
 
 from __future__ import annotations
@@ -156,11 +157,42 @@ def test_faults_have_the_currents_of_the_calculation(kind, values) -> None:
         assert current == pytest.approx(expected, rel=tolerance, abs=0.05), fault
 
 
-def test_parallel_units_of_the_emtp_file() -> None:
-    """The ATP file has one unit, as Elplek's."""
-    diagram = _diagram(parall=2, Rg2=0.05, X0=60)
-    voltages = {f"{p}2": rect(20000 / math.sqrt(3), math.radians(angle))
+WINDINGS = {
+    "trafoyy_d_img": {"Rg1": 3, "Xg1": 2, "Rg2": 0.004, "Xg2": 0.002, "X0": 20, "R0": 1.5},
+    "TrafoYD_d_img": {"Rg1": 3, "Xg1": 2, "X0": 20, "R0": 1.5},
+    "TrafoDY_d_img": {"Rg2": 0.004, "Xg2": 0.002, "X0": 60, "R0": 9},
+    "TrafoDD_d_img": {},
+}
+
+
+@pytest.mark.parametrize("units", [1, 2, 3])
+@pytest.mark.parametrize("side", ["primary", "secondary"])
+@pytest.mark.parametrize("symbol", WINDINGS)
+@pytest.mark.parametrize("kind", ["atp", "emtp"])
+def test_parallel_units(kind, symbol, side, units) -> None:
+    """Elplek's EMTP file does not divide R0, X0 and the earthing of a primary in wye by the
+    units, and the port keeps that: the earth faults of these cases are left out."""
+    diagram = draw.add(draw.new_diagram(), "feeder_d_img", 160, 80)
+    diagram = draw.add(diagram, symbol, 160, 80)
+    diagram = draw.add_line(diagram, "bus", [(96, 112), (320, 112)])
+    diagram = draw.add(diagram, "Short_d_img", 160, 80 if side == "primary" else 112)
+    # the neutral of this feeder has no impedance: the voltages behind it are those to earth
+    feeder = FEEDER | {"R0": 0.4, "X0": 4}
+    values = {n: v for n, v in TRANSFORMER.items() if n not in ("R0", "X0", "Rg2", "Xg2")}
+    for place, wanted in ((0, feeder), (1, values | WINDINGS[symbol] | {"parall": units})):
+        for name, value in wanted.items():
+            diagram = edit.change_parameter(diagram, place, name, str(value))
+    text, read = (format_atp(diagram), _atp) if kind == "atp" else (format_emtp(diagram), _emtp)
+    circuit = read(text)
+    nodes = connect_sld(diagram)
+    behind = next(ends[0][0].strip()[1:] for ends, _ in circuit.parts
+                  if ends[0][1].strip() == f"A{nodes[0][0]}")  # fmt: skip
+    voltages = {f"{p}{behind}": rect(20000 / math.sqrt(3), math.radians(angle))
                 for p, angle in (("A", 0), ("B", -120), ("C", 120))}  # fmt: skip
-    current = abs(_emtp(format_emtp(diagram)).currents(voltages, ["A4"])[0])
-    known = solve_sld_dynamic_fault(diagram, "single_line_to_ground")
-    assert current == pytest.approx(abs(known.fault_currents[0][0]), rel=1e-3)
+    kept = kind == "emtp" and units > 1 and symbol in ("trafoyy_d_img", "TrafoYD_d_img")
+    faults = {"three_phase": "ABC"} | ({} if kept else {"single_line_to_ground": "A"})
+    for fault, phases in faults.items():
+        expected = abs(solve_sld_dynamic_fault(diagram, fault).fault_currents[0][0])
+        faulted = [f"{p}{nodes[3][0]}" for p in phases]
+        current = abs(circuit.currents(voltages, faulted)[0])
+        assert current == pytest.approx(expected, rel=5e-3, abs=0.05), fault

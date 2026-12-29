@@ -3207,13 +3207,16 @@ kept:
 - the no-load current of a three-winding transformer is the one `Trafo3wimp` guesses, 0.002
   times the root of the phase voltage and at least 0.04 A;
 - (Z0/Z - 1) Z / 3 of each winding in wye is added to its earthing impedance. For the
-  secondary R has the ratio "Z0_13" and X the ratio "Z0_12";
-- the parallel units of a transformer are not in the file: `TrafoATP` does not read "parall", and
-  writes one unit. `TrafoEMTP` takes them.
+  secondary R has the ratio "Z0_13" and X the ratio "Z0_12".
+
+Not kept: the parallel units of a two-winding transformer. `TrafoATP` does not read "parall" and
+writes one unit. The port divides the impedances, also those to earth, and multiplies the no-load
+current by the units, as the calculations do. T2 of `lf_transformer_connections.sld` has two units,
+and four of its lines differ from Elplek's for that.
 
 Not kept: the earthing of the secondary of a D-Y transformer. The port writes Rg2 + jXg2 and
 (Z0 - Z), at the secondary voltage and the tap, in both files (`delta_wye_earthing`). ATP and EMTP
-themselves were not run; `tests/test_exported_delta_wye.py` solves the circuits that the files
+themselves were not run; `tests/test_exported_transformers.py` solves the circuits that the files
 describe, and their three-phase and earth faults have the currents of the port's calculations.
 Elplek's files do not:
 
@@ -3248,7 +3251,10 @@ Three-winding transformers and mutual impedances have none, and nothing is writt
 them. A generator's voltage is its internal voltage (`GetGenPar`), in "Yv=i" its given
 voltage: the port writes Vn / sqrt(3) and fi. Elplek's slips are kept: a line's
 capacitance is its susceptance squared. The earthing of a D-Y transformer's secondary, which
-Elplek never writes, is written (see the ATP export).
+Elplek never writes, is written (see the ATP export). Kept as well: `TrafoEMTP` divides R and X by
+the parallel units, but not R0, X0 and the earthing impedances of a Y-Y or Y-D transformer, so that
+an earth fault with more than one unit has too little current. With two Y-Y units in
+`tests/test_exported_transformers.py` it is 19.6 kA instead of 28.3 kA.
 
 Compared with the file Elplek 0.995 wrote for `relay_coordination.sld`: the same 187 lines;
 five differ in the last digit of a number, within 1e-6, from the equivalent circuits of the
