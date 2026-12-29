@@ -32,7 +32,7 @@ from pascal_source import (
 
 from elplek import relay_curves
 from elplek.sld import SldComponent, SldError, read_sld
-from elplek.sld_distance_relays import _inside, _polygonal_zones
+from elplek.sld_distance_relays import _inside, _mho_zones, _polygonal_zones
 from elplek.elplek_iec60909 import IecImpedance
 from elplek.sld_dynamic_fault import (
     _generator_impedances,
@@ -276,6 +276,73 @@ def test_the_corners_and_the_inside_of_polygons(corners) -> None:
         assert _inside(expected, x, point) == is_inside, (expected, x, point)
         seen["inside" if is_inside else "outside"] += 1
     assert min(seen.values()) > 100, seen
+
+
+def test_the_polygons_that_elplek_draws(corners) -> None:
+    """``GetDrawParam`` limits the angles, which ``BothImpedanceZones`` does not, and takes beta
+    for a delta of 0. The port draws the zones in which the relay acts."""
+    names = "alphd betd gamd deltd alpha beta gamma apu tana tanb tang tanc rpr"
+    angles = part(
+        "polygon.pas", "pComp^.GetPar(alpharow+1 ,alphD);", "err := ea",
+        dict.fromkeys(names.split(), "single"), others=constants("polygon.pas"),
+    )  # fmt: skip
+    relay = next(
+        c for c in read_sld(CASES / "distance_open_breakers.sld").components
+        if c.kind == "Polygonal distance relay"
+    )  # fmt: skip
+    seen = dict.fromkeys(("as drawn", "delta of 0", "limited"), 0)
+    for r, x, alpha, beta, gamma, delta, line, ratio in polygons(6000):
+        found = angles.run(pcomp=Component({3: alpha, 4: beta, 5: gamma, 6: delta, 7: ratio}))
+        tangents = found.tana, found.tanb, found.tang, found.tanc
+        values = corners(delta, r, x, *tangents, line, 1.0, ratio, *[None] * 10)
+        drawn = [complex(*pair) for pair in zip(values[0:8:2], values[1:8:2])]
+        mine = changed(relay, p3=alpha, p4=beta, p5=gamma, p6=delta, p7=ratio, p39=line, p71=0.0,
+                       p8=r, p9=x)  # fmt: skip
+        one, two, three, _, four = _polygonal_zones(mine, ground=False)[0].corners
+        if delta == 0:
+            if x > 0 and beta > 0 and two != one and abs(two) > 1e-3 and drawn[1].real < -0.1:
+                # the zone ends at the reactance axis, and Elplek draws a part to its left
+                assert abs(two.real) < 1e-3 * (1 + abs(two))
+                seen["delta of 0"] += 1
+            continue
+        if not (10 < alpha < 170 and -10 <= delta <= 100):
+            seen["limited"] += 1
+            continue
+        for place, (a, b) in enumerate(zip((one, two, three, four), drawn)):
+            limit = 1e-3 * (1 + abs(b))
+            if place == 2 and x < 0 and alpha == 90:  # as above
+                limit += abs(tangents[0]) * float(np.spacing(np.float32(abs(b.real))))
+            assert abs(a - b) <= limit, (place, r, x, alpha, beta, gamma, delta, line, ratio)
+        seen["as drawn"] += 1
+    assert min(seen.values()) > 100, seen
+
+
+def test_the_circles_that_elplek_draws() -> None:
+    """The rectangle around the circle, on a picture of two million pixels."""
+    width = 2_000_000
+    numbers = dict.fromkeys("alfrad rmax rmin xmax xmin apu".split(), "single")
+    circle = part("distance.pas", "alfrad := alpha*pi/180;", "if (thc = 0)", numbers)
+    image = SimpleNamespace(width=width)
+    relay = next(
+        c for c in read_sld(CASES / "distance_open_breakers.sld").components
+        if c.kind == "Mho distance relay"
+    )  # fmt: skip
+    chosen = random.Random(7)
+    for _ in range(500):
+        size, angle = chosen.uniform(-20, 20), chosen.uniform(-180, 180)
+        reverse = chosen.choice((0.0, 1.0))
+        zone = _mho_zones(changed(relay, p3=angle, p4=size, p57=reverse), ground=False)[0]
+        # GetDrawParam changes the sign of a reversed one
+        found = circle.run(
+            alpha=single(angle), mag=single(-size if reverse else size), scale=25.0, prchar=image
+        )
+        left, right = sorted((found.ix1, found.ix2))
+        top, bottom = sorted((found.iy1, found.iy2))
+        ohm = 2 * 25.0 / width
+        center = complex((left + right) / 2 - width / 2, width / 2 - (top + bottom) / 2) * ohm
+        assert abs(zone.center - center) < 2e-4
+        assert zone.radius == pytest.approx((right - left) / 2 * ohm, abs=2e-4)
+        assert zone.radius == pytest.approx((bottom - top) / 2 * ohm, abs=2e-4)
 
 
 # --- machines with reactances and time constants out of order ---

@@ -486,6 +486,9 @@ zones, and the box on the left has the relays too.
   shows all of it again.
 - *Copy* and *Export...* give the part that is seen, with the values below it.
 - If breakers choose another group of settings than that of the properties, the title has its number.
+- A polygonal relay with a delta of 0, which a new one has, does not act to the left of the
+  reactance axis. Elplek draws a part of the zone there, but does not use it either; here it is not
+  drawn. For a part on that side give delta a value, such as 90 minus beta.
 
 The load zones and the out-of-step zones of a file are dashed lines. As in Elplek, they have no
 effect on the relay. They cannot be changed in the window yet, and Elplek's markers are not there.

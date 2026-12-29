@@ -54,6 +54,8 @@ its result in each of them.
 | Dynamic fault after a load flow in a hand-made Y-D network | a motor differs by 0.9 A and 1.2 A after the first instant | the phase shift left in that network |
 | `ex3.sld` and `GPP.sld` load flow | Elplek does not converge; the port finds a solution | a fault drawn on the bus of a power station with an auxiliary transformer makes Elplek take its generators for isolated ones (`FindCompOfNode`); with that the port does not converge either. With the fault of `GPP.sld` on another bus Elplek converges to the port's currents |
 | Polygonal distance relay, a reversed zone with alpha of 90 degrees | Elplek's third corner is up to some ohms higher or lower | Elplek multiplies the rounding of R to 32 bits by the tangent of 90 degrees, 2.3e7; the port has the exact corner |
+| Polygonal distance relay with a delta of 0, as a new one has | Elplek draws a part of each zone to the left of the reactance axis, the port none | Elplek itself does not use that part: it draws with beta for a delta of 0 (`GetDrawParam`) and calculates with a vertical line (`BothImpedanceZones`). The port draws the zone in which the relay acts |
+| Polygonal distance relay, alpha outside 10 to 170 degrees, delta outside -10 to 100 | Elplek draws another polygon | the same: it limits these angles when it draws, not when it calculates |
 | `distDemo.sld`, relay zm3 | 7.46E4 and 7.47E4 ohm against 74627 ohm | rounding: 8 mA are the difference of two currents of 39 A, one of them from voltages in single precision |
 | Dynamic faults from a load flow with D-Y transformers (`lf_delta_wye_earthed_generator.sld`) | up to 1.2e-4 of the largest current in the row beyond the last digit (1.4 A in 8.1 kA) | Elplek's single precision in the inductances, which changes the leakage reactances by 5.2e-5 and -4.1e-5, and its D-Y equations, below: an emulation of both leaves 3.7e-5 |
 | Dynamic faults, primary current of a D-Y transformer (`iec_negative_no_load_current.sld`) | 0.4 % (0.36 A in 96 A) with 30 ohm and a no-load current of 1 A at 13.8 kV; usually much less | Elplek leaves the resistance out of one of the two winding equations, and has a third of it there for D-D; with its equations the three-phase currents agree |
@@ -134,6 +136,8 @@ the port on many random and unusual numbers:
 - definite time modules with equal currents;
 - the corners of polygonal zones with a delta above 90 degrees or sides that do not meet the bottom
   line, and which impedances are inside. "Known differences" has one case;
+- the polygons and circles that Elplek draws for the zones, against those of the R-X diagram. They
+  are the same but for the two cases of "Known differences";
 - generators and synchronous motors with data out of order. The negative sequence of a
   synchronous motor was wrong in dynamic faults and is corrected;
 - impedances and lines that are negative, zero or capacitive, at 50 and 20 Hz, also to earth.
