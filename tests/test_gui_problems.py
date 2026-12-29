@@ -16,7 +16,7 @@ from PySide6.QtCore import QUrl  # noqa: E402
 from elplek.gui import draw  # noqa: E402
 from elplek.cli import main  # noqa: E402
 from elplek.gui.coordination import Coordination  # noqa: E402
-from elplek.gui.edit import change_parameter  # noqa: E402
+from elplek.gui.edit import change_parameter, change_use  # noqa: E402
 from elplek.gui.problems import (  # noqa: E402
     bridged, drawing_errors, explain, loose_ends, named, no_source, unsupplied,
 )  # fmt: skip
@@ -199,6 +199,67 @@ def test_an_infinite_bus_and_a_feeder_in_per_unit_are_no_slips() -> None:
     assert drawing_errors(infinite) == []
 
 
+def _slip(diagram: SldDiagram, label: str) -> tuple[SldDiagram, list[str]]:
+    """The diagram with a component moved away from all others, and the new messages."""
+    place = _place(diagram, label)
+    moved = draw.move(diagram, [place], 3000, 3000)
+    return moved, [m for m in drawing_errors(moved) if m not in drawing_errors(diagram)]
+
+
+@pytest.mark.parametrize("label", ["F1", "G1"])
+def test_a_source_that_is_connected_to_nothing(label) -> None:
+    moved, messages = _slip(read_sld(FILES / "relay_coordination.sld"), label)
+    assert messages == [f"No other equipment is connected to {label}"]
+    assert _labels(moved, [one.place for one in named(moved, messages[0])]) == [label]
+
+
+def test_a_source_alone_can_be_a_whole_network() -> None:
+    diagram = read_sld(FILES / "relay_coordination.sld")
+    feeder = diagram.components[_place(diagram, "F1")]
+    assert drawing_errors(replace(diagram, components=(feeder,))) == []
+
+
+@pytest.mark.parametrize("label", ["q3", "d1", "zm11"])
+def test_a_relay_without_a_current_transformer(label) -> None:
+    _, messages = _slip(read_sld(FILES / "relay_coordination.sld"), label)
+    assert messages == [f"No current transformer is at the place of {label}"]
+
+
+@pytest.mark.parametrize("label", ["F1", "T1", "TL1", "Asm1", "Ld1"])
+def test_a_component_on_top_of_the_same_one(label) -> None:
+    diagram = read_sld(FILES / "relay_coordination.sld")
+    twin = replace(diagram.components[_place(diagram, label)], label="twin")
+    message, = drawing_errors(replace(diagram, components=(*diagram.components, twin)))
+    assert message.startswith("twin: exactly on top of another component")
+
+
+@pytest.mark.parametrize(("label", "study", "text"), [
+    ("F1", Study("load-flow"), "the load flow needs a feeder"),
+    ("", Study("dynamic", "3ph"), "The diagram has no short circuit in use"),
+])  # fmt: skip
+def test_what_is_missing_may_be_out_of_use(label, study, text) -> None:
+    diagram = read_sld(FILES / "coordination_ground_current.sld")
+    kind = "Feeder" if label else "Short Circuit"
+    place = next(i for i, c in enumerate(diagram.components) if c.kind == kind)
+    unused = change_use(diagram, place, False)
+    with pytest.raises(ValueError) as error:
+        run_study(unused, study)
+    problem = explain(unused, str(error.value))
+    assert problem.lines[0].startswith(text)
+    assert problem.lines[1].startswith("Not in use: ")
+    assert problem.places == (place,)
+
+
+def test_the_command_line_tells_what_is_not_connected(tmp_path, capsys) -> None:
+    diagram = read_sld(FILES / "coordination_ground_current.sld")
+    moved = draw.move(diagram, [_place(diagram, "Ld2")], 3000, 3000)
+    write_sld(moved, tmp_path / "slip.sld")
+    assert main(["info", str(tmp_path / "slip.sld")]) == 0
+    text = capsys.readouterr().out
+    assert "ends that are not connected: " in text
+    assert "warning: No feeder or generator is connected to Ld2" in text
+
+
 def _far(messages) -> list[str]:
     return [line for line in messages if "far from the nominal" in line]
 
@@ -276,7 +337,10 @@ def test_no_false_alarm_in_the_reference_diagrams() -> None:
     # G2 has X" = 0.11 ohm at 20 kV and 5 MVA, which its load flow does not use
     # and W3 has X3 = 0.5 ohm at 45 kV and 20 MVA, which has nothing to do with its ampacity
     made_up = {"lf_feeder_bus_generator.sld": ['The reactance X" of G2 is'],
-               "ampacity_limits.sld": ["The reactance X3 of W3 is"]}  # fmt: skip
+               "ampacity_limits.sld": ["The reactance X3 of W3 is"],
+               # there on purpose: relays that only conduct, and a generator without a load
+               "iec_auxiliary_breakers.sld": ["No current transformer is"],
+               "lf_parallel_tap_limits.sld": ["No other equipment is con"]}  # fmt: skip
     for path in sorted(FILES.glob("*.sld")):
         found = [line[:25] for line in drawing_errors(read_sld(path))]
         assert found == made_up.get(path.name, []), path.name

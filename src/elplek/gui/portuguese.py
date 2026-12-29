@@ -868,6 +868,14 @@ _STUDIES = {
     "a {k}": "{k}",
     " and ": " e ",
     "{} more": "mais {}",
+    "{}: exactly on top of another component of the same kind, and both count":
+        "{}: exatamente em cima de outro componente do mesmo tipo, e os dois contam",
+    "No other equipment is connected to {}": "Nenhum outro equipamento está ligado a {}",
+    "No current transformer is at the place of {}":
+        "Não há transformador de corrente no lugar de {}",
+    "The diagram has no short circuit in use: draw one, or choose a bus":
+        "O diagrama não tem curto-circuito em uso: desenhe um ou escolha uma barra",
+    "Not in use: {}": "Fora de uso: {}",
     "Both ends of {} are at the same point of the network: a wire, a bus or a closed breaker "
     "joins them":
         "As duas pontas de {} estão no mesmo ponto da rede: um fio, uma barra ou um disjuntor "

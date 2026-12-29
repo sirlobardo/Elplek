@@ -14,6 +14,10 @@ Python functions may still change between minor versions.
   the reactances of transformers, synchronous machines, feeders and coupled lines.
 - *Messages* names the buses whose voltage without a fault is far from the nominal one, as with a
   load a thousand times too large. If a load flow does not converge, it tells this too.
+- *Messages* and `pyplek info` tell of a component exactly on top of another one of its kind, a
+  source that supplies nothing and a relay without a current transformer. `pyplek info` also tells
+  of components without a source and of open ends.
+- If a study needs a short circuit or a source, the ones that are not in use are named.
 
 ### Fixed
 

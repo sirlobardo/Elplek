@@ -14,9 +14,11 @@ from .edit import BREAKERS, is_closed
 from .follow import Box, _box, _touch
 from .language import tr
 from .near import Near
+from .phasors import measuring_places
 from .settings import COMBINED, CURRENT_TRANSFORMERS, DISTANCE, MUTUAL
 
 _SOURCES = ("Feeder", "Generator")
+_SHORT = "Short Circuit"
 _ONE_TERMINAL = (
     *_SOURCES, "Synch.Motor", "Asynchronous Motor or Generator", "Load", "Unsymmetrical load",
     "Grounding Impedance", "Ground", "Terminating Star", "Short Circuit", "Voltmeter",
@@ -68,8 +70,11 @@ def loose_ends(components: Sequence[SldComponent]) -> list[Point]:
     return found
 
 
-def _without_source(diagram: SldDiagram, breakers: bool) -> list[list[int]]:
-    """The places of the parts of the network that no feeder or generator is connected to."""
+def _parts(diagram: SldDiagram, breakers: bool) -> tuple[list[list[int]], list[list[int]]]:
+    """The places of the parts of the network with a feeder or generator, and of those without.
+
+    Without ``breakers`` the open ones count as closed.
+    """
     nodes = connect_sld(diagram)
     group: dict[int, int] = {}
 
@@ -99,11 +104,59 @@ def _without_source(diagram: SldDiagram, breakers: bool) -> list[list[int]]:
                     group[first(node)] = first(line[0])
     with_source = {first(node) for node in supplied}
     fed = {place for place, node in found if first(node) in with_source}
+    supplied_parts: dict[int, list[int]] = {}
     apart: dict[int, list[int]] = {}
     for place, node in found:
-        if place not in fed:
+        if first(node) in with_source:
+            supplied_parts.setdefault(first(node), []).append(place)
+        elif place not in fed:
             apart.setdefault(first(node), []).append(place)
-    return list(apart.values())
+    return list(supplied_parts.values()), list(apart.values())
+
+
+def _without_source(diagram: SldDiagram, breakers: bool) -> list[list[int]]:
+    return _parts(diagram, breakers)[1]
+
+
+def lonely_sources(diagram: SldDiagram) -> tuple[int, ...]:
+    """The feeders and generators that supply nothing, although there is more in the diagram.
+
+    One with a short circuit is a network, and so is the only thing in a diagram.
+    """
+    components = diagram.components
+    alone, others = [], False
+    with_source, without = _parts(diagram, breakers=False)
+    for places in with_source:
+        equipment = [p for p in places if components[p].kind not in _NO_EQUIPMENT]
+        if len(equipment) == 1 and not any(components[p].kind == _SHORT for p in places):
+            alone += equipment
+        else:
+            others = True
+    others = others or any(components[p].kind not in _NO_EQUIPMENT for ps in without for p in ps)
+    return tuple(sorted(alone)) if others or len(alone) > 1 else ()
+
+
+def without_transformer(diagram: SldDiagram) -> tuple[int, ...]:
+    """The relays in use that are at no current transformer, and so measure nothing."""
+    measured = measuring_places(diagram)
+    return tuple(
+        place for place, component in enumerate(diagram.components)
+        if component.in_use and "relay" in component.kind.lower() and place not in measured
+    )  # fmt: skip
+
+
+def hidden_ones(diagram: SldDiagram) -> tuple[int, ...]:
+    """The components exactly on top of another one of their kind, of which one is seen."""
+    found, seen = [], set()
+    for place, component in enumerate(diagram.components):
+        if not component.in_use or component.kind in ("wire", "bus", "Text"):
+            continue
+        # turned round, two of them are still seen as one if they have the same ends
+        ends = tuple(sorted(terminals(component))) or (component.left, component.top)
+        if (component.kind, ends) in seen:
+            found.append(place)
+        seen.add((component.kind, ends))
+    return tuple(found)
 
 
 def unsupplied(diagram: SldDiagram, breakers: bool = True) -> tuple[int, ...]:
@@ -167,6 +220,7 @@ _PER_UNIT = {
 }
 _LISTED = 6  # so many components are named, and the others are counted
 _NO_FAULT_PLACE = re.compile("Unknown fault bus|nothing in use is connected to the fault")
+_NEEDS_SOURCE = re.compile("needs a feeder|At least one feeder")
 _NO_SOLUTION = re.compile("[Ss]ingular|no connection to a source|did not converge")
 
 
@@ -312,6 +366,14 @@ def drawing_errors(diagram: SldDiagram, loads: bool = True) -> list[str]:
     Without ``loads`` their voltages are not looked at, as IEC 60909 does not use them.
     """
     lines = []
+    if places := hidden_ones(diagram):
+        lines.append(f"{_named_together(diagram, places)}: exactly on top of another component of "
+                     "the same kind, and both count")  # fmt: skip
+    if places := lonely_sources(diagram):
+        lines.append(f"No other equipment is connected to {_named_together(diagram, places)}")
+    if places := without_transformer(diagram):
+        lines.append("No current transformer is at the place of "
+                     f"{_named_together(diagram, places)}")  # fmt: skip
     if places := bridged(diagram):
         lines.append(f"Both ends of {_named_together(diagram, places)} are at the same point of "
                      "the network: a wire, a bus or a closed breaker joins them")  # fmt: skip
@@ -379,6 +441,20 @@ def explain(diagram: SldDiagram, error: str, scenario: str | None = None) -> Pro
     When the equations of a network have no solution, the calculation does not know why. What
     is not connected can be the reason, and is told as something to look at, as are the slips.
     """
+    kinds = ("Short Circuit",) if "has 0 short circuits" in error else (
+        _SOURCES if _NEEDS_SOURCE.search(error) else ()
+    )  # fmt: skip
+    if kinds:
+        unused = tuple(
+            place for place, component in enumerate(diagram.components)
+            if component.kind in kinds and not component.in_use
+        )  # fmt: skip
+        if kinds != _SOURCES:
+            error = "The diagram has no short circuit in use: draw one, or choose a bus"
+        lines = [error]
+        if unused:
+            lines.append(f"Not in use: {_named_together(diagram, unused)}")
+        return Problem(tuple(lines), unused)
     places = tuple(dict.fromkeys(name.place for name in named(diagram, error)))
     if places:
         return Problem((error,), places)

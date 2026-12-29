@@ -236,8 +236,12 @@ def _info(arguments: argparse.Namespace, out: _Output) -> None:
 
     if pairs := len(overlaps(diagram)):
         print(f"pairs of components on top of each other: {pairs} (see write --separate)")
-    from .gui.problems import drawing_errors
+    from .gui.problems import drawing_errors, loose_ends, no_source, unsupplied
 
+    if loose := len(loose_ends(diagram.components)):  # it can be meant
+        print(f"ends that are not connected: {loose}")
+    if apart := unsupplied(diagram, breakers=False):
+        print(f"warning: {no_source(diagram, apart)}")
     for line in drawing_errors(diagram):
         print(f"warning: {line}")
     out.header("kind", "count", "labels")

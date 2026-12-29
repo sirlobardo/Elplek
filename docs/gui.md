@@ -681,11 +681,16 @@ not mentioned.
 
 If a study cannot be calculated, the status bar tells why, and the components that the reason is
 about have a red frame. When the equations of the network have no solution, the calculation does not
-know the reason; the window then shows what is not connected, which is the usual one. In
+know the reason; the window then shows what is not connected, which is the usual one. If a short
+circuit or a source is missing, those that are not in use are named. In
 *Messages* a click on the label of a component goes to it.
 
 *Messages* also names slips with which a study still has results, but wrong ones:
 
+- a component exactly on top of another one of its kind, as after pasting twice: one is seen, and
+  both count;
+- a feeder or generator without any other equipment, although the diagram has more;
+- a relay that is at no current transformer, and so measures nothing;
 - a line, transformer or impedance whose two ends are joined by a wire, a bus or a closed breaker;
 - a nominal voltage more than three times as large or as small as that of the network there,
   such as 230 V in place of 230 kV. The network has the voltage of its transformers or, without
@@ -709,7 +714,7 @@ The data of autotransformers are not looked at, because they have no nominal pow
 voltages without a fault.
 
 These are pyplek's own; Elplek has no such warnings. `pyplek info` prints those that need no
-calculation.
+calculation, the components without a source and the number of open ends.
 
 ## Finding a component
 
