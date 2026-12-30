@@ -79,6 +79,10 @@ class DirectionalityNotInUseWarning(UserWarning):
     does not examine the direction."""
 
 
+class DrawingOrderWarning(UserWarning):
+    """The result depends on the order of the components in the file, as in Elplek."""
+
+
 class AutotransformerCurrentWarning(UserWarning):
     """A current transformer gets the secondary current of an autotransformer reversed."""
 

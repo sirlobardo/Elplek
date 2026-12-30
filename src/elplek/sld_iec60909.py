@@ -81,6 +81,7 @@ from .elplek_iec60909 import (
 from .relative_phases import relative_clocks
 from .sequence import FaultType
 from .sld import (
+    DrawingOrderWarning,
     SldComponent,
     SldDiagram,
     SldError,
@@ -731,7 +732,8 @@ def _at_auxiliary(data: SldIecNetwork, nodes: Sequence[Sequence[int | None]]) ->
     """``short_aux`` of ``FindPowerStations``.
 
     Elplek goes through the generators in the order of the diagram, those of a power station
-    at once, and every step replaces the answer of the one before. Only the last one counts.
+    at once, and every step replaces the answer of the one before. Only the last one counts,
+    so a `DrawingOrderWarning` tells of a yes that is lost.
     """
     arguments = data._arguments()
     for name in ("fault_bus_id", "system_voltage", "fault_at_auxiliary"):
@@ -742,15 +744,13 @@ def _at_auxiliary(data: SldIecNetwork, nodes: Sequence[Sequence[int | None]]) ->
     bus = data.fault_bus_id
     if bus not in stations or not equipment.has_auxiliary(bus):
         return False
-    steps = [
-        other for i, other in enumerate(buses) if other not in stations or other not in buses[:i]
-    ]
-    if steps[-1] != bus:
-        return False
+    last = [
+        i for i, other in enumerate(buses) if other not in stations or other not in buses[:i]
+    ][-1]
     position, members = stations[bus]
     unit = data.places["transformers"][position]
     transformers = data.places["transformers"] + data.places["three_winding_transformers"]
-    return fault_at_auxiliary(
+    found = fault_at_auxiliary(
         data.diagram,
         nodes,
         bus,
@@ -764,6 +764,17 @@ def _at_auxiliary(data: SldIecNetwork, nodes: Sequence[Sequence[int | None]]) ->
             and bus in _terminal_nodes(data.diagram.components[place], nodes[place])
         ],
     )
+    if found and buses[last] != bus:
+        label = data.diagram.components[data.places["generators"][last]].label
+        warnings.warn(
+            f"{label}: this generator comes last in the file and is not at the power station with "
+            "the fault; because of that, like Elplek, the calculation does not take the fault as "
+            "one on the branch to an auxiliary transformer",
+            DrawingOrderWarning,
+            stacklevel=3,
+        )
+        return False
+    return found
 
 
 def sld_iec_network(

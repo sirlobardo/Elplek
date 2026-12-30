@@ -7,6 +7,13 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- Messages where the result depends on the order of the components in the file, as in Elplek: how
+  different generators on one bus share the reactive power in a load flow, and an IEC 60909 fault on
+  the branch to an auxiliary transformer when another generator comes last in the file. The results are
+  the same as before.
+
 ### Fixed
 
 - The current of a current transformer in a load flow, when it is at the middle of a line and its first

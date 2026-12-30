@@ -121,7 +121,8 @@ Generators on one bus are detected as parallel, and the later one gets
 Elplek's correction condition instead of a voltage equation, so the reactive
 split matches Elplek's iteration path: `compare_load_flow_parallel_generators.py`
 uses it, in per unit and without the "unconnected" flags described next, and
-is within 0.5 V and 0.1 deg of Elplek's boxes.
+is within 0.5 V and 0.1 deg of Elplek's boxes. For a diagram with different generators on one
+bus, a `DrawingOrderWarning` tells that the split depends on their order in the file.
 `ElplekLoadParameters` and `elplek_load` apply Elplek's load parameters (VA,
 Vn, pf, m), its global load multiplier and its load scenarios A to C;
 `compare_load_flow_scaling.py` checks them against Elplek's feeder box with
@@ -345,6 +346,10 @@ lines are then right. Elplek says nothing; the port gives the same currents and,
 and generators of the level differ by more than 1 %, a `SourceVoltageWarning` with the voltage
 used. A bus that nothing gives a voltage level, such as one with only a motor, has no fault
 current in Elplek; the port gives 0 A too, with a `NoVoltageLevelWarning`.
+
+Elplek takes a fault as one on the branch to an auxiliary transformer of a power station only if no
+generator of another place comes later in the file. Otherwise the port calculates the same and gives
+a `DrawingOrderWarning`.
 
 `python-port/reference-cases/compare_sld_iec60909_fault.py` compares 181 faults with
 Elplek; most of the diagrams are the saved one with changes made in the script.

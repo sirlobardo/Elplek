@@ -90,7 +90,14 @@ from .elplek_tap_changer import (
 )
 from .impedance import impedance_admittance
 from .model import AdmittanceBlock, Branch, Bus, Network, Shunt, Transformer
-from .sld import _MUTUAL_NODES, SldComponent, SldDiagram, SldError, connect_sld
+from .sld import (
+    _MUTUAL_NODES,
+    DrawingOrderWarning,
+    SldComponent,
+    SldDiagram,
+    SldError,
+    connect_sld,
+)
 from .ybus import build_ybus
 
 _SQRT3 = sqrt(3)
@@ -901,6 +908,22 @@ class SldLoadFlowResult:
         )
 
 
+def _warn_of_shared_reactive_power(data: SldLoadFlowNetwork) -> None:
+    """Tell of different generators on one bus: the later one gets another condition."""
+    at: dict[int, list[int]] = {}
+    for place, generator in enumerate(data.generators):
+        at.setdefault(generator.bus_id, []).append(place)
+    for places in at.values():
+        if len({replace(data.generators[place], name="") for place in places}) > 1:
+            labels = [data.diagram.components[data.generator_indices[p]].label for p in places]
+            warnings.warn(
+                f"{', '.join(labels)}: how these generators on one bus share the reactive power "
+                "depends on their order in the file, as in Elplek; their sum hardly does",
+                DrawingOrderWarning,
+                stacklevel=3,
+            )
+
+
 def _component_states(
     data: SldLoadFlowNetwork, flow: ElplekLoadFlowResult, taps: Sequence[float]
 ) -> tuple[SldComponentState | None, ...]:
@@ -986,6 +1009,8 @@ def solve_sld_load_flow(
         taken.add(bus)
     if calculation == "load_flow" and not (data.generators or data.loads):
         raise SldError("the load flow needs a generator or a load")
+    if calculation == "load_flow":
+        _warn_of_shared_reactive_power(data)
     if tap_changers:
         stiff = [replace(g, impedance=_TAP_SOURCE_IMPEDANCE) for g in data.generators]
         zero = (0.0,) * len(data.tap_changers)

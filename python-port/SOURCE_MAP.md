@@ -1701,7 +1701,10 @@ connected there. A bus is one node, so that a fault on the station's bus is neve
 
 `FindPowerStations` replaces `short_aux` at every generator. If the last generator in the
 file, apart from others of the same station, is elsewhere, Elplek does not apply KT for a
-fault on the branch, whatever the place of the fault is. The port follows this.
+fault on the branch, whatever the place of the fault is. The port follows this and gives a
+`DrawingOrderWarning`. `tests/test_order_of_components.py` calculates all reference diagrams also
+with their components in the opposite order. Without a warning only `distance_open_breakers.sld`
+changes: its transformers give one bus 10460 and 10500 V, and Elplek takes the first one.
 
 `reference-cases/compare_sld_iec60909_auxiliary.py` has 8 faults: 82 currents from a network
 that was edited on Elplek's screen and not saved. The fault is at the auxiliary transformer,

@@ -2034,6 +2034,16 @@ _CALCULATIONS = {
     "all of it":
         "{} ({} V) e {} ({} V) estão no mesmo nível de tensão; como o Elplek, o cálculo usa {} V "
         "para todo ele",
+    "{}: this generator comes last in the file and is not at the power station with the fault; "
+    "because of that, like Elplek, the calculation does not take the fault as one on the branch "
+    "to an auxiliary transformer":
+        "{}: este gerador é o último do arquivo e não está na usina do curto-circuito; por isso, "
+        "como o Elplek, o cálculo não considera que o curto-circuito está no ramal de um "
+        "transformador auxiliar",
+    "{}: how these generators on one bus share the reactive power depends on their order in the "
+    "file, as in Elplek; their sum hardly does":
+        "{}: a divisão da potência reativa entre estes geradores na mesma barra depende da ordem "
+        "deles no arquivo, como no Elplek; a soma quase não muda",
     "a fault alone at {} has another current, by up to {} %: like Elplek, the calculation takes "
     "the factors of a power station once for all buses":
         "um curto-circuito calculado sozinho em {} tem outra corrente, com diferença de até {} %: "
