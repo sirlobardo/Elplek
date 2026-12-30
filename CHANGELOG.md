@@ -7,6 +7,11 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.17] - 2026-12-30
+
+Still alpha. pyplek shows how it calculates: the bus matrices, and a fault step by step with its
+equations. One rare dynamic fault to earth is corrected; the other results are the same as in 0.3.16.
+
 ### Added
 
 - The bus matrices Ybus and Zbus of the three sequences, in S and ohm or in per unit: *Bus matrices*
@@ -721,7 +726,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.16...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.17...python-port
+[0.3.17]: https://github.com/sirlobardo/Elplek/compare/v0.3.16...v0.3.17
 [0.3.16]: https://github.com/sirlobardo/Elplek/compare/v0.3.15...v0.3.16
 [0.3.15]: https://github.com/sirlobardo/Elplek/compare/v0.3.14...v0.3.15
 [0.3.14]: https://github.com/sirlobardo/Elplek/compare/v0.3.13...v0.3.14
