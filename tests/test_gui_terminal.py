@@ -17,7 +17,9 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 from elplek.cli import commands, main  # noqa: E402
+from elplek.impedance_sum import impedance_sum  # noqa: E402
 from elplek.gui import terminal as terminal_module  # noqa: E402
+from elplek.gui.calculators_panel import CAPACITORS, K0, PER_UNIT, SUM  # noqa: E402
 from elplek.gui.study import Study, quantity  # noqa: E402
 from elplek.gui.terminal import needs_diagram, program, split  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
@@ -249,3 +251,103 @@ def test_the_key_shows_and_hides_it(window) -> None:
     assert window.terminal.isVisible()  # only the results go
     QTest.keyClick(window.terminal.line, Qt.Key.Key_F12)
     assert window.bottom_dock.isHidden() and not window.terminal_action.isChecked()
+
+
+# -- set, and the calculators
+
+
+def _open(window, name: str = "relay_coordination.sld"):
+    assert window.open_file(DIAGRAM.with_name(name))
+    window.terminal_action.trigger()
+    return window
+
+
+def _one(window, label: str):
+    return next(c for c in window.diagram.components if c.label == label)
+
+
+def test_set_changes_the_open_diagram_and_can_be_undone(window) -> None:
+    before = _open(window, "lf_yd_earthed_fault.sld").diagram
+    old = _one(window, "F1")["X1"]
+    text = _enter(window, "set F1.X1=0.9 F1.R1=0,2 Ld1.in_use=0")
+    assert text.splitlines() == [f"F1.X1 = 0.9 (it was {old:g})",
+                                 f"F1.R1 = 0.2 (it was {before.find('F1')['R1']:g})",
+                                 "Ld1.in_use = 0 (it was 1)"]  # fmt: skip
+    assert (_one(window, "F1")["X1"], _one(window, "F1")["R1"]) == (0.9, 0.2)
+    assert not _one(window, "Ld1").in_use
+    chosen = {window.diagram.components[i].label for i in window.view.selected_places()}
+    assert chosen == {"F1", "Ld1"}
+    assert window.terminal.isVisible() and window.focusWidget() is window.terminal.line
+    window.changes.undo()
+    assert window.diagram == before
+
+
+def test_a_fault_after_set_is_that_of_the_new_values(window) -> None:
+    _open(window, "lf_yd_earthed_fault.sld")
+    _enter(window, "fault --type le")
+    before = window.study
+    _enter(window, "set F1.X1=0.9")
+    text = _enter(window, "fault --type le --times 0")
+    assert window.study == before and "changed since" not in text
+    assert "0.9" in window.properties.item(2, 1).text()
+
+
+@pytest.mark.parametrize(("line", "message"), [
+    ("set F1.X1=0.9 F9.X1=1", "F9.X1=1: 0 components are labelled 'F9'"),
+    ("set F1.X1=abc", "F1.X1=abc: 'abc' is not a number"),
+    ("set F1.X1 = 2", "write it as LABEL.PARAMETER=VALUE"),
+    ("set F1.x1=2", "has no 'x1', but Vpp"),
+])  # fmt: skip
+def test_set_changes_all_or_nothing(window, line, message) -> None:
+    before = _open(window, "lf_yd_earthed_fault.sld").diagram
+    assert message in _enter(window, line)
+    assert window.diagram is before and window.changes.isClean()
+
+
+def test_set_without_values_or_diagram(window) -> None:
+    assert "set TL2.in_use=0" in _enter(window, "set")
+    assert "set TL2.in_use=0" in _enter(window, "set --help")
+    assert _enter(window, "set F1.X1=1") == "Open a diagram first.\n"
+    assert "  set " in _enter(window, "help")
+
+
+def test_the_messages_of_set_in_portuguese() -> None:
+    from elplek.gui import language
+
+    language.use("pt")
+    try:
+        assert language.tr("F9.X=1: 0 components are labelled 'F9'").endswith("têm o rótulo 'F9'")
+        assert "não tem 'x1', mas" in language.tr("F1.x1=2: F1 (Feeder) has no 'x1', but Vpp, R1")
+        assert language.tr("F1.X1 = 2 (it was 1)") == "F1.X1 = 2 (era 1)"
+    finally:
+        language.use("en")
+
+
+def test_the_calculators_without_a_diagram(window) -> None:
+    panel = window.calculators
+    _enter(window, "per-unit --base-kv 13.8 --base-mva 10 --first 8")
+    assert not window.calculators_dock.isHidden() and panel.currentIndex() == PER_UNIT
+    assert [f.text() for f in (*panel.bases, *panel.percents)] == ["13.8", "10", "8", "1"]
+    _enter(window, "capacitor --reactive-power 300000 --frequency 60 --connection two_wyes")
+    assert panel.currentIndex() == CAPACITORS
+    assert panel.bank["reactive_power"].text() == "300000"
+    assert panel.connection.currentData() == "two_wyes"
+    assert panel.bank_frequency.currentData() == "60"
+    _enter(window, "capacitor --frequency 55")  # refused
+    assert panel.bank_frequency.currentData() == "60"
+
+
+def test_the_calculators_of_the_diagram(window) -> None:
+    _open(window)
+    panel = window.calculators
+    lines = [c.label for c in window.diagram.components if c.kind == "Transmission line/km"][:2]
+    text = _enter(window, f"k0 {lines[0]} --csv")
+    assert panel.currentIndex() == K0 and lines[0] in panel.k0_source.text()
+    assert text.splitlines()[3].startswith("k0")
+    _enter(window, f"impedance-sum {' '.join(lines)}")
+    assert panel.currentIndex() == SUM and list(panel.chosen) == lines
+    assert panel.sum == impedance_sum(window.diagram, lines)
+    panel.clear()
+    assert "because of --set" in _enter(window, f"k0 {lines[0]} --set {lines[0]}.R=1")
+    assert "cannot show" in _enter(window, f"impedance-sum {' '.join(lines)} --transformers")
+    assert not panel.chosen

@@ -95,6 +95,21 @@ def sum_of(diagram: SldDiagram, chosen: Mapping[str, str]) -> ImpedanceSum:
     )
 
 
+def chosen_of(diagram: SldDiagram, options: Mapping) -> dict[str, str] | None:
+    """The labels and choices of the command ``impedance-sum``, or none if a sum here cannot be
+    the same: with a component twice, or with lines only that are referred to one voltage."""
+    labels = options["labels"]
+    kinds = {label: diagram.find(label).kind for label in labels}
+    if len(kinds) < len(labels) or options["transformers"] and set(kinds.values()) == {LINE}:
+        return None
+    pairs = dict(text.split("=") for text in options["pair"] or ())
+    return {
+        label: pairs.get(label, "12") if kind == THREE_WINDING
+        else "Z0" if label in (options["finite_zero"] or ()) else ""
+        for label, kind in kinds.items()
+    }  # fmt: skip
+
+
 def sum_rows(found: ImpedanceSum) -> Rows:
     rows = [("Z1", rectangular(found.positive)), ("|Z1|", polar(found.positive))]
     if abs(found.zero.imag) >= _OPEN:

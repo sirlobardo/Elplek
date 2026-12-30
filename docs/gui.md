@@ -1002,16 +1002,30 @@ export --atp network.atp
 
 ![The terminal](images/gui-terminal.png)
 
-- `fault`, `relays`, `distance`, `iec`, `load-flow`, `all-buses`, `initial-state`, `open-line` and
-  `z012` also show their study in the window, as its buttons
+- `fault`, `relays`, `distance`, `iec`, `load-flow`, `all-buses`, `initial-state`, `open-line`,
+  `coordination` and `z012` also show their study in the window, as its buttons
   do: at the components, in the table and in the curves and phasors. `--at` can name a component
   that is not a bus. With an option that the window has not, such as `--old-state`, only the
   terminal has the results, and it says so.
+- `impedance-sum`, `k0`, `capacitor` and `per-unit` also open their page of the
+  [calculators](#calculators), with the same values.
 - Changes that are not saved count: the command gets a copy of the diagram with them.
 - A command that names an `.sld` file uses that one.
 - Files are read and written in the folder of the diagram, or in the home folder without one.
 - `help` lists the commands, and `fault --help` the options of one.
 - The up and down arrows bring back what was entered, and *Stop* ends a long command.
+
+`set` changes the open diagram, and only this terminal has it:
+
+```text
+set F1.X1=0.45 T1.Rg1=10
+set TL2.in_use=0
+```
+
+All the values of a line are one change, which Ctrl+Z takes back, and if one of them is wrong
+nothing changes. The components are selected then, so the properties have the new values. `set` is
+written like [`--set`](command-line.md), which is for a single calculation and leaves the diagram as
+it is. Names, units and labels are as told there.
 
 It runs only these commands, not those of the system.
 

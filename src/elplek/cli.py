@@ -75,7 +75,6 @@ from .sld_relays import DirectionalityNotInUseWarning, sld_relay_activations
 from .sld_results_export import write_currents_with_time, write_impedances_with_time
 from .sld_sequence_impedances import solve_sld_sequence_impedances
 from .sld_summing import SUMMING_TRANSFORMER
-from .sld_symbols import SLD_PARAMETERS
 from .sld_write import write_sld
 from .sld_warnings import LATER_THAN_DIRECTIONALITY, sld_warning_kinds
 from .version import installed_version
@@ -148,40 +147,17 @@ class _Output:
 def _diagram(arguments: argparse.Namespace) -> SldDiagram:
     """The diagram, with Elplek's warnings about its parameters."""
     diagram = read_sld(arguments.file)
-    for text in arguments.set:
-        diagram = _with_change(diagram, text)
+    if arguments.set:
+        from .gui.edit import set_value  # it needs nothing of the window
+
+        try:
+            for text in arguments.set:
+                diagram = set_value(diagram, text)
+        except ValueError as error:
+            raise ValueError(f"--set {error}") from None
     for kind, line in sld_warning_kinds(diagram):
         warnings.warn(_ParameterWarning(line, kind), stacklevel=1)
     return diagram
-
-
-_IN_USE = "in_use"  # not a parameter: whether the calculations have the component
-
-
-def _with_change(diagram: SldDiagram, text: str) -> SldDiagram:
-    """The diagram with a change that is written as ``LABEL.PARAMETER=VALUE``."""
-    from .gui.edit import change_parameter, change_use  # these need nothing of the window
-
-    left, equal, value = text.rpartition("=")
-    label, dot, name = (part.strip() for part in left.rpartition("."))
-    value = value.strip()
-    if not (equal and dot and label and name and value):
-        raise ValueError(f"--set {text}: write it as LABEL.PARAMETER=VALUE, such as F1.X1=0.45")
-    places = [i for i, c in enumerate(diagram.components) if c.label == label]
-    if len(places) != 1:
-        raise ValueError(f"--set {text}: {len(places)} components are labelled {label!r}")
-    kind = diagram.components[places[0]].kind
-    if name == _IN_USE:
-        if value not in ("0", "1"):
-            raise ValueError(f"--set {text}: {_IN_USE} is 1 or 0")
-        return change_use(diagram, places[0], value == "1")
-    if name not in (names := SLD_PARAMETERS.get(kind, ((),))[0]):
-        known = ", ".join(dict.fromkeys((*names, _IN_USE)))
-        raise ValueError(f"--set {text}: {label} ({kind}) has no {name!r}, but {known}")
-    try:
-        return change_parameter(diagram, places[0], name, value)
-    except ValueError as error:
-        raise ValueError(f"--set {text}: {error}") from None
 
 
 class _ParameterWarning(UserWarning):

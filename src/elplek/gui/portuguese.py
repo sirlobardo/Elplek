@@ -1239,6 +1239,7 @@ Commands of pyplek for the open diagram, with the changes that are not saved. Fo
   info                    what the diagram has
   fault --type le --ct    a line-to-earth fault with the current transformers
   load-flow --csv
+  set F1.X1=0.45          change the open diagram; Ctrl+Z takes it back
 The window shows the faults and the load flow too.
 help lists all of them, and fault --help the options of one.
 """: """\
@@ -1246,6 +1247,7 @@ Comandos do pyplek para o diagrama aberto, com as mudanças que não foram salva
   info                    o que o diagrama tem
   fault --type le --ct    um curto-circuito fase-terra com os transformadores de corrente
   load-flow --csv
+  set F1.X1=0.45          muda o diagrama aberto; Ctrl+Z desfaz
 A janela também mostra os curtos-circuitos e o fluxo de carga.
 help lista todos, e fault --help as opções de um. As respostas dos comandos são em inglês.
 """,
@@ -1257,6 +1259,29 @@ help lista todos, e fault --help as opções de um. As respostas dos comandos s�
     "The command could not start: {}": "Não foi possível iniciar o comando: {}",
     "The diagram in the window has changed since then: no results there.":
         "O diagrama na janela mudou desde então: não há resultados nele.",
+    "change parameters of the open diagram": "muda parâmetros do diagrama aberto",
+    """\
+set LABEL.PARAMETER=VALUE ... changes the open diagram, and Ctrl+Z takes it back. For example:
+  set F1.X1=0.45 T1.Rg1=10
+  set TL2.in_use=0        leave the line TL2 out of the calculations
+  set "Line 1.len=12"     a label with a space needs quotation marks
+""": """\
+set RÓTULO.PARÂMETRO=VALOR ... muda o diagrama aberto, e Ctrl+Z desfaz. Por exemplo:
+  set F1.X1=0.45 T1.Rg1=10
+  set TL2.in_use=0        tira a linha TL2 dos cálculos
+  set "Linha 1.len=12"    um rótulo com espaço precisa de aspas
+""",
+    "Open a diagram first.": "Abra um diagrama antes.",
+    "{} = {} (it was {})": "{} = {} (era {})",
+    "values from the terminal": "valores do terminal",
+    "The calculators do not show this one, because of --set.":
+        "As calculadoras não mostram este cálculo, por causa de --set.",
+    "The calculators cannot show this one.": "As calculadoras não podem mostrar este cálculo.",
+    "{}: write it as LABEL.PARAMETER=VALUE, such as F1.X1=0.45":
+        "{}: escreva como RÓTULO.PARÂMETRO=VALOR, por exemplo F1.X1=0.45",
+    "{}: {} components are labelled {}": "{}: {} componentes têm o rótulo {}",
+    "{}: in_use is 1 or 0": "{}: in_use é 1 ou 0",
+    "{}: {} ({k}) has no {}, but {}": "{}: {} ({k}) não tem {}, mas {}",
 }
 
 # -- the parameters of the components

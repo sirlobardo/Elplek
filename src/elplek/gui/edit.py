@@ -15,9 +15,9 @@ from pathlib import Path
 from ..delphi_format import eng_format, remove_spaces
 from ..sld import SldComponent, SldDiagram, parse_sld
 from ..sld_summing import SUMMING_TRANSFORMER
-from ..sld_symbols import SLD_SYMBOLS
+from ..sld_symbols import SLD_PARAMETERS, SLD_SYMBOLS
 from ..sld_write import VERSION, format_sld
-from .settings import added_places, changed, coefficients, number, with_coefficients
+from .settings import added_places, changed, coefficients, number, value, with_coefficients
 
 BREAKERS = ("Breaker", "breaker-2")
 
@@ -147,6 +147,47 @@ def change_parameter(diagram: SldDiagram, place: int, key: str, text: str) -> Sl
     """Give a parameter, or another cell of `settings.table`, the value of ``text``."""
     result = changed(diagram, place, key, text)
     return _changed(result, place, result.components[place])
+
+
+IN_USE = "in_use"  # beside the parameters: whether the calculations have the component
+
+
+def _setting(diagram: SldDiagram, text: str) -> tuple[int, str, str]:
+    """The place, the parameter and the new value of ``LABEL.PARAMETER=VALUE``."""
+    left, _, new = (part.strip() for part in text.rpartition("="))
+    label, _, name = (part.strip() for part in left.rpartition("."))
+    if not (label and name and new):
+        raise ValueError(f"{text}: write it as LABEL.PARAMETER=VALUE, such as F1.X1=0.45")
+    places = [i for i, c in enumerate(diagram.components) if c.label == label]
+    if len(places) != 1:
+        raise ValueError(f"{text}: {len(places)} components are labelled {label!r}")
+    kind = diagram.components[places[0]].kind
+    if name == IN_USE:
+        if new not in ("0", "1"):
+            raise ValueError(f"{text}: {IN_USE} is 1 or 0")
+    elif name not in (names := SLD_PARAMETERS.get(kind, ((),))[0]):
+        known = ", ".join(dict.fromkeys((*names, IN_USE)))
+        raise ValueError(f"{text}: {label} ({kind}) has no {name!r}, but {known}")
+    return places[0], name, new
+
+
+def set_value(diagram: SldDiagram, text: str) -> SldDiagram:
+    """The diagram with a change that is written as ``LABEL.PARAMETER=VALUE``."""
+    place, name, new = _setting(diagram, text)
+    if name == IN_USE:
+        return change_use(diagram, place, new == "1")
+    try:
+        return change_parameter(diagram, place, name, new)
+    except ValueError as error:
+        raise ValueError(f"{text}: {error}") from None
+
+
+def value_of(diagram: SldDiagram, text: str) -> tuple[int, str, str]:
+    """The place of such a change, what it is of, and the value that this diagram has there."""
+    place, name, _ = _setting(diagram, text)
+    component = diagram.components[place]
+    now = f"{component.in_use:d}" if name == IN_USE else value(diagram, place, name)
+    return place, f"{component.label}.{name}", now
 
 
 def change_label(diagram: SldDiagram, place: int, label: str) -> SldDiagram:

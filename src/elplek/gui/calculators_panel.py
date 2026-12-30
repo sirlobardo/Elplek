@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from html import escape
 
 from PySide6.QtCore import Qt, Signal
@@ -212,6 +212,11 @@ class CalculatorsPanel(PanelTabs):
         layout.addStretch()
         return page
 
+    def show_sum(self, chosen: Mapping[str, str]) -> None:
+        """The sum of these labels, each with one of its `CHOICES`."""
+        self.chosen = dict(chosen)
+        self._show_sum()
+
     def clear(self) -> None:
         self.chosen = {}
         if self.picking == _PUT:
@@ -369,7 +374,7 @@ class CalculatorsPanel(PanelTabs):
         self.k0_text.setText(_table([(name, calculators.polar(found, "")),
                                      ("", calculators.rectangular(found, ""))]))  # fmt: skip
 
-    def _take_line(self, label: str) -> None:
+    def take_line(self, label: str) -> None:
         found = line_k0(self.diagram, label)
         self.form_box.setCurrentIndex(0)
         self._convert()
@@ -415,6 +420,16 @@ class CalculatorsPanel(PanelTabs):
         layout.addStretch()
         return page
 
+    def show_bank(self, options: Mapping[str, object]) -> None:
+        """The bank of the command ``capacitor``."""
+        for key, field in self.bank.items():
+            field.setText(_short(options[key]))
+        self.bank_frequency.setCurrentIndex(
+            self.bank_frequency.findData(f"{options['frequency']:g}")
+        )
+        self.connection.setCurrentIndex(self.connection.findData(options["connection"]))
+        self._show_capacitors()
+
     def _show_capacitors(self) -> None:
         connection = self.connection.currentData()
         faults = connection == "two_wyes"
@@ -458,6 +473,11 @@ class CalculatorsPanel(PanelTabs):
         for field, text in zip(self.bases, (kv, mva)):
             field.setText(text)
         self._show_per_unit()
+
+    def show_percents(self, kv: float, mva: float, *percents: float) -> None:
+        for field, one in zip(self.percents, percents):
+            field.setText(_short(one))
+        self.set_base(_short(kv), _short(mva))
 
     def _show_per_unit(self) -> None:
         try:
@@ -515,7 +535,7 @@ class CalculatorsPanel(PanelTabs):
                 text = f"{label} has the sum now, but it counts as {times} in parallel"
             return text
         try:
-            (self._take_capacitor if what == _CAPACITOR else self._take_line)(label)
+            (self._take_capacitor if what == _CAPACITOR else self.take_line)(label)
         except KeyError:
             return "It needs a label that no other component has"
         self._pick("")

@@ -29,6 +29,7 @@ Commands of pyplek for the open diagram, with the changes that are not saved. Fo
   info                    what the diagram has
   fault --type le --ct    a line-to-earth fault with the current transformers
   load-flow --csv
+  set F1.X1=0.45          change the open diagram; Ctrl+Z takes it back
 The window shows the faults and the load flow too.
 help lists all of them, and fault --help the options of one.
 """
@@ -39,6 +40,15 @@ def program() -> tuple[str, list[str]]:
     if getattr(sys, "frozen", False):
         return str(Path(sys.executable).with_name("pyplek" + Path(sys.executable).suffix)), []
     return sys.executable, ["-m", "elplek.cli"]
+
+
+_SET = "change parameters of the open diagram"
+_HOW_TO_SET = """\
+set LABEL.PARAMETER=VALUE ... changes the open diagram, and Ctrl+Z takes it back. For example:
+  set F1.X1=0.45 T1.Rg1=10
+  set TL2.in_use=0        leave the line TL2 out of the calculations
+  set "Line 1.len=12"     a label with a space needs quotation marks
+"""
 
 
 def split(line: str) -> list[str]:
@@ -70,6 +80,10 @@ _SHOWN = {"type", "at", "tap_changers", "iec", "scenario", "method", "phases", "
 # the options without which a command cannot be read
 _NEEDED = {"coordination": ("--reference", "a", "--measurement", "b", "--setting", "1")}
 _TEXT = {"file", "csv", "ct", "save_currents", "save_impedances", "button"}
+
+
+# what the panel of the calculators shows, without a diagram and with one
+_CALCULATORS = ("per-unit", "capacitor"), ("impedance-sum", "k0")
 
 
 def study_of(words: Sequence[str]) -> tuple[Study | None, list[str]]:
@@ -114,6 +128,8 @@ class TerminalPanel(QWidget):
     """A line for a command and what the commands wrote."""
 
     calculated = Signal(object)  # the study of a command for the open diagram
+    counted = Signal(object)  # the options of one of the calculators
+    change_wanted = Signal(list)  # each LABEL.PARAMETER=VALUE of a line
 
     def __init__(self, diagram: Callable[[], tuple[Path | None, Path]]) -> None:
         """``diagram`` gives the file of the open diagram, if there is one, and the folder."""
@@ -188,8 +204,14 @@ class TerminalPanel(QWidget):
             return
         if words in ([], ["help"]):
             width = max(map(len, commands()))
-            for name, (text, _) in commands().items():
+            for name, text in (*((n, t) for n, (t, _) in commands().items()), ("set", tr(_SET))):
                 self._write(f"  {name:{width}}  {text}\n")
+            return
+        if words[0] == "set":
+            if len(words) == 1 or {"-h", "--help"} & set(words):
+                self._write(tr(_HOW_TO_SET))
+            else:
+                self.change_wanted.emit(words[1:])
             return
         try:
             diagram, folder = self._diagram()
@@ -202,6 +224,8 @@ class TerminalPanel(QWidget):
                 self._write(tr("Open a diagram first, or name a file after the command.") + "\n")
                 return
             words.insert(1, str(diagram))
+            self._words = list(words)
+        elif words[0] in _CALCULATORS[0]:
             self._words = list(words)
         environment = QProcessEnvironment.systemEnvironment()
         environment.insert("PYTHONUTF8", "1")
@@ -242,6 +266,13 @@ class TerminalPanel(QWidget):
 
     def _show(self, words: list[str]) -> None:
         if {"-h", "--help"} & set(words):
+            return
+        if any(words[0] in names for names in _CALCULATORS):
+            options = parse(words)
+            if getattr(options, "set", None):
+                self.add("The calculators do not show this one, because of --set.")
+            else:
+                self.counted.emit(options)
             return
         study, others = study_of(words)
         if others:

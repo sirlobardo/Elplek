@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from argparse import Namespace
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -110,7 +111,7 @@ from ..sld_saved_graphs import (
 from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import format_sld
 from . import bases, draw, find, notes, problems, settings, several, sheet, theme
-from .calculators import put_sum
+from .calculators import chosen_of, put_sum
 from .calculators_panel import CAPACITORS, K0, PER_UNIT, SUM, CalculatorsPanel
 from .colors import NAMES as COLOR_NAMES
 from .colors import change_color, color_by_voltage
@@ -134,6 +135,8 @@ from .edit import (
     losses,
     open_breakers,
     save_diagram,
+    set_value,
+    value_of,
 )
 from .follow import follow, moved_alone
 from .equations import EquationDialog
@@ -1072,6 +1075,8 @@ class MainWindow(QMainWindow):
         self._copies = QTemporaryDir()  # of diagrams with changes, for the terminal
         self.terminal = TerminalPanel(self._diagram_file)
         self.terminal.calculated.connect(self._show_study)
+        self.terminal.counted.connect(self._show_calculation)
+        self.terminal.change_wanted.connect(self._set_values)
         self.bottom.addTab(self.terminal, tr("Terminal"))
         action = self.terminal_action = self._action(
             "&Terminal", self._toggle_terminal, "F12", _terminal_icon
@@ -3855,10 +3860,60 @@ class MainWindow(QMainWindow):
             self.run_coordination(study.coordination.more_impedance)
         else:
             self._run_again(study)
+        self._back_to_terminal()
+
+    def _back_to_terminal(self) -> None:
         typing = self.terminal.isAncestorOf(self.focusWidget())
         self.bottom.setCurrentWidget(self.terminal)
         if typing:
             self.terminal.line.setFocus()
+
+    def _show_calculation(self, options: Namespace) -> None:
+        """A calculator of the terminal, in the panel with the same values."""
+        given = vars(options)
+        of_diagram = options.command in ("impedance-sum", "k0")
+        if of_diagram and self.diagram is not self._calculated:
+            self.terminal.add("The diagram in the window has changed since then: no results there.")
+            return
+        if options.command == "k0":
+            self.calculators.take_line(options.line)
+        elif options.command == "impedance-sum":
+            chosen = chosen_of(self.diagram, given)
+            if chosen is None:
+                self.terminal.add("The calculators cannot show this one.")
+                return
+            self.calculators.show_sum(chosen)
+        elif options.command == "capacitor":
+            self.calculators.show_bank(given)
+        else:
+            self.calculators.show_percents(
+                options.base_kv, options.base_mva, options.first, options.second
+            )
+        self.show_calculator({"k0": K0, "impedance-sum": SUM, "capacitor": CAPACITORS,
+                              "per-unit": PER_UNIT}[options.command])  # fmt: skip
+        self._back_to_terminal()
+
+    def _set_values(self, texts: list[str]) -> None:
+        """Changes that were written in the terminal: all of them, or none if one is wrong."""
+        if self.diagram is None:
+            self.terminal.add("Open a diagram first.")
+            return
+        self._finish_typing()
+        before = new = self.diagram
+        try:
+            for text in texts:
+                new = set_value(new, text)
+            check_change(before, new)
+        except (ValueError, NotImplementedError) as error:
+            self.terminal.add(str(error))
+            return
+        places = []
+        for text in texts:
+            place, name, old = value_of(before, text)
+            places.append(place)
+            self.terminal.add(f"{name} = {value_of(new, text)[2]} (it was {old})")
+        self._change("values from the terminal", lambda _: new, selected=sorted(set(places)))
+        self._back_to_terminal()
 
     def _diagram_file(self) -> tuple[Path | None, Path]:
         """A file with the diagram as it is now, and the folder where commands run."""
