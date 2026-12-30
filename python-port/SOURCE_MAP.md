@@ -2228,8 +2228,10 @@ This comparison found that the port had left the phase shifts out of the breakin
 `BreakingCurrent` (`elplex.pas`) subtracts from the real current of the fault, and turns the current of
 each machine by `GetRelativePhase`. Both are the same unless transformers of different shifts are in
 one loop: of 230 faults only those at four buses of `dynamic_transformer_loops.sld` and one of
-`distance_open_breakers.sld` changed, by 0.6 to 2.4 %. This follows the source; no values of Elplek
-were read for these faults.
+`distance_open_breakers.sld` changed, by 0.6 to 2.4 %. Elplek 0.9945 then calculated the four faults of the
+first diagram (`exports/dynamic_transformer_loops_iec.txt`). Initial, peak and breaking currents agree
+within 4e-5; the port's values were written down before Elplek's were read. The second diagram was not
+opened.
 
 ### Superposition and Z012 at all buses
 

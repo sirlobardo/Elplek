@@ -19,7 +19,8 @@ Python functions may still change between minor versions.
 
 - The breaking current of IEC 60909 in networks with transformers of different phase shifts in one
   loop. It was calculated without the shifts, which is the same in all other networks, and was up to
-  2.4 % too small in the diagrams of the tests. Initial and peak currents were right.
+  2.4 % too small in the diagrams of the tests. Initial and peak currents were right. Four faults now
+  agree with Elplek 0.9945.
 
 ### Changed
 

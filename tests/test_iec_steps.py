@@ -116,6 +116,17 @@ def test_the_report() -> None:
     assert "I″<sub>k</sub>" in page and "class='over'" in page
 
 
+@pytest.mark.parametrize("bus", ["B1", "B2", "B3", "B4"])
+def test_the_breaking_current_in_a_loop_is_that_of_elplek(bus) -> None:
+    """Elplek 0.9945, `dynamic_transformer_loops.sld`, the box of the short circuit."""
+    text = (CASES / "exports" / "dynamic_transformer_loops_iec.txt").read_text("latin-1")
+    line = next(line for line in reversed(text.splitlines()) if line.startswith(f"{bus} "))
+    diagram = read_sld(SLD / "dynamic_transformer_loops.sld")
+    solution = solve_sld_iec_fault(diagram, fault_at=bus).solution
+    found = abs(solution.fault.phase_currents[0]), solution.peak_current, solution.breaking_current
+    assert found == pytest.approx(tuple(map(float, line.split()[1:])), rel=4e-5)
+
+
 def test_transformers_of_different_shifts_in_a_loop() -> None:
     """The shifts change the currents there, and cannot be left out for the breaking current."""
     data = solve_sld_iec_fault(read_sld(SLD / "dynamic_transformer_loops.sld"), fault_at="B1").data
