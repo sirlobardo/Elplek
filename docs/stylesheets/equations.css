@@ -4,3 +4,9 @@
   overflow-y: hidden;
   padding: 0.2em 0;
 }
+
+/* The same without KaTeX. */
+.equation-line {
+  margin: 1em 0;
+  text-align: center;
+}

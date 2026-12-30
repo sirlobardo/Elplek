@@ -322,3 +322,15 @@ def test_the_equations_stand_apart(page) -> None:
         assert "" not in lines[first:last]
     for before, line in zip(lines, lines[1:]):
         assert not (before.startswith("    ") and line.startswith("- ")), line
+
+
+def test_every_sign_of_the_equations_can_be_written_without_katex() -> None:
+    script = (ROOT / "docs" / "javascripts" / "equations.js").read_text(encoding="utf-8")
+    signs = script.split("const SIGNS = {")[1].split("};")[0]
+    known = {"frac", "dfrac", "sqrt", "text", *re.findall(r"(\w+): \"", signs)}
+    used = set()
+    for page in (ROOT / "docs").glob("*.md"):
+        text = re.sub(r"```.*?```|`[^`\n]*`", "", page.read_text(encoding="utf-8"), flags=re.S)
+        for equation in re.findall(r"\$\$.*?\$\$|\$[^$\n]+\$", text, flags=re.S):
+            used.update(re.findall(r"\\([A-Za-z]+)", equation))
+    assert used and used <= known
