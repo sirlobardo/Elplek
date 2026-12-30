@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from itertools import combinations
 
 from ..sld import SldComponent, SldDiagram, connect_sld
+from ..sld_symbols import SLD_PARAMETERS
 from ..sld_voltage_levels import sld_node_voltages, sld_wrong_voltages
 from .draw import Point, direction
 from .edit import BREAKERS, is_closed
@@ -203,19 +204,26 @@ def named(diagram: SldDiagram, text: str) -> list[Named]:
 
 
 _LINE_REACTANCES = (0.01, 1.5)  # ohm/km
+_LONGEST_LINE = 1000.0  # km
+_LARGEST_RESISTANCE = 30.0  # ohm/km; a copper wire of 1.5 mm2 has 12
 _LARGEST_SUSCEPTANCE = 1e-3  # S/km, some times that of a cable
 _REACTANCES = (0.005, 1.5)  # of the nominal impedance
+_LARGEST_WINDING_RESISTANCE = 0.3  # of the nominal impedance
+_LARGEST_NO_LOAD_CURRENT = 0.5  # of the nominal current
+_MOTOR_POWERS = (1e4, 1e8)  # W; the lower one from 1 kV on
+_MOST_IN_PARALLEL = 50
+_PARALLEL = ("parall", "paral", "Np")
 _LARGEST_CAPACITANCE = 1.0  # F; one microfarad typed in uF is there already
 _FEEDER_CURRENTS = (50.0, 1e6)  # A
 _NO_VOLTAGE = 100.0  # V; new feeders have 1 V
 _VOLTAGES = (0.7, 1.3)  # of the nominal voltage
 _FAR_VOLTAGES = "Without a fault, far from the nominal voltage at"
 _NO_POWER = 100.0  # VA; new components have 1 VA
+_TWO_WINDINGS = (
+    "Transformator", "Transformator Y D", "Transformator D Y", "Transformator D D"
+)  # fmt: skip
 _PER_UNIT = {
-    **dict.fromkeys(
-        ("Transformator", "Transformator Y D", "Transformator D Y", "Transformator D D"),
-        (("X", "V1"),),
-    ),
+    **dict.fromkeys(_TWO_WINDINGS, (("X", "V1"),)),
     "Three-winding transformer": (("X1", "V1"), ("X3", "V1"), ("X2", "V2")),
     **dict.fromkeys(("Generator", "Synch.Motor"), (('X"', "Vn"),)),
 }
@@ -282,12 +290,19 @@ def _outside(name: str, unit: str, value: float, limits: tuple[float, float]) ->
     return text + "less than any real line has" if value < limits[0] else ""
 
 
-def _line_values(name: str, length: float, reactance: float, susceptance: float) -> list[str]:
+def _line_values(
+    name: str, length: float, resistance: float, reactance: float, susceptance: float
+) -> list[str]:
     if length <= 0:
         return [f"The length of {name} is {length:.6g} km"]
+    if length > _LONGEST_LINE:
+        return [f"The length of {name} is {length:.6g} km: is it in metres?"]
     if length == 1:  # it may have the values of the whole line
         return []
     lines = [_outside(name, "Ω/km", reactance, _LINE_REACTANCES)]
+    if resistance > _LARGEST_RESISTANCE:
+        lines.append(f"The resistance of {name} is {resistance:.6g} Ω/km, more than any "
+                     "real line has: is it that of the whole line?")  # fmt: skip
     if susceptance > _LARGEST_SUSCEPTANCE:
         lines.append(f"The susceptance of {name} is {susceptance:.6g} S/km, more than any "
                      "real line has")  # fmt: skip
@@ -301,11 +316,13 @@ def _coupled_values(name: str, component: SldComponent) -> list[str]:
         return []
     lines, zero = [], []
     for number in range(count):
-        length, _, reactance, _, x0, susceptance = (
+        length, resistance, reactance, _, x0, susceptance = (
             float(component[f"p{91 + 7 * number + i}"]) for i in range(6)
         )
         zero.append(length * x0)
-        lines += _line_values(tr(f"line {number + 1} of {name}"), length, reactance, susceptance)
+        lines += _line_values(
+            tr(f"line {number + 1} of {name}"), length, resistance, reactance, susceptance
+        )
     pairs = combinations(range(count), 2)
     for pair, (one, other) in enumerate(pairs):
         mutual = float(component[f"p{2 + 3 * pair}"]) * float(component[f"p{4 + 3 * pair}"])
@@ -330,12 +347,54 @@ def _feeder_values(name: str, component: SldComponent) -> list[str]:
             "check Vpp, R1 and X1"]  # fmt: skip
 
 
-def _load_values(name: str, component: SldComponent) -> list[str]:
-    """A load that gives out active power. With VA and pf negative it is a capacitive one."""
-    if float(component["VA"]) * float(component["m"]) * float(component["pf"]) >= 0:
+def _transformer_values(name: str, component: SldComponent) -> list[str]:
+    voltage, power = float(component["V1"]), float(component["VAn"])
+    if power <= _NO_POWER or voltage <= 0:  # the nominal power is not given
         return []
-    return [f"{name} supplies active power, as its VA or pf is negative: "
-            "a capacitive load has both negative"]  # fmt: skip
+    share = float(component["X"]) * power / voltage**2
+    if not _REACTANCES[0] <= abs(share) <= _REACTANCES[1]:  # told already
+        return []
+    lines = []
+    share = float(component["R"]) * power / voltage**2
+    if share > _LARGEST_WINDING_RESISTANCE:
+        lines.append(f"The resistance R of {name} is {100 * share:.3g} % of its nominal "
+                     "impedance: check R, V1 and VAn")  # fmt: skip
+    share = float(component["Io1"]) * 3**0.5 * voltage / power
+    if share > _LARGEST_NO_LOAD_CURRENT:
+        lines.append(f"The no-load current of {name} is {100 * share:.3g} % of its nominal "
+                     "current: Io1 is in amperes")  # fmt: skip
+    return lines
+
+
+def _motor_values(name: str, component: SldComponent) -> list[str]:
+    voltage, power = float(component["Vn"]), float(component["Pn"])
+    if power > _MOTOR_POWERS[1]:
+        return [f"The nominal power of {name} is {power / 1e6:.4g} MW: Pn is in watts"]
+    if voltage >= 1000 and 0 < power < _MOTOR_POWERS[0]:
+        return [f"The nominal power of {name} is only {power:.4g} W at {voltage:.6g} V: "
+                "is it in kilowatts?"]  # fmt: skip
+    return []
+
+
+def _parallel_values(name: str, component: SldComponent) -> list[str]:
+    names = SLD_PARAMETERS.get(component.kind, ((),))[0]
+    return [
+        f"{name} stands for {float(component[each]):.6g} in parallel: check {each}"
+        for each in _PARALLEL
+        if each in names and float(component[each]) > _MOST_IN_PARALLEL
+    ]
+
+
+def _load_values(name: str, component: SldComponent) -> list[str]:
+    """A pf typed as negative for a capacitive load, which has a negative VA too.
+
+    A negative VA with a positive pf is no slip: Elplek's elgerd.sld has it for power that is
+    supplied.
+    """
+    if float(component["VA"]) * float(component["m"]) <= 0 or float(component["pf"]) >= 0:
+        return []
+    return [f"{name} supplies active power, as its pf is negative: "
+            "a capacitive load has a negative VA too"]  # fmt: skip
 
 
 def unusual_values(diagram: SldDiagram, loads: bool = True) -> list[str]:
@@ -351,16 +410,21 @@ def unusual_values(diagram: SldDiagram, loads: bool = True) -> list[str]:
             continue
         name = _named_together(diagram, [place])
         if component.kind == "Transmission line/km":
-            lines += _line_values(name, *(float(component[n]) for n in ("len", "X", "S")))
+            lines += _line_values(name, *(float(component[n]) for n in ("len", "R", "X", "S")))
         elif component.kind == MUTUAL:
             lines += _coupled_values(name, component)
         elif component.kind == "Feeder":
             lines += _feeder_values(name, component)
+        elif component.kind in _TWO_WINDINGS:
+            lines += _transformer_values(name, component)
+        elif component.kind == "Asynchronous Motor or Generator":
+            lines += _motor_values(name, component)
         elif component.kind == "Load" and loads:
             lines += _load_values(name, component)
         elif component.kind == "Capacitor" and float(component["C"]) >= _LARGEST_CAPACITANCE:
             lines.append(f"The capacitance of {name} is {float(component['C']):.3g} F: "
                          "is it in microfarads?")  # fmt: skip
+        lines += _parallel_values(name, component)
         nominal_power = "VA" if component.kind == "Three-winding transformer" else "VAn"
         for reactance, voltage in _PER_UNIT.get(component.kind, ()):
             power, nominal = float(component[nominal_power]), float(component[voltage])

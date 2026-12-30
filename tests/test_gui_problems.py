@@ -175,7 +175,14 @@ def test_values_far_from_real_ones(name, kind, parameter, factor, text) -> None:
 
 @pytest.mark.parametrize(("name", "kind", "parameter", "value", "text"), [
     ("eight_coupled_lines.sld", "Mutual impedance", "p93", 100, "The reactance of line 1 of MU1"),
-    ("lf_transformer_connections.sld", "Load", "pf", -0.8, "supplies active power, as its VA or"),
+    ("lf_transformer_connections.sld", "Load", "pf", -0.8, "supplies active power, as its pf"),
+    ("relay_coordination.sld", "Transmission line/km", "len", 1500, "1500 km: is it in metres?"),
+    ("relay_coordination.sld", "Transmission line/km", "R", 80, "The resistance of"),
+    ("relay_coordination.sld", "Asynchronous Motor or Generator", "Pn", 500, "in kilowatts?"),
+    ("relay_coordination.sld", "Asynchronous Motor or Generator", "Pn", 5e9, "5000 MW: Pn is in"),
+    ("iec_auxiliary_transformers.sld", "Transformator Y D", "R", 500, "check R, V1 and VAn"),
+    ("iec_auxiliary_transformers.sld", "Transformator Y D", "Io1", 5000, "Io1 is in amperes"),
+    ("iec_auxiliary_transformers.sld", "Transformator Y D", "parall", 1000, "check parall"),
     ("lf_transformer_connections.sld", "Capacitor", "C", 20, "20 F: is it in microfarads?"),
     ("eight_coupled_lines.sld", "Mutual impedance", "p103", 0.1, "susceptance of line 2 of MU1"),
     ("eight_coupled_lines.sld", "Mutual impedance", "p4", 300, "of lines 1 and 2 of MU1"),
@@ -201,6 +208,8 @@ def test_a_capacitive_load_is_no_slip() -> None:
     supplies = change_parameter(diagram, place, "pf", "-0.8")
     assert not drawing_errors(supplies, loads=False)  # IEC 60909 does not use it
     assert not drawing_errors(change_parameter(supplies, place, "VA", str(-power)))
+    # a negative VA alone stands for power that is supplied, as in Elplek's elgerd.sld
+    assert not drawing_errors(change_parameter(diagram, place, "VA", str(-power)))
 
 
 def test_an_infinite_bus_and_a_feeder_in_per_unit_are_no_slips() -> None:

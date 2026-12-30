@@ -889,9 +889,23 @@ _STUDIES = {
         "A reatância de {} é {} Ω/km, menos do que uma linha real tem",
     "The susceptance of {} is {} S/km, more than any real line has":
         "A susceptância de {} é {} S/km, mais do que uma linha real tem",
-    "{} supplies active power, as its VA or pf is negative: a capacitive load has both negative":
-        "{} fornece potência ativa, pois VA ou pf é negativo: "
-        "uma carga capacitiva tem os dois negativos",
+    "{} supplies active power, as its pf is negative: a capacitive load has a negative VA too":
+        "{} fornece potência ativa, pois o pf é negativo: "
+        "numa carga capacitiva o VA também é negativo",
+    "The length of {} is {} km: is it in metres?":
+        "O comprimento de {} é {} km: ele está em metros?",
+    "The resistance of {} is {} Ω/km, more than any real line has: is it that of the whole line?":
+        "A resistência de {} é {} Ω/km, mais do que uma linha real tem: é a da linha inteira?",
+    "The resistance R of {} is {} % of its nominal impedance: check R, V1 and VAn":
+        "A resistência R de {} é {} % da impedância nominal: confira R, V1 e VAn",
+    "The no-load current of {} is {} % of its nominal current: Io1 is in amperes":
+        "A corrente a vazio de {} é {} % da corrente nominal: Io1 é em ampères",
+    "The nominal power of {} is {} MW: Pn is in watts":
+        "A potência nominal de {} é {} MW: Pn é em watts",
+    "The nominal power of {} is only {} W at {} V: is it in kilowatts?":
+        "A potência nominal de {} é só {} W em {} V: ela está em quilowatts?",
+    "{} stands for {} in parallel: check {}":
+        "{} representa {} unidades em paralelo: confira {}",
     "The capacitance of {} is {} F: is it in microfarads?":
         "A capacitância de {} é {} F: ela está em microfarads?",
     "The reactance {} of {} is {} % of its nominal impedance: check {}, {} and {}":

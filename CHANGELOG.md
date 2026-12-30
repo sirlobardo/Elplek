@@ -9,13 +9,16 @@ Python functions may still change between minor versions.
 
 ### Added
 
-- *Messages* and `pyplek info` tell of a load that supplies active power because its VA or pf is
-  negative. A capacitive load has both negative.
+- *Messages* and `pyplek info` tell of a load that supplies active power because its pf is
+  negative; a capacitive load has a negative VA too. They also tell of a line with its length in
+  metres or an unusual resistance, a transformer with a very large resistance or no-load current, an
+  induction motor with its power in kilowatts, and more than 50 units in parallel.
 
 ### Fixed
 
 - Faults from the nominal state, the initial state and the other studies with nominal loads took a
   load with a negative VA as an inductive one. It has the sign of its VA now, as in Elplek's source.
+  This changes the initial state of Elplek's example `elgerd.sld`.
 - The documentation said that Elplek has no capacitive load.
 
 ## [0.3.13] - 2026-12-29
