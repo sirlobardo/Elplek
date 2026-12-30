@@ -77,6 +77,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import impedance_forms as forms
 from ..sld import SldDiagram, decode_sld, parse_sld
 from ..sld_atp import write_atp
 from ..sld_emtp import write_emtp
@@ -108,7 +109,7 @@ from ..sld_saved_graphs import (
 )
 from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import format_sld
-from . import bases, draw, find, forms, notes, problems, settings, several, sheet, theme
+from . import bases, draw, find, notes, problems, settings, several, sheet, theme
 from .calculators import put_sum
 from .calculators_panel import CAPACITORS, K0, PER_UNIT, SUM, CalculatorsPanel
 from .colors import NAMES as COLOR_NAMES

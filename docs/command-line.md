@@ -27,6 +27,8 @@ pyplek write network.sld copy.sld                    # as Elplek 0.995 saves it
 pyplek write network.sld tidy.sld --separate         # no components on top of each other
 pyplek capacitor --reactive-power 300000             # shunt capacitor calculator
 pyplek per-unit --base-kv 20 --base-mva 100 --first 8
+pyplek feeder --voltage 13800 --power 500e6 --x-r 10       # impedances of a short circuit
+pyplek transformer --voltage 13800 --power 1e6 --z 5 --x-r 6    # impedances of a nameplate
 pyplek bench diagrams/ --calc fault,iec --repeat 10   # time the calculations
 pyplek check                                         # compare the port with Elplek
 ```
@@ -34,6 +36,29 @@ pyplek check                                         # compare the port with Elp
 `pyplek report` writes the [reports of the window](gui.md#reports) on the screen or, with
 `--output`, into a `.txt` or `.html` file; PDF needs the window. `--marked` takes only the
 components that are marked for the reports.
+
+`pyplek feeder` gives R1, X1, R2, X2, R0 and X0 of a feeder in ohm from its short circuit, and also
+in per unit with `--base-mva`. The three-phase fault is a current or a power with X1/R1. For the
+zero sequence add the one-phase fault with X0/R0, and `--rg` and `--xg` if the neutral is earthed
+through an impedance:
+
+```powershell
+pyplek feeder --voltage 13800 --power 500e6 --x-r 10 --power-1ph 400e6 --x0-r0 5 --base-mva 100
+```
+
+What the data mean and which are impossible is told at
+[A feeder by its short circuit](gui.md#a-feeder-by-its-short-circuit).
+
+`pyplek transformer` gives the parameters of a transformer in ohm from Z in percent with X/R (`--x-r`)
+or the resistance in percent (`--r`). Give one voltage, V1, for two windings. For three windings
+give three voltages, and three values for the rest, for the pairs 1-2, 1-3 and 2-3; each pair can
+have its own power:
+
+```powershell
+pyplek transformer --voltage 138e3,34.5e3,13.8e3 --power 30e6,20e6,20e6 --z 10,16,6 --r 0.6,0.7,0.5
+```
+
+The names of the results are those of the [parameters](components.md) in the diagram.
 
 `pyplek bench` reads each diagram, and each `.sld` file of a folder, and runs each
 calculation (`load-flow`, `initial-state`, `fault`, `iec`, `z012`, `all-buses`, `relays`,

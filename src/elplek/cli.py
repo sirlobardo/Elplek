@@ -18,6 +18,8 @@
     pyplek write network.sld copy.sld
     pyplek capacitor --reactive-power 300000
     pyplek per-unit --base-kv 20 --base-mva 100 --first 8
+    pyplek feeder --voltage 13800 --power 500e6 --x-r 10
+    pyplek transformer --voltage 13800 --power 1e6 --z 5 --x-r 6
     pyplek bench diagrams/ --calc fault,iec --repeat 10
     pyplek check -k relay
 
@@ -43,6 +45,7 @@ from .capacitor_bank import CONNECTIONS, capacitor_bank
 from .check import FAILED, check
 from .impedance_sum import impedance_sum
 from .k0_calculator import CalculatorNumber, calculate, line_k0
+from .nameplate import feeder_impedances, transformer_impedances
 from .per_unit import per_unit_calculator
 from .sld import SldDiagram, SldError, read_sld
 from .sld_all_buses import (
@@ -178,6 +181,14 @@ def _real(text: str) -> float:
     if not isfinite(value := float(text)):
         raise ValueError(f"{text!r} is not a number that can be calculated with")
     return value
+
+
+def _reals(text: str) -> list[float]:
+    """One number, or several with commas between them."""
+    return [_real(part) for part in text.split(",")]
+
+
+_reals.__name__ = "number"  # for argparse's messages
 
 
 def _rectangular(text: str) -> complex:
@@ -594,6 +605,39 @@ def _per_unit(arguments: argparse.Namespace, out: _Output) -> None:
     ), out)  # fmt: skip
 
 
+def _feeder(arguments: argparse.Namespace, out: _Output) -> None:
+    base_kv, base_mva = arguments.base_kv, arguments.base_mva
+    if base_kv is not None and base_mva is None:
+        raise ValueError("--base-kv needs --base-mva")
+    if any(base is not None and base <= 0 for base in (base_kv, base_mva)):
+        raise ValueError("the bases must be above 0")
+    found = feeder_impedances(
+        arguments.voltage, arguments.x_r, current=arguments.current, power=arguments.power,
+        one_phase_current=arguments.current_1ph, one_phase_power=arguments.power_1ph,
+        x0_r0=arguments.x0_r0, rg=arguments.rg, xg=arguments.xg,
+    )  # fmt: skip
+    if base_mva is None:
+        out.header("quantity", "ohm")
+    else:
+        out.header("quantity", "ohm", "pu")
+        base = (arguments.voltage if base_kv is None else base_kv * 1e3) ** 2 / (base_mva * 1e6)
+    for name, value in found.items():
+        shown = [f"{value:.6g}"] if base_mva is None else [f"{value:.6g}", f"{value / base:.6g}"]
+        out.add(name, *shown)
+    out.write(sys.stdout)
+
+
+def _transformer(arguments: argparse.Namespace, out: _Output) -> None:
+    found = transformer_impedances(
+        arguments.voltage, arguments.power, arguments.z, x_r=arguments.x_r, r=arguments.r,
+        z0=arguments.z0, x0_r0=arguments.x0_r0,
+    )  # fmt: skip
+    out.header("quantity", "value", "unit")
+    for name, value in found.items():
+        out.add(name, f"{value + 0.0:.6g}", "Z0/Z1" if name.startswith("Z0_") else "ohm")
+    out.write(sys.stdout)
+
+
 def _bench(arguments: argparse.Namespace, out: _Output) -> None:
     names = [name.strip() for name in arguments.calc.split(",") if name.strip()]
     results = benchmark(
@@ -906,6 +950,38 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--base-mva", type=_real, required=True)
     sub.add_argument("--first", type=_real, required=True, help="first impedance in %%")
     sub.add_argument("--second", type=_real, default=1.0, help="second impedance in %%")
+    sub = command("feeder", _feeder, "the impedances of a feeder from its short-circuit data",
+                  file=False)  # fmt: skip
+    sub.add_argument("--voltage", type=_real, required=True, help="phase to phase (V)")
+    given = sub.add_mutually_exclusive_group(required=True)
+    given.add_argument("--current", type=_real, help="three-phase short-circuit current (A)")
+    given.add_argument("--power", type=_real, help="three-phase short-circuit power (VA)")
+    sub.add_argument("--x-r", type=_real, required=True, help="X1/R1")
+    given = sub.add_mutually_exclusive_group()
+    given.add_argument("--current-1ph", type=_real, help="one-phase short-circuit current (A)")
+    given.add_argument("--power-1ph", type=_real,
+                       help="one-phase short-circuit power (VA), sqrt(3) times voltage and current")
+    sub.add_argument("--x0-r0", type=_real, help="X0/R0, for the one-phase short circuit")
+    sub.add_argument("--rg", type=_real, default=0.0, help="earthing resistance (ohm)")
+    sub.add_argument("--xg", type=_real, default=0.0, help="earthing reactance (ohm)")
+    sub.add_argument("--base-mva", type=_real, help="also in per unit of this power")
+    sub.add_argument("--base-kv", type=_real, help="base voltage; that of the feeder by default")
+    sub = command("transformer", _transformer,
+                  "the impedances of a transformer from its nameplate in percent",
+                  file=False)  # fmt: skip
+    sub.add_argument("--voltage", type=_reals, required=True, metavar="V1[,V2,V3]",
+                     help="V1 for two windings, or the three voltages of three windings (V)")
+    three = "; with three windings one for each of the pairs 1-2,1-3,2-3"
+    sub.add_argument("--power", type=_reals, required=True, metavar="VA[,VA,VA]",
+                     help=f"the power that the percentages belong to (VA){three}")
+    sub.add_argument("--z", type=_reals, required=True, metavar="Z[,Z,Z]",
+                     help=f"impedance in %%{three}")
+    given = sub.add_mutually_exclusive_group(required=True)
+    given.add_argument("--x-r", type=_reals, metavar="X/R[,X/R,X/R]", help=f"X/R{three}")
+    given.add_argument("--r", type=_reals, metavar="R[,R,R]", help=f"resistance in %%{three}")
+    sub.add_argument("--z0", type=_reals, metavar="Z0[,Z0,Z0]",
+                     help=f"zero sequence impedance in %%{three}")
+    sub.add_argument("--x0-r0", type=_real, help="X0/R0, for the Z0 of two windings")
     sub = command("bench", _bench, "time the calculations on diagrams, in one process",
                   file=False)  # fmt: skip
     sub.add_argument("paths", nargs="+", type=Path, metavar="PATH",

@@ -6,8 +6,7 @@ form, "Power" and "Ratios" of ``FeederParam.pas``, the polar tables of ``LinePar
 tables in percent of ``parametr.pas``. A quantity is calculated from the parameters, and typing it
 changes them; the diagram keeps only the parameters.
 
-All values are in V, A, VA, ohm and degrees here. `bases` gives them other units. This does not
-use Qt.
+All values are in V, A, VA, ohm and degrees here. `elplek.gui.bases` gives them other units.
 """
 
 from __future__ import annotations

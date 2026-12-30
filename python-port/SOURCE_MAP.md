@@ -3460,10 +3460,10 @@ already read and wrote.
 | percent, two windings, of VAn or VAnf | `ShowImpedancesInTrafoBase`, `ShowInOhms` |
 | percent, three windings, eight choices of the power | `Calculate3wBaseImpedances`, `g3w_bpf` |
 | percent of a machine; Elplek shows it per unit | `ImpedInGenPUBase` |
-| Z, R, X/R and Z0 of pairs of windings (`forms.py`) | `Combined3wResistances`, `Winding3wResistances` |
-| feeder by its fault currents or powers (`forms.py`) | `Z0InPowerGrid`, `LLLCurrent`, `LgCurrent` |
-| feeder by its three-phase fault and ratios (`forms.py`) | `Z120` |
-| polar form of lines and feeders (`forms.py`) | `LineParam.pas`, `FeederParam.pas` |
+| Z, R, X/R and Z0 of pairs of windings (`impedance_forms.py`) | `Combined3wResistances`, `Winding3wResistances` |
+| feeder by its fault currents or powers (`impedance_forms.py`) | `Z0InPowerGrid`, `LLLCurrent`, `LgCurrent` |
+| feeder by its three-phase fault and ratios (`impedance_forms.py`) | `Z120` |
+| polar form of lines and feeders (`impedance_forms.py`) | `LineParam.pas`, `FeederParam.pas` |
 | loads with a scenario | `ScenarioParToFromPU` (`scenarios.pas`) |
 | a new base that keeps the per unit values | `ChangeOfBase('A')` |
 
@@ -3478,6 +3478,9 @@ Differences, all on purpose:
   the port when a three-phase value is typed. If no zero sequence impedance keeps the one-phase
   current, Elplek warns and does not save; the port changes Z0 as much as Z1.
 - The base for the calculator is copied to it, and changing it there does not change the component.
+
+`pyplek feeder` and `pyplek transformer` (`nameplate.py`) use the same formulas without a diagram.
+They are calculators of the port; Elplek has them only in its windows of parameters.
 
 The conversions follow the source and were not compared with Elplek's screen.
 

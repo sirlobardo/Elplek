@@ -103,7 +103,8 @@ Elplek, what follows its source only and what the port refuses.
   Impedances with Time"), `iec`, `z012`, `all-buses`, `open-line`, `relays`, `distance`,
   `coordination` (also "multi Z" and a fault between two buses), `impedance-sum`, `k0`,
   `complex` (the buttons of the k0 window's calculator of complex numbers),
-  `export` (ATP and EMTP), `write`, the calculators `capacitor` and `per-unit`, and
+  `export` (ATP and EMTP), `write`, the calculators `capacitor`, `per-unit`, `feeder` and
+  `transformer`, and
   `bench`, which times the calculations on many diagrams in one process, and `check`,
   which runs the comparators of `reference-cases/`.
   `pyplek COMMAND --help` lists the options; `--csv` writes the numbers as CSV.

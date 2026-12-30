@@ -12,7 +12,8 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
-from elplek.gui import bases, draw, forms, language  # noqa: E402
+from elplek import impedance_forms as forms  # noqa: E402
+from elplek.gui import bases, draw, language  # noqa: E402
 from elplek.gui.bases import PER_UNIT, PERCENT, PHYSICAL  # noqa: E402
 from elplek.gui.edit import save_diagram  # noqa: E402
 from elplek.gui.several import change_parameters  # noqa: E402

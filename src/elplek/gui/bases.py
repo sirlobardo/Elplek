@@ -19,11 +19,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from math import isfinite, pi, sqrt
 
+from .. import impedance_forms as forms
+from ..impedance_forms import FEEDER, LINE, THREE_WINDINGS, TWO_WINDINGS, Quantity
 from ..sld import SldComponent, SldDiagram
 from ..sld_symbols import SLD_PARAMETERS
-from . import forms
 from .edit import _changed
-from .forms import FEEDER, LINE, THREE_WINDINGS, TWO_WINDINGS, Quantity
 from .language import tr
 from .settings import SCENARIOS, Row, Table, loads_without, number, value, value_or_zero
 from .several import VARIES, change_parameters, shared_table, shared_value
