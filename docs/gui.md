@@ -420,8 +420,7 @@ moved up until it ends there, which is 0.001 s for some of the fuses.
 
 ### What the curves are
 
-A definite time with a larger current goes before the others and before the inverse time, as in
-Elplek. The curve ends at the relay's *Drawn up to*, if it is not 0. Elplek's settings that hide a
+Their equations, and which time goes before another, are in [Relays](relays.md). The curve ends at the relay's *Drawn up to*, if it is not 0. Elplek's settings that hide a
 curve or give its color and thickness are not used. The curves are calculated with the functions that
 give the times of the relays, which were compared with Elplek; the graph itself was not.
 
@@ -902,7 +901,8 @@ components. They change no result, and the file keeps them:
 
 ### Values in tables
 
-Some components have more than one value in a line, or values that belong together:
+Some components have more than one value in a line, or values that belong together. What the
+settings of the relays mean is in [Relays](relays.md).
 
 - **Current transformers.** The ratio follows from the two currents and the connection, as in
   Elplek, and cannot be typed.

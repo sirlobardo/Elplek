@@ -26,6 +26,9 @@ Python functions may still change between minor versions.
   `pyplek transformer` those of a transformer from its nameplate in percent, also with three windings.
 - The documentation has a page with all the components, what their parameters are, which
   calculation uses them and what to watch for.
+- Another page has the relays: their settings, all the equations and constants of their curves, which
+  time goes before another, examples of an overcurrent and a distance relay, and what to look at when
+  one does not act.
 - *Help > Documentation* opens the documentation in the browser.
 - *Messages* and `pyplek info` tell of a load whose VA is zero and of a line whose zero-sequence
   impedance is below the positive-sequence one, as when R0 and X0 were not entered. Elplek tells of

@@ -529,9 +529,10 @@ values they still show the current; the values only matter to the relays.
 
 ### Simple relays
 
-A module at a current transformer. Definite time modules ("relay") and at most one with inverse time
-can be at the same one. Their currents are primary, secondary or per unit, as *Relays set in* of the
-current transformer says.
+A module at a current transformer, with
+[these equations](relays.md#simple-overcurrent-relays). Definite time modules ("relay") and at most
+one with inverse time can be at the same one. Their currents are primary, secondary or per unit, as
+*Relays set in* of the current transformer says.
 
 | Parameter | Unit | Meaning |
 |---|---|---|
@@ -550,9 +551,8 @@ and "relay (long time inverse)":
 
 "PGQ Overcurrent relay", "Electromechanical relay", "Recloser relay" and "User defined relay" have
 modules for the phase, the earth and the negative sequence current, and "Mho distance relay" and
-"Polygonal distance relay" have zones. The properties explain each of their lines. How they are
-used is in [Values in tables](gui.md#values-in-tables), [Relay curves](gui.md#relay-curves) and
-[Distance relays](gui.md#distance-relays).
+"Polygonal distance relay" have zones. Their settings and equations, and the rules by which all
+relays act, are in [Relays](relays.md).
 
 ## A component that is refused
 
