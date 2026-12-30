@@ -140,6 +140,7 @@ from .edit import (
 )
 from .follow import follow, moved_alone
 from .equations import EquationDialog
+from .insert import insert
 from .labels import Display, LabelsDialog
 from .language import LANGUAGES, chosen, tr, use
 from .language import current as current_language
@@ -2195,12 +2196,14 @@ class MainWindow(QMainWindow):
         selected: Sequence[int] | None = None,
         drawn: Sequence[int] | None = None,
         kind: int = -1,
+        last: bool = False,
     ) -> None:
         """Make a change that can be undone, or tell why it cannot be made.
 
         The selection stays, unless there are other components after it: new ones are
         selected, and of deleted ones nothing is left. ``selected`` tells which, if their
-        places are other ones after the change, and ``drawn`` is the same for the drawings.
+        places are other ones after the change, and ``drawn`` is the same for the drawings. With
+        ``last`` it is the last component, also if others were changed or taken away for it.
         """
         self._explain("")
         before, before_drawn = self.view.selected_places(), self.view.selected_drawings()
@@ -2216,16 +2219,17 @@ class MainWindow(QMainWindow):
             number, now = len(self.diagram.components), len(diagram.components)
             after = range(number, now) if added else before if number == now else ()
             after = after if selected is None else selected
+            after = (now - 1,) if last else after
             if drawn is None:  # they stay too, unless there are more or less of them
                 same = len(free_drawings(self.diagram)) == len(free_drawings(diagram))
-                drawn = before_drawn if same and not added else ()
+                drawn = before_drawn if same and not added and not last else ()
             states = (before, before_drawn), (after, drawn)
             self.changes.push(_Change(self, tr(text), diagram, *states, kind))
         else:
             self._show_selection()
 
     def _add(self, symbol: str, x: float, y: float) -> None:
-        self._change("adding", lambda d: draw.add(d, symbol, x, y), added=True)
+        self._change("adding", lambda d: insert(d, symbol, x, y), last=True)
         if SLD_SYMBOLS[symbol].kind == settings.TEXT:  # the next thing is to write it
             self._show_selection()
             self._type_text()

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -21,6 +20,7 @@ from elplek import (  # noqa: E402
 )
 from elplek.gui import draw  # noqa: E402
 from elplek.gui.edit import set_value  # noqa: E402
+from elplek.gui.insert import insert  # noqa: E402
 from elplek.gui.problems import drawing_errors  # noqa: E402
 from elplek.gui.study import Study, run_study  # noqa: E402
 from elplek.sld import SldError  # noqa: E402
@@ -54,13 +54,11 @@ def _inverse(multiplier: float, current: float, setting: float) -> float:
 
 def test_the_page_gives_its_diagram(finished) -> None:
     before = read_sld(DOCS / "first-network.sld")
-    wires = ((240, 256), (240, 288)), ((272, 368), (272, 400))
-    diagram = replace(before, components=tuple(
-        c for c in before.components if c.points not in wires
-    ))  # fmt: skip
-    assert len(diagram.components) == len(before.components) - 2
-    for x, y in (wires[0][0], wires[1][0]):
-        diagram = draw.add(diagram, "CurrTrafo_d_img", x, y)
+    diagram = before
+    for x, y in ((240, 256), (272, 368)):
+        count = len(diagram.components)
+        diagram = insert(diagram, "CurrTrafo_d_img", x, y)
+        assert len(diagram.components) == count  # the wire was as long as it
         diagram = draw.add(diagram, "PGQrelay_r_img", *diagram.components[-1].points[2])
     diagram = draw.add_line(diagram, "bus", [(208, 400), (320, 400)])
     assert "300 for *Primary*, 5 for *Secondary* and 0 for *Relays set in*" in PAGE

@@ -13,17 +13,17 @@ see the same current. Then q2 has to act first, and q1 only if that fails.
 
 Open the diagram of the first network and save it under another name.
 
-1. Click on the wire between B2 and the line TL1 and press Delete. Put a *Current Transformer*, of
-   the group *Switching and protection*, in its place. It has to touch the bus and the line; if the
-   gap is longer, add a wire. Its arrow points away from the bus, to what the relay protects.
-2. Replace the wire between B3 and the load in the same way.
+1. Choose the *Current Transformer*, of the group *Switching and protection*, and put it on the wire
+   between B2 and the line TL1. The wire opens there. Its arrow points away from the bus, to what the
+   relay protects.
+2. Put another one on the wire between B3 and the load.
 3. Draw a bus B4 where the second current transformer and the load meet, with 13800 as its Vn. The
    faults behind the relay will be there.
 4. Choose the *PGQ Overcurrent relay* and click at the end of the arrow at the side of CT1, then at
    that of CT2. The relays are named q1 and q2. A blue line shows that they are connected.
 
-Do not only put the current transformer on top of the wire. The fault is not calculated then, with
-the message that CT1 is bridged by another connection.
+If a message says that CT1 is bridged by another connection, a wire still goes on below it, as after
+moving it there. Delete that wire.
 
 ## Choose the settings
 

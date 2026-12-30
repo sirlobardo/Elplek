@@ -581,6 +581,11 @@ to the side only. While dragging, the wires are shown as they will be. If there 
 free way, the wire stays where it was and the window says so. With Alt held, only the
 component moves, as in Elplek.
 
+A component that is put on a wire opens it: the wire ends at its two sides, and Ctrl+Z takes back
+both. The wire has to reach from one side to the other, with nothing else connected in between. In
+Elplek it goes on below the component and joins its ends. A component that is only moved or turned
+onto a wire does not open it.
+
 A new component has Elplek's default parameters,
 which are not those of a real network, so they must be set before a calculation. Those of a
 transmission line are all zero, and so are the settings of a relay, which then does not act. Only
