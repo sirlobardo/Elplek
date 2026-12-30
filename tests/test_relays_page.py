@@ -44,12 +44,16 @@ from elplek.sld_symbols import SLD_SYMBOLS  # noqa: E402
 ROOT = Path(__file__).parents[1]
 FILES = ROOT / "python-port" / "reference-cases" / "sld"
 PAGE = (ROOT / "docs" / "relays.md").read_text(encoding="utf-8")
+# the tables without the marks of LaTeX
+_PLAIN = PAGE.replace("$", "")
+for _name, _sign in {r"\le": "≤", r"\alpha": "α", r"\beta": "β"}.items():
+    _PLAIN = _PLAIN.replace(_name, _sign)
 _PGQ = "PGQ Overcurrent relay"
 
 
 def _rows(head: str) -> list[list[str]]:
     """The cells of the table with this first line."""
-    lines = PAGE.split(f"\n{head}\n")[1].splitlines()[1:]
+    lines = _PLAIN.split(f"\n{head}\n")[1].splitlines()[1:]
     end = next((i for i, line in enumerate(lines) if not line.startswith("|")), len(lines))
     return [[c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]] for line in lines[:end]]
 
@@ -99,8 +103,8 @@ def _curves_of_the_page() -> dict[tuple[int, int], object]:
         a, b, p = _numbers(cells)
         found[int(group), int(curve)] = lambda m, k, a=a, b=b, p=p: (
             k * (a / (m**p - 1) + b) + 0.028)  # fmt: skip
-    motor = r"t = B · ([\d.]+) / \(([\d.]+) \(M − 1\)² \+ ([\d.]+) \(M − 1\)\)"
-    a, b, c = map(float, re.search(motor, " ".join(PAGE.split())).groups())
+    motor = r"\\frac\{([\d.]+)\}\{([\d.]+)\\,\(M - 1\)\^2 \+ ([\d.]+)\\,\(M - 1\)\}"
+    a, b, c = map(float, re.search(motor, PAGE).groups())
     found[11, 1] = lambda m, k: k * a / (b * (m - 1) ** 2 + c * (m - 1))
     return found
 
@@ -305,3 +309,16 @@ def test_the_angles_of_a_polygon() -> None:
     assert corners(**{"δ": 90, "β": 15})[4].imag < -1
     assert corners(**{"δ": 90, "R-/R+": 0.5})[1].real == pytest.approx(-2.5, abs=1e-3)
     assert min(one.real for one in corners()) > -1e-3  # nothing on the left with a δ of 0
+
+
+@pytest.mark.parametrize("page", sorted((ROOT / "docs").glob("*.md")), ids=lambda page: page.name)
+def test_the_equations_stand_apart(page) -> None:
+    """Without empty lines around it, an equation or the list after it is shown as plain text."""
+    lines = ["", *page.read_text(encoding="utf-8").splitlines(), ""]
+    marks = [i for i, line in enumerate(lines) if line.strip() == "$$"]
+    assert len(marks) % 2 == 0
+    for first, last in zip(marks[::2], marks[1::2], strict=True):
+        assert lines[first - 1] == lines[last + 1] == ""
+        assert "" not in lines[first:last]
+    for before, line in zip(lines, lines[1:]):
+        assert not (before.startswith("    ") and line.startswith("- ")), line

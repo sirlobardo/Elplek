@@ -1,0 +1,6 @@
+/* A long equation scrolls by itself on a narrow screen. */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.2em 0;
+}

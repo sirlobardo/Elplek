@@ -24,20 +24,21 @@ set in* tells which one that is:
 | 2, per unit of the nominal secondary current | 1.125 |
 
 With a delta connection the relay gets the difference of two phase currents if it is set in
-secondary or per unit current. In a three-phase fault that is √3 times as much as with Y, so
-multiply the settings by √3 too: 9.74 in place of 5.625. In primary current the connection does not
-matter.
+secondary or per unit current. In a three-phase fault that is $\sqrt{3}$ times as much as with Y, so
+multiply the settings by $\sqrt{3}$ too: 9.74 in place of 5.625. In primary current the connection
+does not matter.
 
 The combined relays have modules for three quantities:
 
 | Module | Dynamic fault | IEC 60909 fault |
 |---|---|---|
 | P | the largest of the three phase currents | the same |
-| G | Ia + Ib + Ic, which is 3 I0; nothing behind a delta | the same |
-| Q | 3 I2, three times the negative sequence current | I2, only once |
+| G | $I_a + I_b + I_c$, which is $3 I_0$; nothing behind a delta | the same |
+| Q | $3 I_2$, three times the negative sequence current | $I_2$, only once |
 
-A file can have an option of Elplek with which Q is I2 in a dynamic fault too; behind a delta it is
-always 3 I2. A module Q that is set for one of the two methods is therefore wrong for the other.
+A file can have an option of Elplek with which Q is $I_2$ in a dynamic fault too; behind a delta it
+is always $3 I_2$. A module Q that is set for one of the two methods is therefore wrong for the
+other.
 
 At a *Sum Current Transformer* use P, which is the sum of the phases there. After an IEC 60909 fault
 G is three times that sum.
@@ -49,11 +50,14 @@ voltage transformer and divide them by that of the current transformer.
 ## Simple overcurrent relays
 
 They look at the largest phase current. A "relay" has a definite time: it acts after `t` when the
-current is at least `I0`. The four others have an inverse time, with M = I / `Is`:
+current is at least `I0`. The four others have an inverse time, with $I_s$ and
+$k$ from the lines `Is` and `k`:
 
-t = `k` · β / (M<sup>α</sup> − 1)
+$$
+t = k \cdot \frac{\beta}{M^\alpha - 1}, \qquad M = \frac{I}{I_s}
+$$
 
-| Relay | α | β |
+| Relay | $\alpha$ | $\beta$ |
 |---|---|---|
 | relay (normal inverse) | 0.02 | 0.14 |
 | relay (very inverse) | 1 | 13.5 |
@@ -132,24 +136,34 @@ A feeder with a largest load of 300 A and current transformers of 400/5 A, set i
 | Line | P | Why |
 |---|---|---|
 | Curve group, Curve | 1, 1 | IEC standard inverse |
-| Set current | 4.5 | 360 A primary, 1.2 times the load; 360 · 5 / 400 |
+| Set current | 4.5 | 360 A primary, 1.2 times the load; $360 \cdot 5 / 400$ |
 | Factor | 1 | the curve begins at the set current |
 | Multiplier B | 0.2 | the time dial, from the coordination |
 | Pickup 1 | 100 | 8000 A primary, above the largest fault at the next relay |
 | Delay 1 | 0.05 | the relay's own time |
 
-At 3600 A primary, M is 10 and t = 0.2 · 0.14 / (10<sup>0.02</sup> − 1) = 0.594 s. At 9000 A it is 0.05 s. The
-[graph](gui.md#relay-curves) shows both, and the [coordination](gui.md#relay-coordination) finds a
-set current. For the column G, use a set current below the smallest earth fault and above the
-unbalance of the load. Columns that stay at 0 do not act.
+At 3600 A primary, M is 10 and
+
+$$
+t = 0.2 \cdot \frac{0.14}{10^{0.02} - 1} = 0.594\ \text{s}
+$$
+
+At 9000 A it is 0.05 s. The [graph](gui.md#relay-curves) shows both, and the
+[coordination](gui.md#relay-coordination) finds a set current. For the column G, use a set current
+below the smallest earth fault and above the unbalance of the load. Columns that stay at 0 do not
+act.
 
 ### Equations of the PGQ relay
 
-M is the current divided by the set current, B the multiplier and C the adder.
+$M = I / I_s$ is the current divided by the set current, $B$ the multiplier and $C$ the adder.
 
-**Groups 1, 2, 3, 7, 9 and 10:** t = B · (a / (M<sup>p</sup> − c) + b) + C
+**Groups 1, 2, 3, 7, 9 and 10:**
 
-| Group | Curve | Name | a | b | c | p |
+$$
+t = B \cdot \left( \frac{a}{M^p - c} + b \right) + C
+$$
+
+| Group | Curve | Name | $a$ | $b$ | $c$ | $p$ |
 |---|---|---|---|---|---|---|
 | 1 | 1 | standard inverse | 0.14 | 0 | 1 | 0.02 |
 | 1 | 2 | very inverse | 13.5 | 0 | 1 | 1 |
@@ -188,12 +202,16 @@ M is the current divided by the set current, B the multiplier and C the adder.
 
 Group 1 is IEC, 2 is IEEE C37.112, 3 is ABB, and 7 and 10 are variants of IEEE C37.112. Group 9,
 Noja ANSI, has the curves of group 3. In group 3 the multiplier goes from 0.5 up and is converted:
-in the equation it is (14 B − 5) / 9 in place of B. A smaller one counts as 0.5 and is not
+in the equation it is $(14 B - 5) / 9$ in place of $B$. A smaller one counts as 0.5 and is not
 converted, so that the times become longer again.
 
-**Groups 4, ANSI, and 5, IAC:** t = B · (a + b / (M − c) + d / (M − c)² + e / (M − c)³) + C
+**Groups 4, ANSI, and 5, IAC:**
 
-| Group | Curve | Name | a | b | c | d | e |
+$$
+t = B \cdot \left( a + \frac{b}{M - c} + \frac{d}{(M - c)^2} + \frac{e}{(M - c)^3} \right) + C
+$$
+
+| Group | Curve | Name | $a$ | $b$ | $c$ | $d$ | $e$ |
 |---|---|---|---|---|---|---|---|
 | 4 | 1 | extremely inverse | 0.0399 | 0.2294 | 0.5 | 3.0094 | 0.7222 |
 | 4 | 2 | very inverse | 0.0615 | 0.7989 | 0.34 | −0.284 | 4.0505 |
@@ -204,19 +222,26 @@ converted, so that the times become longer again.
 | 5 | 3 | inverse | 0.2078 | 0.863 | 0.8 | −0.418 | 0.1947 |
 | 5 | 4 | short inverse | 0.0428 | 0.0609 | 0.62 | −0.001 | 0.0221 |
 
-**Group 6, MIC:** t = B · (a / (M<sup>p</sup> − 1) + b) + C, with other numbers above four times the set
-current
+**Group 6, MIC**, with other numbers above four times the set current:
 
-| Group | Curve | Name | a, M ≤ 4 | b | p | a, M > 4 | b | p |
+$$
+t = B \cdot \left( \frac{a}{M^p - 1} + b \right) + C
+$$
+
+| Group | Curve | Name | $a$, $M \le 4$ | $b$ | $p$ | $a$, $M > 4$ | $b$ | $p$ |
 |---|---|---|---|---|---|---|---|---|
 | 6 | 1 | BS142 inverse | 0.14 | 0 | 0.02 | 0.14 | 0 | 0.02 |
 | 6 | 2 | inverse | 0.005934 | 0.418944 | 0.001 | 0.006881 | −0.252552 | 0.001 |
 | 6 | 3 | very inverse | 52.95384 | 0.923352 | 2.11176 | 28.44709 | 1.007587 | 1.70216 |
 | 6 | 4 | extremely inverse | 58.13214 | 0.166533 | 2.1346 | 58.13214 | 0.166533 | 2.1346 |
 
-**Group 8, Basler:** t = B · (a / (M<sup>p</sup> − 1) + b) + C + 0.028
+**Group 8, Basler:**
 
-| Group | Curve | Name | a | b | p |
+$$
+t = B \cdot \left( \frac{a}{M^p - 1} + b \right) + C + 0.028
+$$
+
+| Group | Curve | Name | $a$ | $b$ | $p$ |
 |---|---|---|---|---|---|
 | 8 | 1 | short inverse | 0.2663 | 0.03393 | 1.2969 |
 | 8 | 2 | long inverse | 5.6143 | 2.18592 | 1 |
@@ -228,9 +253,13 @@ current
 | 8 | 8 | BS142 very inverse | 1.4636 | 0 | 1.0469 |
 | 8 | 9 | BS142 extremely inverse | 8.2506 | 0 | 2.0469 |
 
-**Group 11, motor protection of General Electric**, has one curve, the standard overload: t = B ·
-2.2116623 / (0.02530337 (M − 1)² + 0.05054758 (M − 1)). Above 8 times the set current the time stays
-the same, and C has no effect.
+**Group 11, motor protection of General Electric**, has one curve, the standard overload:
+
+$$
+t = B \cdot \frac{2.2116623}{0.02530337\,(M - 1)^2 + 0.05054758\,(M - 1)}
+$$
+
+Above 8 times the set current the time stays the same, and C has no effect.
 
 **Group 12** has [your own equations](gui.md#values-in-tables).
 
@@ -276,7 +305,7 @@ examined and the module acts.
 
 - In a **three-phase fault** the positive sequence power decides, turned by `φ line`. |Z line| does
   not matter.
-- In the **other faults** the negative sequence impedance V2 / I2 decides, turned by `φ line`: the
+- In the **other faults** the negative sequence impedance $V_2 / I_2$ decides, turned by `φ line`: the
   fault is in front if it is below half of `|Z line|`.
 
 The voltage is always the primary one, but the current is the one that the relay gets. So the
@@ -290,8 +319,11 @@ behind.
 
 Both types measure three impedances to ground and three between phases:
 
-- to ground: Za = Va / (Ia + K0 · (Ia + Ib + Ic)), and so on
-- between phases: Zab = (Va − Vb) / (Ia − Ib), and so on
+$$
+Z_a = \frac{V_a}{I_a + K_0\,(I_a + I_b + I_c)}, \qquad Z_{ab} = \frac{V_a - V_b}{I_a - I_b}
+$$
+
+and so on for the other phases.
 
 After a line-to-earth fault the first ones count, with the settings that end in N. After all the
 others the second ones count, also after a line-to-line-to-earth fault. The smallest zone that has
@@ -302,7 +334,7 @@ size decides and not their number.
 
 | Line | Unit | Meaning |
 |---|---|---|
-| `K0`, `K0 angle` | , ° | K0 = (Z0 − Z1) / (3 · Z1) of the line; the [k0 calculator](gui.md#calculators) gives it |
+| `K0`, `K0 angle` | , ° | $K_0 = \dfrac{Z_0 - Z_1}{3 Z_1}$ of the line; the [k0 calculator](gui.md#calculators) gives it |
 | `t1` to `t5` | s | times of the zones, faults between phases |
 | `t1N` to `t5N` | s | times of the zones, faults to ground |
 | \|Z line\|, `φ line` | Ω, ° | impedance of the protected line, for the graph and for a polygon that is turned by γ |
@@ -322,8 +354,9 @@ A zone is a circle through the origin.
 | `Z1` to `Z5` | Ω | diameters, faults between phases |
 | `Z1N` to `Z5N` | Ω | diameters, faults to ground |
 
-The diameter is how far the zone reaches at this angle. At another angle φ it reaches only Z · cos(φ
-− *Z angle*), so a fault with resistance can be outside.
+The diameter is how far the zone reaches at this angle. At another angle $\varphi$ it reaches only
+$Z \cos(\varphi - \varphi_Z)$, where $\varphi_Z$ is the *Z angle*, so a fault with resistance can be
+outside.
 
 ### Polygonal distance relay
 
@@ -337,15 +370,22 @@ A zone is a polygon with these sides:
 | `β` | ° | how far the bottom line slopes down to the right of the origin |
 | `γ` | ° | tilt of the top; positive raises its right end. It turns where the top meets the line of `φ line`, or of α if that is 0; an angle of 90° or more there leaves no tilt |
 | `δ` | ° | angle between the X axis and the bottom line on the left side |
-| `R-/R+` |  | the left side crosses the R axis at −(R-/R+) · R; 0 counts as 1 |
+| `R-/R+` |  | the left side crosses the R axis at $-\dfrac{R_-}{R_+} \cdot R$; 0 counts as 1 |
 
 Both R and X are needed for a zone. **δ is 0 in a new relay**, and it does not act to the left of
-the X axis then. Elplek's manual says that 0 stands for 90 − β, which is only so in its drawing.
+the X axis then. Elplek's manual says that 0 stands for $90^\circ - \beta$, which is only so in its
+drawing.
 
 ### Filling in a distance relay
 
-A line of 20 km with R = 0.1, X = 0.4, R0 = 0.3 and X0 = 1.2 Ω/km has Z1 = 2 + j8 = 8.25 Ω ∠ 76° and
-Z0 = 6 + j24 Ω, so that K0 = 0.667 ∠ 0°. The first zone covers 80 % of it without delay, and the
+A line of 20 km with R = 0.1, X = 0.4, R0 = 0.3 and X0 = 1.2 Ω/km has
+
+$$
+Z_1 = 2 + j8 = 8.25\ \Omega\ \angle\ 76^\circ, \qquad Z_0 = 6 + j24\ \Omega, \qquad
+K_0 = 0.667\ \angle\ 0^\circ
+$$
+
+The first zone covers 80 % of it without delay, and the
 second one 120 % after 0.4 s:
 
 | Mho | Value | Polygonal | Value |
@@ -359,11 +399,11 @@ second one 120 % after 0.4 s:
 | \|Z line\|, φ line | 8.25, 76 | t1, t1N, t2, t2N | 0.05, 0.05, 0.4, 0.4 |
 | | | \|Z line\|, φ line | 8.25, 76 |
 
-A fault in the middle of the line is at 1 + j4 Ω and in zone 1 of both, and one at 90 % of it, at
-1.8 + j7.2 Ω, is in zone 2. With a resistance of 4 Ω in the middle of the line the impedance is 5 +
-j4 Ω: the polygon has it in zone 1, and the circle only in zone 2. How large R may be depends on the
-load, whose impedance V² / S has to stay outside. The numbers are an example and not a
-recommendation for a real line.
+A fault in the middle of the line is at $1 + j4\ \Omega$ and in zone 1 of both, and one at 90 % of
+it, at $1.8 + j7.2\ \Omega$, is in zone 2. With a resistance of 4 Ω in the middle of the line the
+impedance is $5 + j4\ \Omega$: the polygon has it in zone 1, and the circle only in zone 2. How
+large R may be depends on the load, whose impedance $V^2 / S$ has to stay outside. The numbers are
+an example and not a recommendation for a real line.
 
 If a voltage is nearly zero, as in a fault right at the relay, its impedance has no direction. The
 command `pyplek distance` has the two ways of Elplek to decide it then, with `--zero-voltage`.

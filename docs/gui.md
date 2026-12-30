@@ -299,7 +299,7 @@ calculate while one types, and their results can be selected and copied.
   Elplek's 1e6 ohm. *Put the sum into a line* writes the length and the impedances per km into the
   line that is clicked next. *A point on the way* finds the line where a part of the sum is reached,
   and the parameter s1 to connect a fault there.
-- *k0* is (Z0 − Z1) / 3·Z1, of a line of the diagram or of other values, which can be written with
+- *k0* is $\dfrac{Z_0 - Z_1}{3 Z_1}$, of a line of the diagram or of other values, which can be written with
   magnitude and angle too. The list *Result* has the other operations with both numbers. Elplek's
   calculator calls them A and B.
 - *Capacitors* has a shunt capacitor bank. In an unearthed double wye some units of a group can be
@@ -838,9 +838,9 @@ Enter the voltage, then the three-phase current or power and X1/R1, then the ear
 the one-phase current or power and X0/R0. With 13.8 kV, 500 MVA and X/R = 10 for three phases and
 400 MVA and X0/R0 = 5 for one phase, the current I3ph is 20.9 kA.
 
-- S3ph = √3 Vpp I3ph and S1ph = √3 Vpp I1ph.
+- $S_{3ph} = \sqrt{3}\, V_{pp}\, I_{3ph}$ and $S_{1ph} = \sqrt{3}\, V_{pp}\, I_{1ph}$.
 - The voltage is the one of the feeder and there is no factor c of IEC 60909. If the utility
-  calculated the fault with c · Un, enter the current divided by c.
+  calculated the fault with $c \cdot U_n$, enter the current divided by c.
 - The three-phase values make Z2 equal to Z1. They, the voltage and the earthing keep the one-phase
   current, as long as a zero sequence impedance exists for it.
 - A one-phase current that would need a negative zero sequence impedance is refused, and the message

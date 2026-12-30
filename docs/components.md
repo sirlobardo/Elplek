@@ -52,8 +52,8 @@ flow needs one, as its reference.
 | `R2` | Ω | negative sequence resistance | dynamic, IEC |
 | `X2` | Ω | negative sequence reactance | dynamic, IEC |
 
-- From the short-circuit power S″k of the utility, |R1 + jX1| = Vpp² / S″k. Type it without the
-  voltage factor c, which the IEC 60909 calculation multiplies in by itself.
+- From the short-circuit power $S''_k$ of the utility, $|R_1 + jX_1| = V_{pp}^2 / S''_k$. Type it
+  without the voltage factor c, which the IEC 60909 calculation multiplies in by itself.
 - In the load flow Vpp is the voltage at the terminals. In the dynamic fault it is the one behind
   the impedance.
 - R2 and X2 are usually equal to R1 and X1. R0 and X0 come from the line-to-earth fault current of
@@ -92,9 +92,17 @@ A synchronous generator.
   power is P times their number. In the other calculations P does nothing.
 - In the load flow Vn is the voltage that the generator holds at its terminals. In the dynamic
   fault it is the voltage behind Rs + jX, with the angle `fi`.
-- Reactances are in ohm: x″ in per cent becomes X″ = x″/100 · Vn² / VAn.
-- They have to fall: X > X′ > X″ and X > Xq′ > Xq″, and so do the time constants, T′ > T″ and
-  Tq′ > Tq″. Values out of order are replaced as in Elplek, with a message, but X ≤ X′ is refused.
+- Reactances are in ohm: $x''$ in per cent becomes
+
+    $$
+    X'' = \frac{x''}{100} \cdot \frac{V_n^2}{S_n}
+    $$
+
+    where $S_n$ is `VAn`.
+
+- They have to fall: $X > X' > X''$ and $X > X_q' > X_q''$, and so do the time constants, $T' > T''$
+  and $T_q' > T_q''$. Values out of order are replaced as in Elplek, with a message, but $X \le X'$
+  is refused.
 - A generator is **not earthed** by itself. Draw a [grounding impedance](#grounding-impedance) at
   its neutral point, or it feeds no earth fault.
 - VAn, pf and Vs give the correction factor of IEC 60909. Vs is the voltage of the network, if it is
@@ -229,9 +237,16 @@ A capacitor bank, between two buses or between a bus and [earth](#connections-an
 | `V` | V | reference voltage | nothing |
 | `Q` | VA | reference power | nothing |
 
-- C is that of one unit in a phase, **in farad**: 30 µF is `30e-6`. The bank has C · Np / Ns.
+- C is that of one unit in a phase, **in farad**: 30 µF is `30e-6`. The bank has
+  $C \cdot N_p / N_s$.
 - V and Q are only kept in the file. For a bank with a known reactive power,
-  C = Q / (2π f V²), with Q of the three phases and V between phases.
+
+    $$
+    C = \frac{Q}{2 \pi f V^2}
+    $$
+
+    with Q of the three phases and V between phases.
+
 - It is the same in all sequences, so one that goes to earth is a star with an earthed neutral.
 
 ## Lines and impedances
@@ -362,10 +377,22 @@ The others differ in this:
 | D-Y | `Rg2`, `Xg2` | `R0`, `X0` | `+30?` |
 | D-D | none | none | none |
 
-- **X and R are in ohm of the primary**, not in per cent: X = x/100 · V1² / VAn. A transformer
-  of 10 MVA and 69 kV with 8 % has 0.08 · 69000² / 10e6 = 38.1 Ω.
-- **Io1 is in ampere**, not in per cent: Io1 = i0/100 · VAn / (√3 · V1). It must not be zero. A
-  positive one below 0.4 % of the nominal current counts as 0.4 %.
+- **X and R are in ohm of the primary**, not in per cent. With $S_n$ for `VAn`, and for 10 MVA, 69
+  kV and 8 % as an example:
+
+    $$
+    X = \frac{x}{100} \cdot \frac{V_1^2}{S_n}
+    = 0.08 \cdot \frac{(69 \times 10^3)^2}{10 \times 10^6} = 38.1\ \Omega
+    $$
+
+- **Io1 is in ampere**, not in per cent:
+
+    $$
+    I_{o1} = \frac{i_0}{100} \cdot \frac{S_n}{\sqrt{3}\, V_1}
+    $$
+
+    It must not be zero. A positive one below 0.4 % of the nominal current counts as 0.4 %.
+
 - **Earthing.** 0 in Rg and Xg is a solidly earthed neutral, and 1e6 one that is not earthed. Look
   at them before any earth fault: a new transformer has 1e6 Ω in all Xg.
 - X0 and R0 are of the primary side too. X0 is often equal to X, or somewhat smaller.
