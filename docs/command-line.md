@@ -45,6 +45,9 @@ pyplek write network.sld changed.sld --set F1.X1=0.45  # to keep them
 
 - [Components and parameters](components.md) has the names and units, and a wrong name gets the list
   of those that the component has. Capital and small letters differ. Values are in V, A, VA and Ω.
+- The [settings of relays](relays.md#the-settings) and current transformers have the names of their
+  lines, with the module where there are several: `--set "R1.Set current G=0.5"`,
+  `--set "R1.Pickup 1 P=100"` or `--set CT1.Primary=400`.
 - `in_use=0` leaves a component out of the calculation, and `in_use=1` takes it in. For a line this
   is not the parameter of the same name, which only belongs to the graph of the curves.
 - A component without a label, or whose label another one has too, cannot be changed so.

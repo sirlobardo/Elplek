@@ -112,3 +112,49 @@ def test_the_window_does_not_show_its_own_result_for_other_values() -> None:
 
     assert study_of(["fault", "a.sld", "--set", "F1.X1=2"])[1] == ["--set"]
     assert study_of(["fault", "a.sld"])[1] == []
+
+
+def test_relays_have_the_names_of_their_lines(capsys) -> None:
+    from elplek.gui import language
+    from elplek.gui.edit import set_value, value_of
+
+    diagram = read_sld(SLD / "coordination_lists.sld")
+    relay = next(c.label for c in diagram.components if c.kind == "PGQ Overcurrent relay")
+    transformer = next(c.label for c in diagram.components if c.kind == "Current Transformer")
+    for name, key in (("Set current P", "p7"), ("Pickup 1 G", "p29"), ("Settings group", "p88")):
+        text = f"{relay}.{name}=3"
+        assert set_value(diagram, text) == set_value(diagram, f"{relay}.{key}=3")
+        assert value_of(set_value(diagram, text), text)[1:] == (f"{relay}.{name}", "3")
+    with pytest.raises(ValueError, match="but Set current P or Set current G or Set current Q$"):
+        set_value(diagram, f"{relay}.Set current=3")
+    with pytest.raises(ValueError, match="Curve group P/G/Q, .*Settings group, .*, in_use$"):
+        set_value(diagram, f"{relay}.I=3")
+    primary = set_value(diagram, f"{transformer}.p1=400")
+    language.use("pt")  # the window has its own names, and the English ones stay
+    try:
+        assert set_value(diagram, f"{transformer}.Primário=400") == primary
+        assert set_value(diagram, f"{transformer}.Primary=400") == primary
+        assert language.current() == "pt"
+    finally:
+        language.use("en")
+
+
+def test_a_name_that_several_lines_have_is_refused() -> None:
+    from elplek.gui import draw
+    from elplek.gui.edit import change_label, set_value
+    from elplek.sld_symbols import SLD_SYMBOLS
+
+    symbol = next(name for name, s in SLD_SYMBOLS.items() if s.kind == "Mho distance relay")
+    diagram = change_label(draw.add(draw.new_diagram(), symbol, 160, 160), 0, "Z")
+    assert set_value(diagram, "Z.Z1N=5").components[0]["p14"] == 5
+    with pytest.raises(ValueError, match="has no 'X top'"):
+        set_value(diagram, "Z.X top=5")
+
+
+def test_another_setting_changes_the_time_of_a_relay(capsys) -> None:
+    file = SLD / "coordination_lists.sld"
+    relay = next(c.label for c in read_sld(file).components if c.kind == "PGQ Overcurrent relay")
+    usual = _run(capsys, "relays", file, "--type", "3ph")
+    other = _run(capsys, "relays", file, "--type", "3ph", "--set", f"{relay}.Delay 1 P=0.25",
+                 "--set", f"{relay}.Pickup 1 P=1")  # fmt: skip
+    assert usual[0] == other[0] == 0 and other[1] != usual[1] and "0.25" in other[1]

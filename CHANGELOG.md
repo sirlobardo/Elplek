@@ -20,6 +20,7 @@ Python functions may still change between minor versions.
   scenarios too, and the p.u. calculator opens with the base of the component.
 - `--set LABEL.PARAMETER=VALUE`, in every command that reads a diagram, calculates with other values
   without changing the file; `--set TL2.in_use=0` leaves a component out. Elplek has nothing alike.
+  Relays and current transformers take the names of their lines: `--set "R1.Set current G=0.5"`.
 - `set F1.X1=0.45` in the terminal of the window changes the open diagram, and Ctrl+Z takes it back.
   `impedance-sum`, `k0`, `capacitor` and `per-unit` there also fill in the panel of the calculators.
 - `pyplek feeder` gives the impedances of a feeder from its short-circuit currents or powers, and

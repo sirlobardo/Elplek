@@ -17,7 +17,16 @@ from ..sld import SldComponent, SldDiagram, parse_sld
 from ..sld_summing import SUMMING_TRANSFORMER
 from ..sld_symbols import SLD_PARAMETERS, SLD_SYMBOLS
 from ..sld_write import VERSION, format_sld
-from .settings import added_places, changed, coefficients, number, value, with_coefficients
+from .language import current, use
+from .settings import (
+    added_places,
+    changed,
+    coefficients,
+    number,
+    table,
+    value,
+    with_coefficients,
+)
 
 BREAKERS = ("Breaker", "breaker-2")
 
@@ -152,8 +161,48 @@ def change_parameter(diagram: SldDiagram, place: int, key: str, text: str) -> Sl
 IN_USE = "in_use"  # beside the parameters: whether the calculations have the component
 
 
-def _setting(diagram: SldDiagram, text: str) -> tuple[int, str, str]:
-    """The place, the parameter and the new value of ``LABEL.PARAMETER=VALUE``."""
+def _lines(diagram: SldDiagram, place: int) -> tuple[dict[str, tuple[str, ...]], tuple[str, ...]]:
+    """The keys of the lines of a component by their names in the table, and its columns.
+
+    The names of the file for the settings of relays and current transformers are only numbers,
+    such as p7. A name that several lines have is left out.
+    """
+    cells = table(diagram, place)
+    found: dict[str, tuple[str, ...]] = {}
+    for name in (names := [row.name for row in cells.rows if row.keys]):
+        if names.count(name) == 1:
+            found[name] = next(r.keys for r in cells.rows if r.keys and r.name == name)
+    return found, cells.columns
+
+
+def _visible(diagram: SldDiagram, place: int, name: str) -> tuple[str | None, str]:
+    """The key of what the table calls ``name``, in English or in the language of the window, or
+    a text with the names that there are. "Set current G" is a line and its column."""
+    language, known = current(), ""
+    for one in dict.fromkeys((language, "en")):
+        use(one)
+        try:
+            lines, columns = _lines(diagram, place)
+        finally:
+            use(language)
+        for line, keys in lines.items():
+            if name == line and len(keys) == 1:
+                return keys[0], ""
+            if name == line:
+                return None, " or ".join(f"{line} {column}" for column in columns)
+            for column, key in zip(columns, keys):
+                if len(keys) > 1 and name == f"{line} {column}":
+                    return key, ""
+        known = known or ", ".join(
+            f"{line} {'/'.join(columns)}" if len(keys) > 1 else line
+            for line, keys in lines.items()
+        )
+    return None, known
+
+
+def _setting(diagram: SldDiagram, text: str) -> tuple[int, str, str, str]:
+    """The place, the parameter, its name as it was written and the new value of
+    ``LABEL.PARAMETER=VALUE``."""
     left, _, new = (part.strip() for part in text.rpartition("="))
     label, _, name = (part.strip() for part in left.rpartition("."))
     if not (label and name and new):
@@ -161,32 +210,35 @@ def _setting(diagram: SldDiagram, text: str) -> tuple[int, str, str]:
     places = [i for i, c in enumerate(diagram.components) if c.label == label]
     if len(places) != 1:
         raise ValueError(f"{text}: {len(places)} components are labelled {label!r}")
-    kind = diagram.components[places[0]].kind
+    kind, key = diagram.components[places[0]].kind, name
     if name == IN_USE:
         if new not in ("0", "1"):
             raise ValueError(f"{text}: {IN_USE} is 1 or 0")
-    elif name not in (names := SLD_PARAMETERS.get(kind, ((),))[0]):
-        known = ", ".join(dict.fromkeys((*names, IN_USE)))
-        raise ValueError(f"{text}: {label} ({kind}) has no {name!r}, but {known}")
-    return places[0], name, new
+    elif name not in SLD_PARAMETERS.get(kind, ((),))[0]:
+        key, known = _visible(diagram, places[0], name)
+        if key is None:
+            if IN_USE not in known.split(", ") and " or " not in known:
+                known += f", {IN_USE}"
+            raise ValueError(f"{text}: {label} ({kind}) has no {name!r}, but {known}")
+    return places[0], key, name, new
 
 
 def set_value(diagram: SldDiagram, text: str) -> SldDiagram:
     """The diagram with a change that is written as ``LABEL.PARAMETER=VALUE``."""
-    place, name, new = _setting(diagram, text)
-    if name == IN_USE:
+    place, key, _, new = _setting(diagram, text)
+    if key == IN_USE:
         return change_use(diagram, place, new == "1")
     try:
-        return change_parameter(diagram, place, name, new)
+        return change_parameter(diagram, place, key, new)
     except ValueError as error:
         raise ValueError(f"{text}: {error}") from None
 
 
 def value_of(diagram: SldDiagram, text: str) -> tuple[int, str, str]:
     """The place of such a change, what it is of, and the value that this diagram has there."""
-    place, name, _ = _setting(diagram, text)
+    place, key, name, _ = _setting(diagram, text)
     component = diagram.components[place]
-    now = f"{component.in_use:d}" if name == IN_USE else value(diagram, place, name)
+    now = f"{component.in_use:d}" if key == IN_USE else value(diagram, place, key)
     return place, f"{component.label}.{name}", now
 
 
