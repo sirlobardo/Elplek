@@ -701,15 +701,16 @@ circuit or a source is missing, those that are not in use are named. In
   network without a fault are told in its place;
 - a fault to earth of less than 1 A, because no neutral is earthed in that part of the network. This
   is right for an isolated network. A transformer or feeder there of which only one of Rg and Xg is
-  1e6 Ω is named: for an earthed neutral none of them may be. It is not told for the fault at every
-  bus.
+  1e6 Ω is named: for an earthed neutral none of them may be. For the
+  fault at every bus, the buses with so small a current are named.
 
 The data of autotransformers are not looked at, because they have no nominal power. IEC 60909 has no
 voltages without a fault.
 
 These are pyplek's own; Elplek has no such warnings. `pyplek info` prints those that need no
 calculation, the components without a source and the number of open ends. `pyplek fault` and
-`pyplek iec` tell of a fault to earth without an earthed neutral.
+`pyplek iec` tell of a fault to earth without an earthed neutral, and so does `pyplek all-buses`
+without a fault impedance.
 
 ## Finding a component
 

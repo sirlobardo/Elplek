@@ -22,7 +22,7 @@ from elplek.gui.insert import insert  # noqa: E402
 from elplek.gui.problems import (  # noqa: E402
     bridged, drawing_errors, explain, loose_ends, named, no_earth, no_source, unsupplied,
 )  # fmt: skip
-from elplek.gui.study import Study, run_study  # noqa: E402
+from elplek.gui.study import ALL_BUSES, Study, run_study  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
 from elplek.sld import SldDiagram, read_sld  # noqa: E402
 from elplek.sld_write import write_sld  # noqa: E402
@@ -329,6 +329,30 @@ def test_a_neutral_behind_an_open_breaker_is_not_told_of() -> None:
     assert diagram.components[place].points == between
     assert len(no_earth(diagram, "B3", (0, 0, 0))) == 2
     assert no_earth(change_breaker(diagram, place, False), "B3", (0, 0, 0)) == [_NO_EARTH]
+
+
+@pytest.mark.parametrize("method", ["iec", "dynamic"])
+@pytest.mark.parametrize("fault", ["le", "lle"])
+def test_the_buses_without_an_earthed_neutral(method, fault) -> None:
+    diagram = read_sld(FIRST_NETWORK)
+    study = Study(method, fault, fault_at=ALL_BUSES)
+    line = ("A fault to earth has less than 1 A at B2 and B3: no neutral is earthed in that part of "
+            "the network")  # fmt: skip
+    assert line not in run_study(diagram, study).messages
+    half = change_parameter(diagram, _place(diagram, "T1"), "Xg2", "1e6")
+    messages = run_study(half, study).messages
+    assert line in messages and sum("The neutral of T1 is" in one for one in messages) == 1
+    assert _labels(half, [one.place for one in named(half, line)]) == ["B2", "B3"]
+    assert line not in run_study(half, replace(study, fault="ll")).messages
+
+
+def test_the_command_for_every_bus_tells_of_it_too(capsys) -> None:
+    for method in ("iec", "superposition"):
+        arguments = ["all-buses", str(FIRST_NETWORK), "--type", "lle", "--method", method]
+        for change, told in (([], False), (["--set", "T1.Rg2=1e6"], True),
+                             (["--set", "T1.Rg2=1e6", "--fault-impedance", "5"], False)):  # fmt: skip
+            assert main([*arguments, *change]) == 0
+            assert ("less than 1 A at B2 and B3" in capsys.readouterr().err) is told
 
 
 def test_the_commands_tell_of_a_fault_without_an_earth(capsys) -> None:

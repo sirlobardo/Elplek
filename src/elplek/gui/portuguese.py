@@ -1191,6 +1191,9 @@ _STUDIES = {
     "The fault has less than 1 A to earth: no neutral is earthed in its part of the network":
         "O curto-circuito tem menos de 1 A para a terra: nenhum neutro está aterrado nessa parte "
         "da rede",
+    "A fault to earth has less than 1 A at {}: no neutral is earthed in that part of the network":
+        "Um curto-circuito para a terra tem menos de 1 A em {}: nenhum neutro está aterrado nessa "
+        "parte da rede",
     "The neutral of {} is not earthed: {} is {} Ω, although {} is {} Ω":
         "O neutro de {} não está aterrado: {} é {} Ω, embora {} seja {} Ω",
     "The short-circuit current of {} is {} kA: check Vpp, R1 and X1":

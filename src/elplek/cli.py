@@ -284,6 +284,19 @@ def _tell_of_no_earth(
             warnings.warn(line, stacklevel=1)
 
 
+def _tell_of_no_earth_at(
+    arguments: argparse.Namespace, diagram: SldDiagram, currents: dict[int, Sequence[complex]]
+) -> None:
+    from .gui.problems import no_earth_at
+    from .gui.study import to_earth
+
+    # an impedance of the fault may be the reason for a small current too
+    if arguments.type in ("le", "lle") and not arguments.fault_impedance:
+        sizes = to_earth(diagram, arguments.method, arguments.type, currents)
+        for line in no_earth_at(diagram, sizes):
+            warnings.warn(line, stacklevel=1)
+
+
 def _fault(arguments: argparse.Namespace, out: _Output) -> None:
     diagram = _diagram(arguments)
     fault = _dynamic(arguments, diagram)
@@ -775,6 +788,7 @@ def _all_buses(arguments: argparse.Namespace, out: _Output) -> None:
             impedance_correction=not arguments.no_correction,
             ideal_transformers=arguments.ideal_transformers,
         )
+        _tell_of_no_earth_at(arguments, diagram, fault.currents)
         out.header("place", *(f"|I{p}| (A)" for p in _PHASES))
         for place, currents in fault.currents.items():
             out.add(_place(diagram, place), *(f"{value:.6g}" for value in currents))
@@ -796,6 +810,7 @@ def _all_buses(arguments: argparse.Namespace, out: _Output) -> None:
             scenario=arguments.scenario,
         )
         names, unit = [f"I{p}" for p in _PHASES], " A"
+        _tell_of_no_earth_at(arguments, diagram, result.values)
     out.header("place", complex_names=names)
     for place, values in result.values.items():
         out.add(_place(diagram, place), values=values, unit=unit)

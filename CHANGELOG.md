@@ -12,6 +12,8 @@ Python functions may still change between minor versions.
 - The calculation step by step for IEC 60909: the correction factors, the impedances before and after
   them, and the initial, peak and breaking currents. It is in *Report...* after such a fault, and
   `pyplek report --of iec-calculation` writes it.
+- A fault to earth at every bus tells at which buses no neutral is earthed, as that at one place does.
+  This is in *Messages* and `pyplek all-buses`.
 
 ### Fixed
 

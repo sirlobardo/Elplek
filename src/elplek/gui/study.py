@@ -38,7 +38,7 @@ from .phasors import (
     load_flow_phasors,
     steady_phasors,
 )
-from .problems import drawing_errors, far_voltages, no_earth, no_source, unsupplied
+from .problems import drawing_errors, far_voltages, no_earth, no_earth_at, no_source, unsupplied
 from .settings import loads_without
 
 FAULT_NAMES = {
@@ -576,6 +576,19 @@ def _label(component: SldComponent) -> str:
     return component.label if component.label not in ("", ".") else NO_LABEL
 
 
+def to_earth(
+    diagram: SldDiagram, method: str, fault: str, currents: dict[int, Sequence[complex]]
+) -> dict[int, float]:
+    """The size of the current to earth of a fault "le" or "lle" at every place."""
+    if method == "iec" and fault == "lle":
+        # only the sizes of the phase currents are known, and they do not tell of the earth
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # the same ones again
+            others = solve_sld_iec_all_buses(diagram, _FAULT_TYPES["le"]).currents
+        currents = {place: others.get(place, values) for place, values in currents.items()}
+    return {place: abs(sum(values)) for place, values in currents.items()}
+
+
 def _all_buses(diagram: SldDiagram, study: Study) -> _Results:
     """Elplek's "Short Circuit all buses". The short circuit of the diagram is one of the
     places there; here it is left out if it is at a bus, which has the same current."""
@@ -588,6 +601,9 @@ def _all_buses(diagram: SldDiagram, study: Study) -> _Results:
         currents = solve_sld_superposition_all_buses(
             diagram, kind, scenario=study.scenario
         ).values
+    if study.fault in ("le", "lle"):
+        for line in no_earth_at(diagram, to_earth(diagram, study.method, study.fault, currents)):
+            warnings.warn(line, stacklevel=1)  # `run_study` takes them as messages
     nodes = connect_sld(diagram)
     at_buses = {nodes[i][0] for i in currents if diagram.components[i].kind == "bus"}
     notes, lines, places = {}, [], []

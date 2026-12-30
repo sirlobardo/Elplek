@@ -550,15 +550,32 @@ def no_earth(
         i for i, c in enumerate(diagram.components)
         if (c.kind == _SHORT and c.in_use if fault_at is None else c.label == fault_at)
     ), None)  # fmt: skip
+    return lines + _half_earthed(diagram, [] if place is None else [place])
+
+
+def no_earth_at(diagram: SldDiagram, earthed: dict[int, float]) -> list[str]:
+    """`no_earth` for faults at many places, with the size of the current to earth of each."""
+    apart = set(unsupplied(diagram, breakers=False))
+    places = [i for i, size in earthed.items() if size < _NO_EARTH_CURRENT and i not in apart]
+    if not places:
+        return []
+    line = (f"A fault to earth has less than 1 A at {_named_together(diagram, places)}: no neutral "
+            "is earthed in that part of the network")  # fmt: skip
+    return [line, *_half_earthed(diagram, places)]
+
+
+def _half_earthed(diagram: SldDiagram, places: Sequence[int]) -> list[str]:
+    """Tells of the neutrals at these places of which only Rg or only Xg was set to zero."""
+    lines: list[str] = []
     components = tuple(
         replace(c, in_use=False) if c.kind in BREAKERS and not is_closed(c) else c
         for c in diagram.components
     )
     closed = replace(diagram, components=components)
-    ends = connect_sld(closed)[place] if place is not None else ()
-    if not ends or not ends[0]:
-        return lines
-    for at, winding in sld_windings_at(closed, ends[0]):
+    nodes = connect_sld(closed)
+    starts = dict.fromkeys(nodes[place][0] for place in places if nodes[place])
+    found = [end for start in starts if start for end in sld_windings_at(closed, start)]
+    for at, winding in dict.fromkeys(found):
         component = diagram.components[at]
         sides = _NEUTRALS.get(component.kind, ())
         if winding >= len(sides) or component.kind != "Feeder" and not sides[winding]:
