@@ -133,7 +133,8 @@ def test_a_fault_without_a_way_to_earth() -> None:
 
 def test_what_has_no_calculation() -> None:
     assert has_calculation(Study("dynamic", "le", fault_at="B2"))
-    for study in (None, Study("iec", "le"), Study("load-flow"),
+    assert has_calculation(Study("iec", "le", fault_at="B2"))
+    for study in (None, Study("iec", "le", fault_at=ALL_BUSES), Study("load-flow"),
                   Study("dynamic", "le", fault_at=ALL_BUSES)):  # fmt: skip
         assert not has_calculation(study)
     with pytest.raises(ValueError, match="one place"):
@@ -201,12 +202,11 @@ def test_the_window(monkeypatch) -> None:
 
     make_application([])
     diagram = read_sld(FIRST)
-    for method, there in (("dynamic", True), ("iec", False)):
+    for method, there in (("dynamic", "1404.7"), ("iec", "κ · √2 · I″k")):
         study = Study(method, "le", fault_at="B3")
         dialog = ReportDialog(diagram, run_study(diagram, study), study, 0, FIRST)
         at = dialog.kind.findData(CALCULATION)
-        assert (at >= 0) is there
-        if there:
-            dialog.kind.setCurrentIndex(at)
-            assert "1404.7" in dialog.preview.toPlainText()
-            assert not dialog.form.isRowVisible(dialog.scope)
+        assert at >= 0
+        dialog.kind.setCurrentIndex(at)
+        assert there in dialog.preview.toPlainText().replace("\xa0", " ")
+        assert not dialog.form.isRowVisible(dialog.scope)

@@ -122,6 +122,70 @@ _MENUS = {
     "Values are per phase, and voltages are to earth":
         "Os valores são por fase, e as tensões são em relação à terra",
     "Impedances of the components": "Impedâncias dos componentes",
+    "nothing gives the faulted bus a system voltage":
+        "nada define a tensão do sistema na barra do curto-circuito",
+    "Voltage at the fault": "Tensão no local do curto-circuito",
+    "Un is the system voltage of the place, and c its voltage factor. All other sources are 0, "
+    "and there is no load flow":
+        "Un é a tensão do sistema no local, e c é o fator de tensão dela. Todas as outras fontes "
+        "são 0, e não há fluxo de carga",
+    "Correction factors": "Fatores de correção",
+    "Of generators and synchronous motors, with their subtransient reactance x":
+        "Dos geradores e motores síncronos, com a reatância subtransitória x",
+    "Of transformers, with their short-circuit reactance x":
+        "Dos transformadores, com a reatância de curto-circuito x",
+    "Of power stations, for the generators and the unit transformer. Here x is the difference "
+    "between their reactances, and r the ratio of the system voltage to that of the rated "
+    "voltages":
+        "Das unidades geradoras, para os geradores e o transformador elevador. Aqui x é a "
+        "diferença entre as reatâncias deles, e r é a relação entre a tensão do sistema e a que "
+        "resulta das tensões nominais",
+    "Of a unit transformer, for a fault at the auxiliary transformer":
+        "Do transformador elevador, para um curto-circuito no transformador auxiliar",
+    "Of a unit transformer, for a fault at its generators":
+        "Do transformador elevador, para um curto-circuito nos geradores dele",
+    "Un/Ur or r": "Un/Ur ou r",
+    "Z1 without factor": "Z1 sem o fator",
+    "Sources and machines, between their bus and earth. The factor of a feeder is c of its "
+    "nominal voltage. Induction motors have the impedance of their starting current":
+        "Fontes e máquinas, entre a barra e a terra. O fator de um alimentador é o c da tensão "
+        "nominal dele. Os motores de indução têm a impedância da corrente de partida",
+    "Also in the network, but with more than one impedance and so not in the tables":
+        "Também estão na rede, mas têm mais de uma impedância e por isso não estão nas tabelas",
+    "The elements on the diagonal of the inverse of the bus admittance matrix":
+        "Os elementos da diagonal da inversa da matriz admitância de barra",
+    "No neutral is earthed here. The impedance comes from the small conductances to earth that "
+    "the calculation adds":
+        "Aqui nenhum neutro é aterrado. A impedância vem das pequenas condutâncias para a terra "
+        "que o cálculo acrescenta",
+    "Initial current": "Corrente inicial",
+    "The size of Ia": "O módulo de Ia",
+    "Peak current": "Corrente de pico",
+    "The positive sequence impedance at the fault in the same network at 20 Hz. Generators and "
+    "synchronous motors have a larger resistance in it":
+        "A impedância de sequência positiva no local do curto-circuito, na mesma rede em 20 Hz. "
+        "Nela, geradores e motores síncronos têm uma resistência maior",
+    "Breaking current": "Corrente de interrupção",
+    "The breaking current of an unbalanced fault is the initial one":
+        "A corrente de interrupção de um curto-circuito desequilibrado é a inicial",
+    "There is no machine whose current decays": "Não há máquina cuja corrente diminua",
+    "For 0.1 s, with the initial current I of each machine and its rated current Ir. It is 1 if I "
+    "is not above twice Ir":
+        "Para 0,1 s, com a corrente inicial I de cada máquina e a corrente nominal Ir. Vale 1 se I "
+        "não passa de duas vezes Ir",
+    "Of induction motors, between 0 and 1. P/p is the power in MW per pair of poles. Other "
+    "machines have 1":
+        "Dos motores de indução, entre 0 e 1. P/p é a potência em MW por par de polos. As outras "
+        "máquinas têm 1",
+    "The current of each machine is turned back by the phase shift of the transformers up to "
+    "the fault":
+        "A corrente de cada máquina já está sem a defasagem dos transformadores até o local do "
+        "curto-circuito",
+    "The calculation is Elplek's one of IEC 60909. It does not follow the text of the standard "
+    "in everything":
+        "O cálculo é o da IEC 60909 como o Elplek o faz. Ele não segue o texto da norma em tudo",
+    "Without the correction factors of the impedances":
+        "Sem os fatores de correção das impedâncias",
     "Sources, loads and machines, between their bus and earth. Machines have their "
     "subtransient reactance":
         "Fontes, cargas e máquinas, entre a barra e a terra. As máquinas têm a reatância "

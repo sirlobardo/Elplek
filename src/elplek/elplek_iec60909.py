@@ -92,6 +92,7 @@ import numpy as np
 
 from .impedance import impedance_admittance
 from .model import Branch, Bus, Network, Shunt
+from .relative_phases import relative_clocks
 from .sequence import FaultType, SequenceFaultResult, solve_sequence_fault
 from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
 from .ybus import build_sequence_ybus, rows_apart, solve_nearly_unearthed
@@ -137,6 +138,13 @@ def _clock_turn(clock: int, sequence: str) -> complex:
 
 def _equations(currents: list, voltages: list) -> tuple[np.ndarray, np.ndarray]:
     return np.array(currents, dtype=complex), np.array(voltages, dtype=complex)
+
+
+def phase_lags(item: IecTransformer | IecThreeWindingTransformer) -> tuple[int, ...]:
+    """The lag of every side behind the first one, in steps of 30 degrees."""
+    if isinstance(item, IecTransformer):
+        return (0, item.clock if item.connection in ("Y-D", "D-Y") else 0)
+    return (0, 0, item.clock if item.connection == "Y-Y-D" else 0)
 
 
 def _separate_windings(neutrals: Sequence[complex | None]) -> tuple[np.ndarray, np.ndarray]:
@@ -1121,6 +1129,23 @@ class _Equipment:
     ideal: bool
     other_buses: tuple[int, ...] = ()
     impedances: tuple[IecPassive, ...] = ()
+    bus_clocks: dict[int, int] | None = None
+
+    def clocks(self) -> dict[int, int]:
+        """The lag of the buses in steps of 30 degrees, see `relative_clocks`."""
+        if self.bus_clocks is not None:
+            return self.bus_clocks
+        units = (*self.transformers, *self.three_windings)
+        ends = [
+            item.buses if hasattr(item, "buses") else (item.from_bus, item.to_bus)
+            for item in (
+                *units, *self.lines, *self.autotransformers, *self.coupled_lines,
+                *self.ideal_units, *self.impedances,
+            )
+        ]  # fmt: skip
+        return relative_clocks(
+            dict(enumerate(ends)), {i: phase_lags(item) for i, item in enumerate(units)}
+        )
 
     @property
     def buses(self) -> set[int]:
@@ -1272,7 +1297,7 @@ class _Equipment:
         return result
 
     def transfer(
-        self, fault_bus: int, sequence: str, *, peak: bool = False, shifted: bool = True
+        self, fault_bus: int, sequence: str, *, peak: bool = False
     ) -> tuple[np.ndarray, dict[int, int], list[np.ndarray], dict[int, complex]]:
         """Voltage at every bus for 1 A injected at the fault, and where to find it.
 
@@ -1299,16 +1324,16 @@ class _Equipment:
         for item, factor in zip(self.transformers, self.transformer_factors, strict=True):
             if self.ideal:
                 buses = (item.from_bus, item.to_bus)
-                extra.append((buses, *item.ideal_equations(sequence, shifted)))
+                extra.append((buses, *item.ideal_equations(sequence, True)))
                 continue
             ends = [index[item.from_bus], index[item.to_bus]]
-            parts.append((ends, item.admittance(sequence, factor, peak, shifted)))
+            parts.append((ends, item.admittance(sequence, factor, peak, True)))
         for unit, factors in zip(self.three_windings, self.three_winding_factors, strict=True):
             if self.ideal:
-                extra.append((unit.buses, *unit.ideal_equations(sequence, shifted)))
+                extra.append((unit.buses, *unit.ideal_equations(sequence, True)))
                 continue
             ends = [index[bus] for bus in unit.buses]
-            parts.append((ends, unit.admittance(sequence, factors, peak, shifted)))
+            parts.append((ends, unit.admittance(sequence, factors, peak, True)))
         for ends, part in parts:
             admittance[np.ix_(ends, ends)] += part
         for group in self.coupled_lines:
@@ -1378,6 +1403,7 @@ def _equipment(
     ideal_units: Sequence[IecIdealTransformer] = (),
     other_buses: Sequence[int] = (),
     impedances: Sequence[IecPassive] = (),
+    bus_clocks: dict[int, int] | None = None,
     ideal_transformers: bool = False,
 ) -> _Equipment:
     """The equipment without correction factors."""
@@ -1401,6 +1427,7 @@ def _equipment(
         ideal_transformers,
         tuple(other_buses),
         tuple(impedances),
+        bus_clocks,
     )
 
 
@@ -1423,6 +1450,7 @@ def solve_elplek_iec_fault(
     other_buses: Sequence[int] = (),
     impedances: Sequence[IecPassive] = (),
     fault_at_auxiliary: bool | None = None,
+    bus_clocks: dict[int, int] | None = None,
     impedance_correction: bool = True,
     ideal_transformers: bool = False,
 ) -> ElplekIecFault:
@@ -1445,6 +1473,9 @@ def solve_elplek_iec_fault(
     auxiliary transformer too: True if it is on the branch to that transformer, False if it
     is between the generators and the unit transformer. It does nothing unless the fault is
     on the bus of a generator.
+    ``bus_clocks`` has the lag of every bus in steps of 30 degrees, for the breaking current. It is
+    found without it too; only where transformers of different shifts are in one loop, the order of
+    all of them in Elplek's file matters.
     """
     if fault_type not in _FAULT_TYPES:
         raise ValueError(f"fault_type must be one of {', '.join(_FAULT_TYPES)}")
@@ -1466,6 +1497,7 @@ def solve_elplek_iec_fault(
         ideal_units=ideal_units,
         other_buses=other_buses,
         impedances=impedances,
+        bus_clocks=bus_clocks,
         ideal_transformers=ideal_transformers,
     )
     if fault_bus_id not in equipment.buses:
@@ -1639,15 +1671,33 @@ def solve_elplek_iec_fault(
     )
 
 
-def _breaking_current(equipment: _Equipment, fault_bus: int, voltage: float) -> float:
-    """Elplek's ``BreakingCurrent``: the three-phase current at 0.1 s.
+@dataclass(frozen=True, slots=True)
+class BreakingPart:
+    """What a machine has to do with the breaking current of a three-phase fault.
 
-    Elplek turns each machine current by the phase shift of the transformers
-    between it and the fault; leaving the shifts out has the same effect.
+    ``current`` is its initial current and ``ratio`` that by its nominal one. The breaking current
+    has ``(1 - mu * q) * j * reactance * current**2 / voltage`` less than the initial current.
     """
-    transfer, index, _, _ = equipment.transfer(fault_bus, "positive", shifted=False)
+
+    current: complex
+    nominal: float
+    ratio: float
+    mu: float
+    q: float
+    reactance: float
+
+
+def _breaking_parts(
+    equipment: _Equipment, fault_bus: int, voltage: float
+) -> tuple[complex, list[BreakingPart]]:
+    """The initial current of the fault, and the machines in the order of the sources.
+
+    Elplek turns each machine current back by the relative phase between it and the fault.
+    """
+    transfer, index, _, _ = equipment.transfer(fault_bus, "positive")
+    clocks = equipment.clocks()
     fault_current = voltage / complex(transfer[index[fault_bus]])
-    reduction = 0j
+    parts = []
     impedances = equipment.source_impedances("positive", False)[len(equipment.feeders) :]
     for machine, (bus, impedance) in zip(
         (*equipment.generators, *equipment.motors, *equipment.synchronous_motors),
@@ -1656,11 +1706,24 @@ def _breaking_current(equipment: _Equipment, fault_bus: int, voltage: float) -> 
     ):
         assert impedance is not None
         current = complex(transfer[index[bus]]) * fault_current / impedance
+        current *= _clock_turn(clocks.get(fault_bus, 0) - clocks.get(bus, 0), "positive")
         if isinstance(machine, (IecGenerator, IecSynchronousMotor)):
             nominal = machine.nominal_power / (sqrt(3) * machine.nominal_voltage)
-            factor = _breaking_factor(abs(current) / nominal)
+            q = 1.0
         else:
-            factor = _breaking_factor(abs(current) / machine.nominal_current)
-            factor *= _motor_factor(machine)
-        reduction += (1 - factor) * 1j * impedance.imag * current**2 / voltage
+            nominal = machine.nominal_current
+            q = _motor_factor(machine)
+        ratio = abs(current) / nominal
+        parts.append(
+            BreakingPart(current, nominal, ratio, _breaking_factor(ratio), q, impedance.imag)
+        )
+    return fault_current, parts
+
+
+def _breaking_current(equipment: _Equipment, fault_bus: int, voltage: float) -> float:
+    """Elplek's ``BreakingCurrent``: the three-phase current at 0.1 s."""
+    fault_current, parts = _breaking_parts(equipment, fault_bus, voltage)
+    reduction = sum(
+        (1 - part.mu * part.q) * 1j * part.reactance * part.current**2 / voltage for part in parts
+    )
     return abs(fault_current - reduction)

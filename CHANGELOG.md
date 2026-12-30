@@ -7,6 +7,18 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- The calculation step by step for IEC 60909: the correction factors, the impedances before and after
+  them, and the initial, peak and breaking currents. It is in *Report...* after such a fault, and
+  `pyplek report --of iec-calculation` writes it.
+
+### Fixed
+
+- The breaking current of IEC 60909 in networks with transformers of different phase shifts in one
+  loop. It was calculated without the shifts, which is the same in all other networks, and was up to
+  2.4 % too small in the diagrams of the tests. Initial and peak currents were right.
+
 ### Changed
 
 - The calculation step by step tells of a second reason for a difference from the dynamic fault: the

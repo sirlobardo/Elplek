@@ -812,7 +812,8 @@ def _export(arguments: argparse.Namespace, out: _Output) -> None:
         write_emtp(diagram, arguments.emtp, scenario=arguments.scenario)
 
 
-_REPORTS = ("dynamic", "iec", "load-flow", "initial-state", "z012", "parameters", "calculation")
+_REPORTS = ("dynamic", "iec", "load-flow", "initial-state", "z012", "parameters", "calculation",
+            "iec-calculation")
 
 
 def _report(arguments: argparse.Namespace, out: _Output) -> None:
@@ -823,10 +824,12 @@ def _report(arguments: argparse.Namespace, out: _Output) -> None:
     diagram, target = _diagram(arguments), arguments.output
     if target is not None and target.suffix.lower() not in (".txt", ".html"):
         raise SystemExit("--output needs a name that ends with .txt or .html")
-    if arguments.of == "calculation":
+    if arguments.of in ("calculation", "iec-calculation"):
         from .gui.calculation_report import calculation_report
 
-        study = Study("dynamic", arguments.type, arguments.at, scenario=arguments.scenario)
+        method = "dynamic" if arguments.of == "calculation" else "iec"
+        study = Study(method, arguments.type, arguments.at, scenario=arguments.scenario,
+                      impedance_correction=not arguments.no_correction)  # fmt: skip
         report = calculation_report(diagram, study, arguments.file.name, arguments.comments)
         _write_report(report, target)
         return
@@ -985,8 +988,8 @@ def _parser() -> argparse.ArgumentParser:
                      help="the window's result R, for add-result and mulconj-result")
     sub = command("report", _report, "Elplek's report of the results, or of the parameters")
     sub.add_argument("--of", choices=_REPORTS, default="dynamic",
-                     help="a calculation, the parameters of the components, or \"calculation\": "
-                          "a fault step by step")
+                     help="a calculation, the parameters of the components, or a fault step "
+                          "by step: \"calculation\" with DYN, or \"iec-calculation\"")
     fault_options(sub, dynamic=False)
     sub.add_argument("--time", type=_real, metavar="S",
                      help="one of the times of a dynamic fault, in seconds")

@@ -2219,6 +2219,18 @@ asynchronous machines together a difference of up to 1.4 % remains, in unsymmetr
 in three-phase ones: `ConstrVoltEq` takes `GetdIdV` for them, see the coupling of the machines above.
 `tests/test_faults_two_ways.py` compares the four faults at every bus of all reference diagrams.
 
+`elplek.sld_iec_steps` gives the values of the IEC 60909 calculation on its way, for the same report.
+It is no second calculation: factors, impedances and the parts of the breaking current are those of
+`elplek_iec60909`. `tests/test_iec_steps.py` puts them into the equations of the report, at every bus
+of the reference diagrams, and compares the results with the calculation.
+
+This comparison found that the port had left the phase shifts out of the breaking current.
+`BreakingCurrent` (`elplex.pas`) subtracts from the real current of the fault, and turns the current of
+each machine by `GetRelativePhase`. Both are the same unless transformers of different shifts are in
+one loop: of 230 faults only those at four buses of `dynamic_transformer_loops.sld` and one of
+`distance_open_breakers.sld` changed, by 0.6 to 2.4 %. This follows the source; no values of Elplek
+were read for these faults.
+
 ### Superposition and Z012 at all buses
 
 `elplek.sld_all_buses` ports the other two methods of the dialog. Both use the network of

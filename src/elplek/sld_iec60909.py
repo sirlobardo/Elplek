@@ -54,7 +54,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, field, fields, replace
 from functools import partial
 
 from .elplek_iec60909 import (
@@ -75,8 +75,10 @@ from .elplek_iec60909 import (
     IecThreeWindingTransformer,
     IecTransformer,
     _equipment,
+    phase_lags,
     solve_elplek_iec_fault,
 )
+from .relative_phases import relative_clocks
 from .sequence import FaultType
 from .sld import (
     SldComponent,
@@ -197,12 +199,13 @@ class SldIecNetwork:
     other_buses: tuple[int, ...]
     impedances: tuple[IecPassive, ...]
     fault_at_auxiliary: bool = False
+    bus_clocks: dict[int, int] = field(default_factory=dict)
 
     def _arguments(self) -> dict:
         return {
-            field.name: getattr(self, field.name)
-            for field in fields(self)
-            if field.name not in ("diagram", "places")
+            one.name: getattr(self, one.name)
+            for one in fields(self)
+            if one.name not in ("diagram", "places")
         }
 
     def solve(
@@ -876,6 +879,12 @@ def sld_iec_network(
             _ISOLATING,
         ),
     )
+    units = [
+        *zip(places["transformers"], data.transformers),
+        *zip(places["three_winding_transformers"], data.three_winding_transformers),
+    ]
+    lags = {place: phase_lags(item) for place, item in sorted(units, key=lambda unit: unit[0])}
+    data = replace(data, bus_clocks=relative_clocks(levels, lags))
     return replace(data, fault_at_auxiliary=_at_auxiliary(data, nodes))
 
 

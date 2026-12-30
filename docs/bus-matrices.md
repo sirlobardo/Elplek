@@ -78,7 +78,21 @@ pyplek report first-network.sld --of calculation --type 3ph --at B2 --output cal
 - Lines with mutual coupling are in the matrices but have no line in the table of the components.
 - A fault between two phases is between a and b. Its symmetrical components are those of phase c, which
   has no fault. So I1 = −I2 without earth, and the three sequence networks are in parallel with it.
-- Diagrams with a terminating star and IEC 60909 are not shown so yet.
+- Diagrams with a terminating star are not shown so yet.
+
+After a fault with IEC 60909 the same report has the steps of that method: the voltage factor c, the
+correction factor of each generator and transformer, the impedances before and after it, Z1, Z2 and
+Z0 at the fault, and the initial, peak and breaking currents.
+
+```powershell
+pyplek report first-network.sld --of iec-calculation --type 3ph --at B2
+```
+
+- The method is [that of Elplek](calculations.md#iec-60909-short-circuit-currents), which does not
+  follow the text of the standard in everything. The report says so too.
+- There is no comparison at its end, because the steps are those of the program itself.
+- Autotransformers, coupled lines and ideal transformers are named, but their impedances are not in
+  the tables.
 
 ## What they contain
 
