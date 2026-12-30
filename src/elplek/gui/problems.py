@@ -10,7 +10,7 @@ from itertools import combinations
 from ..sld import SldComponent, SldDiagram, connect_sld
 from ..sld_symbols import SLD_PARAMETERS
 from ..sld_voltage_levels import sld_node_voltages, sld_windings_at, sld_wrong_voltages
-from .draw import Point, direction
+from .draw import Point, direction, wires_under
 from .edit import BREAKERS, is_closed
 from .follow import Box, _box, _touch
 from .language import tr
@@ -261,6 +261,18 @@ def bridged(diagram: SldDiagram) -> tuple[int, ...]:
     return tuple(found)
 
 
+def over_a_wire(diagram: SldDiagram) -> tuple[int, ...]:
+    """The breakers and current transformers with a wire below them that joins their two ends.
+
+    An open breaker then opens nothing. Another way around one of them is no slip.
+    """
+    return tuple(
+        place for place, component in enumerate(diagram.components)
+        if component.in_use and component.kind in (*BREAKERS, *CURRENT_TRANSFORMERS)
+        and wires_under(diagram, *component.points[:2], branches=True)
+    )  # fmt: skip
+
+
 def far_voltages(diagram: SldDiagram, voltage: Callable[[int], complex | None]) -> str:
     """Names the buses whose voltage without a fault is far from the nominal one, or nothing.
 
@@ -491,6 +503,9 @@ def drawing_errors(diagram: SldDiagram, loads: bool = True) -> list[str]:
     if places := bridged(diagram):
         lines.append(f"Both ends of {_named_together(diagram, places)} are at the same point of "
                      "the network: a wire, a bus or a closed breaker joins them")  # fmt: skip
+    if places := over_a_wire(diagram):
+        lines.append(f"A wire goes on below {_named_together(diagram, places)} and joins both "
+                     "ends: delete it there")  # fmt: skip
     wrong = [
         entry for entry in sld_wrong_voltages(diagram)
         if loads or diagram.components[entry[0]].kind != "Load"

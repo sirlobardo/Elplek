@@ -12,7 +12,7 @@ from itertools import combinations
 
 from ..sld import SldComponent, SldDiagram
 from . import draw
-from .draw import GRID, Point, Targets, direction
+from .draw import Point
 from .problems import terminals
 from .settings import MUTUAL
 
@@ -26,42 +26,9 @@ def _pairs(component: SldComponent) -> Iterator[tuple[Point, Point]]:
         yield from combinations(points, 2)
 
 
-def _wires_under(diagram: SldDiagram, start: Point, end: Point) -> list[int]:
-    """The wires that join these points in a straight line, or nothing.
-
-    There are none either if something else is connected between the points: without the wire it
-    would be connected to nothing.
-    """
-    along = 0 if start[1] == end[1] else 1
-    if start == end or start[1 - along] != end[1 - along]:
-        return []
-    first, last = sorted((start[along], end[along]))
-    found = []
-    for place, wire in enumerate(diagram.components):
-        if wire.kind != "wire" or not wire.in_use or direction(wire) != "hv"[along]:
-            continue
-        one, other = wire.points[:2]
-        if one[1 - along] == start[1 - along] and one[along] < last and other[along] > first:
-            found.append((one[along], other[along], place))
-    reached = first
-    for begin, stop, _ in sorted(found):
-        if begin > reached:
-            return []
-        reached = max(reached, stop)
-    if reached < last:
-        return []
-    places = [place for _, _, place in found]
-    targets = Targets([replace(c, in_use=True) for c in diagram.components], places)
-    across = start[1 - along]
-    for at in range(first + GRID, last, GRID):
-        if targets.connects((at, across) if along == 0 else (across, at)):
-            return []
-    return places
-
-
 def _opened(diagram: SldDiagram, start: Point, end: Point) -> SldDiagram:
     """The diagram without the wire between two points, if there is one."""
-    places = _wires_under(diagram, start, end)
+    places = draw.wires_under(diagram, start, end)
     if not places:
         return diagram
     along = 0 if start[1] == end[1] else 1

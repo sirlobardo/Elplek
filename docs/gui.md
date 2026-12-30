@@ -584,7 +584,7 @@ component moves, as in Elplek.
 A component that is put on a wire opens it: the wire ends at its two sides, and Ctrl+Z takes back
 both. The wire has to reach from one side to the other, with nothing else connected in between. In
 Elplek it goes on below the component and joins its ends. A component that is only moved or turned
-onto a wire does not open it.
+onto a wire does not open it; [a message](#what-is-not-connected) tells of the wire then.
 
 A new component has Elplek's default parameters,
 which are not those of a real network, so they must be set before a calculation. Those of a
@@ -661,6 +661,8 @@ circuit or a source is missing, those that are not in use are named. In
 - a feeder or generator without any other equipment, although the diagram has more;
 - a relay that is at no current transformer, and so measures nothing;
 - a line, transformer or impedance whose two ends are joined by a wire, a bus or a closed breaker;
+- a breaker or current transformer with a wire that goes on below it, as after moving it there. An
+  open breaker then opens nothing;
 - a nominal voltage more than three times as large or as small as that of the network there,
   such as 230 V in place of 230 kV. The network has the voltage of its transformers or, without
   one, that of its feeder or generator. IEC 60909 does not use the voltages of loads, and so it

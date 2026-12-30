@@ -1033,6 +1033,8 @@ _STUDIES = {
     "check R0 and X0, which the earth faults use":
         "A reatância de sequência zero X0 de {} é {} vezes a impedância de sequência positiva: "
         "confira R0 e X0, usados nos curtos-circuitos à terra",
+    "A wire goes on below {} and joins both ends: delete it there":
+        "Um fio continua por baixo de {} e une as duas pontas: apague-o ali",
     "The fault has less than 1 A to earth: no neutral is earthed in its part of the network":
         "O curto-circuito tem menos de 1 A para a terra: nenhum neutro está aterrado nessa parte "
         "da rede",

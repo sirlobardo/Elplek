@@ -18,6 +18,7 @@ from elplek.gui import bases, draw  # noqa: E402
 from elplek.cli import main  # noqa: E402
 from elplek.gui.coordination import Coordination  # noqa: E402
 from elplek.gui.edit import change_breaker, change_parameter, change_use  # noqa: E402
+from elplek.gui.insert import insert  # noqa: E402
 from elplek.gui.problems import (  # noqa: E402
     bridged, drawing_errors, explain, loose_ends, named, no_earth, no_source, unsupplied,
 )  # fmt: skip
@@ -289,6 +290,32 @@ def test_only_the_neutrals_on_the_side_of_the_fault_are_told_of() -> None:
         assert len(lines) == 2 and f"The neutral of {source} is" in lines[1]
     assert no_earth(diagram, "B1", (3, 0, 0)) == []
     assert no_earth(diagram, None, (0, 0, 0)) == [_NO_EARTH]  # no short circuit is drawn
+
+
+@pytest.mark.parametrize("symbol", ["Switch_d_img", "symbolv_a_img", "CurrTrafo_d_img"])
+def test_a_wire_below_a_breaker_or_current_transformer(symbol) -> None:
+    diagram = read_sld(FIRST_NETWORK)
+    for add, told in ((draw.add, True), (insert, False)):
+        drawn = add(diagram, symbol, 240, 256)
+        place = len(drawn.components) - 1
+        if drawn.components[place].kind != "Current Transformer":
+            drawn = change_breaker(drawn, place, False)
+        messages = drawing_errors(drawn)
+        label = drawn.components[place].label
+        line = f"A wire goes on below {label} and joins both ends: delete it there"
+        assert messages == ([line] if told else [])
+        if told:
+            assert [one.place for one in named(drawn, line)] == [place]
+            unused = change_use(drawn, place, False)
+            assert drawing_errors(unused) == []
+            branch = draw.add_line(drawn, "wire", [(240, 272), (320, 272)])
+            assert line in drawing_errors(branch)
+
+
+def test_another_way_around_a_breaker_is_no_slip() -> None:
+    diagram = insert(read_sld(FIRST_NETWORK), "Switch_d_img", 240, 256)
+    around = [(240, 256), (208, 256), (208, 288), (240, 288)]
+    assert drawing_errors(draw.add_line(diagram, "wire", around)) == []
 
 
 def test_a_neutral_behind_an_open_breaker_is_not_told_of() -> None:

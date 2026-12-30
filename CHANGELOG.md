@@ -15,6 +15,8 @@ Python functions may still change between minor versions.
   sequence impedance, as when only the three-phase fault of a new one was typed.
 - A fault to earth without an earthed neutral is told of, with the transformers and feeders of which
   only Rg or only Xg was left at 1e6 Ω. This is in *Messages*, `pyplek fault` and `pyplek iec`.
+- *Messages* and `pyplek info` tell of a wire that goes on below a breaker or current transformer and
+  joins its two ends. An open breaker conducted there without a word.
 - A component that is put on a wire opens it. The wire went on below the component before, as in
   Elplek, and joined its two ends.
 
