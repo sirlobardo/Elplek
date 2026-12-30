@@ -16,6 +16,7 @@ from .study import _FAULT_TYPES, ALL_BUSES, FAULT_NAMES, Study
 
 SHOWN = {"3ph": 1, "ll": 2, "le": 3, "lle": 3}  # the sequences that each fault has
 _LINE = "Transmission line/km"
+_ASYNCHRONOUS = "Asynchronous Motor or Generator"
 _SYNCHRONOUS = ("Generator", "Synch.Motor")
 _LARGEST = 6  # buses, up to which Ybus is in the report
 _FAR = 1e-4  # of the current, from which the two calculations differ
@@ -246,4 +247,8 @@ def _check(steps: SldFaultSteps, title: str) -> list[Table | Formula]:
                for c in steps.diagram.components):  # fmt: skip
             remark += ". " + tr("The dynamic fault also has the reactances Xq″ of synchronous "
                                 "machines, which are not in the matrices")  # fmt: skip
+        kinds = {c.kind for c in steps.diagram.components if c.in_use}
+        if _ASYNCHRONOUS in kinds and kinds & set(_SYNCHRONOUS):
+            remark += ". " + tr("It also has the effect of synchronous and asynchronous machines "
+                                "on each other in the simplified way of Elplek")  # fmt: skip
     return [Table(title, (tr("Calculation"), *names), rows, remark)]

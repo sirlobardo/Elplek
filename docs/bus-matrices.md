@@ -70,8 +70,10 @@ pyplek report first-network.sld --of calculation --type 3ph --at B2 --output cal
 ![The calculation of a line-to-earth fault](images/gui-calculation.png)
 
 - At its end the current is compared with that of the DYN fault at 0 s, which the program calculates
-  in another way. Without synchronous machines both are the same. With them they can differ by some
-  tenths of a percent up to more than one percent, because DYN also takes their reactance Xq″.
+  in another way. Without synchronous machines both are the same. With them they differ, by up to
+  1.6 % in the diagrams of the tests, for two reasons. DYN also takes their reactances Xq″ and Xq′,
+  and it follows Elplek, which simplifies the effect of synchronous and asynchronous machines on
+  each other.
 - Ybus is written up to 6 buses. A larger one is in the tab *Matrices*.
 - Lines with mutual coupling are in the matrices but have no line in the table of the components.
 - A fault between two phases is between a and b. Its symmetrical components are those of phase c, which

@@ -7,6 +7,11 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- The calculation step by step tells of a second reason for a difference from the dynamic fault: the
+  effect of synchronous and asynchronous machines on each other, which Elplek simplifies.
+
 ## [0.3.17] - 2026-12-30
 
 Still alpha. pyplek shows how it calculates: the bus matrices, and a fault step by step with its

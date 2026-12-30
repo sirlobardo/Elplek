@@ -2214,8 +2214,10 @@ Zbus is compared with `solve_sld_sequence_impedances` at the buses of all refere
 `elplek.sld_fault_steps` is not from Elplek. It calculates a fault by superposition from the bus
 matrices and gives every value on the way. `tests/test_fault_steps.py` compares the current with
 `solve_sld_superposition_all_buses`, and with the dynamic fault at 0 s. The latter is the same
-without synchronous machines. With Xq" = X" it is the same with them too, except in
-`coupled_lines_two_voltages.sld` (4e-4), where it is the same again without the mutual impedances.
+without synchronous machines, and with them if Xq" = X" and Xq' = X'. Only with synchronous and
+asynchronous machines together a difference of up to 1.4 % remains, in unsymmetrical faults more than
+in three-phase ones: `ConstrVoltEq` takes `GetdIdV` for them, see the coupling of the machines above.
+`tests/test_faults_two_ways.py` compares the four faults at every bus of all reference diagrams.
 
 ### Superposition and Z012 at all buses
 

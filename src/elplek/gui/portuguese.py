@@ -182,6 +182,10 @@ _MENUS = {
     "the matrices":
         "O curto-circuito dinâmico também usa as reatâncias Xq″ das máquinas síncronas, que não "
         "estão nas matrizes",
+    "It also has the effect of synchronous and asynchronous machines on each other in the "
+    "simplified way of Elplek":
+        "Ele também calcula o efeito das máquinas síncronas e assíncronas umas sobre as outras da "
+        "forma simplificada do Elplek",
     "the calculation is shown for a fault at one place":
         "o memorial existe para um curto-circuito em um só local",
     "the calculation is not shown for diagrams with a terminating star":
