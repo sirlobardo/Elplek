@@ -88,8 +88,7 @@ pyplek fault python-port/reference-cases/sld/relay_coordination.sld --type le --
 [Command line](command-line.md) for all of them and [Using it from Python](python.md)
 for the same calculations in a script.
 
-To draw a network of your own, see [Drawing](gui.md#drawing) and
-[Components and parameters](components.md).
+To draw a network of your own, begin with [Your first network](first-network.md).
 
 ## When pyplek refuses a diagram
 

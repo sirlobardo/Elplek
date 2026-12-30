@@ -33,6 +33,7 @@ COMMANDS = sorted({
 def network(tmp_path, monkeypatch) -> None:
     """A folder that is as the examples want it."""
     shutil.copy(CASE, tmp_path / "network.sld")
+    shutil.copy(ROOT / "docs" / "first-network.sld", tmp_path)
     (tmp_path / "diagrams").mkdir()
     shutil.copy(CASE, tmp_path / "diagrams")
     place = tmp_path / CASE.relative_to(ROOT).parent

@@ -36,6 +36,7 @@ theme:
 nav:
   - Home: index.md
   - Getting started: getting-started.md
+  - Your first network: first-network.md
   - Graphical interface: gui.md
   - Components and parameters: components.md
   - Relays: relays.md

@@ -843,6 +843,8 @@ the one-phase current or power and X0/R0. With 13.8 kV, 500 MVA and X/R = 10 for
   calculated the fault with $c \cdot U_n$, enter the current divided by c.
 - The three-phase values make Z2 equal to Z1. They, the voltage and the earthing keep the one-phase
   current, as long as a zero sequence impedance exists for it.
+- Without one-phase data use *Fault and ratios*. Here R0 and X0 would keep the one-phase current that
+  a new feeder has by chance, and an earth fault would then be far too small.
 - A one-phase current that would need a negative zero sequence impedance is refused, and the message
   has the largest one that is possible.
 

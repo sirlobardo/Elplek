@@ -394,7 +394,8 @@ The others differ in this:
     It must not be zero. A positive one below 0.4 % of the nominal current counts as 0.4 %.
 
 - **Earthing.** 0 in Rg and Xg is a solidly earthed neutral, and 1e6 one that is not earthed. Look
-  at them before any earth fault: a new transformer has 1e6 Ω in all Xg.
+  at them before any earth fault: a new transformer has 1e6 Ω in all Xg, and Y-D and D-Y have it in
+  Rg too. Both must be zero for a solid earth.
 - X0 and R0 are of the primary side too. X0 is often equal to X, or somewhat smaller.
 - `+30?` turns the secondary: 0 is a lag of 30° (Yd1, Dy1) and 1 a lead of 30° (Yd11, Dy11). Other
   odd numbers are leads of that many times 30°.

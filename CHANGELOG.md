@@ -7,6 +7,16 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- The documentation has a first network, step by step: drawing it, its data, a load flow, faults and
+  a check by hand.
+
+### Fixed
+
+- The page of the components did not say that a new Y-D or D-Y transformer has 1e6 Ω in Rg too, so
+  that a zero in Xg alone leaves its neutral without earth.
+
 ## [0.3.15] - 2026-12-30
 
 Still alpha. The parameters can be typed in per unit, in percent and by short-circuit data, and the
