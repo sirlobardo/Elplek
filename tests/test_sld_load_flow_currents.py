@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import warnings
 from cmath import rect
+from dataclasses import replace
 from math import radians
 from pathlib import Path
 from zipfile import ZipFile
@@ -42,3 +43,21 @@ def test_other_components_measure_nothing() -> None:
     result = solve_sld_load_flow(read_sld(CASES / "sld" / "relay_coordination.sld"))
     with pytest.raises(KeyError):
         sld_load_flow_current(result, "T1")
+
+
+@pytest.mark.parametrize(("symbol", "sign"), [("CurrTrafo_r_img", 1), ("CurrTrafo_l_img", -1)])
+def test_the_middle_of_a_line_gives_out_current(symbol, sign) -> None:
+    """A load at the middle of a line, with a current transformer in place of the wire to it."""
+    diagram = read_sld(CASES / "sld" / "lf_transformer_connections.sld")
+    others = read_sld(CASES / "sld" / "relay_coordination.sld").components
+    transformer = next(c for c in others if c.kind == "Current Transformer")
+    place = next(i for i, c in enumerate(diagram.components) if c.label == "Ld3") - 1
+    assert diagram.components[place].kind == "wire"
+    components = list(diagram.components)
+    components[place] = replace(
+        transformer, symbol=symbol, label="CTM", left=560, top=188, width=32, height=20
+    )
+    result = solve_sld_load_flow(replace(diagram, components=tuple(components)))
+    (load,) = result["Ld3"].currents
+    assert abs(load) > 28
+    assert sld_load_flow_current(result, "CTM") == pytest.approx(sign * load, abs=2e-3)

@@ -9,6 +9,9 @@ from __future__ import annotations
 from .sld import _current_transformer_side, _warn_reversed_secondary
 from .sld_load_flow import _MUTUAL, _STAR, SldLoadFlowResult, _gives_out, _terminal_nodes
 from .sld_summing import SUMMING_TRANSFORMER, summed_currents
+from .ybus import build_ybus
+
+_TRANSMISSION_LINE = "Transmission line/km"
 
 
 def sld_load_flow_current(result: SldLoadFlowResult, label: str | int) -> complex:
@@ -33,7 +36,8 @@ def _through(result: SldLoadFlowResult, place: int) -> complex:
     diagram = result.data.diagram
     nodes, side = _current_transformer_side(diagram, place)
     total = 0j
-    for component, own, state in zip(diagram.components, nodes, result.states, strict=True):
+    of_components = zip(diagram.components, nodes, result.states, strict=True)
+    for other, (component, own, state) in enumerate(of_components):
         if state is None or component.kind == _STAR:
             continue
         if component.kind == _MUTUAL:
@@ -46,4 +50,14 @@ def _through(result: SldLoadFlowResult, place: int) -> complex:
                 _warn_reversed_secondary(diagram.components[place].label)
                 gives_out = not gives_out
             total += current if gives_out else -current
+        if component.kind == _TRANSMISSION_LINE and len(own) > 2 and own[2] in side:
+            total += _out_of_the_middle(result, other)
     return total
+
+
+def _out_of_the_middle(result: SldLoadFlowResult, place: int) -> complex:
+    """What a line gives out at the node in its middle: ``Ic3`` of `lineres`."""
+    network = result.data.component_network(place)
+    voltages = {0: 0j, **result.load_flow.bus_voltages}
+    inward = build_ybus(network) @ [voltages[bus.id] for bus in network.buses]
+    return -complex(inward[network.bus_index[result.data.nodes[place][2]]])

@@ -3589,7 +3589,12 @@ The conversions follow the source and were not compared with Elplek's screen.
    (``GetWindingCurrents``) and the secondary ones (``DeltaCurrentsIf``) are not ported.
    `src/elplek/sld_load_flow_currents.py` gives the currents of current transformers in a load
    flow, compared with the 83 of `exports/dynamic_*_output_voltages.txt`
-   (`tests/test_sld_load_flow_currents.py`).
+   (`tests/test_sld_load_flow_currents.py`). A line also gives out current at a node in its middle
+   (``Ic3`` of ``lineres``). This follows the source; no value of Elplek was read for it.
+   `tests/test_currents_at_nodes.py` adds up the currents at the nodes of all reference diagrams, in
+   the load flow and in two faults at every bus, as a dynamic fault and with IEC 60909. They add up to
+   nothing if the lines have no capacitance with IEC 60909, which leaves it out of the network but
+   shows its current. Not checked are the nodes of neutrals, terminating stars and autotransformers.
    `symbols.py` redraws the icons of `Imagopas.dfm`, with their sizes and connection points;
    `scene.py` puts a result where the file has the "additional image" of its component.
 

@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- The current of a current transformer in a load flow, when it is at the middle of a line and its first
+  side is that of the line. The line's current was left out, so it showed 0 A with a load behind it.
+  Faults were right.
+
 ## [0.3.18] - 2026-12-30
 
 Still alpha. The breaking current of IEC 60909 is corrected for networks with transformers of
