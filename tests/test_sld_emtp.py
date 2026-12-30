@@ -69,9 +69,9 @@ def test_file_matches_elplek(diagram):
 
 
 def test_file_after_a_load_flow_matches_elplek():
-    """The same lines. Two differ in the sixth digit: the angle of the feeder, 0.1528148 for
-    0.1528178 degrees, and the generator's internal voltage from the load flow, 11209.8 V at
-    7.1725 degrees for 11209.9 V at 7.17249 degrees. In "Yv=i" it is Vn / sqrt(3) at fi.
+    """The same lines. One differs in the last digit: the angle of the feeder, 0.1528176 for
+    0.1528178 degrees. The generator has its internal voltage from the load flow, 11209.9 V at
+    7.17249 degrees. In "Yv=i" it is Vn / sqrt(3) at fi.
     The earthing of T1's secondary, which Elplek leaves out, is there on purpose."""
     diagram = read_sld(LOAD_FLOW_DIAGRAM)
     mine = format_emtp(diagram, load_flow=solve_sld_load_flow(diagram)).split("\r\n")
@@ -95,7 +95,7 @@ def test_file_after_a_load_flow_matches_elplek():
         ), number
         for a, b in zip(NUMBER.findall(ours), NUMBER.findall(theirs), strict=True):
             assert float(a) == pytest.approx(float(b), rel=3e-5, abs=1e-6), number
-    assert different == 2
+    assert different == 1
     assert "50A18   A23         50.0    11547. 0.0       0.001    " in format_emtp(
         diagram
     ).split("\r\n")

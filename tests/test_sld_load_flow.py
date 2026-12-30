@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from elplek.elplek_load_flow import LOAD_CONDUCTANCE
 from elplek.sld import SldDiagram, SldError, parse_sld, read_sld
 from elplek.sld_load_flow import sld_load_flow_network, solve_sld_load_flow
 from elplek.sld_symbols import SLD_PARAMETERS, SLD_SYMBOLS
@@ -373,6 +374,7 @@ def test_power_balance_of_a_meshed_sample() -> None:
             given += state.powers[0]
         elif item.kind == "Load":
             taken += state.powers[0]
+            taken += LOAD_CONDUCTANCE * abs(state.voltages[0]) ** 2
         else:
             taken += state.powers[0] - state.powers[1]
     assert given == pytest.approx(taken, rel=1e-5)

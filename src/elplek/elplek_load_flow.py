@@ -61,9 +61,11 @@ Elplek's stopping rule and so reproduces that end point. The approximation,
 the flag's currents and the 0.01 A/V limit depend on the units: to follow
 Elplek there, give the network per phase in volts, amperes and ohms.
 
-Not ported: current drains (disabled in Elplek 0.995), the conductance of
-1e-7 S Elplek adds at load buses for numerical reasons, and its
-single-precision network solution.
+Elplek adds a conductance of 1e-7 S to the bus of each load for numerical reasons
+(``load_conductance``, `LOAD_CONDUCTANCE`): 1.2 mA per load at 20 kV and 23 mA at 400 kV.
+
+Not ported: current drains (disabled in Elplek 0.995) and Elplek's single-precision
+network solution.
 """
 from __future__ import annotations
 
@@ -78,6 +80,7 @@ from .model import Network
 from .ybus import build_ybus
 
 PARALLEL_DERIVATIVE_TOLERANCE = 1e-3
+LOAD_CONDUCTANCE = 1e-7  # S, ``smallC`` in `Loadmat`
 """Elplek's `FindParallelGenerator` threshold on |dU_i/dE_i - dU_j/dE_i|."""
 FIXED_TERMINAL_TOLERANCE = 0.01
 """`SolveLoadFlow`: a generator with |dU/dE| <= 0.01 cannot change its terminal."""
@@ -380,6 +383,7 @@ def solve_elplek_load_flow(
     max_iterations: int = 25,
     unconnected: ElplekUnconnected | None = None,
     elplek_stop: bool = False,
+    load_conductance: float = 0.0,
 ) -> ElplekLoadFlowResult:
     """Solve a load flow with Elplek's internal-voltage formulation.
 
@@ -392,7 +396,8 @@ def solve_elplek_load_flow(
     generators and loads; without it nothing is flagged. With ``elplek_stop``
     the bound is Elplek's instead of ``tolerance``: 1e-5 of the largest
     source (slack voltage, nominal E or starting load current), or 1e-5 if
-    that source is below 1.
+    that source is below 1. ``load_conductance`` is between earth and the bus of every load that is
+    not flagged, besides the load itself (`LOAD_CONDUCTANCE` in Elplek).
     """
     index = network.bus_index
     if not slack_voltages:
@@ -437,6 +442,10 @@ def solve_elplek_load_flow(
     ]
     for load, admittance in zip(loads, nominal_admittances):
         ybus[index[load.bus_id], index[load.bus_id]] += admittance
+    conductances = np.zeros(n_bus)
+    for load, flag in zip(loads, unconnected.loads):
+        conductances[index[load.bus_id]] += 0.0 if flag else load_conductance
+    ybus[np.diag_indices(n_bus)] += conductances
 
     slack_vector = np.array([complex(v) for v in slack_voltages.values()])
     free_matrix = ybus[np.ix_(free_rows, free_rows)]
@@ -627,7 +636,7 @@ def solve_elplek_load_flow(
     for k, admittance in enumerate(nominal_admittances):
         if unconnected.loads[k]:
             drawn[k] = voltages[load_rows[k]] * admittance
-    network_injection = build_ybus(network) @ voltages
+    network_injection = build_ybus(network) @ voltages + conductances * voltages
     slack_powers = {}
     for bus_id in slack_voltages:
         row = index[bus_id]

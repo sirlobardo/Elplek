@@ -155,7 +155,8 @@ def test_other_calculations_close_the_open_line() -> None:
         )
         np.testing.assert_allclose(got, expected, rtol=1e-6, atol=1e-3)
     flow = solve_sld_load_flow(drawing)
-    assert abs(flow["OL"].currents[0]) == pytest.approx(abs(flow["L1"].currents[0]), rel=1e-6)
+    # the open line also carries the current of `LOAD_CONDUCTANCE` at the load
+    assert abs(flow["OL"].currents[0]) == pytest.approx(abs(flow["L1"].currents[0]), rel=1e-5)
     for fault_type in ("three_phase", "single_line_to_ground"):
         got, expected = (
             solve_sld_iec_fault(d, fault_type).solution.fault.phase_currents

@@ -71,6 +71,7 @@ from .elplek_iec60909 import (
     IecThreeWindingTransformer,
 )
 from .elplek_load_flow import (
+    LOAD_CONDUCTANCE,
     ELPLEK_LOAD_SCENARIOS,
     ElplekGenerator,
     ElplekLoad,
@@ -1003,6 +1004,7 @@ def solve_sld_load_flow(
             calculation=calculation,
             unconnected=flags,
             elplek_stop=True,
+            load_conductance=LOAD_CONDUCTANCE,
             source_impedance=_TAP_SOURCE_IMPEDANCE,
         )
         flow, taps = tapped.load_flow, tapped.taps
@@ -1033,5 +1035,6 @@ def solve_sld_load_flow(
                 loads=data.loads,
                 unconnected=flags,
                 elplek_stop=True,
+                load_conductance=LOAD_CONDUCTANCE,
             )
     return SldLoadFlowResult(data, flow, taps, _component_states(data, flow, taps), tapped)

@@ -21,6 +21,7 @@ from elplek.sld_all_buses import solve_sld_superposition_all_buses
 from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
 from elplek.sld_initial_state import solve_sld_initial_state
 from elplek.sld_load_flow import NegativeLoadWarning, solve_sld_load_flow
+from elplek.sld_load_flow_currents import sld_load_flow_current
 from elplek.sld_open_line import solve_sld_open_line_fault
 from elplek.sld_sequence_impedances import solve_sld_sequence_impedances
 
@@ -83,9 +84,9 @@ def test_fault_from_the_nominal_state(example) -> None:
 def test_load_flow(example, recwarn) -> None:
     result = solve_sld_load_flow(example)
     for label, shown in LOAD_FLOW.items():
-        [current] = result["L" + label[1]].currents
+        current = sld_load_flow_current(result, label)
         currents = [current * rect(1, -2 * pi / 3 * phase) for phase in range(3)]
-        assert beyond(currents, shown) < 7e-5, label  # 0.010 A of 87 A
+        assert beyond(currents, shown) < 2e-5, label
     assert not [one for one in recwarn if one.category is NegativeLoadWarning]
 
 

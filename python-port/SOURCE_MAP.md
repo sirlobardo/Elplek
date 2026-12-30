@@ -343,15 +343,23 @@ network with the tap load flow's taps.
 `negative_loads.sld` has loads with a negative VA, a negative pf and both, and
 `tests/test_negative_loads.py` compares them with Elplek 0.9945: the load flow, and the
 three-phase fault from the nominal state and from the load flow. Of the 84 values, the parts of
-the phase currents, 76 are within half a unit of the fourth digit. The other eight, six of them
-of the load flow, differ by at most 0.010 A in 87 A, which was not traced. With the sign of VA
-left out the fault is 1399.7 A, where Elplek shows 1481 A. With both negative the load is
+the phase currents, 78 are within half a unit of the fourth digit, and the other six at most
+0.0015 A beyond. Elplek measures these currents on the other side of the bus, where the current
+of the line comes from the difference of two voltages in 32 bits; with this arithmetic the
+port's equations scatter by up to 0.001 A, but do not give Elplek's last digits. With the sign
+of VA left out the fault is 1399.7 A, where Elplek shows 1481 A. With both negative the load is
 capacitive in the load flow. `Loadmat` says "The generating PQ bus ... cannot be used in this
 calculation" of every load with a VA of zero or less outside the load flow and calculates all
 the same; the last such load stays on the screen. The port gives one `NegativeLoadWarning` with
 all the loads whose VA is negative. It gives none for a VA of zero, in the relay coordination
 calculator, nor in IEC 60909 faults, where Elplek has the message too, by its source, although
 loads have no effect.
+
+In the load flow `Loadmat` also puts 1e-7 S to earth at the bus of each load that is not
+isolated, "for numerical reasons": 1.2 mA per load at 20 kV and 23 mA at 400 kV. The port left it
+out until this comparison, where the current transformers showed 0.005 A more than the loads. It is
+`LOAD_CONDUCTANCE` now. The angle in Elplek's export after a load flow, which has seven digits,
+confirms it (see "ATP export").
 
 Asynchronous machines have no code of their own in `loadflow.pas`: they are the
 constant impedance of the nameplate equivalent (`ASMotmat`). In the fault,
@@ -3220,8 +3228,9 @@ voltage, the generator's terminal voltage and loads of V / I instead of their no
 impedance. `format_atp` takes such a load flow with `load_flow`. Compared with the file
 Elplek 0.9945 wrote right after the load flow of `lf_transformer_connections.sld`, with a D-Y
 and a D-D transformer, a capacitor bank, a line with a load at its middle and a generator:
-the same 128 lines, two of them differing in the sixth digit of a source's angle
-(0.1528148 for 0.1528178 degrees). And with the file Elplek 0.9945 wrote after "Yv=i" of
+the same 128 lines, one of them differing in the last digit of the feeder's angle
+(0.1528176 for 0.1528178 degrees; 0.1528148 before the port had the conductance at the
+loads). And with the file Elplek 0.9945 wrote after "Yv=i" of
 `export_open_line_unsymmetrical.sld`, which the port wrote, with an impedance, an
 unsymmetrical load earthed through an impedance and an open line fault: the same 62 lines,
 one differing in the last digit of the feeder's angle (-0.0309970 for -0.0309969 degrees).
@@ -3350,8 +3359,7 @@ As the ATP export, Elplek writes the state of the last calculation; after a load
 generator has the load flow's internal voltage (`GetGenPar` reads it with `GetVar`), and
 `format_emtp` takes the load flow with `load_flow`. This was predicted before Elplek's file
 was read: for `lf_transformer_connections.sld` right after its load flow, the same 78 lines,
-two of them differing in the sixth digit (the generator's 11209.8 V at 7.1725 degrees for
-11209.9 V at 7.17249 degrees, and the feeder's angle). For
+one of them differing in the last digit of the feeder's angle. For
 `export_open_line_unsymmetrical.sld` after "Yv=i", with an impedance, an unsymmetrical load
 and an open line fault, the same 42 lines, one differing in the last digit of the feeder's
 angle, as in the ATP file. A synchronous motor is written with its internal voltage (`SMotRes`) and,

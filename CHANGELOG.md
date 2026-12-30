@@ -21,6 +21,8 @@ Python functions may still change between minor versions.
 - Faults from the nominal state, the initial state and the other studies with nominal loads took a
   load with a negative VA as an inductive one. It has the sign of its VA now, which was compared
   with Elplek. This changes the initial state of Elplek's example `elgerd.sld`.
+- The load flow has the conductance of 1e-7 S that Elplek puts at each load. Currents change by
+  about 1 mA per load at 20 kV and 23 mA at 400 kV, and exports after a load flow agree better.
 - The documentation said that Elplek has no capacitive load.
 
 ## [0.3.13] - 2026-12-29

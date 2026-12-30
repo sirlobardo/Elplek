@@ -29,6 +29,28 @@ def _radial_network() -> Network:
     return network
 
 
+def test_conductance_at_the_loads() -> None:
+    loads = [ElplekLoad(1, 0.3 + 0.1j), ElplekLoad(3, 0.2 + 0.1j), ElplekLoad(3, 0.1 + 0j)]
+    result = solve_elplek_load_flow(
+        _radial_network(), slack_voltages={1: 1.0}, loads=loads, load_conductance=0.01
+    )
+    with_shunts = _radial_network()
+    with_shunts.shunts += [Shunt(1, 0.01), Shunt(3, 0.02)]
+    expected = solve_elplek_load_flow(with_shunts, slack_voltages={1: 1.0}, loads=loads)
+    assert result.bus_voltages == pytest.approx(expected.bus_voltages)
+    assert result.slack_powers[1] == pytest.approx(expected.slack_powers[1])
+    # not at a load that is isolated
+    flags = ElplekUnconnected(generators=(), loads=(True, True, True))
+    first, second = (
+        solve_elplek_load_flow(
+            _radial_network(), slack_voltages={1: 1.0}, loads=loads, unconnected=flags,
+            load_conductance=conductance,
+        ).slack_powers[1]
+        for conductance in (0.0, 0.01)
+    )  # fmt: skip
+    assert first == second
+
+
 def test_one_generator_matches_a_pv_bus_load_flow() -> None:
     network = _radial_network()
     result = solve_elplek_load_flow(
