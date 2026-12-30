@@ -310,7 +310,7 @@ def _line_values(
 
 
 def _zero_sequence(name: str, component: SldComponent) -> list[str]:
-    """R0 or X0 below R or X, as when they keep the 1 ohm/km of a new line.
+    """R0 or X0 below R or X, as when they were not entered: a new line has 0, one of Elplek's 1 ohm/km.
 
     `Transm_line_check` of Elplek tells of the same.
     """

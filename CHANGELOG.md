@@ -9,6 +9,8 @@ Python functions may still change between minor versions.
 
 ### Added
 
+- The documentation has a page with all the components, what their parameters are, which
+  calculation uses them and what to watch for.
 - *Help > Documentation* opens the documentation in the browser.
 - *Messages* and `pyplek info` tell of a load whose VA is zero and of a line whose zero-sequence
   impedance is below the positive-sequence one, as when R0 and X0 were not entered. Elplek tells of

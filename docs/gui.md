@@ -673,8 +673,8 @@ circuit or a source is missing, those that are not in use are named. In
   studies in which such a load is only an impedance tell of it, as Elplek does;
 - a load whose VA is zero;
 - a line longer than 1000 km, as with a length in metres, or of more than 30 Ω/km;
-- a line whose R0 is below R or X0 below X, as when they keep the 1 Ω/km of a new line. A cable may
-  have a smaller X0;
+- a line whose R0 is below R or X0 below X, as when they were not entered. A cable may have a
+  smaller X0;
 - a transformer whose resistance is above 30 % of its nominal impedance or whose no-load current is
   above 50 % of the nominal one, as when Io1 is typed in per cent;
 - an induction motor above 100 MW, or below 10 kW from 1 kV on, as with a power in kilowatts;
@@ -790,7 +790,8 @@ selected lines.
 ## Changes
 
 The Properties panel has the label of the selected component, whether it is in use, whether a
-breaker is closed, and its parameters. Their names are those that they have in Python. Below them is
+breaker is closed, and its parameters. Their names are those that they have in Python;
+[Components and parameters](components.md) explains them. Below them is
 the meaning of the current one, from the comments in Elplek's source. A double click, or typing on a
 line, changes a value; the decimal sign may be a point or a comma, and numbers are kept with six
 digits, as in Elplek's files. What is not a number, or a label that the file cannot hold, is
