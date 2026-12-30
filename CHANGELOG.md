@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.16] - 2026-12-30
+
+Still alpha. More slips that give wrong results are told of, a wire opens where a component is put
+on it, and the documentation has a first network and its first relays, step by step. The results of
+the calculations are the same as in 0.3.15.
+
 ### Added
 
 - The documentation has a first network, step by step: drawing it, its data, a load flow, faults and
@@ -699,7 +705,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.15...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.16...python-port
+[0.3.16]: https://github.com/sirlobardo/Elplek/compare/v0.3.15...v0.3.16
 [0.3.15]: https://github.com/sirlobardo/Elplek/compare/v0.3.14...v0.3.15
 [0.3.14]: https://github.com/sirlobardo/Elplek/compare/v0.3.13...v0.3.14
 [0.3.13]: https://github.com/sirlobardo/Elplek/compare/v0.3.12...v0.3.13
