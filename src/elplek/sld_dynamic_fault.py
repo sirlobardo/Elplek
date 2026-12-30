@@ -135,6 +135,7 @@ _CURRENT_TRANSFORMERS = ("Current Transformer", "Sum Current Transformer", SUMMI
 _NO_EARTH = 1e-9  # of the largest admittance, the least that a path to earth has
 _APART_ADMITTANCE = 1e-7  # of the largest admittance, to earth in a part without a path
 _BOLTED_ADMITTANCE = 1e9  # of the largest one, as in `load_flow_fault_network`
+_NO_IMPEDANCE = 1e12  # S, in place of the admittance of a source without impedance
 _FELT_CHANGE = 0.0025  # of the current before the fault, or A below 1 A
 
 
@@ -557,6 +558,12 @@ def _hold_at_zero(matrix: np.ndarray, rows: Sequence[int]) -> None:
         matrix[row, row] = 1
 
 
+def _without_impedance(matrix: np.ndarray, held: Sequence[int], fault: int) -> None:
+    """At the fault itself V = 0 is not enough: its current must find no impedance there."""
+    if fault in held:
+        matrix[fault, fault] = _NO_IMPEDANCE
+
+
 def _ideal_feeder_buses(data: SldLoadFlowNetwork) -> list[int]:
     """The buses of the feeders without impedance in the positive or negative sequence."""
     components = data.diagram.components
@@ -935,7 +942,7 @@ def _results(
     ``state`` and the samples are without the phase shifts; ``phases`` has them.
     ``undisturbed`` is the state before the fault.
     ``passive`` has the negative and zero sequences without the sources that have no
-    impedance there; their currents are what the rest of their bus takes.
+    impedance there; their currents are what the rest of their bus and a fault there take.
     """
     rows = state.bus_index
     count = len(samples)
@@ -1008,6 +1015,8 @@ def _results(
             else:
                 rest = voltages[:, sequence] @ passive[sequence - 1].T
                 current[:, sequence] = -rest[:, source.node]
+                if source.node == rows[fault_bus]:
+                    current[:, sequence] -= short[:, sequence]
         into[place] = {0: current}
     if fault_type in ("single_line_to_ground", "double_line_to_ground_ab"):
         # ``grCTres``: the host's current in each sequence, given out at the first point;
@@ -1109,9 +1118,13 @@ def solve_sld_dynamic_fault(
             if earth and earthed:
                 zero[source.node, source.node] += 1 / earthed
         passive_negative, passive_zero = negative.copy(), zero.copy()
-        _hold_at_zero(negative, [s.node for s, (z, _) in zip(state.sources, sequences) if not z])
+        held = [s.node for s, (z, _) in zip(state.sources, sequences) if not z]
+        _hold_at_zero(negative, held)
+        _without_impedance(negative, held, rows[fault_bus])
         if earth:
-            _hold_at_zero(zero, [s.node for s, (_, z) in zip(state.sources, sequences) if not z])
+            held = [s.node for s, (_, z) in zip(state.sources, sequences) if not z]
+            _hold_at_zero(zero, held)
+            _without_impedance(zero, held, rows[fault_bus])
             # A part of the zero sequence without the fault has no voltage. It may also have
             # no earth, as a load behind an open breaker, and its equations no solution.
             _hold_at_zero(zero, rows_apart(zero, rows[fault_bus]))

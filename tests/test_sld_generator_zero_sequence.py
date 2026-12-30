@@ -14,7 +14,9 @@ from pathlib import Path
 
 import pytest
 
+from elplek.gui.edit import change_parameter
 from elplek.sld import read_sld
+from elplek.sld_all_buses import solve_sld_superposition_all_buses
 from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
 from elplek.sld_sequence_impedances import solve_sld_sequence_impedances
 
@@ -61,6 +63,25 @@ def test_the_generator_gives_the_zero_sequence_current() -> None:
     # a radial network: what CT7 measures comes from the generator
     assert fault.sequence_currents("G1", 0)[0][2] == pytest.approx(
         fault.sequence_currents("CT7", 0)[0][2]
+    )
+
+
+@pytest.mark.parametrize("fault_type", ["single_line_to_ground", "double_line_to_ground_ab"])
+def test_a_fault_at_the_bus_of_the_generator(fault_type) -> None:
+    """The impedance is 0 there. It was 1 ohm, and the current less than half."""
+    diagram = read_sld(SLD)
+    place = next(i for i, c in enumerate(diagram.components) if c.kind == "Generator")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fault = solve_sld_dynamic_fault(diagram, fault_type, fault_at="B3", times=[0.0])
+        near = change_parameter(diagram, place, "X0", "1e-9")
+        other = solve_sld_dynamic_fault(near, fault_type, fault_at="B3", times=[0.0])
+    superposition = solve_sld_superposition_all_buses(diagram, fault_type)["B3"]
+    currents = fault.fault_currents[0]
+    assert currents == pytest.approx(other.fault_currents[0], rel=1e-6, abs=1e-3)
+    assert currents == pytest.approx(superposition, rel=1e-6, abs=1e-3)
+    assert fault.sequence_currents("G1", 0)[0] == pytest.approx(
+        other.sequence_currents("G1", 0)[0], rel=1e-6, abs=1e-3
     )
 
 

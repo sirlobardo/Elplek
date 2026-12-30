@@ -11,11 +11,17 @@ Python functions may still change between minor versions.
 
 - The bus matrices Ybus and Zbus of the three sequences, in S and ohm or in per unit: *Bus matrices*
   in the *Study* menu, `pyplek matrices` and `elplek.sld_bus_matrices`. Elplek does not show them.
-- The calculation of a three-phase or line-to-earth fault step by step, with the equations, the values
+- The calculation of a fault with DYN step by step, with the equations, the values
   in them and the voltages at the buses: *Calculation step by step* in *Report...*, and
   `pyplek report --of calculation`.
 - A component that is connected to nothing opens a wire too when it is dragged onto it, as a new one
   does.
+
+### Fixed
+
+- A dynamic fault to earth at the bus of a generator whose Rs, X0 and earthing are all 0 had 1 Ω in
+  the zero sequence instead of 0, and gave a much smaller current. The current of that generator
+  had no zero sequence. IEC 60909, superposition and faults at other buses were not affected.
 
 ## [0.3.16] - 2026-12-30
 

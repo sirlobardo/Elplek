@@ -58,8 +58,8 @@ $$
 
 ## The whole calculation
 
-pyplek writes these steps for any network, with its values in the equations. Calculate a three-phase
-fault (F5) or one from line to earth (F7) with DYN, open *File* → *Report...* and choose
+pyplek writes these steps for any network, with its values in the equations. Calculate one of the
+four faults (F5 to F8) with DYN, open *File* → *Report...* and choose
 *Calculation step by step*. It can be saved as PDF, text or a web page. In the terminal:
 
 ```powershell
@@ -74,7 +74,9 @@ pyplek report first-network.sld --of calculation --type 3ph --at B2 --output cal
   tenths of a percent up to more than one percent, because DYN also takes their reactance Xq″.
 - Ybus is written up to 6 buses. A larger one is in the tab *Matrices*.
 - Lines with mutual coupling are in the matrices but have no line in the table of the components.
-- Diagrams with a terminating star, faults between two lines and IEC 60909 are not shown so yet.
+- A fault between two phases is between a and b. Its symmetrical components are those of phase c, which
+  has no fault. So I1 = −I2 without earth, and the three sequence networks are in parallel with it.
+- Diagrams with a terminating star and IEC 60909 are not shown so yet.
 
 ## What they contain
 

@@ -1,14 +1,18 @@
 """The steps of a fault calculation by symmetrical components, to follow them by hand.
 
-The fault is a three-phase one or one from line to earth, by superposition: the voltage before the
-fault (`solve_sld_initial_state`) and the bus matrices (`elplek.sld_bus_matrices`), with the
-subtransient reactances of the machines. This is the beginning of Elplek's dynamic fault, which
+The fault is calculated by superposition: from the voltage before the fault
+(`solve_sld_initial_state`) and the bus matrices (`elplek.sld_bus_matrices`), with the subtransient
+reactances of the machines. This is the beginning of Elplek's dynamic fault, which
 `solve_sld_dynamic_fault` calculates in another way; it is given for comparison.
+
+A fault between two phases is between a and b, as in Elplek. Its symmetrical components are those
+of phase c, which has no fault, because the equations are the simplest so.
 """
 
 from __future__ import annotations
 
 import warnings
+from cmath import exp, pi
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -32,7 +36,14 @@ from .sld_load_flow import _STAR, SldLoadFlowNetwork
 from .sld_sequence_impedances import _generator_impedance, _motor_impedance, _subtransient
 from .symmetrical_components import sequence_to_phase_currents
 
-FAULTS = ("three_phase", "single_line_to_ground")
+FAULTS = {  # and the phase whose symmetrical components are taken
+    "three_phase": "a",
+    "line_to_line_ab": "c",
+    "single_line_to_ground": "a",
+    "double_line_to_ground_ab": "c",
+}
+_EARTH = ("single_line_to_ground", "double_line_to_ground_ab")
+_A = exp(2j * pi / 3)
 _INFINITE = complex(float("inf"))
 _OPEN = 1e-12  # S, below which nothing flows
 
@@ -59,8 +70,9 @@ class ComponentImpedance:
 class SldFaultSteps:
     """The values of each step, in V, A and ohm, per phase.
 
-    ``row`` is that of the faulted bus in the matrices. ``before`` has the voltages of phase a
-    before the fault, by row. ``sequence_currents`` and ``phase_currents`` are those of the fault, and
+    ``row`` is that of the faulted bus in the matrices. ``reference`` is the phase of the
+    symmetrical components, and ``before`` has its voltages before the fault, by row.
+    ``sequence_currents`` (1, 2, 0) and ``phase_currents`` are those of the fault, and
     ``sequence_voltages`` and ``phase_voltages`` have the voltages during the fault, by row, or are
     ``None`` if a fault to earth has no way back. ``dynamic`` has the phase currents of the dynamic
     fault at its beginning.
@@ -71,6 +83,7 @@ class SldFaultSteps:
     fault_place: int
     row: int
     matrices: SldBusMatrices
+    reference: str
     components: tuple[ComponentImpedance, ...]
     before: tuple[complex, ...]
     impedances: Three
@@ -157,7 +170,7 @@ def sld_fault_steps(
 ) -> SldFaultSteps:
     """The values of a fault, step by step. The arguments are as in `solve_sld_dynamic_fault`."""
     if fault_type not in FAULTS:
-        raise ValueError("the calculation is only shown for three-phase and line-to-earth faults")
+        raise ValueError(f"fault_type must be one of {', '.join(FAULTS)}")
     if any(c.kind == _STAR and c.in_use for c in diagram.components):
         raise SldError("the calculation is not shown for diagrams with a terminating star")
     dynamic = solve_sld_dynamic_fault(
@@ -170,19 +183,18 @@ def sld_fault_steps(
     data = dynamic.data
     bus, place = _fault_bus(diagram, data.nodes, fault_at)
     row = matrices.nodes.index(bus)
-    before = tuple(complex(state._voltages[0, 0, state._rows[node]]) for node in matrices.nodes)
+    reference = FAULTS[fault_type]
+    turn = _A if reference == "c" else 1
+    before = tuple(
+        turn * complex(state._voltages[0, 0, state._rows[node]]) for node in matrices.nodes
+    )
     columns = [matrices.impedance[name][:, row] for name in ("positive", "negative", "zero")]
     z1, z2, z0 = (complex(column[row]) for column in columns)
     if z1 == 0:
         raise SldError("the fault is at a feeder without impedance: its current has no limit")
-    if fault_type == "three_phase":
-        currents = before[row] / z1, 0j, 0j
-    elif np.isfinite(z0):
-        currents = (before[row] / (z1 + z2 + z0),) * 3
-    else:
-        currents = 0j, 0j, 0j
+    currents = _currents(fault_type, before[row], z1, z2, z0)
     voltages = None
-    if fault_type == "three_phase" or np.isfinite(z0):
+    if fault_type not in _EARTH or np.isfinite(z0):
         voltages = tuple(
             tuple((before[i] if n == 0 else 0) - (complex(column[i]) * current if current else 0)
                   for n, (column, current) in enumerate(zip(columns, currents)))
@@ -190,13 +202,29 @@ def sld_fault_steps(
         )  # fmt: skip
     loads = [elplek_nominal_load_admittance(load) for load in data.loads]
     return SldFaultSteps(
-        diagram, fault_type, place, row, matrices, tuple(_components(data, loads)), before,
-        (z1, z2, z0), currents, _phases(currents),
-        voltages, None if voltages is None else tuple(_phases(one) for one in voltages),
+        diagram, fault_type, place, row, matrices, reference, tuple(_components(data, loads)),
+        before, (z1, z2, z0), currents, _phases(currents, reference), voltages,
+        None if voltages is None else tuple(_phases(one, reference) for one in voltages),
         tuple(complex(value) for value in dynamic.fault_currents[0]),
     )  # fmt: skip
 
 
-def _phases(sequences: Three) -> Three:
+def _currents(fault_type: str, voltage: complex, z1: complex, z2: complex, z0: complex) -> Three:
+    """The positive, negative and zero sequence currents of the fault."""
+    if fault_type == "three_phase":
+        return voltage / z1, 0j, 0j
+    if fault_type == "single_line_to_ground":
+        current = voltage / (z1 + z2 + z0) if np.isfinite(z0) else 0j
+        return current, current, current
+    if fault_type == "line_to_line_ab" or not np.isfinite(z0):
+        current = voltage / (z1 + z2)
+        return current, -current, 0j
+    current = voltage / (z1 + z2 * z0 / (z2 + z0))
+    return current, -current * z0 / (z2 + z0), -current * z2 / (z2 + z0)
+
+
+def _phases(sequences: Three, reference: str) -> Three:
+    """Phases a, b and c. After phase c comes phase a, and then phase b."""
     one, two, zero = sequences
-    return tuple(complex(value) for value in sequence_to_phase_currents(zero, one, two))
+    first, second, third = map(complex, sequence_to_phase_currents(zero, one, two))
+    return (first, second, third) if reference == "a" else (second, third, first)

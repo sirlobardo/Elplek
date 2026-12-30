@@ -986,7 +986,7 @@ def _parser() -> argparse.ArgumentParser:
     sub = command("report", _report, "Elplek's report of the results, or of the parameters")
     sub.add_argument("--of", choices=_REPORTS, default="dynamic",
                      help="a calculation, the parameters of the components, or \"calculation\": "
-                          "a three-phase or line-to-earth fault step by step")
+                          "a fault step by step")
     fault_options(sub, dynamic=False)
     sub.add_argument("--time", type=_real, metavar="S",
                      help="one of the times of a dynamic fault, in seconds")

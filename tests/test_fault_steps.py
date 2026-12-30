@@ -55,13 +55,12 @@ def test_the_current_is_that_of_the_superposition(path) -> None:
             except SldError:  # one of the other buses has a feeder without impedance
                 continue
             assert steps.phase_currents == pytest.approx(other, rel=1e-6, abs=1e-3)
-            # by definition nothing is left of phase a at the fault
-            if steps.phase_voltages is not None:
-                assert abs(steps.phase_voltages[steps.row][0]) < 1e-6 * abs(steps.before[steps.row])
+            if steps.phase_voltages is not None:  # what the fault joins has one voltage
+                a, b, _ = steps.phase_voltages[steps.row]
+                left = a - b if fault == "line_to_line_ab" else a
+                assert abs(left) < 1e-6 * abs(steps.before[steps.row])
             if not any(c.kind in SYNCHRONOUS and c.in_use for c in diagram.components):
-                assert abs(steps.phase_currents[0]) == pytest.approx(
-                    abs(steps.dynamic[0]), rel=1e-6, abs=0.01
-                )
+                assert steps.phase_currents == pytest.approx(steps.dynamic, rel=1e-6, abs=0.01)
 
 
 @pytest.mark.parametrize("name, label", [
@@ -134,19 +133,51 @@ def test_a_fault_without_a_way_to_earth() -> None:
 
 def test_what_has_no_calculation() -> None:
     assert has_calculation(Study("dynamic", "le", fault_at="B2"))
-    for study in (None, Study("iec", "le"), Study("dynamic", "ll"), Study("load-flow"),
+    for study in (None, Study("iec", "le"), Study("load-flow"),
                   Study("dynamic", "le", fault_at=ALL_BUSES)):  # fmt: skip
         assert not has_calculation(study)
-    with pytest.raises(ValueError, match="only shown"):
-        calculation_report(read_sld(FIRST), Study("dynamic", "ll", fault_at="B2"))
+    with pytest.raises(ValueError, match="one place"):
+        calculation_report(read_sld(FIRST), Study("dynamic", "ll", fault_at=ALL_BUSES))
+    with pytest.raises(ValueError, match="fault_type"):
+        sld_fault_steps(read_sld(FIRST), "none", fault_at="B2")
     with pytest.raises(SldError, match="terminating star"):
         sld_fault_steps(read_sld(CASES / "sld" / "open_line_generators_star.sld"), fault_at="A")
 
 
-def test_everything_is_in_portuguese() -> None:
+def test_two_phases_without_and_with_earth() -> None:
+    diagram = read_sld(FIRST)
+    steps = sld_fault_steps(diagram, "line_to_line_ab", fault_at="B3")
+    one, two, zero = steps.sequence_currents
+    assert steps.reference == "c" and one == -two and zero == 0
+    assert abs(steps.phase_currents[0]) == pytest.approx(3**0.5 * abs(one))
+    assert steps.phase_currents[2] == pytest.approx(0, abs=1e-9)
+    text = as_text(calculation_report(diagram, Study("dynamic", "ll", fault_at="B3")))
+    assert "I1 = − I2 = V / (Z1 + Z2)" in text and "1704.2 A" in text and "Z0" not in text
+    steps = sld_fault_steps(diagram, "double_line_to_ground_ab", fault_at="B3")
+    a, b, c = steps.phase_currents
+    assert a + b == pytest.approx(3 * steps.sequence_currents[2])
+    assert abs(c) < 1e-9
+    text = as_text(calculation_report(diagram, Study("dynamic", "lle", fault_at="B3")))
+    assert "Zp = (Z2 · Z0) / (Z2 + Z0)" in text and "Ia + Ib = 3 · I0 = 1089.1 A" in text
+
+
+def test_two_phases_to_earth_without_a_way_to_earth() -> None:
+    diagram = read_sld(CASES / "sld" / "dynamic_transformer_loops.sld")
+    steps = sld_fault_steps(diagram, "double_line_to_ground_ab", fault_at="M3")
+    other = sld_fault_steps(diagram, "line_to_line_ab", fault_at="M3")
+    assert steps.phase_currents == other.phase_currents and steps.phase_voltages is None
+    text = as_text(calculation_report(diagram, Study("dynamic", "lle", fault_at="M3")))
+    assert "without earth" in text and "5. Check" in text
+
+
+@pytest.mark.parametrize("fault", ["3ph", "ll", "le", "lle"])
+@pytest.mark.parametrize("name, label", [
+    (FIRST, "B3"), (CASES / "sld" / "dynamic_transformer_loops.sld", "M3"),
+])  # fmt: skip
+def test_everything_is_in_portuguese(fault, name, label) -> None:
     language.use("pt")
     try:
-        text = as_text(calculation_report(read_sld(FIRST), Study("dynamic", "le", fault_at="B3")))
+        text = as_text(calculation_report(read_sld(name), Study("dynamic", fault, fault_at=label)))
     finally:
         language.use("en")
     for word in (" the ", " fault", "Bus ", "Before", "sequence", "Component ", "Check"):

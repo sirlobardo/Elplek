@@ -765,7 +765,7 @@ diagram is fitted to one sheet, and below it are the name of the file, the study
   of the bus. A bus whose nominal voltage is still the 1000 V of a new one, in a network of another
   voltage, has that remark instead. A dynamic fault has the results of one time, which can be
   chosen.
-- **Calculation step by step**, after a three-phase or line-to-earth fault with DYN: the impedances
+- **Calculation step by step**, after a fault with DYN at one place: the impedances
   of the components, the bus matrices, the voltage before the fault, the equations with their values,
   the current, and the voltages of the buses. See
   [Bus matrices](bus-matrices.md#the-whole-calculation).

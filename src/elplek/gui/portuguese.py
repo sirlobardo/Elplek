@@ -139,9 +139,24 @@ _MENUS = {
         " curto-circuito está na diagonal",
     "The column of Zbus for a fault at {}": "Coluna da Zbus para um curto-circuito em {}",
     "Voltage before the fault": "Tensão pré-falta",
-    "Before the fault": "Pré-falta",
-    "Between phase a and earth at {}, in the network without a fault":
-        "Entre a fase a e a terra em {}, na rede sem falta",
+    "Before the fault, phase {}": "Pré-falta, fase {}",
+    "The fault is between the phases a and b. Phase c has no fault, and the symmetrical "
+    "components are those of it. In the equations a turns a value by 120°":
+        "O curto-circuito é entre as fases a e b. A fase c não está em falta, e as componentes "
+        "simétricas são referidas a ela. Nas equações, a gira um valor em 120°",
+    "The positive and the negative sequence network are in parallel":
+        "Os circuitos de sequência positiva e negativa ficam em paralelo",
+    "The three sequence networks are in parallel. Zp is that of the negative and the zero "
+    "sequence together":
+        "Os três circuitos de sequência ficam em paralelo. Zp é a impedância das sequências "
+        "negativa e zero juntas",
+    "The zero sequence has no way to earth. Its impedance is infinite, and the currents are "
+    "those of a fault without earth":
+        "A sequência zero não tem caminho para a terra. A impedância dela é infinita, e as "
+        "correntes são as de um curto-circuito bifásico",
+    "The current to earth": "Corrente para a terra",
+    "Between phase {} and earth at {}, in the network without a fault":
+        "Entre a fase {} e a terra em {}, na rede sem falta",
     "The three phases are alike, so there is only the positive sequence":
         "As três fases são iguais, por isso só existe a sequência positiva",
     "The zero sequence has no way to earth. Its impedance is infinite, and no current "
@@ -169,8 +184,6 @@ _MENUS = {
         "estão nas matrizes",
     "the calculation is shown for a fault at one place":
         "o memorial existe para um curto-circuito em um só local",
-    "the calculation is only shown for three-phase and line-to-earth faults":
-        "o memorial só existe para curtos-circuitos trifásicos e fase-terra",
     "the calculation is not shown for diagrams with a terminating star":
         "o memorial não existe para diagramas com estrela terminal",
     "Bus &matrices (Ybus and Zbus)": "&Matrizes de barra (Ybus e Zbus)",
