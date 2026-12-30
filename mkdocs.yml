@@ -37,6 +37,7 @@ nav:
   - Home: index.md
   - Getting started: getting-started.md
   - Your first network: first-network.md
+  - Your first relays: first-relays.md
   - Graphical interface: gui.md
   - Components and parameters: components.md
   - Relays: relays.md

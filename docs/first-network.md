@@ -140,6 +140,6 @@ pyplek load-flow first-network.sld --set TL1.len=2.5
 
 ## And then
 
-- [Relays](relays.md) for the protection, and [how their curves are shown](gui.md#relay-curves).
+- [Your first relays](first-relays.md) protects this network.
 - [Studies](gui.md#studies) for all the calculations of the window and what the results show.
 - [Command line](command-line.md) and [Using it from Python](python.md) to repeat calculations.

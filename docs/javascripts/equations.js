@@ -3,7 +3,7 @@
 
 const SIGNS = {
   alpha: "α", beta: "β", varphi: "φ", pi: "π", Omega: "Ω", circ: "°", cos: " cos",
-  cdot: " · ", times: " × ", le: " ≤ ", angle: "∠ ",
+  cdot: " · ", times: " × ", le: " ≤ ", ge: " ≥ ", angle: "∠ ",
   qquad: "\u2003\u2003", ",": " ", " ": " ", left: "", right: "",
 };
 const OPERATORS = { "+": " + ", "-": " − ", "=": " = ", "<": " &lt; ", ">": " &gt; ", ",": ", " };
