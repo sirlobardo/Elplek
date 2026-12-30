@@ -11,6 +11,9 @@ Python functions may still change between minor versions.
 
 - *Messages* and `pyplek info` tell of a capacitor of 1 F or more, as when the value is typed in
   microfarads.
+- The IEC 60909 studies tell of a three-winding transformer whose factor KT is more than 10 % from
+  that of the standard, as with a tertiary of a much smaller rated power. The currents are still
+  those of Elplek.
 - Three networks of the literature are compared: the test network of IEC TR 60909-4 and the load
   flows of nine buses of Anderson and Fouad and of the IEEE 14-bus system. The first
   shows three rules in which Elplek, and so pyplek, differs from the standard;

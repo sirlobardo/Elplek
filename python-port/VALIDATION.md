@@ -51,7 +51,8 @@ test network of IEC TR 60909-4 shows them (`tests/test_published_networks.py`):
   three factors KT with the primary power, and that of X23 with the voltage of side 1. The
   standard takes the smaller rated power of each pair of windings. With a tertiary of 50 of 350 MVA the
   fault on its bus is 14 % larger in Elplek and here; on the other buses the three-phase
-  current changes by less than 0.01 %.
+  current changes by less than 0.01 %. The IEC 60909 studies tell of every such factor that is more
+  than 10 % from that of the standard.
 - **Power stations without an on-load tap changer.** Elplek has the factor KS for all of them; the
   standard has KSO, with the range pG of the generator's voltage. With 7.5 % the fault on
   the generator's bus is 3.4 % smaller in Elplek and here, and on the nearest high-voltage bus

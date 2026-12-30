@@ -1554,6 +1554,12 @@ _CALCULATIONS = {
     "3w Transformer {}: X{} >= {}": "Transformador de três enrolamentos {}: X{} >= {}",
     "{}: Small magnetization current. Default used. See parameter Hint":
         "{}: corrente de magnetização pequena, foi usado o valor padrão",
+    "{}: the factor KT of {} is {} % smaller than in IEC 60909, because Elplek calculates it "
+    "with VA and V1":
+        "{}: o fator KT de {} é {} % menor que o da IEC 60909, porque o Elplek o calcula com VA e V1",
+    "{}: the factor KT of {} is {} % larger than in IEC 60909, because Elplek calculates it "
+    "with VA and V1":
+        "{}: o fator KT de {} é {} % maior que o da IEC 60909, porque o Elplek o calcula com VA e V1",
     "{} : directionality not in use": "{}: a direcionalidade não está em uso",
     "generator {} has no positive power P": "o gerador {} não tem potência P positiva",
     "feeder {}: the voltage Vpp must be above 0":

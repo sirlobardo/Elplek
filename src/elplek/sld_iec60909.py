@@ -120,6 +120,8 @@ _LINE = "Transmission line/km"
 _INDUCTION_MOTOR = "Asynchronous Motor or Generator"
 _IDEAL = "Ideal 1:1 YD transformer"
 _SMALLEST_MOTOR_REACTANCE = 0.001  # ohm, X" of a synchronous motor in `SMotmat`
+_NO_POWER = 1000.0  # VA; new components have 1 VA
+_FACTOR_DEVIATION = 0.1  # of KT, from which on it is told
 _EARTHED = ("Impedance", "Capacitor", "Sequence Impedance")  # may have an end at earth
 _MEASURING = ("Current Transformer", "Sum Current Transformer", SUMMING_TRANSFORMER)
 _GROUND_CURRENT = "Ground current trafo"
@@ -877,6 +879,41 @@ def sld_iec_network(
     return replace(data, fault_at_auxiliary=_at_auxiliary(data, nodes))
 
 
+def warn_of_three_winding_factors(diagram: SldDiagram) -> None:
+    """Tell of factors KT that are far from those of IEC 60909-0.
+
+    Elplek divides X12 (X1), X13 (X3) and X23 (X2) by V1^2/VA. The standard takes the smaller
+    rated power of the two windings, and X23 at the voltage of side 2.
+    """
+    for component in diagram.components:
+        if component.kind != _THREE_WINDING or not component.in_use:
+            continue
+        v1, v2, power = (_value(component, name) for name in ("V1", "V2", "VA"))
+        if min(v1, v2) <= 0 or power <= _NO_POWER:
+            continue
+        second, third = (
+            given if given > _NO_POWER else power  # a power that is not given
+            for given in (_value(component, "VAs"), _value(component, "VAt"))
+        )
+        for name, base in (
+            ("X1", v1**2 / min(power, second)),
+            ("X3", v1**2 / min(power, third)),
+            ("X2", v2**2 / min(second, third)),
+        ):  # fmt: skip
+            reactance = _value(component, name)
+            if reactance <= 0:
+                continue
+            ratio = (1 + 0.6 * reactance / base) / (1 + 0.6 * reactance * power / v1**2)
+            if abs(ratio - 1) <= _FACTOR_DEVIATION:
+                continue
+            side = "smaller" if ratio < 1 else "larger"
+            warnings.warn(
+                f"{component.label}: the factor KT of {name} is {100 * abs(ratio - 1):.0f} % "
+                f"{side} than in IEC 60909, because Elplek calculates it with VA and V1",
+                stacklevel=3,
+            )
+
+
 def solve_sld_iec_fault(
     diagram: SldDiagram,
     fault_type: FaultType = "three_phase",
@@ -890,6 +927,8 @@ def solve_sld_iec_fault(
     ``fault_at`` is described at `sld_iec_network` and the other arguments at
     `solve_elplek_iec_fault`.
     """
+    if impedance_correction and not ideal_transformers:
+        warn_of_three_winding_factors(diagram)
     data = sld_iec_network(diagram, fault_at=fault_at)
     return SldIecFault(
         data,

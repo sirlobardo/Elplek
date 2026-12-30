@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import warnings
 from pathlib import Path
 
 import pytest
@@ -12,8 +13,10 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "python-port" / "reference-ca
 import compare_published_networks as published  # noqa: E402
 
 from elplek import elplek_iec60909 as iec  # noqa: E402
+from elplek.gui.edit import change_parameter  # noqa: E402
 from elplek.sld import read_sld  # noqa: E402
-from elplek.sld_iec60909 import solve_sld_iec_fault  # noqa: E402
+from elplek.sld_iec60909 import sld_iec_network, solve_sld_iec_fault  # noqa: E402
+from elplek.sld_iec_all_buses import solve_sld_iec_all_buses  # noqa: E402
 
 LINE_TO_EARTH = (24.6526, 15.9722, 10.4106, 9.0498, 17.0452)  # kA at B1 to B5
 
@@ -90,6 +93,40 @@ def test_peak_currents_with_the_motors_at_20_hz(standard, monkeypatch) -> None:
     for place, expected in enumerate(published.PEAK):
         peak = published.currents(diagram, published.BUSES[place])[1]
         assert peak == pytest.approx(expected, rel=5e-4), published.BUSES[place]
+
+
+def _factor_warnings(diagram, **options) -> list[str]:
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        solve_sld_iec_fault(diagram, fault_at="B8", **options)
+        solve_sld_iec_all_buses(diagram, **options)
+    return sorted({str(one.message) for one in caught if "factor KT" in str(one.message)})
+
+
+def test_factors_far_from_the_standard_are_told() -> None:
+    # T5 and T6, with windings of the same power, are only 7 % away
+    diagram = read_sld(published.IEC)
+    assert _factor_warnings(diagram) == [
+        f"{label}: the factor KT of X3 is 25 % smaller than in IEC 60909, because Elplek "
+        "calculates it with VA and V1"
+        for label in ("T3", "T4")
+    ]
+    assert not _factor_warnings(diagram, impedance_correction=False)
+
+
+def test_a_smaller_secondary_changes_the_factor_of_x1() -> None:
+    diagram = read_sld(published.IEC)
+    place = next(i for i, c in enumerate(diagram.components) if c.label == "T3")
+    text = " ".join(_factor_warnings(change_parameter(diagram, place, "VAs", "20e6")))
+    # 1 + 0.6 * 0.21 * 20 / 350 against 1 + 0.6 * 0.21
+    assert "T3: the factor KT of X1 is 11 % smaller" in text
+
+
+def test_the_warned_factor_is_that_of_the_calculation(request) -> None:
+    transformer = sld_iec_network(read_sld(published.IEC), fault_at="B8").three_winding_transformers
+    own = transformer[0].correction_factors[1]
+    request.getfixturevalue("standard")
+    assert own / transformer[0].correction_factors[1] == pytest.approx(0.75, abs=0.005)
 
 
 def test_line_to_earth_faults_with_the_factors_of_the_standard(standard) -> None:

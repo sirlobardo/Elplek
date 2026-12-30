@@ -32,7 +32,7 @@ from .elplek_iec60909 import _Equipment, _equipment, iec_voltage_factor
 from .sld import SldDiagram, SldError
 from .sld_all_buses import FAULTS as _FAULTS
 from .sld_all_buses import fault_currents, places_of_faults
-from .sld_iec60909 import sld_iec_network
+from .sld_iec60909 import sld_iec_network, warn_of_three_winding_factors
 
 _SEQUENCES = {
     "three_phase": ("positive",),
@@ -104,6 +104,8 @@ def solve_sld_iec_all_buses(
     ``places`` is ``buses``, ``voltmeters`` or ``both``. The other arguments are those of
     `solve_sld_iec_fault`.
     """
+    if impedance_correction and not ideal_transformers:
+        warn_of_three_winding_factors(diagram)
     if fault_type not in _FAULTS:
         raise ValueError(f"fault_type must be one of {', '.join(_FAULTS)}")
     components = diagram.components
