@@ -107,6 +107,7 @@ Elplek, what follows its source only and what the port refuses.
   `transformer`, and
   `bench`, which times the calculations on many diagrams in one process, and `check`,
   which runs the comparators of `reference-cases/`.
+  `--set LABEL.PARAMETER=VALUE` calculates with other values than those of the file.
   `pyplek COMMAND --help` lists the options; `--csv` writes the numbers as CSV.
 
 ## Development and validation

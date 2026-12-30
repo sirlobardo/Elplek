@@ -8,6 +8,7 @@ pyplek fault network.sld --type le --ct              # dynamic fault, also the C
 pyplek fault network.sld --old-state load-flow       # "use old initial state"
 pyplek iec network.sld --type 3ph --at B2            # IEC 60909 fault on a bus
 pyplek load-flow network.sld --tap-changers
+pyplek fault network.sld --type le --set F1.X1=0.45  # with another value, only this time
 pyplek relays network.sld --type ll                  # when the overcurrent relays act
 pyplek distance network.sld --type le                # impedances and zones of distance relays
 pyplek export network.sld --atp network.atp
@@ -31,6 +32,28 @@ pyplek feeder --voltage 13800 --power 500e6 --x-r 10       # impedances of a sho
 pyplek transformer --voltage 13800 --power 1e6 --z 5 --x-r 6    # impedances of a nameplate
 pyplek bench diagrams/ --calc fault,iec --repeat 10   # time the calculations
 pyplek check                                         # compare the port with Elplek
+```
+
+Every command that reads a diagram takes `--set LABEL.PARAMETER=VALUE`, as often as needed. It
+calculates with these values, and the file stays as it is:
+
+```powershell
+pyplek fault network.sld --type le --set F1.X1=0.45 --set T1.Rg1=10
+pyplek load-flow network.sld --set TL2.in_use=0        # without the line TL2
+pyplek write network.sld changed.sld --set F1.X1=0.45  # to keep them
+```
+
+- [Components and parameters](components.md) has the names and units, and a wrong name gets the list
+  of those that the component has. Capital and small letters differ. Values are in V, A, VA and Ω.
+- `in_use=0` leaves a component out of the calculation, and `in_use=1` takes it in. For a line this
+  is not the parameter of the same name, which only belongs to the graph of the curves.
+- A component without a label, or whose label another one has too, cannot be changed so.
+- A label with spaces needs quotes: `--set "Line 1.len=12"`.
+
+With `--csv` a script can make a table, here in PowerShell for some earthing resistances:
+
+```powershell
+foreach ($r in 0, 5, 10, 20) { pyplek fault network.sld --type le --set "T1.Rg1=$r" --csv }
 ```
 
 `pyplek report` writes the [reports of the window](gui.md#reports) on the screen or, with

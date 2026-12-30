@@ -18,6 +18,8 @@ Python functions may still change between minor versions.
 - The power that the percentages of a transformer belong to can be chosen, also the one with fans.
 - A new base can keep the per unit values in place of the ohms, loads are in per unit in the
   scenarios too, and the p.u. calculator opens with the base of the component.
+- `--set LABEL.PARAMETER=VALUE`, in every command that reads a diagram, calculates with other values
+  without changing the file; `--set TL2.in_use=0` leaves a component out. Elplek has nothing alike.
 - `pyplek feeder` gives the impedances of a feeder from its short-circuit currents or powers, and
   `pyplek transformer` those of a transformer from its nameplate in percent, also with three windings.
 - The documentation has a page with all the components, what their parameters are, which
