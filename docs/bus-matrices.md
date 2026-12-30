@@ -56,6 +56,26 @@ $$
 I_a = \frac{3 V_{B2}}{Z_{22,1} + Z_{22,2} + Z_{22,0}}
 $$
 
+## The whole calculation
+
+pyplek writes these steps for any network, with its values in the equations. Calculate a three-phase
+fault (F5) or one from line to earth (F7) with DYN, open *File* → *Report...* and choose
+*Calculation step by step*. It can be saved as PDF, text or a web page. In the terminal:
+
+```powershell
+pyplek report first-network.sld --of calculation --type le --at B3
+pyplek report first-network.sld --of calculation --type 3ph --at B2 --output calculation.html
+```
+
+![The calculation of a line-to-earth fault](images/gui-calculation.png)
+
+- At its end the current is compared with that of the DYN fault at 0 s, which the program calculates
+  in another way. Without synchronous machines both are the same. With them they can differ by some
+  tenths of a percent up to more than one percent, because DYN also takes their reactance Xq″.
+- Ybus is written up to 6 buses. A larger one is in the tab *Matrices*.
+- Lines with mutual coupling are in the matrices but have no line in the table of the components.
+- Diagrams with a terminating star, faults between two lines and IEC 60909 are not shown so yet.
+
 ## What they contain
 
 - The network is that of the button "Z012": machines with their subtransient reactances, loads with

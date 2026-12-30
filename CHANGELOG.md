@@ -11,6 +11,9 @@ Python functions may still change between minor versions.
 
 - The bus matrices Ybus and Zbus of the three sequences, in S and ohm or in per unit: *Bus matrices*
   in the *Study* menu, `pyplek matrices` and `elplek.sld_bus_matrices`. Elplek does not show them.
+- The calculation of a three-phase or line-to-earth fault step by step, with the equations, the values
+  in them and the voltages at the buses: *Calculation step by step* in *Report...*, and
+  `pyplek report --of calculation`.
 - A component that is connected to nothing opens a wire too when it is dragged onto it, as a new one
   does.
 

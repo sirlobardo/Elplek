@@ -2209,6 +2209,14 @@ Zbus is compared with `solve_sld_sequence_impedances` at the buses of all refere
 (`tests/test_bus_matrices.py`); they agree within 1e-8. Where a part has no earth Elplek adds
 1e-10 S and shows some 1e10 ohm, and the matrix has infinity.
 
+### Calculation step by step
+
+`elplek.sld_fault_steps` is not from Elplek. It calculates a fault by superposition from the bus
+matrices and gives every value on the way. `tests/test_fault_steps.py` compares the current with
+`solve_sld_superposition_all_buses`, and with the dynamic fault at 0 s. The latter is the same
+without synchronous machines. With Xq" = X" it is the same with them too, except in
+`coupled_lines_two_voltages.sld` (4e-4), where it is the same again without the mutual impedances.
+
 ### Superposition and Z012 at all buses
 
 `elplek.sld_all_buses` ports the other two methods of the dialog. Both use the network of

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 
 from PySide6.QtCore import QMarginsF, Qt
@@ -31,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..sld import SldDiagram
+from .calculation_report import calculation_report, has_calculation
 from .language import tr
 from .report import (
     Report,
@@ -43,7 +45,7 @@ from .report import (
 )
 from .study import Study, StudyResult
 
-RESULTS, PARAMETERS = "results", "parameters"
+RESULTS, PARAMETERS, CALCULATION = "results", "parameters", "calculation"
 FORMATS = {".pdf": "PDF (*.pdf)", ".txt": "Text (*.txt)", ".html": "Web page (*.html)"}
 
 
@@ -99,6 +101,8 @@ class ReportDialog(QDialog):
         self.kind = QComboBox()
         if result is not None:
             self.kind.addItem(tr("Results"), RESULTS)
+        if has_calculation(study) and result is not None:
+            self.kind.addItem(tr("Calculation step by step"), CALCULATION)
         self.kind.addItem(tr("Parameters"), PARAMETERS)
         self.time = QComboBox()
         times = [] if result is None else [f.time for f in result.frames if f.time is not None]
@@ -173,14 +177,18 @@ class ReportDialog(QDialog):
         self.show_report()
 
     def show_report(self, *_: object) -> None:
-        results = self.kind.currentData() == RESULTS
-        self.form.setRowVisible(self.time, results and self.time.count() > 0)
+        kind = self.kind.currentData()
+        self.form.setRowVisible(self.time, kind == RESULTS and self.time.count() > 0)
         for box in (self.groups, self.meanings, self.zeros):
-            self.form.setRowVisible(box, not results)
+            self.form.setRowVisible(box, kind == PARAMETERS)
+        self.form.setRowVisible(self.scope, kind != CALCULATION)
+        self.form.setRowVisible(self.scope_hint, kind != CALCULATION and not self._marked)
         places = self._marked if self.scope.currentData() else None
         common = {"places": places, "file": self._path.name,
                   "comments": self.comments.toPlainText()}  # fmt: skip
-        if results:
+        if kind == CALCULATION:
+            self.report = self._calculation(common["file"], common["comments"])
+        elif kind == RESULTS:
             self.report = results_report(
                 self._diagram, self._result, self._study,
                 step=max(self.time.currentIndex(), 0), **common,
@@ -195,6 +203,14 @@ class ReportDialog(QDialog):
         self.preview.setHtml(as_html(self.report))
         bar.setValue(at)
         self.told.clear()
+
+    def _calculation(self, file: str, comments: str) -> Report:
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")  # the study has told of them
+                return calculation_report(self._diagram, self._study, file, comments)
+        except (ArithmeticError, LookupError, ValueError, RuntimeError) as error:
+            return Report(tr("Calculation of the fault"), messages=(tr(str(error)),))
 
     def _copy(self) -> None:
         QGuiApplication.clipboard().setText(as_text(self.report))
@@ -212,7 +228,7 @@ class ReportDialog(QDialog):
         dialog.deleteLater()
 
     def _save(self) -> None:
-        kind = tr("results" if self.kind.currentData() == RESULTS else "parameters")
+        kind = tr(self.kind.currentData())
         name = f"{self._path.stem}-{kind}.pdf"
         name, _ = QFileDialog.getSaveFileName(
             self, tr("Save the report"), str(self._path.with_name(name)),

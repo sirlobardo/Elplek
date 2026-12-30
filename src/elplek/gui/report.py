@@ -52,13 +52,28 @@ class Table:
 
 
 @dataclass(frozen=True)
+class Fraction:
+    over: str
+    under: str
+
+
+@dataclass(frozen=True)
+class Formula:
+    """An equation, whose parts are texts and fractions. ``Z_1`` is a Z with a small 1 below."""
+
+    title: str
+    parts: tuple[str | Fraction, ...]
+    remark: str = ""
+
+
+@dataclass(frozen=True)
 class Report:
     """Its texts are in the language of the window already."""
 
     title: str
     facts: tuple[tuple[str, str], ...] = ()
     messages: tuple[str, ...] = ()
-    tables: tuple[Table, ...] = ()
+    tables: tuple[Table | Formula, ...] = ()
 
 
 def marked(diagram: SldDiagram) -> tuple[int, ...]:
@@ -428,7 +443,8 @@ def _relay_tables(
 
 def widest(report: Report) -> int:
     """The characters of the widest line of the tables."""
-    return max((sum(_widths(table)) + 2 * len(table.columns) for table in report.tables), default=0)
+    tables = [table for table in report.tables if isinstance(table, Table)]
+    return max((sum(_widths(table)) + 2 * len(table.columns) for table in tables), default=0)
 
 
 def is_wide(report: Report) -> bool:
@@ -438,6 +454,35 @@ def is_wide(report: Report) -> bool:
 def _widths(table: Table) -> list[int]:
     lines = [table.columns, *table.rows]
     return [min(max(map(len, column)), 60) for column in zip(*lines)]
+
+
+def _formula_text(formula: Formula) -> str:
+    """The equation in one line, where a fraction is a/b."""
+    def part(text: str) -> str:
+        text = text.replace("_", "")
+        return f"({text})" if re.search(r" [+−·∠] ", text) else text
+
+    return " ".join(
+        f"{part(one.over)} / {part(one.under)}" if isinstance(one, Fraction)
+        else one.replace("_", "") for one in formula.parts
+    )  # fmt: skip
+
+
+def _formula_html(formula: Formula) -> str:
+    def written(text: str) -> str:
+        return re.sub(r"_(\w+)", r"<sub>\1</sub>", escape(text)).replace(" ", "&nbsp;")
+
+    cells = []
+    for one in formula.parts:
+        if isinstance(one, Fraction):
+            cells.append(
+                "<td><table cellspacing='0' cellpadding='1'>"
+                f"<tr><td align='center' class='over'>{written(one.over)}</td></tr>"
+                f"<tr><td align='center'>{written(one.under)}</td></tr></table></td>"
+            )
+        else:
+            cells.append(f"<td style='vertical-align: middle'>{written(one)}</td>")
+    return f"<table cellspacing='0' cellpadding='2'><tr>{''.join(cells)}</tr></table>"
 
 
 def as_text(report: Report) -> str:
@@ -457,7 +502,10 @@ def as_text(report: Report) -> str:
         for number, table in enumerate(tables):
             lines += [""] * (number > 0)
             if table.remark:
-                lines.append(table.remark)
+                lines += textwrap.wrap(table.remark, 98)
+            if isinstance(table, Formula):
+                lines.append("  " + _formula_text(table))
+                continue
             widths = _widths(table)
             for row in (table.columns, *table.rows):
                 name, *values = row
@@ -476,6 +524,7 @@ p { margin-top: 4px; margin-bottom: 4px; }
 td, th { padding-left: 6px; padding-right: 6px; }
 th { background-color: #E8EDF5; font-weight: 600; }
 td.odd { background-color: #F6F8FB; }
+td.over { border-bottom: 1px solid #1F2937; }
 .quiet { color: #4B5563; }
 """
 
@@ -495,6 +544,9 @@ def as_html(report: Report) -> str:
         for table in tables:
             if table.remark:
                 out.append(f"<p class='quiet'>{escape(table.remark)}</p>")
+            if isinstance(table, Formula):
+                out.append(_formula_html(table))
+                continue
             out.append("<table cellspacing='0' cellpadding='3'><thead><tr>")
             left = {0} | {i for i, name in enumerate(table.columns) if name == tr("Meaning")}
             for number, name in enumerate(table.columns):

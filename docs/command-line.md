@@ -24,6 +24,7 @@ pyplek impedance-sum network.sld TL1 TL2
 pyplek k0 network.sld TL1
 pyplek complex div 0.1+0.4j 2@30                     # the k0 window's complex calculator
 pyplek report network.sld --of load-flow --tap-changers   # Elplek's report of the results
+pyplek report network.sld --of calculation --type le --at B2   # a fault step by step
 pyplek report network.sld --of parameters --output data.html
 pyplek write network.sld copy.sld                    # as Elplek 0.995 saves it
 pyplek write network.sld tidy.sld --separate         # no components on top of each other

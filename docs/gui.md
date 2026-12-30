@@ -753,7 +753,7 @@ diagram is fitted to one sheet, and below it are the name of the file, the study
 
 ### Reports
 
-*File > Report...* (Ctrl+Shift+R) shows Elplek's two reports, as they will be on paper:
+*File > Report...* (Ctrl+Shift+R) shows Elplek's two reports and the calculation of a fault, as they will be on paper:
 
 ![The report of a line-to-earth fault](images/gui-report.png)
 
@@ -765,6 +765,10 @@ diagram is fitted to one sheet, and below it are the name of the file, the study
   of the bus. A bus whose nominal voltage is still the 1000 V of a new one, in a network of another
   voltage, has that remark instead. A dynamic fault has the results of one time, which can be
   chosen.
+- **Calculation step by step**, after a three-phase or line-to-earth fault with DYN: the impedances
+  of the components, the bus matrices, the voltage before the fault, the equations with their values,
+  the current, and the voltages of the buses. See
+  [Bus matrices](bus-matrices.md#the-whole-calculation).
 - **Parameters**: how many components of each kind there are, and their data. Relays have all their
   groups of settings, or only the one in use. What each parameter is and those that are zero can be
   added; how withstand curves are drawn is then in it too.

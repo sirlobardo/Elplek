@@ -116,6 +116,63 @@ _MENUS = {
     "&Clear results": "&Limpar os resultados",
     "&Load flow": "&Fluxo de carga",
     "&Sequence impedances at the place": "&Impedâncias de sequência no local",
+    "Calculation step by step": "Memorial de cálculo",
+    "calculation": "memorial",
+    "Calculation of the fault": "Memorial de cálculo do curto-circuito",
+    "Values are per phase, and voltages are to earth":
+        "Os valores são por fase, e as tensões são em relação à terra",
+    "Impedances of the components": "Impedâncias dos componentes",
+    "Sources, loads and machines, between their bus and earth. Machines have their "
+    "subtransient reactance":
+        "Fontes, cargas e máquinas, entre a barra e a terra. As máquinas têm a reatância "
+        "subtransitória",
+    "Lines, transformers and other components between two buses. A transformer has the "
+    "impedance at the first side while the second one is short-circuited":
+        "Linhas, transformadores e outros componentes entre duas barras. O transformador tem "
+        "a impedância vista do primeiro lado com o segundo em curto-circuito",
+    "Impedances of the network at the fault": "Impedâncias da rede no local do curto-circuito",
+    "The admittances of the components give the bus admittance matrix of each sequence, "
+    "and its inverse is the bus impedance matrix. The impedance at the fault is on its "
+    "diagonal":
+        "As admitâncias dos componentes formam a matriz admitância de barra de cada "
+        "sequência, e a inversa dela é a matriz impedância de barra. A impedância no local do"
+        " curto-circuito está na diagonal",
+    "The column of Zbus for a fault at {}": "Coluna da Zbus para um curto-circuito em {}",
+    "Voltage before the fault": "Tensão pré-falta",
+    "Before the fault": "Pré-falta",
+    "Between phase a and earth at {}, in the network without a fault":
+        "Entre a fase a e a terra em {}, na rede sem falta",
+    "The three phases are alike, so there is only the positive sequence":
+        "As três fases são iguais, por isso só existe a sequência positiva",
+    "The zero sequence has no way to earth. Its impedance is infinite, and no current "
+    "flows":
+        "A sequência zero não tem caminho para a terra. A impedância dela é infinita, e não "
+        "circula corrente",
+    "The three sequence networks are in series":
+        "Os três circuitos de sequência ficam em série",
+    "Voltages during the fault": "Tensões durante a falta",
+    "At bus i for a fault at bus k. V is the voltage before the fault, and Z an element "
+    "of the column of Zbus above":
+        "Na barra i para um curto-circuito na barra k. V é a tensão pré-falta, e Z um "
+        "elemento da coluna da Zbus acima",
+    "The phases follow from the sequences, with a = 1 ∠ 120°":
+        "As fases resultam das sequências, com a = 1 ∠ 120°",
+    "Check": "Conferência",
+    "This calculation": "Este cálculo",
+    "Dynamic fault at 0 s": "Curto-circuito dinâmico em 0 s",
+    "The dynamic fault of the program is calculated in another way":
+        "O curto-circuito dinâmico do programa é calculado de outra forma",
+    "The difference is {} %": "A diferença é de {} %",
+    "The dynamic fault also has the reactances Xq″ of synchronous machines, which are not in "
+    "the matrices":
+        "O curto-circuito dinâmico também usa as reatâncias Xq″ das máquinas síncronas, que não "
+        "estão nas matrizes",
+    "the calculation is shown for a fault at one place":
+        "o memorial existe para um curto-circuito em um só local",
+    "the calculation is only shown for three-phase and line-to-earth faults":
+        "o memorial só existe para curtos-circuitos trifásicos e fase-terra",
+    "the calculation is not shown for diagrams with a terminating star":
+        "o memorial não existe para diagramas com estrela terminal",
     "Bus &matrices (Ybus and Zbus)": "&Matrizes de barra (Ybus e Zbus)",
     "Matrices": "Matrizes",
     "Bus impedance matrix (Zbus)": "Matriz impedância de barra (Zbus)",

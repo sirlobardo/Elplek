@@ -812,17 +812,24 @@ def _export(arguments: argparse.Namespace, out: _Output) -> None:
         write_emtp(diagram, arguments.emtp, scenario=arguments.scenario)
 
 
-_REPORTS = ("dynamic", "iec", "load-flow", "initial-state", "z012", "parameters")
+_REPORTS = ("dynamic", "iec", "load-flow", "initial-state", "z012", "parameters", "calculation")
 
 
 def _report(arguments: argparse.Namespace, out: _Output) -> None:
     # these do not need the packages of the window
-    from .gui.report import as_html, as_text, marked, parameter_report, results_report
+    from .gui.report import marked, parameter_report, results_report
     from .gui.study import Study, run_study
 
     diagram, target = _diagram(arguments), arguments.output
     if target is not None and target.suffix.lower() not in (".txt", ".html"):
         raise SystemExit("--output needs a name that ends with .txt or .html")
+    if arguments.of == "calculation":
+        from .gui.calculation_report import calculation_report
+
+        study = Study("dynamic", arguments.type, arguments.at, scenario=arguments.scenario)
+        report = calculation_report(diagram, study, arguments.file.name, arguments.comments)
+        _write_report(report, target)
+        return
     places = marked(diagram) if arguments.marked else None
     if places == ():
         raise SystemExit("no component of the diagram is marked for the report")
@@ -845,6 +852,12 @@ def _report(arguments: argparse.Namespace, out: _Output) -> None:
                                  else "this calculation has no times")  # fmt: skip
             step = times.index(arguments.time)
         report = results_report(diagram, result, study, step=step, **common)
+    _write_report(report, target)
+
+
+def _write_report(report, target: Path | None) -> None:
+    from .gui.report import as_html, as_text
+
     if target is not None:
         text = as_html(report) if target.suffix.lower() == ".html" else as_text(report)
         target.write_text(text, encoding="utf-8")
@@ -972,7 +985,8 @@ def _parser() -> argparse.ArgumentParser:
                      help="the window's result R, for add-result and mulconj-result")
     sub = command("report", _report, "Elplek's report of the results, or of the parameters")
     sub.add_argument("--of", choices=_REPORTS, default="dynamic",
-                     help="a calculation, or the parameters of the components")
+                     help="a calculation, the parameters of the components, or \"calculation\": "
+                          "a three-phase or line-to-earth fault step by step")
     fault_options(sub, dynamic=False)
     sub.add_argument("--time", type=_real, metavar="S",
                      help="one of the times of a dynamic fault, in seconds")
