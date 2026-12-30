@@ -7,6 +7,11 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.13] - 2026-12-29
+
+Still alpha. pyplek is compared with published results that do not come from Elplek, and tells
+of a correction factor that is far from that of IEC 60909. The calculations are those of 0.3.12.
+
 ### Added
 
 - *Messages* and `pyplek info` tell of a capacitor of 1 F or more, as when the value is typed in
@@ -617,7 +622,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.12...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.13...python-port
+[0.3.13]: https://github.com/sirlobardo/Elplek/compare/v0.3.12...v0.3.13
 [0.3.12]: https://github.com/sirlobardo/Elplek/compare/v0.3.11...v0.3.12
 [0.3.11]: https://github.com/sirlobardo/Elplek/compare/v0.3.10...v0.3.11
 [0.3.10]: https://github.com/sirlobardo/Elplek/compare/v0.3.9...v0.3.10
