@@ -810,23 +810,54 @@ always keep V, A and Ω, so the choice never changes a result.
   ohms stay when they change and the percentages do not. A reactance of 0.15 per unit of the machine
   is 15 %.
 - **Per unit** is of a base voltage in kV and a base power in MVA, which every component has for
-  itself and the file keeps. A new base changes the values that are shown, not the component. The
-  base voltage is that of the side where the parameter is: V1 for the impedances of a transformer.
+  itself and the file keeps. A new base changes the values that are shown, not the component. With
+  *A new base keeps the values in pu* it is the other way round: V, A and Ω change, and so do the
+  results. The base voltage is that of the side where the parameter is: V1 for the impedances of a
+  transformer. *Calculator...* opens the p.u. calculator with this base.
 
-In percent a transformer with two windings has four lines more: Z and X/R, and Z0 and X0/R0. For a
-nameplate with Z = 8 % and X/R = 20, type 8 at Z and then 20 at X/R; R and X follow. Changing Z
-keeps X/R, and changing X/R keeps Z.
+*Impedances by* chooses the quantities to type for a transformer in percent, a line and a feeder. The
+parameters follow, and only they are kept in the file.
+
+- **Z and X/R**, **Z and R** and **Z and angle** are for transformers in percent. For a nameplate with
+  Z = 8 % and X/R = 20, type 8 at Z and then 20 at X/R. Changing one of the two keeps the other.
+- With **three windings** there is such a Z for each pair, as in a test report: Z12, Z13 and Z23, with
+  their X/R, resistance or angle and their zero sequence impedance. The resistances of the pairs
+  become those of the single windings, one of which may be negative.
+- **Size and angle** is for lines, per kilometre, and for feeders.
+- **Short circuit** is for a feeder of which the utility gave the fault currents or powers.
+- **Fault and ratios** is for a feeder of which the three-phase fault and the ratios Z2/Z1, X0/X1 and
+  R0/X0 are known. The ratios stay when the fault changes.
+
+*Base power*, in percent, is the power that the percentages belong to. With two windings it is VAn or
+VAnf, the one with fans. With three it can be one power for all pairs, the smaller one of each pair,
+or powers of your own at VApUD (for 1-2 and 1-3) and VAsUD (for 2-3). The ohms stay when it changes:
+choose it before you type percentages.
+
+#### A feeder by its short circuit
+
+Enter the voltage, then the three-phase current or power and X1/R1, then the earthing, and at the end
+the one-phase current or power and X0/R0. With 13.8 kV, 500 MVA and X/R = 10 for three phases and
+400 MVA and X0/R0 = 5 for one phase, the current I3ph is 20.9 kA.
+
+- S3ph = √3 Vpp I3ph and S1ph = √3 Vpp I1ph.
+- The voltage is the one of the feeder and there is no factor c of IEC 60909. If the utility
+  calculated the fault with c · Un, enter the current divided by c.
+- The three-phase values make Z2 equal to Z1. They, the voltage and the earthing keep the one-phase
+  current, as long as a zero sequence impedance exists for it.
+- A one-phase current that would need a negative zero sequence impedance is refused, and the message
+  has the largest one that is possible.
+
+#### What is not converted
 
 What cannot be converted keeps its unit, which the last column shows: an angle, a time, an impedance
 while the nominal power is 0. Besides:
 
 - R, X and S of a line are in per unit those of the whole line, and need its length.
 - C of a capacitor is in per unit its reactance.
-- With three windings, X1, X2 and X3 can be in percent, of the powers that were chosen in Elplek or
-  else of the primary one. The nameplate has Z, which is nearly X when R is small. The resistances
-  are those of single windings and stay in Ω.
+- R1, R2 and R3 of three windings are those of single windings and stay in Ω in percent.
 - X2 of three windings is on side 2, and its base voltage is always V2.
-- A load has no per unit while a [scenario](#load-scenarios) is shown.
+- The power factor and the multiplier of a load are plain numbers, also in a
+  [scenario](#load-scenarios).
 
 Several selected components can be changed together, each with its own base: 8 at Z gives all the
 transformers 8 % of their own nominal values.

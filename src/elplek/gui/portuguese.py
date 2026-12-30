@@ -272,7 +272,7 @@ _CALCULATORS = {
     "Base voltage (kV)": "Tensão base (kV)",
     "Units": "Unidades",
     "V, A and ohm": "V, A e ohm",
-    "Percent of the nominal values": "% dos valores nominais",
+    "Percent of the nominal values": "% dos nominais",
     "The diagram always keeps V, A and ohm. Values that are typed in per unit or in percent are "
     "converted": "O diagrama sempre guarda V, A e ohm. Os valores digitados em pu ou em "
     "porcentagem são convertidos",
@@ -280,25 +280,103 @@ _CALCULATORS = {
     "X2 is on side 2: its base voltage is V2.": "X2 está no lado 2: a tensão base dela é V2.",
     "Percent of the nominal voltages and powers. Enter those first.":
         "Porcentagem das tensões e potências nominais. Preencha essas primeiro.",
-    "Percent of {} and VAn of each one. Enter those first.":
-        "Porcentagem de {} e VAn de cada um. Preencha esses primeiro.",
-    "Enter {} and VAn first: the percentages belong to them.":
-        "Preencha primeiro {} e VAn: as porcentagens se referem a eles.",
+    "Percent of the nominal voltage and power of each one. Enter those first.":
+        "Porcentagem da tensão e da potência nominais de cada um. Preencha essas primeiro.",
+    "Enter {} and {} first: the percentages belong to them.":
+        "Preencha primeiro {} e {}: as porcentagens se referem a eles.",
     "Base:": "Base:",
-    "Enter {} and VAn before the percentages.": "Preencha {} e VAn antes das porcentagens.",
-    "impedance; R and X change with it, and X/R stays":
-        "impedância; R e X mudam com ela, e X/R fica",
-    "reactance to resistance; Z stays": "reatância sobre resistência; Z fica",
-    "zero sequence impedance; R0 and X0 change with it, and X0/R0 stays":
-        "impedância de sequência zero; R0 e X0 mudam com ela, e X0/R0 fica",
-    "zero sequence reactance to resistance; Z0 stays":
-        "reatância sobre resistência de sequência zero; Z0 fica",
+    "Enter {} and {} before the percentages.": "Preencha {} e {} antes das porcentagens.",
+    "Without the factor c of IEC 60909. Enter the voltage first, then the three-phase values, "
+    "which make Z2 equal to Z1, and then those of one phase.": "Sem o fator c da IEC 60909. "
+    "Preencha primeiro a tensão, depois os valores trifásicos, que igualam Z2 a Z1, e por fim os "
+    "monofásicos.",
+    "The other sequences follow the positive one.":
+        "As outras sequências acompanham a positiva.",
+    "A new base keeps the values in pu": "Nova base mantém os valores em pu",
+    "The values in V, A and ohm change then, and with them the results":
+        "Os valores em V, A e ohm mudam, e com eles os resultados",
+    "Calculator...": "Calculadora...",
+    "Open the p.u. calculator with this base": "Abrir a calculadora p.u. com esta base",
+    "Base power": "Potência base",
+    "base power": "potência base",
+    "Smaller VA of pair": "Menor VA do par",
+    "Smaller VAf of pair": "Menor VAf do par",
+    "VA, all at V1": "VA, tudo em V1",
+    "VAs, all at V2": "VAs, tudo em V2",
+    "VAt, all at V3": "VAt, tudo em V3",
+    "VApUD and VAsUD": "VApUD e VAsUD",
+    "Impedances by": "Impedâncias por",
+    "R and X": "R e X",
+    "Size and angle": "Módulo e ângulo",
+    "Short circuit": "Curto-circuito",
+    "Fault and ratios": "Curto e relações",
+    "Z and X/R": "Z e X/R",
+    "Z and R": "Z e R",
+    "Z and angle": "Z e ângulo",
+    "impedance; {} stays when it changes": "impedância; {} fica quando ela muda",
+    "positive sequence impedance; the angle stays when it changes":
+        "impedância de sequência positiva; o ângulo fica quando ela muda",
+    "negative sequence impedance; the angle stays when it changes":
+        "impedância de sequência negativa; o ângulo fica quando ela muda",
+    "earthing impedance; the angle stays when it changes":
+        "impedância de aterramento; o ângulo fica quando ela muda",
+    "impedance; the angle stays when it changes":
+        "impedância; o ângulo fica quando ela muda",
+    "zero sequence impedance; the angle stays when it changes":
+        "impedância de sequência zero; o ângulo fica quando ela muda",
+    "zero sequence impedance; {} stays when it changes":
+        "impedância de sequência zero; {} fica quando ela muda",
+    "impedance between windings {} and {}, on side {}; the angle stays when it changes":
+        "impedância entre os enrolamentos {} e {}, no lado {}; o ângulo fica quando ela muda",
+    "impedance between windings {} and {}, on side {}; {} stays when it changes":
+        "impedância entre os enrolamentos {} e {}, no lado {}; {} fica quando ela muda",
+    "zero sequence impedance between windings {} and {}, on side {}":
+        "impedância de sequência zero entre os enrolamentos {} e {}, no lado {}",
+    "reactance to resistance; {} stays": "reatância sobre resistência; {} fica",
+    "resistance; {} stays": "resistência; {} fica",
+    "angle of the impedance; {} stays": "ângulo da impedância; {} fica",
+    "voltage, phase to phase; the short-circuit current stays":
+        "tensão entre fases; a corrente de curto-circuito fica",
+    "three-phase short-circuit current, Vpp/(√3 Z1)":
+        "corrente de curto-circuito trifásico, Vpp/(√3 Z1)",
+    "three-phase short-circuit power, √3 Vpp I3ph":
+        "potência de curto-circuito trifásico, √3 Vpp I3ph",
+    "angle of the three-phase short-circuit current":
+        "ângulo da corrente de curto-circuito trifásico",
+    "one-phase short-circuit current, √3 Vpp/(Z1 + Z2 + Z0 + 3 Zg)":
+        "corrente de curto-circuito monofásico, √3 Vpp/(Z1 + Z2 + Z0 + 3 Zg)",
+    "one-phase short-circuit power, √3 Vpp I1ph":
+        "potência de curto-circuito monofásico, √3 Vpp I1ph",
+    "angle of the one-phase short-circuit current":
+        "ângulo da corrente de curto-circuito monofásico",
+    "positive sequence reactance to resistance":
+        "reatância sobre resistência de sequência positiva",
+    "zero sequence reactance to resistance; I1ph stays":
+        "reatância sobre resistência de sequência zero; I1ph fica",
+    "negative to positive sequence impedance":
+        "impedância de sequência negativa sobre a positiva",
+    "zero to positive sequence reactance": "reatância de sequência zero sobre a positiva",
+    "zero sequence resistance to reactance":
+        "resistência sobre reatância de sequência zero",
+    "The value must not be negative": "O valor não pode ser negativo",
+    "The value must be above 0": "O valor precisa ser maior que 0",
+    "The impedance must not be smaller than its resistance":
+        "A impedância não pode ser menor que a resistência dela",
+    "The resistance must not be larger than its impedance":
+        "A resistência não pode ser maior que a impedância dela",
+    "Enter the size of the impedance first": "Preencha primeiro o módulo da impedância",
+    "Enter the voltage Vpp first": "Preencha primeiro a tensão Vpp",
+    "Enter the one-phase current first": "Preencha primeiro a corrente monofásica",
     "The ratio of X to R must be above 0": "A relação entre X e R precisa ser maior que 0",
-    "Enter the impedance in percent before the ratio of X to R":
-        "Preencha a impedância em porcentagem antes da relação entre X e R",
-    "The nominal voltage and power must be above 0":
-        "A tensão e a potência nominais precisam ser maiores que 0",
-    "The impedance must not be negative": "A impedância não pode ser negativa",
+    "The angle must be from -90 to 90 degrees": "O ângulo precisa estar entre -90 e 90 graus",
+    "The angle of the current must be from -90 to 0 degrees":
+        "O ângulo da corrente precisa estar entre -90 e 0 graus",
+    "The zero sequence impedance would be negative":
+        "A impedância de sequência zero ficaria negativa",
+    "The zero sequence impedance would be negative: with these three-phase values and this "
+    "earthing the one-phase current is at most {} A, {} VA":
+        "A impedância de sequência zero ficaria negativa: com estes valores trifásicos e este "
+        "aterramento, a corrente monofásica é no máximo {} A, {} VA",
     "Base power (MVA)": "Potência base (MVA)",
     "the bases must be above 0": "as bases precisam ser maiores que 0",
     "the impedances must be at least 0 %": "as impedâncias não podem ser negativas",
@@ -1249,6 +1327,12 @@ _PARAMETERS = {
     "nominal power of the primary": "potência nominal do primário",
     "nominal power of the secondary": "potência nominal do secundário",
     "nominal power of the tertiary": "potência nominal do terciário",
+    "nominal power of the primary with fans": "potência nominal do primário com ventilação",
+    "nominal power of the secondary with fans": "potência nominal do secundário com ventilação",
+    "nominal power of the tertiary with fans": "potência nominal do terciário com ventilação",
+    "own base power for percentages of {} and {}":
+        "potência base própria para as porcentagens de {} e {}",
+    "own base power for percentages of {}": "potência base própria para as porcentagens de {}",
     "connection: 1 is Y-Y-Y, 2 is Y-Y-D": "ligação: 1 é Y-Y-Y, 2 é Y-Y-D",
     "phase shift of the delta: 0 is -30 degrees, 1 is +30":
         "defasagem do delta: 0 é -30 graus, 1 é +30",

@@ -54,28 +54,28 @@ def test_the_percent_of_a_nameplate(transformer) -> None:
 
 
 def test_the_impedance_and_the_ratio(transformer) -> None:
-    changed = bases.change_in(transformer, (0,), "size 1", "10", PERCENT)
-    changed = bases.change_in(changed, (0,), "ratio 1", "20", PERCENT)
+    changed = bases.change_in(transformer, (0,), "typed Z", "10", PERCENT)
+    changed = bases.change_in(changed, (0,), "typed X/R", "20", PERCENT)
     r, x = (float(bases.value_in(changed, (0,), name, PERCENT)) for name in "RX")
     assert hypot(r, x) == pytest.approx(10, rel=1e-4) and x / r == pytest.approx(20, rel=1e-4)
-    changed = bases.change_in(changed, (0,), "size 1", "5", PERCENT)
-    assert bases.value_in(changed, (0,), "ratio 1", PERCENT) == "20"
-    assert bases.value_in(changed, (0,), "size 1", PERCENT) == "5"
+    changed = bases.change_in(changed, (0,), "typed Z", "5", PERCENT)
+    assert bases.value_in(changed, (0,), "typed X/R", PERCENT) == "20"
+    assert bases.value_in(changed, (0,), "typed Z", PERCENT) == "5"
     assert changed.components[0]["X0"] == transformer.components[0]["X0"]
-    zero = bases.change_in(changed, (0,), "size 0", "4", PERCENT)
-    assert bases.value_in(zero, (0,), "size 0", PERCENT) == "4"
+    zero = bases.change_in(changed, (0,), "typed Z0", "4", PERCENT)
+    assert bases.value_in(zero, (0,), "typed Z0", PERCENT) == "4"
     assert zero.components[0]["X"] == changed.components[0]["X"]
 
 
 def test_what_is_refused(transformer) -> None:
     empty = change_parameters(transformer, (0,), "X", "0")
     empty = change_parameters(empty, (0,), "R", "0")
-    for key, text in (("ratio 1", "20"), ("size 1", "-1"), ("size 1", "x"), ("X", "x")):
+    for key, text in (("typed X/R", "20"), ("typed Z", "-1"), ("typed Z", "x"), ("X", "x")):
         with pytest.raises(ValueError):
             bases.change_in(empty, (0,), key, text, PERCENT)
-    some = bases.change_in(empty, (0,), "size 1", "8", PERCENT)
+    some = bases.change_in(empty, (0,), "typed Z", "8", PERCENT)
     with pytest.raises(ValueError):
-        bases.change_in(some, (0,), "ratio 1", "0", PERCENT)
+        bases.change_in(some, (0,), "typed X/R", "0", PERCENT)
     for given in ({"kv": "0"}, {"mva": "-1"}, {"kv": "x"}):
         with pytest.raises(ValueError):
             bases.change_base(empty, (0,), **given)
@@ -172,20 +172,10 @@ def test_x2_in_per_unit_is_on_side_2() -> None:
 
 def test_several_have_each_their_own_base() -> None:
     both = change_parameters(_one("Transformator", 2, V1=138e3, VAn=25e6), (1,), "VAn", "50e6")
-    changed = bases.change_in(both, (0, 1), "size 1", "8", PERCENT)
-    assert bases.value_in(changed, (0, 1), "size 1", PERCENT) == "8"
+    changed = bases.change_in(both, (0, 1), "typed Z", "8", PERCENT)
+    assert bases.value_in(changed, (0, 1), "typed Z", PERCENT) == "8"
     assert shared_value(changed, (0, 1), "X") == bases.VARIES
     assert bases.base_texts(bases.change_base(both, (1,), kv="69"), (0, 1)) == ("varies", "1")
-
-
-def test_a_load_beside_a_scenario_stays_in_va() -> None:
-    load = _one("Load", VA=1e6, Vn=13.8e3)
-    rows = bases.table_in(load, (0,), PER_UNIT, "A").rows
-    assert {row.name: row.unit for row in rows}["VA"] == "VA"
-    assert bases.value_in(load, (0,), "VA", PER_UNIT, "A") == "1e+06"
-    assert bases.value_in(load, (0,), "VA", PER_UNIT) == "1"
-    changed = bases.change_in(load, (0,), "VA", "2e6", PER_UNIT, "A")
-    assert changed.components[0]["VA"] == 2e6
 
 
 @pytest.mark.parametrize("kind", bases.WITH_PER_UNIT)
@@ -200,6 +190,9 @@ def test_what_is_shown_can_be_typed_again(kind, units) -> None:
     for name in ("V1", "V2", "V3", "Vn", "VA", "VAn", "len"):
         if name in SLD_PARAMETERS[kind][0]:
             diagram = change_parameters(diagram, (0,), name, "7000")
+    if units == PERCENT and kind == "Three-winding transformer":  # Z0 is kept as Z0/Z1
+        for name in ("X1", "X2", "X3"):
+            diagram = change_parameters(diagram, (0,), name, "1")
     diagram = bases.change_base(diagram, (0,), kv="13.8", mva="3")
     for row in bases.table_in(diagram, (0,), units).rows:
         if row.unit not in ("pu", "%") or len(row.keys) != 1:

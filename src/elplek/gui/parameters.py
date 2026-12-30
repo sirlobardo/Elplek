@@ -155,6 +155,11 @@ MEANINGS: dict[str, Meanings] = {
         "Z0_23": ("Z0/Z1 between windings 2 and 3", ""),
         "VAs": ("nominal power of the secondary", "VA"),
         "VAt": ("nominal power of the tertiary", "VA"),
+        "VAfp": ("nominal power of the primary with fans", "VA"),
+        "VAfs": ("nominal power of the secondary with fans", "VA"),
+        "VAft": ("nominal power of the tertiary with fans", "VA"),
+        "VApUD": ("own base power for percentages of Z12 and Z13", "VA"),
+        "VAsUD": ("own base power for percentages of Z23", "VA"),
         **_limits(),
     },
     "Autotrafo": {

@@ -10,9 +10,14 @@ Python functions may still change between minor versions.
 ### Added
 
 - The parameters can be typed and shown in per unit of a base, or in percent of the nominal values
-  of transformers and synchronous machines, as in Elplek's windows. Transformers with two windings
-  have Z and X/R then, as on a nameplate. The file keeps V, A and ohm, and the base, as Elplek does.
-  This was missing in the port and had not been told of.
+  of transformers and synchronous machines, as in Elplek's windows. The file keeps V, A and ohm, and
+  the base, as Elplek does. This was missing in the port and had not been told of.
+- Impedances can be typed by other quantities: a feeder by its three-phase and one-phase
+  short-circuit currents or powers, or by the ratios of its sequences; feeders and lines by size and
+  angle; transformers in percent by Z and X/R, R or the angle, with three windings for each pair.
+- The power that the percentages of a transformer belong to can be chosen, also the one with fans.
+- A new base can keep the per unit values in place of the ohms, loads are in per unit in the
+  scenarios too, and the p.u. calculator opens with the base of the component.
 - The documentation has a page with all the components, what their parameters are, which
   calculation uses them and what to watch for.
 - *Help > Documentation* opens the documentation in the browser.

@@ -3460,17 +3460,24 @@ already read and wrote.
 | percent, two windings, of VAn or VAnf | `ShowImpedancesInTrafoBase`, `ShowInOhms` |
 | percent, three windings, eight choices of the power | `Calculate3wBaseImpedances`, `g3w_bpf` |
 | percent of a machine; Elplek shows it per unit | `ImpedInGenPUBase` |
+| Z, R, X/R and Z0 of pairs of windings (`forms.py`) | `Combined3wResistances`, `Winding3wResistances` |
+| feeder by its fault currents or powers (`forms.py`) | `Z0InPowerGrid`, `LLLCurrent`, `LgCurrent` |
+| feeder by its three-phase fault and ratios (`forms.py`) | `Z120` |
+| polar form of lines and feeders (`forms.py`) | `LineParam.pas`, `FeederParam.pas` |
+| loads with a scenario | `ScenarioParToFromPU` (`scenarios.pas`) |
+| a new base that keeps the per unit values | `ChangeOfBase('A')` |
 
 Differences, all on purpose:
 
 - `AVOfromPU`, for a current that is typed in per unit, takes sqrt(3) S/V for the base current,
   three times the S/(sqrt(3) V) with which `PUfromAVO` shows it and which `BaseCurrent` of the
   feeder's window has. The port uses S/(sqrt(3) V) both ways.
-- A new base keeps the physical values; Elplek asks whether to keep those or the per unit ones.
-- Elplek lets the user keep R, the phase or X/R when Z changes; the port keeps X/R.
-- For three windings Elplek takes Z and the resistances of pairs in percent; the port only X.
-- The polar form, the feeder by its fault currents or powers, and the choice of VAnf or of the power
-  for three windings are not ported; a choice that the file has is used.
+- A new base keeps the physical values unless the box in the panel is checked; Elplek asks each time.
+- Elplek shows all its tables side by side; the port shows one form at a time.
+- The feeder by its fault: Elplek's sheet "Power" sets Z2 = Z1 as soon as it is chosen for editing,
+  the port when a three-phase value is typed. If no zero sequence impedance keeps the one-phase
+  current, Elplek warns and does not save; the port changes Z0 as much as Z1.
+- The base for the calculator is copied to it, and changing it there does not change the component.
 
 The conversions follow the source and were not compared with Elplek's screen.
 

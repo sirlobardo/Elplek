@@ -453,6 +453,12 @@ class CalculatorsPanel(PanelTabs):
         layout.addStretch()
         return page
 
+    def set_base(self, kv: str, mva: str) -> None:
+        """That of a component, in kV and MVA."""
+        for field, text in zip(self.bases, (kv, mva)):
+            field.setText(text)
+        self._show_per_unit()
+
     def _show_per_unit(self) -> None:
         try:
             kv, mva, *percents = (number(f.text()) for f in (*self.bases, *self.percents))

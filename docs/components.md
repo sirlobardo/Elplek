@@ -412,11 +412,16 @@ The others differ in this:
 | `Z0_23` |  | Z0/Z1 between windings 2 and 3 | dynamic, IEC |
 | `VAs` | VA | nominal power of the secondary | messages |
 | `VAt` | VA | nominal power of the tertiary | messages |
+| `VAfp` | VA | nominal power of the primary with fans | nothing |
+| `VAfs` | VA | nominal power of the secondary with fans | nothing |
+| `VAft` | VA | nominal power of the tertiary with fans | nothing |
+| `VApUD` | VA | own base power for percentages of Z12 and Z13 | nothing |
+| `VAsUD` | VA | own base power for percentages of Z23 | nothing |
 
 - `type` has to be 1 or 2. A new one has 0, which is refused.
 - **X1, X3 and X2 belong to pairs of windings**, as in the test report: 1-2, 1-3 and 2-3. The first
   two are in ohm of side 1, and X2 in ohm of **side 2**. Per cent values of a test report often have
-  another base power for each pair.
+  another base power for each pair: [choose it](gui.md#per-unit-and-percent) above the table.
 - A ratio Z0/Z1 of zero counts as 1.
 - IEC 60909 uses the power of the primary only.
 - The tap changers leave it alone.
