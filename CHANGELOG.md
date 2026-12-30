@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.18] - 2026-12-30
+
+Still alpha. The breaking current of IEC 60909 is corrected for networks with transformers of
+different phase shifts in one loop, and its calculation is shown step by step. The other results are
+the same as in 0.3.17.
+
 ### Added
 
 - The calculation step by step for IEC 60909: the correction factors, the impedances before and after
@@ -15,17 +21,17 @@ Python functions may still change between minor versions.
 - A fault to earth at every bus tells at which buses no neutral is earthed, as that at one place does.
   This is in *Messages* and `pyplek all-buses`.
 
+### Changed
+
+- The calculation step by step tells of a second reason for a difference from the dynamic fault: the
+  effect of synchronous and asynchronous machines on each other, which Elplek simplifies.
+
 ### Fixed
 
 - The breaking current of IEC 60909 in networks with transformers of different phase shifts in one
   loop. It was calculated without the shifts, which is the same in all other networks, and was up to
   2.4 % too small in the diagrams of the tests. Initial and peak currents were right. Four faults now
   agree with Elplek 0.9945.
-
-### Changed
-
-- The calculation step by step tells of a second reason for a difference from the dynamic fault: the
-  effect of synchronous and asynchronous machines on each other, which Elplek simplifies.
 
 ## [0.3.17] - 2026-12-30
 
@@ -746,7 +752,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.17...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.18...python-port
+[0.3.18]: https://github.com/sirlobardo/Elplek/compare/v0.3.17...v0.3.18
 [0.3.17]: https://github.com/sirlobardo/Elplek/compare/v0.3.16...v0.3.17
 [0.3.16]: https://github.com/sirlobardo/Elplek/compare/v0.3.15...v0.3.16
 [0.3.15]: https://github.com/sirlobardo/Elplek/compare/v0.3.14...v0.3.15
