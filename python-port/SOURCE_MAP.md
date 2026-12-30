@@ -3446,6 +3446,34 @@ Compared with Elplek 0.995's window: 10 kV, 25 MVA, 12 and 5 %; 400 kV, 0.63 MVA
 is 0.2470 from the rounded 0.1235, not 0.2469. All texts agree.
 "Protection Calculator" starts a separate program, `matrixpr.exe`, whose source is not here.
 
+### Parameters in per unit and percent
+
+`elplek.gui.bases` has the conversions of Elplek's windows of parameters. The base voltage in kV
+and power in MVA of a component are `Vref_s` and `Pref_s` of the file (`GetVPref`), which the port
+already read and wrote.
+
+| Here | Elplek |
+| --- | --- |
+| per unit | `AVOfromPU`, `PUfromAVO` and `puCap` (`parametr.pas`); `FeederParam.pas` |
+| X23 of three windings, of V2 | `X23fromPU`, `PUfromX23` |
+| per unit of a whole line | `LineParam.pas` |
+| percent, two windings, of VAn or VAnf | `ShowImpedancesInTrafoBase`, `ShowInOhms` |
+| percent, three windings, eight choices of the power | `Calculate3wBaseImpedances`, `g3w_bpf` |
+| percent of a machine; Elplek shows it per unit | `ImpedInGenPUBase` |
+
+Differences, all on purpose:
+
+- `AVOfromPU`, for a current that is typed in per unit, takes sqrt(3) S/V for the base current,
+  three times the S/(sqrt(3) V) with which `PUfromAVO` shows it and which `BaseCurrent` of the
+  feeder's window has. The port uses S/(sqrt(3) V) both ways.
+- A new base keeps the physical values; Elplek asks whether to keep those or the per unit ones.
+- Elplek lets the user keep R, the phase or X/R when Z changes; the port keeps X/R.
+- For three windings Elplek takes Z and the resistances of pairs in percent; the port only X.
+- The polar form, the feeder by its fault currents or powers, and the choice of VAnf or of the power
+  for three windings are not ported; a choice that the file has is used.
+
+The conversions follow the source and were not compared with Elplek's screen.
+
 ## Next development stages
 
 1. Couple asynchronous-machine states to the dynamic fault path, including

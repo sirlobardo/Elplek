@@ -107,7 +107,7 @@ from ..sld_saved_graphs import (
 )
 from ..sld_symbols import SLD_SYMBOLS
 from ..sld_write import format_sld
-from . import draw, find, notes, problems, settings, several, sheet, theme
+from . import bases, draw, find, notes, problems, settings, several, sheet, theme
 from .calculators import put_sum
 from .calculators_panel import CAPACITORS, K0, PER_UNIT, SUM, CalculatorsPanel
 from .colors import NAMES as COLOR_NAMES
@@ -484,6 +484,11 @@ def _table(*headers: str) -> QTableWidget:
 
 _NAMES = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 _VALUES = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+_UNITS = {
+    bases.PHYSICAL: "V, A and ohm",
+    bases.PER_UNIT: "Per unit",
+    bases.PERCENT: "Percent of the nominal values",
+}
 
 
 def _fill(table: QTableWidget, columns: Sequence[str], rows: Sequence[Sequence[str]]) -> None:
@@ -529,6 +534,8 @@ class MainWindow(QMainWindow):
         self._keep_timer.timeout.connect(self._keep_copies)
         self.selected: int | None = None  # the only one
         self._together: tuple[int, ...] = ()  # those whose parameters are shown
+        self._chosen_units = bases.PHYSICAL  # also for the components that are selected next
+        self._units = bases.PHYSICAL  # of the values that are shown
         self._copied_parameters: SldComponent | None = None
         self._large_icons = _LargeIcons("Fusion")
         self._large_icons.setParent(self)
@@ -973,6 +980,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.group_note)
         self.problem.setContentsMargins(16, 0, 16, 0)
         layout.addWidget(self.problem)
+        layout.addWidget(self._units_row())
         layout.addWidget(self.properties, 1)
         self.meaning.setContentsMargins(16, 0, 16, 12)
         layout.addWidget(self.meaning)
@@ -988,6 +996,30 @@ class MainWindow(QMainWindow):
         self.notes.changed.connect(self._change_notes)
         self.side.addTab(self.notes, tr("Notes"))
         self.side_dock = self._dock("Panel", self.side, Qt.DockWidgetArea.RightDockWidgetArea)
+
+    def _units_row(self) -> QWidget:
+        """In which units the parameters are shown and typed."""
+        self.units = QComboBox()
+        self.units.setToolTip(
+            tr("The diagram always keeps V, A and ohm. Values that are typed in per unit or in "
+               "percent are converted")
+        )  # fmt: skip
+        self.units.activated.connect(self._choose_units)
+        self.base_kv, self.base_mva = QLineEdit(), QLineEdit()
+        self.base_kv.editingFinished.connect(lambda: self._change_base("kv", self.base_kv))
+        self.base_mva.editingFinished.connect(lambda: self._change_base("mva", self.base_mva))
+        self.base_note = QLabel(wordWrap=True)
+        self.units_row = QWidget()
+        form = QFormLayout(self.units_row)
+        form.setContentsMargins(16, 0, 16, 0)
+        form.setHorizontalSpacing(14)
+        form.addRow(tr("Units"), self.units)
+        form.addRow(tr("Base voltage (kV)"), self.base_kv)
+        form.addRow(tr("Base power (MVA)"), self.base_mva)
+        form.addRow(self.base_note)
+        self.units_form = form
+        self.units_row.hide()
+        return self.units_row
 
     def _make_results(self) -> None:
         self.table = _table("Component")
@@ -2763,14 +2795,50 @@ class MainWindow(QMainWindow):
         key = item.data(Qt.ItemDataRole.UserRole)
         if not self._together or key is None:
             return
-        places, text = self._together, item.text()
+        places, text, units = self._together, item.text(), self._units
+        scenario = self.scenario.currentData()
         name = self._cells.rows[item.row()].name
-        if text == several.shared_value(self.diagram, places, key):  # not to round it
+        # not to round it
+        if text == bases.value_in(self.diagram, places, key, units, scenario):
             self._explain("")
         else:
             self._change(
-                self._named(name), lambda d: several.change_parameters(d, places, key, text)
+                self._named(name),
+                lambda d: bases.change_in(d, places, key, text, units, scenario),
             )
+
+    def _choose_units(self) -> None:
+        self._chosen_units = self.units.currentData()
+        self._show_components(self._shown_places)
+
+    def _change_base(self, which: str, field: QLineEdit) -> None:
+        places, text = self._together, field.text()
+        if not places or self._units != bases.PER_UNIT:
+            return
+        if text != bases.base_texts(self.diagram, places)[which == "mva"]:
+            self._change(
+                self._named("base"), lambda d: bases.change_base(d, places, **{which: text})
+            )
+            self._show_units(places)  # what was there, if it was refused
+
+    def _show_units(self, places: tuple[int, ...]) -> None:
+        """The units that these components can have, and the base of the chosen ones."""
+        possible = bases.units_for(self.diagram, places) if places else (bases.PHYSICAL,)
+        self._units = self._chosen_units if self._chosen_units in possible else bases.PHYSICAL
+        self.units_row.setVisible(len(possible) > 1)
+        self.units.clear()
+        for units in possible:
+            self.units.addItem(tr(_UNITS[units]), units)
+        self.units.setCurrentIndex(possible.index(self._units))
+        per_unit = self._units == bases.PER_UNIT
+        for field, text in zip(
+            (self.base_kv, self.base_mva), bases.base_texts(self.diagram, places) if places else ()
+        ):
+            field.setText(text)
+            self.units_form.setRowVisible(field, per_unit)
+        note = bases.note(self.diagram, places, self._units) if places else ""
+        self.base_note.setText(note)
+        self.units_form.setRowVisible(self.base_note, bool(note))
 
     def _choose_fuse(self) -> None:
         place = self.selected
@@ -3031,6 +3099,7 @@ class MainWindow(QMainWindow):
         self.selected = places[0] if len(places) == 1 else None
         self.identity.setVisible(bool(places))
         self._show_identity(places)
+        self._show_units(together)
         self.properties.blockSignals(True)
         self._fill_properties(together, same)
         self.properties.blockSignals(False)
@@ -3082,11 +3151,12 @@ class MainWindow(QMainWindow):
             self._cells = settings.Table((), ())
             self.properties.setRowCount(0)
             return
-        cells = several.shared_table(self.diagram, places, self.scenario.currentData())
+        units, scenario = self._units, self.scenario.currentData()
+        cells = bases.table_in(self.diagram, places, units, scenario)
         if same and cells == self._cells:  # one of these cells may be what changed; it must stay
             for row, line in enumerate(cells.rows):
                 for column, key in enumerate(line.keys, 1):
-                    text = several.shared_value(self.diagram, places, key)
+                    text = bases.value_in(self.diagram, places, key, units, scenario)
                     self.properties.item(row, column).setText(text)
             return
         self._cells = cells
@@ -3103,7 +3173,7 @@ class MainWindow(QMainWindow):
                 last = column == len(cells.columns) + 1
                 text = line.name if column == 0 else line.unit if last else ""
                 if key is not None:
-                    text = several.shared_value(self.diagram, places, key)
+                    text = bases.value_in(self.diagram, places, key, units, scenario)
                 item = QTableWidgetItem(text)
                 item.setTextAlignment(_NAMES if key is None or texts else _VALUES)
                 item.setToolTip(line.meaning)

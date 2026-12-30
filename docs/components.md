@@ -7,8 +7,9 @@ they are typed. How a component is drawn and changed in the window is in
 ## Before typing values
 
 - **Basic units.** Values are in V, A, W, VA, Ω and F, not in kV, MVA or per cent: 13.8 kV is
-  `13800` or `13.8e3`. Only lines are per kilometre. The *p.u.* tab of the
-  [calculators](gui.md#calculators) converts to ohm.
+  `13800` or `13.8e3`. Only lines are per kilometre. For a nameplate in percent or a study in per
+  unit, [choose other units](gui.md#per-unit-and-percent) above the table: the values are converted
+  as they are typed.
 - **Voltages are between phases**, and powers are those of the three phases together. Impedances
   are those of one phase.
 - **New components have placeholder values**, mostly 0 or 1, that fit no real network. Each one has

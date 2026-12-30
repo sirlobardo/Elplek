@@ -800,6 +800,37 @@ refused.
 A change calculates the study that is shown again. Ctrl+Z undoes changes and Ctrl+Y repeats
 them, without a limit, until another diagram is opened.
 
+### Per unit and percent
+
+*Units*, above the parameters, chooses how they are shown and typed. The diagram and its file
+always keep V, A and Ω, so the choice never changes a result.
+
+- **Percent of the nominal values** is for nameplates, of transformers and synchronous machines. The
+  base is V1 and VAn of a transformer and Vn and VAn of a machine: enter those first, because the
+  ohms stay when they change and the percentages do not. A reactance of 0.15 per unit of the machine
+  is 15 %.
+- **Per unit** is of a base voltage in kV and a base power in MVA, which every component has for
+  itself and the file keeps. A new base changes the values that are shown, not the component. The
+  base voltage is that of the side where the parameter is: V1 for the impedances of a transformer.
+
+In percent a transformer with two windings has four lines more: Z and X/R, and Z0 and X0/R0. For a
+nameplate with Z = 8 % and X/R = 20, type 8 at Z and then 20 at X/R; R and X follow. Changing Z
+keeps X/R, and changing X/R keeps Z.
+
+What cannot be converted keeps its unit, which the last column shows: an angle, a time, an impedance
+while the nominal power is 0. Besides:
+
+- R, X and S of a line are in per unit those of the whole line, and need its length.
+- C of a capacitor is in per unit its reactance.
+- With three windings, X1, X2 and X3 can be in percent, of the powers that were chosen in Elplek or
+  else of the primary one. The nameplate has Z, which is nearly X when R is small. The resistances
+  are those of single windings and stay in Ω.
+- X2 of three windings is on side 2, and its base voltage is always V2.
+- A load has no per unit while a [scenario](#load-scenarios) is shown.
+
+Several selected components can be changed together, each with its own base: 8 at Z gives all the
+transformers 8 % of their own nominal values.
+
 ### The whole diagram
 
 The tab *Study* has what belongs to the whole diagram, which the file keeps and Ctrl+Z undoes too:

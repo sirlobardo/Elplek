@@ -9,6 +9,10 @@ Python functions may still change between minor versions.
 
 ### Added
 
+- The parameters can be typed and shown in per unit of a base, or in percent of the nominal values
+  of transformers and synchronous machines, as in Elplek's windows. Transformers with two windings
+  have Z and X/R then, as on a nameplate. The file keeps V, A and ohm, and the base, as Elplek does.
+  This was missing in the port and had not been told of.
 - The documentation has a page with all the components, what their parameters are, which
   calculation uses them and what to watch for.
 - *Help > Documentation* opens the documentation in the browser.

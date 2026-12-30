@@ -270,6 +270,35 @@ _CALCULATORS = {
         "as unidades com defeito vão de 0 até o número de unidades em paralelo",
     "Impedances in percent of a base, in ohm.": "Impedâncias em porcentagem de uma base, em ohm.",
     "Base voltage (kV)": "Tensão base (kV)",
+    "Units": "Unidades",
+    "V, A and ohm": "V, A e ohm",
+    "Percent of the nominal values": "% dos valores nominais",
+    "The diagram always keeps V, A and ohm. Values that are typed in per unit or in percent are "
+    "converted": "O diagrama sempre guarda V, A e ohm. Os valores digitados em pu ou em "
+    "porcentagem são convertidos",
+    "R, X and S are those of the whole line.": "R, X e S são os da linha inteira.",
+    "X2 is on side 2: its base voltage is V2.": "X2 está no lado 2: a tensão base dela é V2.",
+    "Percent of the nominal voltages and powers. Enter those first.":
+        "Porcentagem das tensões e potências nominais. Preencha essas primeiro.",
+    "Percent of {} and VAn of each one. Enter those first.":
+        "Porcentagem de {} e VAn de cada um. Preencha esses primeiro.",
+    "Enter {} and VAn first: the percentages belong to them.":
+        "Preencha primeiro {} e VAn: as porcentagens se referem a eles.",
+    "Base:": "Base:",
+    "Enter {} and VAn before the percentages.": "Preencha {} e VAn antes das porcentagens.",
+    "impedance; R and X change with it, and X/R stays":
+        "impedância; R e X mudam com ela, e X/R fica",
+    "reactance to resistance; Z stays": "reatância sobre resistência; Z fica",
+    "zero sequence impedance; R0 and X0 change with it, and X0/R0 stays":
+        "impedância de sequência zero; R0 e X0 mudam com ela, e X0/R0 fica",
+    "zero sequence reactance to resistance; Z0 stays":
+        "reatância sobre resistência de sequência zero; Z0 fica",
+    "The ratio of X to R must be above 0": "A relação entre X e R precisa ser maior que 0",
+    "Enter the impedance in percent before the ratio of X to R":
+        "Preencha a impedância em porcentagem antes da relação entre X e R",
+    "The nominal voltage and power must be above 0":
+        "A tensão e a potência nominais precisam ser maiores que 0",
+    "The impedance must not be negative": "A impedância não pode ser negativa",
     "Base power (MVA)": "Potência base (MVA)",
     "the bases must be above 0": "as bases precisam ser maiores que 0",
     "the impedances must be at least 0 %": "as impedâncias não podem ser negativas",
