@@ -144,6 +144,7 @@ from .insert import insert, moved_onto
 from .labels import Display, LabelsDialog
 from .language import LANGUAGES, chosen, tr, use
 from .language import current as current_language
+from .matrices_panel import MatricesPanel
 from .paper import DiagramPaper
 from .phasor_chart import PhasorPanel
 from .phasors import Phasors, measuring_places
@@ -1064,6 +1065,7 @@ class MainWindow(QMainWindow):
         self.table.itemSelectionChanged.connect(self._select_from_table)
         self.messages = QTextBrowser(openLinks=False)
         self.messages.anchorClicked.connect(self._go_to)
+        self.matrices = MatricesPanel()
         self.bottom = QTabWidget()
         self.bottom.addTab(self.table, tr("Results"))
         self.bottom.addTab(self.messages, tr("Messages"))
@@ -1079,6 +1081,10 @@ class MainWindow(QMainWindow):
         self.terminal.counted.connect(self._show_calculation)
         self.terminal.change_wanted.connect(self._set_values)
         self.bottom.addTab(self.terminal, tr("Terminal"))
+        self.matrices.chosen.connect(
+            lambda place: self._select_result(self.view.scene().items_by_index[place])
+        )
+        self.bottom.addTab(self.matrices, tr("Matrices"))
         action = self.terminal_action = self._action(
             "&Terminal", self._toggle_terminal, "F12", _terminal_icon
         )
@@ -1092,10 +1098,10 @@ class MainWindow(QMainWindow):
         close = self.bottom.cornerWidget()
         self.table_copy = QToolButton(text=tr("Copy"))
         self.table_copy.setToolTip(tr("Copy the whole table, for a spreadsheet"))
-        self.table_copy.clicked.connect(lambda: self._copy_table())
+        self.table_copy.clicked.connect(lambda: self._copy_shown())
         self.table_save = QToolButton(text=tr("Save CSV..."))
         self.table_save.setToolTip(tr("Save the table for a spreadsheet"))
-        self.table_save.clicked.connect(self._save_table)
+        self.table_save.clicked.connect(lambda: self._save_shown())
         self.table_buttons = QWidget()
         corner = QWidget()
         for widget, parts in (
@@ -1119,9 +1125,10 @@ class MainWindow(QMainWindow):
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
 
     def _show_table_buttons(self, *_) -> None:
-        self.table_buttons.setVisible(self.bottom.currentIndex() == 0)
+        matrices = self.bottom.currentWidget() is self.matrices
+        self.table_buttons.setVisible(matrices or self.bottom.currentIndex() == 0)
         for button in (self.table_copy, self.table_save):
-            button.setEnabled(self.table.rowCount() > 0)
+            button.setEnabled(matrices or self.table.rowCount() > 0)
 
     def _make_curves(self) -> None:
         self.curves = CurvePanel()
@@ -1390,6 +1397,7 @@ class MainWindow(QMainWindow):
         self.impedances_action = self._action("&Sequence impedances at the place",
                                               self.run_sequence_impedances)  # fmt: skip
         self.initial_action = self._action("&Network without a fault", self.run_initial_state)
+        self.matrices_action = self._action("Bus &matrices (Ybus and Zbus)", self.show_matrices)
         self.open_line_actions = [
             self._action(text, partial(self.run_open_line, phases))
             for phases, text in ((1, "Open phase &c"), (2, "Open phases &b and c"))
@@ -1406,8 +1414,8 @@ class MainWindow(QMainWindow):
                                ("&Impedances with time...", "impedances"))
         ]  # fmt: skip
         self.coordination_action = self._action("Relay &coordination", self.show_coordination)
-        others = [self.impedances_action, self.initial_action, *self.open_line_actions,
-                  self.coordination_action]  # fmt: skip
+        others = [self.impedances_action, self.initial_action, self.matrices_action,
+                  *self.open_line_actions, self.coordination_action]  # fmt: skip
         self.study_actions = [flow, clear, *faults, *others]
         self.flow_action, self.fault_actions = flow, faults
 
@@ -1500,7 +1508,7 @@ class MainWindow(QMainWindow):
         menu = self.menuBar().addMenu(tr("&Study"))
         menu.addActions([*methods, *faults, flow])
         menu.addSeparator()
-        menu.addActions([self.impedances_action, self.initial_action])
+        menu.addActions([self.impedances_action, self.initial_action, self.matrices_action])
         menu.addMenu(tr("&Open line")).addActions(self.open_line_actions)
         menu.addAction(self.coordination_action)
         menu.addMenu(tr("Calc&ulators")).addActions(self.calculator_actions)
@@ -1822,6 +1830,7 @@ class MainWindow(QMainWindow):
         self.coordination.restore(self.diagram, None if empty else one.coordination)
         self.calculators.stop_picking()
         self.calculators.show_diagram(self.diagram, {} if empty else one.summed)
+        self.matrices.show_diagram(self.diagram, None if empty else one.scenario)
         self.place.clear()
         self._fill_scenarios()
         self.tabs.setVisible(bool(self.open))
@@ -1851,7 +1860,7 @@ class MainWindow(QMainWindow):
         self.view.setFocus()
 
     def _show_study_again(self, one: _Open) -> None:
-        terminal = self.bottom.currentWidget() is self.terminal
+        kept = self.bottom.currentWidget()
         if one.study is None:
             self.clear_results()
             return
@@ -1868,8 +1877,8 @@ class MainWindow(QMainWindow):
         else:
             self._show_result(one.result, one.study)
             self.time.setCurrentIndex(max(one.moment, 0) if self.time.count() else -1)
-        if terminal:
-            self.bottom.setCurrentWidget(self.terminal)
+        if kept in (self.terminal, self.matrices):
+            self.bottom.setCurrentWidget(kept)
 
     def _choose_place(self, index: int, label: str | None) -> None:
         """The place of the fault, by its label, or none for an index below zero."""
@@ -2803,10 +2812,14 @@ class MainWindow(QMainWindow):
     def _change_scenario(self) -> None:
         self._show_missing()
         self._show_selection()
+        self.matrices.show_diagram(self.diagram, self.scenario.currentData())
         if self.study is None:
             return
         if self.study.method != "iec":  # which has no loads
+            kept = self.bottom.currentWidget()
             self._run_again(self.study)
+            if kept is self.matrices:
+                self.bottom.setCurrentWidget(kept)
 
     def _show_missing(self) -> None:
         """A button for the loads without values in the scenario."""
@@ -3119,8 +3132,12 @@ class MainWindow(QMainWindow):
         self._show_selection()
         self._fill_coordination()
         self.calculators.show_diagram(self.diagram)
+        self.matrices.show_diagram(self.diagram, self.scenario.currentData())
         if self.study is not None:
+            kept = self.bottom.currentWidget()
             self._run_again(self.study)
+            if kept is self.matrices:
+                self.bottom.setCurrentWidget(kept)
             if 0 <= moment < self.time.count():
                 self.time.setCurrentIndex(moment)
         self._show_curves()
@@ -3632,6 +3649,25 @@ class MainWindow(QMainWindow):
             separator, decimal,
         )  # fmt: skip
 
+    def _copy_shown(self) -> None:
+        """The button above the results and the matrices."""
+        if self.bottom.currentWidget() is not self.matrices:
+            self._copy_table()
+            return
+        text = self.matrices.spreadsheet("\t", QLocale.system().decimalPoint())
+        if text:
+            QGuiApplication.clipboard().setText(text)
+            self._tell("The matrix was copied")
+
+    def _save_shown(self) -> None:
+        if self.bottom.currentWidget() is not self.matrices:
+            self._save_table()
+            return
+        decimal = QLocale.system().decimalPoint()
+        text = self.matrices.spreadsheet(";" if decimal == "," else ",", decimal)
+        if text:
+            self._write_table(self.matrices.matrix.currentData(), text)
+
     def _copy_table(self, only_selected: bool = False) -> None:
         """Copy it as spreadsheets take it: each value is a number in its own cell."""
         rows = range(self.table.rowCount())
@@ -3646,16 +3682,19 @@ class MainWindow(QMainWindow):
         self._tell(f"{len(rows)} lines of the table were copied")
 
     def _save_table(self) -> None:
-        name = f"{Path(self._file_name()).stem}-results.csv"
+        decimal = QLocale.system().decimalPoint()
+        text = self._table_text(";" if decimal == "," else ",", decimal,
+                                range(self.table.rowCount()))  # fmt: skip
+        self._write_table("results", text)
+
+    def _write_table(self, what: str, text: str) -> None:
+        name = f"{Path(self._file_name()).stem}-{what}.csv"
         folder = self.path.parent if self.path else self._folder()
         name, _ = QFileDialog.getSaveFileName(
             self, tr("Save the table"), str(folder / name), tr("Table (*.csv)")
         )
         if not name:
             return
-        decimal = QLocale.system().decimalPoint()
-        text = self._table_text(";" if decimal == "," else ",", decimal,
-                                range(self.table.rowCount()))  # fmt: skip
         try:
             Path(name).write_bytes(text.encode("utf-8-sig"))  # the mark is for Excel
         except OSError as error:
@@ -3826,8 +3865,15 @@ class MainWindow(QMainWindow):
 
     def clear_results(self) -> None:
         self._reset()
-        if self.bottom.currentWidget() is not self.terminal:
+        if self.bottom.currentWidget() not in (self.terminal, self.matrices):
             self.bottom_dock.hide()
+
+    def show_matrices(self) -> None:
+        """Ybus and Zbus, which Elplek calculates with and does not show."""
+        self.bottom.setCurrentWidget(self.matrices)
+        if self.bottom_dock.isHidden():
+            self.bottom_dock.show()
+            self.resizeDocks([self.bottom_dock], [260], Qt.Orientation.Vertical)
 
     def _toggle_terminal(self) -> None:
         if self.terminal.isVisible():

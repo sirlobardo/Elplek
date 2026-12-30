@@ -9,6 +9,7 @@
     pyplek distance network.sld --type le
     pyplek export network.sld --atp network.atp
     pyplek z012 network.sld
+    pyplek matrices network.sld --matrix zbus --sequence positive
     pyplek all-buses network.sld --method superposition --type le
     pyplek initial-state network.sld
     pyplek open-line network.sld --phases 2
@@ -54,6 +55,7 @@ from .sld_all_buses import (
     solve_sld_superposition_all_buses,
 )
 from .sld_atp import write_atp
+from .sld_bus_matrices import SEQUENCES, rectangular, sld_bus_matrices
 from .sld_distance_relays import sld_distance_relays
 from .sld_dynamic_fault import SldDynamicFault, solve_sld_dynamic_fault
 from .sld_emtp import write_emtp
@@ -719,6 +721,41 @@ def _z012(arguments: argparse.Namespace, out: _Output) -> None:
     out.write(sys.stdout)
 
 
+def _matrices(arguments: argparse.Namespace, out: _Output) -> None:
+    """Ybus and Zbus as tables, or with ``--csv`` with a line for each element."""
+    found = sld_bus_matrices(_diagram(arguments), scenario=arguments.scenario)
+    units = {"ybus": "S", "zbus": "ohm"}
+    if arguments.base_mva is not None:
+        found = found.per_unit(arguments.base_mva * 1e6)
+        units = {"ybus": "pu", "zbus": "pu"}
+    names = [name.replace("…", "...") for name in found.names]
+    sequences = [arguments.sequence] if arguments.sequence else SEQUENCES
+    chosen = [arguments.matrix] if arguments.matrix else units
+    if arguments.csv:
+        out.header("sequence", "matrix", "unit", "row", "column", "re", "im")
+    for sequence in sequences:
+        for kind in chosen:
+            matrix = (found.admittance if kind == "ybus" else found.impedance)[sequence]
+            if arguments.csv:
+                for row, line in zip(names, matrix):
+                    for column, value in zip(names, line):
+                        parts = (value.real, value.imag) if isfinite(abs(value)) else ("inf", "")
+                        cells = [f"{part:.10g}" if part not in ("inf", "") else part
+                                 for part in parts]  # fmt: skip
+                        out.add(sequence, kind, units[kind], row, column, *cells)
+                continue
+            print(f"{kind.capitalize()}, {sequence} sequence ({units[kind]})")
+            out.header("", *names)
+            for row, line in zip(names, matrix):
+                out.add(row, *(rectangular(value) for value in line))
+            out.write(sys.stdout)
+            for row in found.infinite[sequence] if kind == "ybus" else ():
+                print(f"{names[row]}: a source without impedance, which is not in this matrix")
+            print()
+    if arguments.csv:
+        out.write(sys.stdout)
+
+
 def _place(diagram: SldDiagram, place: int) -> str:
     component = diagram.components[place]
     return component.label or f"{component.kind or 'component'} #{place}"
@@ -1030,6 +1067,12 @@ def _parser() -> argparse.ArgumentParser:
     sub = command("z012", _z012, "sequence impedances at the fault, Elplek's button Z012")
     sub.add_argument("--at", metavar="LABEL",
                      help="the fault on the bus of this component, not at the short circuit")
+    sub.add_argument("--scenario", choices=("A", "B", "C"), help="load scenario")
+    sub = command("matrices", _matrices, "the bus matrices Ybus and Zbus of the sequences")
+    sub.add_argument("--matrix", choices=("ybus", "zbus"), help="only this one")
+    sub.add_argument("--sequence", choices=SEQUENCES, help="only this one")
+    sub.add_argument("--base-mva", type=_real, metavar="MVA",
+                     help="in per unit of this power and of the nominal voltages")
     sub.add_argument("--scenario", choices=("A", "B", "C"), help="load scenario")
     sub = command("all-buses", _all_buses, "a fault at every bus, \"Short Circuit all buses\"")
     sub.add_argument("--method", choices=("iec", "superposition", "z012"), default="iec",

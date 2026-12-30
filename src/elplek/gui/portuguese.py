@@ -116,6 +116,21 @@ _MENUS = {
     "&Clear results": "&Limpar os resultados",
     "&Load flow": "&Fluxo de carga",
     "&Sequence impedances at the place": "&Impedâncias de sequência no local",
+    "Bus &matrices (Ybus and Zbus)": "&Matrizes de barra (Ybus e Zbus)",
+    "Matrices": "Matrizes",
+    "Bus impedance matrix (Zbus)": "Matriz impedância de barra (Zbus)",
+    "Bus admittance matrix (Ybus)": "Matriz admitância de barra (Ybus)",
+    "ohm and S": "ohm e S",
+    "The matrix was copied": "A matriz foi copiada",
+    "The network has {} buses. The command pyplek matrices writes matrices of this size":
+        "A rede tem {} barras. O comando pyplek matrices escreve matrizes deste tamanho",
+    "The source at {} has no impedance and is not in this matrix":
+        "A fonte em {} não tem impedância e não está nesta matriz",
+    "no transformer, generator or feeder gives {} a base voltage":
+        "nenhum transformador, gerador ou alimentador dá uma tensão base a {}",
+    "The base power must be above 0": "A potência base deve ser maior que 0",
+    "∞: this part of the network has no way to earth":
+        "∞: esta parte da rede não tem caminho para a terra",
     "&Sequence impedances here": "Impedâncias de se&quência aqui",
     "&Network without a fault": "&Regime permanente, sem curto-circuito",
     "&Open line": "A&bertura de fase",

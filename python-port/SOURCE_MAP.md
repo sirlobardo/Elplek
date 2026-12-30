@@ -2201,6 +2201,14 @@ bus B13 Elplek has 36931 A, where a single fault gives 36481 A and the port 3692
 others agree within the limits of this diagram's single faults (`compare_sld_beispiel.py`),
 2e-4 of the current and 0.05 A.
 
+### Bus matrices
+
+`elplek.sld_bus_matrices` has no counterpart in Elplek's windows. It gives the matrices of the network
+of "Z012", with the points inside the transformers eliminated, and their inverses. The diagonal of
+Zbus is compared with `solve_sld_sequence_impedances` at the buses of all reference diagrams
+(`tests/test_bus_matrices.py`); they agree within 1e-8. Where a part has no earth Elplek adds
+1e-10 S and shows some 1e10 ohm, and the matrix has infinity.
+
 ### Superposition and Z012 at all buses
 
 `elplek.sld_all_buses` ports the other two methods of the dialog. Both use the network of

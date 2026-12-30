@@ -51,6 +51,7 @@ volts. Without `fault_at` a fault is at the diagram's short circuit in use.
 | Dynamic fault | `elplek.sld_dynamic_fault.solve_sld_dynamic_fault` |
 | IEC 60909 fault | `elplek.sld_iec60909.solve_sld_iec_fault` |
 | Sequence impedances ("Z012") | `elplek.sld_sequence_impedances.solve_sld_sequence_impedances` |
+| Bus matrices Ybus and Zbus | `elplek.sld_bus_matrices.sld_bus_matrices` |
 | Short circuit at all buses | `elplek.sld_iec_all_buses.solve_sld_iec_all_buses`, `elplek.sld_all_buses.solve_sld_superposition_all_buses`, `elplek.sld_all_buses.solve_sld_sequence_impedances_all_buses` |
 | Open lines | `elplek.sld_open_line.solve_sld_open_line_fault` |
 | Overcurrent relays | `elplek.sld_relays.sld_relay_activations` |

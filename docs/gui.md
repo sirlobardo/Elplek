@@ -314,6 +314,7 @@ These are in the *Study* menu, and use the chosen loads:
   place of the fault. The table has Z1 and Z2 with the subtransient reactances (X″) and with the
   transient ones (X′), and Z1 with the synchronous ones (Xd). At *Every bus* each bus shows the size
   of its Z1. It is also in the menu of a bus.
+- *Bus matrices (Ybus and Zbus)* shows the matrices of the network, see [Bus matrices](bus-matrices.md).
 - *Network without a fault* is Elplek's button "Yv=i": the steady state with the given voltages of
   feeders and generators, and with loads as constant impedances. A load flow instead keeps the
   power of the loads.

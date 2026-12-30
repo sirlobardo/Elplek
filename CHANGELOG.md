@@ -9,6 +9,8 @@ Python functions may still change between minor versions.
 
 ### Added
 
+- The bus matrices Ybus and Zbus of the three sequences, in S and ohm or in per unit: *Bus matrices*
+  in the *Study* menu, `pyplek matrices` and `elplek.sld_bus_matrices`. Elplek does not show them.
 - A component that is connected to nothing opens a wire too when it is dragged onto it, as a new one
   does.
 

@@ -14,6 +14,7 @@ pyplek distance network.sld --type le                # impedances and zones of d
 pyplek export network.sld --atp network.atp
 pyplek initial-state network.sld                     # the network without a fault
 pyplek z012 network.sld                              # sequence impedances at the fault
+pyplek matrices network.sld --matrix zbus            # bus matrices Ybus and Zbus
 pyplek all-buses network.sld --method superposition  # "Short Circuit all buses"
 pyplek open-line network.sld --phases 2              # two open phases at the "Open line fault"
 pyplek coordination network.sld --reference CT7 --measurement CT8 --setting 100 --multi-z

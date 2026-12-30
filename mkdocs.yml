@@ -43,6 +43,7 @@ nav:
   - Relays: relays.md
   - Command line: command-line.md
   - Using it from Python: python.md
+  - Bus matrices: bus-matrices.md
   - Calculations: calculations.md
   - Validation: validation.md
   - Diagram file format: sld-format.md
