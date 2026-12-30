@@ -37,7 +37,7 @@ from .elplek_load_flow import elplek_nominal_load_admittance
 from .sld import SldDiagram, SldError
 from .sld_iec60909 import _fault_bus
 from .sld_initial_state import solve_sld_initial_state
-from .sld_load_flow import SldLoadFlowResult, sld_load_flow_network
+from .sld_load_flow import SldLoadFlowResult, sld_load_flow_network, warn_of_negative_loads
 from .sld_sequence_impedances import _SubtransientNetworks
 
 _A = exp(2j * pi / 3)
@@ -138,6 +138,7 @@ def _state(
     data = load_flow.data
     if data.diagram != diagram:
         raise ValueError("the load flow is of another diagram")
+    warn_of_negative_loads(data)
     voltages = dict(load_flow.load_flow.bus_voltages)
     networks = _SubtransientNetworks.build(data, load_flow.taps, load_flow.load_admittances)
     return networks, voltages

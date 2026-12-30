@@ -404,6 +404,10 @@ print([abs(current) for current in state.currents("T1")])
 way, and `state.neutral_voltage(label)` gives the voltage at the common point of an
 unsymmetrical load. With such loads on both sides of a Y-D transformer Elplek's currents are
 wrong by a few percent; the port gives the same values with an `UnsymmetricalLoadWarning`.
+A load with a negative VA is a constant impedance in all calculations but the load flow. Elplek
+calculates these after the message that the "generating PQ bus" cannot be used, and the port gives a
+`NegativeLoadWarning`.
+
 `compare_sld_unsymmetrical_load.py` compares 165 voltages and currents with Elplek.
 
 `solve_sld_open_line_fault(diagram, 1)` calculates the same network with phase c open at the

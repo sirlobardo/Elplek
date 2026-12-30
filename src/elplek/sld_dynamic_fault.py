@@ -112,6 +112,7 @@ from .sld_load_flow import (
     _three_winding,
     _value,
     sld_load_flow_network,
+    warn_of_negative_loads,
 )
 from .sld_summing import SUMMING_TRANSFORMER, summed_currents
 from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
@@ -1076,6 +1077,7 @@ def solve_sld_dynamic_fault(
         if data.diagram != diagram:
             raise ValueError("the load flow is of another diagram")
         load_admittances = load_flow.load_admittances
+    warn_of_negative_loads(data)
     components = diagram.components
     if not (data.feeders or data.generators):
         raise SldError("the fault needs a feeder or a generator")

@@ -53,6 +53,7 @@ from .sld_load_flow import (
     _motor_equivalent,
     _value,
     sld_load_flow_network,
+    warn_of_negative_loads,
 )
 from .ybus import rows_apart, solve_nearly_unearthed
 
@@ -145,6 +146,7 @@ def solve_sld_sequence_impedances(
     """
     diagram = _without_stars(diagram)
     data = sld_load_flow_network(diagram, scenario=scenario, generator_powers=False)
+    warn_of_negative_loads(data)
     fault_bus, _ = _fault_bus(diagram, data.nodes, fault_at)
     load_admittances = [elplek_nominal_load_admittance(load) for load in data.loads]
     networks = _SubtransientNetworks.build(data, data.taps, load_admittances)

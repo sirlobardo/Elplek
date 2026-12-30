@@ -61,6 +61,7 @@ from .sld_load_flow import (
     _motor_admittance,
     _value,
     sld_load_flow_network,
+    warn_of_negative_loads,
 )
 from .symmetrical_components import PhaseCurrents, sequence_to_phase_currents
 
@@ -297,6 +298,7 @@ def solve_sld_initial_state(
     data = sld_load_flow_network(
         diagram, scenario=scenario, generator_powers=False, also=(_UNSYMMETRICAL,)
     )
+    warn_of_negative_loads(data)
     network = _nominal_network(data)
     rows, matrices = network.rows, network.matrices
     components = diagram.components

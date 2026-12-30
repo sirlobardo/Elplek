@@ -340,6 +340,19 @@ With "calculate initial st." Elplek shows 5210.0 A, which is the nominal state
 with T1 at its tap parameter, zero. `load_flow_prefault_state` takes the
 network with the tap load flow's taps.
 
+`negative_loads.sld` has loads with a negative VA, a negative pf and both, and
+`tests/test_negative_loads.py` compares them with Elplek 0.9945: the load flow, and the
+three-phase fault from the nominal state and from the load flow. Of the 84 values, the parts of
+the phase currents, 76 are within half a unit of the fourth digit. The other eight, six of them
+of the load flow, differ by at most 0.010 A in 87 A, which was not traced. With the sign of VA
+left out the fault is 1399.7 A, where Elplek shows 1481 A. With both negative the load is
+capacitive in the load flow. `Loadmat` says "The generating PQ bus ... cannot be used in this
+calculation" of every load with a VA of zero or less outside the load flow and calculates all
+the same; the last such load stays on the screen. The port gives one `NegativeLoadWarning` with
+all the loads whose VA is negative. It gives none for a VA of zero, in the relay coordination
+calculator, nor in IEC 60909 faults, where Elplek has the message too, by its source, although
+loads have no effect.
+
 Asynchronous machines have no code of their own in `loadflow.pas`: they are the
 constant impedance of the nameplate equivalent (`ASMotmat`). In the fault,
 `PutLDCurrVolt` takes the machine's prefault voltage and current from the saved

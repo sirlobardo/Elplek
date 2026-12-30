@@ -1726,6 +1726,10 @@ _CALCULATIONS = {
         "um curto-circuito calculado sozinho em {} tem outra corrente, com diferença de até {} %: "
         "como o Elplek, o cálculo escolhe os fatores de correção da usina uma só vez para todas "
         "as barras",
+    "{}: a load with a negative VA is a constant impedance here, not a constant power, and "
+    "Elplek warns against its use in this calculation":
+        "{}: uma carga com VA negativo é aqui uma impedância constante, não uma potência "
+        "constante, e o Elplek adverte contra o seu uso neste cálculo",
     "Elplek leaves out the terminating star in IEC 60909 faults":
         "O Elplek deixa de fora a estrela terminal nos curtos-circuitos pela IEC 60909",
     "Elplek's currents of the unsymmetrical loads are wrong, because a transformer between them "

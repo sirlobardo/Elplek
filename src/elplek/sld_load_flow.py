@@ -50,10 +50,11 @@ are refused, as is Elplek's button for ideal transformers, which is not in the f
 
 from __future__ import annotations
 
+import warnings
 from cmath import rect
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from math import pi, radians, sqrt, tan
+from math import copysign, pi, radians, sqrt, tan
 
 import numpy as np
 
@@ -227,6 +228,26 @@ class SldLoadFlowNetwork:
             admittance = _capacitor_admittance(component, self.diagram.frequency)
             if admittance:
                 network.add_branch(Branch(*terminals, 0.0, -1 / admittance))
+
+
+class NegativeLoadWarning(UserWarning):
+    """A load with a negative VA in a calculation other than the load flow."""
+
+
+def warn_of_negative_loads(data: SldLoadFlowNetwork) -> None:
+    """Tell of what Elplek calls a "generating PQ bus", which it calculates all the same."""
+    names = [
+        data.diagram.components[place].label
+        for place, load in zip(data.load_indices, data.loads, strict=True)
+        if load.power != 0 and copysign(1, load.power.imag) < 0
+    ]
+    if names:
+        warnings.warn(
+            f"{', '.join(names)}: a load with a negative VA is a constant impedance here, not a "
+            "constant power, and Elplek warns against its use in this calculation",
+            NegativeLoadWarning,
+            stacklevel=3,
+        )
 
 
 def _value(component: SldComponent, name: str) -> float:

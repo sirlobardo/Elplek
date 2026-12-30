@@ -41,7 +41,13 @@ import numpy as np
 from .sld import SldComponent, SldDiagram, SldError
 from .sld_dynamic_fault import _load_flow_sources
 from .sld_initial_state import _TO_PHASES, _TO_SEQUENCES, _nominal_network, _SteadyState
-from .sld_load_flow import _OPEN_LINE, SldLoadFlowResult, _value, sld_load_flow_network
+from .sld_load_flow import (
+    _OPEN_LINE,
+    SldLoadFlowResult,
+    _value,
+    sld_load_flow_network,
+    warn_of_negative_loads,
+)
 from .sld_symbols import SLD_PARAMETERS
 
 _EARTH_ADMITTANCE = 2e-6
@@ -101,6 +107,7 @@ def solve_sld_open_line_fault(
             raise ValueError("the load flow is of another diagram")
     diagram = replace(diagram, components=tuple(map(_with_impedance, diagram.components)))
     data = sld_load_flow_network(diagram, scenario=scenario, generator_powers=False)
+    warn_of_negative_loads(data)
     # the open line is not part of the network in its own calculation
     data = replace(data, passive_indices=tuple(i for i in data.passive_indices if i != place))
     if load_flow is None:

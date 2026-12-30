@@ -356,7 +356,8 @@ def test_messages_of_slips_in_a_coordination() -> None:
 def test_no_false_alarm_in_the_reference_diagrams() -> None:
     # G2 has X" = 0.11 ohm at 20 kV and 5 MVA, which its load flow does not use
     # and W3 has X3 = 0.5 ohm at 45 kV and 20 MVA, which has nothing to do with its ampacity
-    made_up = {"lf_feeder_bus_generator.sld": ['The reactance X" of G2 is'],
+    made_up = {"negative_loads.sld": ["LG supplies active power,"],
+               "lf_feeder_bus_generator.sld": ['The reactance X" of G2 is'],
                "ampacity_limits.sld": ["The reactance X3 of W3 is"],
                # there on purpose: relays that only conduct, and a generator without a load
                "iec_auxiliary_breakers.sld": ["No current transformer is"],

@@ -668,7 +668,8 @@ circuit or a source is missing, those that are not in use are named. In
 - a load with a negative pf, which supplies active power. Elplek has no other sign for a
   capacitive load: it is entered with VA and pf negative. This holds for the load flow; faults
   from the nominal state take such a load as a capacitor of its whole VA, without active power.
-  Nothing is said about a negative VA alone, which stands for power that is supplied;
+  Nothing is said here about a negative VA alone, which stands for power that is supplied; the
+  studies in which such a load is only an impedance tell of it, as Elplek does;
 - a line longer than 1000 km, as with a length in metres, or of more than 30 Ω/km;
 - a transformer whose resistance is above 30 % of its nominal impedance or whose no-load current is
   above 50 % of the nominal one, as when Io1 is typed in per cent;
