@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.15] - 2026-12-30
+
+Still alpha. The parameters can be typed in per unit, in percent and by short-circuit data, and the
+commands can calculate with other values than those of the file. The documentation has pages about
+the components and the relays. The results of the calculations are the same as in 0.3.14.
+
 ### Added
 
 - The parameters can be typed and shown in per unit of a base, or in percent of the nominal values
@@ -675,7 +681,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.14...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.15...python-port
+[0.3.15]: https://github.com/sirlobardo/Elplek/compare/v0.3.14...v0.3.15
 [0.3.14]: https://github.com/sirlobardo/Elplek/compare/v0.3.13...v0.3.14
 [0.3.13]: https://github.com/sirlobardo/Elplek/compare/v0.3.12...v0.3.13
 [0.3.12]: https://github.com/sirlobardo/Elplek/compare/v0.3.11...v0.3.12
