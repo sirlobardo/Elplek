@@ -892,6 +892,11 @@ _STUDIES = {
         "A reatância de {} é {} Ω/km, menos do que uma linha real tem",
     "The susceptance of {} is {} S/km, more than any real line has":
         "A susceptância de {} é {} S/km, mais do que uma linha real tem",
+    "The power VA of {} is zero": "A potência VA de {} é zero",
+    "The zero-sequence impedance of {} is below the positive-sequence one: "
+    "check R0 and X0, which the earth faults use":
+        "A impedância de sequência zero de {} é menor que a de sequência positiva: "
+        "confira R0 e X0, usados nos curtos-circuitos à terra",
     "{} supplies active power, as its pf is negative: a capacitive load has a negative VA too":
         "{} fornece potência ativa, pois o pf é negativo: "
         "numa carga capacitiva o VA também é negativo",

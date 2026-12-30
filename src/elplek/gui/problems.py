@@ -309,6 +309,17 @@ def _line_values(
     return [line for line in lines if line]
 
 
+def _zero_sequence(name: str, component: SldComponent) -> list[str]:
+    """R0 or X0 below R or X, as when they keep the 1 ohm/km of a new line.
+
+    `Transm_line_check` of Elplek tells of the same.
+    """
+    if all(float(component[zero]) >= float(component[n]) for n, zero in (("R", "R0"), ("X", "X0"))):
+        return []
+    return [f"The zero-sequence impedance of {name} is below the positive-sequence one: "
+            "check R0 and X0, which the earth faults use"]  # fmt: skip
+
+
 def _coupled_values(name: str, component: SldComponent) -> list[str]:
     """The lines of a mutual impedance, and the coupling between them."""
     count = round(float(component["p1"]))
@@ -386,11 +397,13 @@ def _parallel_values(name: str, component: SldComponent) -> list[str]:
 
 
 def _load_values(name: str, component: SldComponent) -> list[str]:
-    """A pf typed as negative for a capacitive load, which has a negative VA too.
+    """No power, or a pf typed as negative for a capacitive load, which has a negative VA too.
 
     A negative VA with a positive pf is no slip: Elplek's elgerd.sld has it for power that is
     supplied.
     """
+    if float(component["VA"]) == 0:
+        return [f"The power VA of {name} is zero"]
     if float(component["VA"]) * float(component["m"]) <= 0 or float(component["pf"]) >= 0:
         return []
     return [f"{name} supplies active power, as its pf is negative: "
@@ -410,7 +423,8 @@ def unusual_values(diagram: SldDiagram, loads: bool = True) -> list[str]:
             continue
         name = _named_together(diagram, [place])
         if component.kind == "Transmission line/km":
-            lines += _line_values(name, *(float(component[n]) for n in ("len", "R", "X", "S")))
+            values = _line_values(name, *(float(component[n]) for n in ("len", "R", "X", "S")))
+            lines += values or _zero_sequence(name, component)
         elif component.kind == MUTUAL:
             lines += _coupled_values(name, component)
         elif component.kind == "Feeder":

@@ -10,6 +10,9 @@ Python functions may still change between minor versions.
 ### Added
 
 - *Help > Documentation* opens the documentation in the browser.
+- *Messages* and `pyplek info` tell of a load whose VA is zero and of a line whose zero-sequence
+  impedance is below the positive-sequence one, as when R0 and X0 were not entered. Elplek tells of
+  both too.
 
 ## [0.3.14] - 2026-12-29
 

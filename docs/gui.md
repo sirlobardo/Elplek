@@ -671,7 +671,10 @@ circuit or a source is missing, those that are not in use are named. In
   from the nominal state take such a load as a capacitor of its whole VA, without active power.
   Nothing is said here about a negative VA alone, which stands for power that is supplied; the
   studies in which such a load is only an impedance tell of it, as Elplek does;
+- a load whose VA is zero;
 - a line longer than 1000 km, as with a length in metres, or of more than 30 Ω/km;
+- a line whose R0 is below R or X0 below X, as when they keep the 1 Ω/km of a new line. A cable may
+  have a smaller X0;
 - a transformer whose resistance is above 30 % of its nominal impedance or whose no-load current is
   above 50 % of the nominal one, as when Io1 is typed in per cent;
 - an induction motor above 100 MW, or below 10 kW from 1 kV on, as with a power in kilowatts;

@@ -150,7 +150,9 @@ def test_a_voltage_far_from_that_of_the_network(value, wrong) -> None:
     if wrong:
         assert found == [f"The voltage Vn of {diagram.components[2].label} is {value} V, "
                          "but the network has 20000 V there"]  # fmt: skip
-    assert not drawing_errors(change_parameter(diagram, 2, "VA", "0"))
+    # the voltage of a load without power means nothing
+    (only,) = drawing_errors(change_parameter(diagram, 2, "VA", "0"))
+    assert only == f"The power VA of {diagram.components[2].label} is zero"
 
 
 @pytest.mark.parametrize(("name", "kind", "parameter", "factor", "text"), [
@@ -176,6 +178,9 @@ def test_values_far_from_real_ones(name, kind, parameter, factor, text) -> None:
 @pytest.mark.parametrize(("name", "kind", "parameter", "value", "text"), [
     ("eight_coupled_lines.sld", "Mutual impedance", "p93", 100, "The reactance of line 1 of MU1"),
     ("lf_transformer_connections.sld", "Load", "pf", -0.8, "supplies active power, as its pf"),
+    ("lf_transformer_connections.sld", "Load", "VA", 0, "is zero"),
+    ("relay_coordination.sld", "Transmission line/km", "R0", 0.001, "check R0 and X0"),
+    ("relay_coordination.sld", "Transmission line/km", "X0", 0.001, "check R0 and X0"),
     ("relay_coordination.sld", "Transmission line/km", "len", 1500, "1500 km: is it in metres?"),
     ("relay_coordination.sld", "Transmission line/km", "R", 80, "The resistance of"),
     ("relay_coordination.sld", "Asynchronous Motor or Generator", "Pn", 500, "in kilowatts?"),
@@ -327,6 +332,7 @@ def test_a_line_of_one_kilometre_may_have_total_values() -> None:
     place = next(i for i, c in enumerate(diagram.components)
                  if c.kind == "Transmission line/km" and c.in_use)  # fmt: skip
     total = change_parameter(change_parameter(diagram, place, "len", "1"), place, "X", "25")
+    total = change_parameter(total, place, "X0", "75")
     assert drawing_errors(total) == []
 
 
