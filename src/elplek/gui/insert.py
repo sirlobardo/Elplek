@@ -13,7 +13,8 @@ from itertools import combinations
 from ..sld import SldComponent, SldDiagram
 from . import draw
 from .draw import Point
-from .problems import terminals
+from .follow import Followed
+from .problems import loose_ends, terminals
 from .settings import MUTUAL
 
 
@@ -63,3 +64,18 @@ def insert(diagram: SldDiagram, symbol: str, x: float, y: float) -> SldDiagram:
     for start, end in _pairs(draw.at_point(symbol, x, y)):
         diagram = _opened(diagram, start, end)
     return draw.add(diagram, symbol, x, y)
+
+
+def moved_onto(before: SldDiagram, place: int, after: Followed) -> tuple[SldDiagram, int]:
+    """Open a wire below a component that was moved there, if it was connected to nothing before.
+
+    ``place`` is its place before the move. The other result is that after it.
+    """
+    diagram, now = after.diagram, after.places[0]
+    component, loose = diagram.components[now], set(loose_ends(before.components))
+    ends = terminals(before.components[place])
+    if not ends or draw.direction(component) or not loose.issuperset(ends):
+        return diagram, now
+    for start, end in _pairs(component):
+        diagram = _opened(diagram, start, end)
+    return diagram, next(i for i, c in enumerate(diagram.components) if c is component)

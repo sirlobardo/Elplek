@@ -7,6 +7,11 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- A component that is connected to nothing opens a wire too when it is dragged onto it, as a new one
+  does.
+
 ## [0.3.16] - 2026-12-30
 
 Still alpha. More slips that give wrong results are told of, a wire opens where a component is put

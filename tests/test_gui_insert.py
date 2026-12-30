@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -14,8 +15,11 @@ from elplek.gui import draw  # noqa: E402
 from elplek.gui.edit import BREAKERS, change_breaker  # noqa: E402
 from elplek.gui.insert import insert  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
-from elplek.sld import SldDiagram, connect_sld  # noqa: E402
+from elplek.gui.problems import over_a_wire  # noqa: E402
+from elplek.sld import SldDiagram, connect_sld, parse_sld, read_sld  # noqa: E402
+from elplek.sld_write import format_sld  # noqa: E402
 
+CASES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
 DOWN = [(240, 160), (240, 320)]
 
 
@@ -110,3 +114,85 @@ def test_the_window_selects_the_component_and_takes_all_back() -> None:
     for one in window.open:
         one.changes.setClean()
     window.close()
+
+
+def _loose_on_paper(symbol: str) -> tuple[MainWindow, int]:
+    """A window with the wire, and beside it a component that is connected to nothing."""
+    make_application([])
+    window = MainWindow()
+    window.new_diagram()
+    window._add(symbol, 400, 208)
+    window._add_line("wire", DOWN)
+    window.view.select([0])
+    return window, len(window.diagram.components)
+
+
+def _close(window: MainWindow) -> None:
+    for one in window.open:
+        one.changes.setClean()
+    window.close()
+
+
+@pytest.mark.parametrize("symbol", ["CurrTrafo_d_img", "Trline_d_img", "Switch_d_img"])
+def test_a_loose_component_that_is_dragged_onto_a_wire(symbol) -> None:
+    window, count = _loose_on_paper(symbol)
+    before = window.diagram
+    window._move(-160, 0)
+    (place,) = window.view.selected_places()
+    moved = window.diagram.components[place]
+    first, last = sorted(moved.points[:2])
+    assert moved.symbol == symbol and first == (240, 208)
+    assert _wires(window.diagram) == [((240, 160), first), (last, (240, 320))]
+    window._move(0, 32)  # it is connected now, and keeps its two wires
+    assert len(_wires(window.diagram)) == 2 and over_a_wire(window.diagram) == ()
+    window.changes.undo()
+    window.changes.undo()
+    assert window.diagram == before
+    window._move(-160, 0, True)  # with Alt, as in Elplek
+    assert _wires(window.diagram) == [tuple(DOWN)] and len(window.diagram.components) == count
+    _close(window)
+
+
+def test_a_wire_as_long_as_what_is_dragged_there_is_gone() -> None:
+    window, _ = _loose_on_paper("CurrTrafo_d_img")
+    window._add_line("wire", [(320, 208), (320, 240)])
+    window._add("Switch_d_img", 480, 208)
+    window.view.select([3])
+    window._move(-160, 0)
+    (place,) = window.view.selected_places()
+    assert place == 2 and window.diagram.components[place].kind == "Breaker"
+    assert _wires(window.diagram) == [tuple(DOWN)]
+    _close(window)
+
+
+def _joined(diagram: SldDiagram) -> set[frozenset]:
+    """Which terminals of everything but the wires are connected with each other."""
+    found: dict[int, set] = {}
+    others = [i for i, c in enumerate(diagram.components) if c.kind != "wire"]
+    nodes = connect_sld(diagram)
+    for number, place in enumerate(others):
+        for terminal, node in enumerate(nodes[place]):
+            if node is not None:
+                found.setdefault(node, set()).add((number, terminal))
+    return {frozenset(ends) for ends in found.values()}
+
+
+@pytest.mark.parametrize("path", sorted(CASES.glob("*.sld")), ids=lambda path: path.stem)
+def test_nothing_is_connected_otherwise_in_the_reference_diagrams(path) -> None:
+    """A closed breaker in the middle of a wire changes no connection, wherever it is put."""
+    diagram = read_sld(path)
+    number = sum(c.kind != "wire" for c in diagram.components)
+    before = _joined(diagram)
+    for wire in diagram.components:
+        if wire.kind != "wire" or not wire.in_use:
+            continue
+        (x1, y1), (x2, y2) = wire.points[:2]
+        x, y = draw.nearest((x1 + x2) / 2), draw.nearest((y1 + y2) / 2)
+        after = insert(diagram, "Switch_d_img" if x1 == x2 else "Switch_l_img", x, y)
+        if after.components[:-1] == diagram.components:
+            continue  # too short, or connected there
+        ends = {frozenset(e for e in one if e[0] != number) for one in _joined(after)}
+        assert ends - {frozenset()} == before, wire.points[:2]
+        assert over_a_wire(after) == ()
+        back = parse_sld(format_sld(after))
+        assert [c.points for c in back.components] == [c.points for c in after.components]

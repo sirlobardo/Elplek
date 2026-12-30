@@ -583,8 +583,9 @@ component moves, as in Elplek.
 
 A component that is put on a wire opens it: the wire ends at its two sides, and Ctrl+Z takes back
 both. The wire has to reach from one side to the other, with nothing else connected in between. In
-Elplek it goes on below the component and joins its ends. A component that is only moved or turned
-onto a wire does not open it; [a message](#what-is-not-connected) tells of the wire then.
+Elplek it goes on below the component and joins its ends. The same happens when a component that is
+connected to nothing is dragged onto a wire, but not with Alt held. One that is connected, or is
+turned, does not open it; [a message](#what-is-not-connected) tells of the wire then.
 
 A new component has Elplek's default parameters,
 which are not those of a real network, so they must be set before a calculation. Those of a

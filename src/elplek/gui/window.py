@@ -140,7 +140,7 @@ from .edit import (
 )
 from .follow import follow, moved_alone
 from .equations import EquationDialog
-from .insert import insert
+from .insert import insert, moved_onto
 from .labels import Display, LabelsDialog
 from .language import LANGUAGES, chosen, tr, use
 from .language import current as current_language
@@ -2717,13 +2717,15 @@ class MainWindow(QMainWindow):
         places, chosen = self.view.selected_places(), self.view.selected_drawings()
         move = moved_alone if alone or not places else follow
         after = move(self.diagram, places, dx, dy)
-        diagram = after.diagram
+        diagram, now = after.diagram, after.places
+        if len(places) == 1 and move is follow:
+            diagram, *now = moved_onto(self.diagram, places[0], after)
         if chosen:
             drawn = list(self._drawn())
             for place in chosen:
                 drawn[place] = drawn[place].moved(*after.shift)
             diagram = with_drawings(diagram, drawn)
-        self._change("moving", lambda _: diagram, selected=after.places, drawn=chosen)
+        self._change("moving", lambda _: diagram, selected=now, drawn=chosen)
         if after.left:
             what = "A connection" if after.left == 1 else f"{after.left} connections"
             text = tr(f"{what} could not follow: connect it again, or undo the move.")
