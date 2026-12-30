@@ -330,7 +330,15 @@ def _feeder_values(name: str, component: SldComponent) -> list[str]:
             "check Vpp, R1 and X1"]  # fmt: skip
 
 
-def unusual_values(diagram: SldDiagram) -> list[str]:
+def _load_values(name: str, component: SldComponent) -> list[str]:
+    """A load that gives out active power. With VA and pf negative it is a capacitive one."""
+    if float(component["VA"]) * float(component["m"]) * float(component["pf"]) >= 0:
+        return []
+    return [f"{name} supplies active power, as its VA or pf is negative: "
+            "a capacitive load has both negative"]  # fmt: skip
+
+
+def unusual_values(diagram: SldDiagram, loads: bool = True) -> list[str]:
     """Data far from those of any real line or machine, as after an error of the unit.
 
     The limits are wide. The lines of the reference diagrams have from 0.077 to 1 ohm/km, their
@@ -348,6 +356,8 @@ def unusual_values(diagram: SldDiagram) -> list[str]:
             lines += _coupled_values(name, component)
         elif component.kind == "Feeder":
             lines += _feeder_values(name, component)
+        elif component.kind == "Load" and loads:
+            lines += _load_values(name, component)
         elif component.kind == "Capacitor" and float(component["C"]) >= _LARGEST_CAPACITANCE:
             lines.append(f"The capacitance of {name} is {float(component['C']):.3g} F: "
                          "is it in microfarads?")  # fmt: skip
@@ -367,7 +377,7 @@ def unusual_values(diagram: SldDiagram) -> list[str]:
 def drawing_errors(diagram: SldDiagram, loads: bool = True) -> list[str]:
     """What is probably a slip in the diagram, although it can be calculated.
 
-    Without ``loads`` their voltages are not looked at, as IEC 60909 does not use them.
+    Without ``loads`` these are not looked at, as IEC 60909 does not use them.
     """
     lines = []
     if places := hidden_ones(diagram):
@@ -389,7 +399,7 @@ def drawing_errors(diagram: SldDiagram, loads: bool = True) -> list[str]:
     for place, name, own, there in wrong:
         values.append(f"The voltage {name} of {_named_together(diagram, [place])} is "
                      f"{own:.6g} V, but the network has {there:.6g} V there")  # fmt: skip
-    values += unusual_values(diagram)
+    values += unusual_values(diagram, loads)
     if len(values) > _LISTED:
         values[_LISTED:] = [f"{len(values) - _LISTED} more values are unusual"]
     return lines + values

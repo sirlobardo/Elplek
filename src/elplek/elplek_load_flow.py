@@ -69,7 +69,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from math import isfinite, radians, sqrt
+from math import copysign, isfinite, radians, sqrt
 
 import numpy as np
 from numpy.typing import NDArray
@@ -138,8 +138,9 @@ class ElplekLoadParameters:
 
     The load draws ``P = VA*m*M*pf`` and ``Q = VA*m*M*sqrt(1 - pf^2)``, M
     being the global load multiplier: a negative power factor reverses P but
-    not Q. Elplek skips a load with ``|pf| > 1`` ("not reasonable load");
-    here it is rejected.
+    not Q, and a negative VA both. A capacitive load has both negative.
+    Elplek skips a load with ``|pf| > 1`` ("not reasonable load"); here it is
+    rejected.
     """
 
     apparent_power: float
@@ -168,14 +169,16 @@ class ElplekLoadParameters:
 def elplek_nominal_load_admittance(load: ElplekLoad) -> complex:
     """Return the constant admittance Elplek uses for a load (`NominalLoadPar`).
 
-    ``Z = Vn^2 / |S| * (pf + j*sqrt(1 - pf^2))`` with ``pf = P/|S|`` clipped
-    to [0, 1]; a load with zero power gets no admittance here (Elplek warns
-    and uses 1 VA).
+    ``Z = Vn^2 / VA * (pf + j*sqrt(1 - pf^2))`` with pf clipped to [0, 1]; a
+    load with zero power gets no admittance here (Elplek warns and uses 1 VA).
+    VA has the sign of Q, also that of a zero, as in `ElplekLoadParameters.power`.
+    A capacitive load, with VA and pf negative, so is a capacitor of its whole VA.
     """
     power = complex(load.power)
     apparent = abs(power)
     if apparent == 0:
         return 0j
+    apparent = copysign(apparent, power.imag)
     power_factor = min(max(power.real / apparent, 0.0), 1.0)
     impedance = (
         load.nominal_voltage**2

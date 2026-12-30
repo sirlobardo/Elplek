@@ -2742,9 +2742,10 @@ the book's do not have; a larger one moves the voltages further away.
 `published/ieee_14_bus.sld` is the load flow of the IEEE 14-bus test system, with the data and
 voltages of MATPOWER's `case14.m`. The angles agree within 0.025 degree and the voltages within
 0.0015, at bus 4. The archive's voltages are not an exact solution of its rounded data: the port is
-within 0.0003 of a separate Newton solution of them. Elplek takes neither a generator without active
-power nor a capacitive load, so the condensers give 1 kW and a capacitor stands for the -3.9 Mvar
-of bus 4. The reactances of the machines are not in the archive. They matter only if Elplek takes a
+within 0.0003 of a separate Newton solution of them. Elplek takes no generator without active
+power, so the condensers give 1 kW. The load of bus 4, 47.8 MW and -3.9 Mvar, has a negative VA and
+a negative pf: `SolveLoadFlow` multiplies them without looking at their signs.
+The reactances of the machines are not in the archive. They matter only if Elplek takes a
 generator for an unconnected one, which then does not hold its voltage: here G2 from three
 times the reactance on.
 

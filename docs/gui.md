@@ -665,6 +665,9 @@ circuit or a source is missing, those that are not in use are named. In
   line of 1 km may have the values of the whole line, and nothing is said about these;
 - a reactance of a transformer with two or three windings, or X" of a synchronous machine, below
   0.5 % or above 150 % of the nominal impedance, if the nominal power is given;
+- a load that supplies active power, because its VA or its pf is negative. Elplek has no other sign
+  for a capacitive load: it is entered with both negative. This holds for the load flow; faults
+  from the nominal state take such a load as a capacitor of its whole VA, without active power;
 - a capacitor of 1 F or more, as when the value is typed in microfarads;
 - a feeder with a negative reactance, or with a short-circuit current below 50 A or above 1000 kA.
   One without any impedance is an infinite bus, and one of 100 V or less may be in per unit;

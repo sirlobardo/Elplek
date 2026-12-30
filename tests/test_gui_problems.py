@@ -175,6 +175,7 @@ def test_values_far_from_real_ones(name, kind, parameter, factor, text) -> None:
 
 @pytest.mark.parametrize(("name", "kind", "parameter", "value", "text"), [
     ("eight_coupled_lines.sld", "Mutual impedance", "p93", 100, "The reactance of line 1 of MU1"),
+    ("lf_transformer_connections.sld", "Load", "pf", -0.8, "supplies active power, as its VA or"),
     ("lf_transformer_connections.sld", "Capacitor", "C", 20, "20 F: is it in microfarads?"),
     ("eight_coupled_lines.sld", "Mutual impedance", "p103", 0.1, "susceptance of line 2 of MU1"),
     ("eight_coupled_lines.sld", "Mutual impedance", "p4", 300, "of lines 1 and 2 of MU1"),
@@ -191,6 +192,15 @@ def test_values_of_sources_and_of_components_with_more_ends(
     message, = drawing_errors(change_parameter(diagram, place, parameter, str(value)))
     assert text in message
     assert [one.place for one in named(diagram, message)] == [place]
+
+
+def test_a_capacitive_load_is_no_slip() -> None:
+    diagram = read_sld(FILES / "lf_transformer_connections.sld")
+    place = next(i for i, c in enumerate(diagram.components) if c.kind == "Load" and c.in_use)
+    power = float(diagram.components[place]["VA"])
+    supplies = change_parameter(diagram, place, "pf", "-0.8")
+    assert not drawing_errors(supplies, loads=False)  # IEC 60909 does not use it
+    assert not drawing_errors(change_parameter(supplies, place, "VA", str(-power)))
 
 
 def test_an_infinite_bus_and_a_feeder_in_per_unit_are_no_slips() -> None:

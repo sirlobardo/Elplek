@@ -19,8 +19,8 @@ have none.
 `published/ieee_14_bus.sld` is the IEEE test system of 14 buses, with the data and the solved
 voltages of the archive of the University of Washington as in MATPOWER's `case14.m`. Per unit
 values belong to 132 kV at buses 1 to 5 and 33 kV at the others, which the archive does not give.
-Elplek has no generator without active power and no capacitive load: the synchronous condensers
-give 1 kW, and the -3.9 Mvar at bus 4 are a capacitor. The archive's own voltages are not an exact
+Elplek has no generator without active power: the synchronous condensers give 1 kW. The load at
+bus 4 takes -3.9 Mvar: VA and pf are both negative. The archive's own voltages are not an exact
 solution of its rounded data: a separate Newton solution of `case14.m` has 1.0177 at bus 4, where
 the archive has 1.019. The port is compared with both.
 

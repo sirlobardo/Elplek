@@ -9,6 +9,7 @@ from elplek import (
     Bus,
     ElplekGenerator,
     ElplekLoad,
+    ElplekLoadParameters,
     Network,
     elplek_nominal_load_admittance,
     solve_elplek_output_voltages,
@@ -60,6 +61,16 @@ def test_nominal_load_admittance_clips_power_factor() -> None:
         pytest.approx(-1j)
     )
     assert elplek_nominal_load_admittance(ElplekLoad(1, 0j)) == 0
+
+
+@pytest.mark.parametrize("apparent", [2.0, -2.0])
+@pytest.mark.parametrize("factor", [-1.0, -0.8, 0.0, 0.8, 1.0])
+def test_nominal_load_admittance_has_the_sign_of_the_power(apparent, factor) -> None:
+    load = ElplekLoad(1, ElplekLoadParameters(apparent, 1.0, factor).power())
+    # `NominalLoadPar`: rr = Vn^2 pf / VA and xx = Vn^2 sqrt(1 - pf^2) / VA, no pf below 0
+    clipped = max(factor, 0.0)
+    impedance = complex(clipped, (1 - clipped**2) ** 0.5) / apparent
+    assert elplek_nominal_load_admittance(load) == pytest.approx(1 / impedance)
 
 
 def test_parallel_generators_get_the_same_internal_voltage() -> None:

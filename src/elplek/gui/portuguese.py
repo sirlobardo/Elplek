@@ -889,6 +889,9 @@ _STUDIES = {
         "A reatância de {} é {} Ω/km, menos do que uma linha real tem",
     "The susceptance of {} is {} S/km, more than any real line has":
         "A susceptância de {} é {} S/km, mais do que uma linha real tem",
+    "{} supplies active power, as its VA or pf is negative: a capacitive load has both negative":
+        "{} fornece potência ativa, pois VA ou pf é negativo: "
+        "uma carga capacitiva tem os dois negativos",
     "The capacitance of {} is {} F: is it in microfarads?":
         "A capacitância de {} é {} F: ela está em microfarads?",
     "The reactance {} of {} is {} % of its nominal impedance: check {}, {} and {}":
