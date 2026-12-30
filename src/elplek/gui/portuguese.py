@@ -131,6 +131,9 @@ _MENUS = {
     "Next &quantity at current transformers": "Próxima &grandeza nos TCs",
     "Next &voltage at buses": "Próxima &tensão nas barras",
     "&Keyboard shortcuts": "&Atalhos do teclado",
+    "&Documentation": "&Documentação (em inglês)",
+    "No browser opened. The documentation is at {}":
+        "Nenhum navegador abriu. A documentação está em {}",
     "&About": "&Sobre",
     "&Copy the selected lines": "&Copiar as linhas selecionadas",
     "Copy the &whole table": "Copiar a &tabela inteira",

@@ -7,6 +7,10 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- *Help > Documentation* opens the documentation in the browser.
+
 ## [0.3.14] - 2026-12-29
 
 Still alpha. Loads with a negative VA were wrong in faults from the nominal state; now they

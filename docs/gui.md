@@ -543,7 +543,8 @@ on the left has what can be added:
 | delete | Del |
 
 With the diagram in focus, which a click on it gives, letters choose what to add. One that has
-several kinds goes to the next each time it is pressed. F1 shows all the keys.
+several kinds goes to the next each time it is pressed. F1 shows all the keys, and *Help > Documentation* opens these pages
+in the browser.
 
 | Key | Adds |
 |---|---|

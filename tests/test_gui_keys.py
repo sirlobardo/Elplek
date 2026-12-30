@@ -11,10 +11,11 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
 from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtGui import QDesktopServices  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QMessageBox, QToolBar  # noqa: E402
 
-from elplek.gui.window import _KEYS, MainWindow, make_application  # noqa: E402
+from elplek.gui.window import _KEYS, DOCUMENTATION, MainWindow, make_application  # noqa: E402
 
 CASES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
 Key, Modifier = Qt.Key, Qt.KeyboardModifier
@@ -115,6 +116,22 @@ def test_the_method_keys_calculate_again(window) -> None:
     assert window.study.method == "iec"
     QTest.keyClick(window.view, Key.Key_F3)
     assert window.study.method == "dynamic"
+
+
+@pytest.mark.parametrize("opens", [True, False])
+def test_the_documentation(window, monkeypatch, opens) -> None:
+    addresses, told = [], []
+    monkeypatch.setattr(
+        QDesktopServices, "openUrl", lambda url: addresses.append(url.toString()) or opens
+    )
+    monkeypatch.setattr(QMessageBox, "information", lambda *texts: told.append(texts[-1]))
+    entries = [action for menu in window.menuBar().actions() for action in menu.menu().actions()]
+    (entry,) = [action for action in entries if action.text() == "&Documentation"]
+    entry.trigger()
+    assert addresses == [DOCUMENTATION]
+    assert [DOCUMENTATION in text for text in told] == ([] if opens else [True])
+    settings = (Path(__file__).parents[1] / "mkdocs.yml").read_text(encoding="utf-8")
+    assert f"site_url: {DOCUMENTATION}\n" in settings
 
 
 def test_the_list_of_keys(window) -> None:

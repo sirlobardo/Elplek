@@ -30,6 +30,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
+    QDesktopServices,
     QGuiApplication,
     QIcon,
     QKeySequence,
@@ -155,6 +156,7 @@ from .theme import tone
 from .view import DiagramView
 from .written_notes import DiagramNotes, RelayNoteDialog
 
+DOCUMENTATION = "https://sirlobardo.github.io/Elplek/"
 _AT_SYMBOL = "Short circuit of the diagram"
 _EVERYWHERE = "Every bus"
 _KEEP_AFTER = 2000  # ms from a change to its copy, which has those in between too
@@ -1441,7 +1443,8 @@ class MainWindow(QMainWindow):
         ):  # fmt: skip
             menu.addAction(self._action(text, partial(self._next_shown, box, what), keys))
         menu = self.menuBar().addMenu(tr("&Help"))
-        menu.addActions([self._action("&Keyboard shortcuts", self._show_keys, "F1"),
+        menu.addActions([self._action("&Documentation", self._open_documentation),
+                         self._action("&Keyboard shortcuts", self._show_keys, "F1"),
                          self._action("&About", self._about)])  # fmt: skip
 
         bar = QToolBar("Tools", movable=False)
@@ -1518,6 +1521,12 @@ class MainWindow(QMainWindow):
         tables = table("Studies and view", studies) + table("Add to the diagram", adds)
         box.setText(f"<table><tr>{tables}</tr></table><p>{note}</p>")
         box.open()
+
+    def _open_documentation(self) -> None:
+        if not QDesktopServices.openUrl(QUrl(DOCUMENTATION)):
+            QMessageBox.information(
+                self, "pyplek", tr(f"No browser opened. The documentation is at {DOCUMENTATION}")
+            )
 
     def _about(self) -> None:
         QMessageBox.about(
