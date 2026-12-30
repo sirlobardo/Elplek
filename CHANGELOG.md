@@ -11,6 +11,8 @@ Python functions may still change between minor versions.
 
 - The documentation has a first network, step by step: drawing it, its data, a load flow, faults and
   a check by hand.
+- *Messages* and `pyplek info` tell of a feeder whose X0 is more than 100 times its positive
+  sequence impedance, as when only the three-phase fault of a new one was typed.
 
 ### Fixed
 

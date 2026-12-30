@@ -1029,6 +1029,10 @@ _STUDIES = {
         "A reatância mútua das linhas {} e {} de {} é maior do que as X0 delas permitem",
     "line {} of {}": "linha {} de {}",
     "The reactance X1 of {} is negative": "A reatância X1 de {} é negativa",
+    "The zero-sequence reactance X0 of {} is {} times its positive-sequence impedance: "
+    "check R0 and X0, which the earth faults use":
+        "A reatância de sequência zero X0 de {} é {} vezes a impedância de sequência positiva: "
+        "confira R0 e X0, usados nos curtos-circuitos à terra",
     "The short-circuit current of {} is {} kA: check Vpp, R1 and X1":
         "A corrente de curto-circuito de {} é {} kA: confira Vpp, R1 e X1",
     "Without a fault, far from the nominal voltage at {}: "

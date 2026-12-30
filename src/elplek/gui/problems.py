@@ -215,6 +215,8 @@ _MOST_IN_PARALLEL = 50
 _PARALLEL = ("parall", "paral", "Np")
 _LARGEST_CAPACITANCE = 1.0  # F; one microfarad typed in uF is there already
 _FEEDER_CURRENTS = (50.0, 1e6)  # A
+_FEEDER_ZERO_SEQUENCE = 100.0  # X0 to Z1; those of the reference diagrams have up to 4
+_NOT_EARTHED = 1e6  # ohm, the usual entry for a star without earth
 _NO_VOLTAGE = 100.0  # V; new feeders have 1 V
 _VOLTAGES = (0.7, 1.3)  # of the nominal voltage
 _FAR_VOLTAGES = "Without a fault, far from the nominal voltage at"
@@ -352,10 +354,24 @@ def _feeder_values(name: str, component: SldComponent) -> list[str]:
     if voltage <= _NO_VOLTAGE or not impedance:  # in per unit, or an infinite bus
         return []
     current = voltage / 3**0.5 / impedance
-    if _FEEDER_CURRENTS[0] <= current <= _FEEDER_CURRENTS[1]:
+    if not _FEEDER_CURRENTS[0] <= current <= _FEEDER_CURRENTS[1]:
+        return [f"The short-circuit current of {name} is {current / 1000:.3g} kA: "
+                "check Vpp, R1 and X1"]  # fmt: skip
+    return _feeder_zero_sequence(name, component, impedance)
+
+
+def _feeder_zero_sequence(name: str, component: SldComponent, positive: float) -> list[str]:
+    """X0 far above Z1, as when only the three-phase fault of a new feeder was entered.
+
+    That keeps the one-phase current of the 1 V that a new feeder has, some amperes. Nothing is
+    said of a feeder that is not earthed on purpose, with 1e6 ohm in X0 or at its neutral.
+    """
+    x0 = float(component["X0"])
+    neutral = max(abs(float(component["Rg"])), abs(float(component["Xg"])))
+    if x0 <= _FEEDER_ZERO_SEQUENCE * positive or max(x0, neutral) >= _NOT_EARTHED:
         return []
-    return [f"The short-circuit current of {name} is {current / 1000:.3g} kA: "
-            "check Vpp, R1 and X1"]  # fmt: skip
+    return [f"The zero-sequence reactance X0 of {name} is {x0 / positive:.0f} times its "
+            "positive-sequence impedance: check R0 and X0, which the earth faults use"]  # fmt: skip
 
 
 def _transformer_values(name: str, component: SldComponent) -> list[str]:

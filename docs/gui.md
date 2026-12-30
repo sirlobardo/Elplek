@@ -681,6 +681,9 @@ circuit or a source is missing, those that are not in use are named. In
 - a capacitor of 1 F or more, as when the value is typed in microfarads;
 - a feeder with a negative reactance, or with a short-circuit current below 50 A or above 1000 kA.
   One without any impedance is an infinite bus, and one of 100 V or less may be in per unit;
+- a feeder whose X0 is more than 100 times its positive sequence impedance, as when only the
+  three-phase fault of a new one was typed. Faults to earth are then far too small. Nothing is said
+  if X0, Rg or Xg is 1e6 Ω or more, which stands for a feeder without earth;
 - in a mutual impedance the same values of each line, and a mutual reactance larger than the zero
   sequence reactances of the two lines allow;
 - a voltage without a fault below 70 % or above 130 % of the nominal one at a bus or voltmeter, in a
@@ -844,7 +847,8 @@ the one-phase current or power and X0/R0. With 13.8 kV, 500 MVA and X/R = 10 for
 - The three-phase values make Z2 equal to Z1. They, the voltage and the earthing keep the one-phase
   current, as long as a zero sequence impedance exists for it.
 - Without one-phase data use *Fault and ratios*. Here R0 and X0 would keep the one-phase current that
-  a new feeder has by chance, and an earth fault would then be far too small.
+  a new feeder has by chance, and an earth fault would then be far too small. *Messages*
+  [tells of it](#what-is-not-connected).
 - A one-phase current that would need a negative zero sequence impedance is refused, and the message
   has the largest one that is possible.
 

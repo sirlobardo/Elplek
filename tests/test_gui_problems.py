@@ -13,7 +13,8 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtCore import QUrl  # noqa: E402
 
-from elplek.gui import draw  # noqa: E402
+from elplek import impedance_forms  # noqa: E402
+from elplek.gui import bases, draw  # noqa: E402
 from elplek.cli import main  # noqa: E402
 from elplek.gui.coordination import Coordination  # noqa: E402
 from elplek.gui.edit import change_parameter, change_use  # noqa: E402
@@ -222,6 +223,39 @@ def test_an_infinite_bus_and_a_feeder_in_per_unit_are_no_slips() -> None:
     place = next(i for i, c in enumerate(diagram.components) if c.kind == "Feeder")
     infinite = change_parameter(change_parameter(diagram, place, "R1", "0"), place, "X1", "0")
     assert drawing_errors(infinite) == []
+
+
+def test_a_new_feeder_with_only_its_three_phase_fault() -> None:
+    diagram = draw.add(draw.new_diagram(), "feeder_d_img", 160, 160)
+    for name, value in (("Vpp", "69000"), ("S3ph", "1000e6"), ("X1/R1", "10")):
+        rows = bases.table_in(diagram, (0,), bases.PHYSICAL, None, impedance_forms.FAULT).rows
+        key = next(row.keys[0] for row in rows if row.name == name)
+        diagram = bases.change_in(
+            diagram, (0,), key, value, bases.PHYSICAL, None, impedance_forms.FAULT
+        )
+    message, = drawing_errors(diagram)
+    assert message.startswith("The zero-sequence reactance X0 of ")
+    assert "is 4347 times its positive-sequence impedance: check R0 and X0" in message
+    assert [one.place for one in named(diagram, message)] == [0]
+    assert drawing_errors(change_parameter(diagram, 0, "X0", "14")) == []
+
+
+def test_how_large_the_zero_sequence_of_a_feeder_may_be() -> None:
+    diagram = read_sld(FILES / "iec_three_winding_system_voltages.sld")
+    place = next(i for i, c in enumerate(diagram.components) if c.kind == "Feeder")
+    feeder = diagram.components[place]
+    positive = abs(complex(float(feeder["R1"]), float(feeder["X1"])))
+
+    def messages(x0: float, **others: str) -> list[str]:
+        changed = change_parameter(diagram, place, "X0", str(x0))
+        for name, value in others.items():
+            changed = change_parameter(changed, place, name, value)
+        return drawing_errors(changed)
+
+    assert messages(99 * positive) == []  # earthed through a reactance
+    assert "X0 of F1 is 101 times" in messages(101 * positive)[0]
+    assert messages(1e6) == []  # not earthed, on purpose
+    assert messages(101 * positive, Xg="1e6") == []
 
 
 def _slip(diagram: SldDiagram, label: str) -> tuple[SldDiagram, list[str]]:
