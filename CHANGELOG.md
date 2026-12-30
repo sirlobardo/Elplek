@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.14] - 2026-12-29
+
+Still alpha. Loads with a negative VA were wrong in faults from the nominal state; now they
+agree with Elplek. Results change in diagrams with such loads, and load flows in their last
+digits.
+
 ### Added
 
 - *Messages* and `pyplek info` tell of a load that supplies active power because its pf is
@@ -640,7 +646,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.13...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.14...python-port
+[0.3.14]: https://github.com/sirlobardo/Elplek/compare/v0.3.13...v0.3.14
 [0.3.13]: https://github.com/sirlobardo/Elplek/compare/v0.3.12...v0.3.13
 [0.3.12]: https://github.com/sirlobardo/Elplek/compare/v0.3.11...v0.3.12
 [0.3.11]: https://github.com/sirlobardo/Elplek/compare/v0.3.10...v0.3.11
