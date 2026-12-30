@@ -689,13 +689,18 @@ circuit or a source is missing, those that are not in use are named. In
 - a voltage without a fault below 70 % or above 130 % of the nominal one at a bus or voltmeter, in a
   load flow, in the network without a fault and before a dynamic fault. The usual reason is a load
   or an impedance a thousand times too large. If a load flow does not converge, the voltages of the
-  network without a fault are told in its place.
+  network without a fault are told in its place;
+- a fault to earth of less than 1 A, because no neutral is earthed in that part of the network. This
+  is right for an isolated network. A transformer or feeder there of which only one of Rg and Xg is
+  1e6 Ω is named: for an earthed neutral none of them may be. It is not told for the fault at every
+  bus.
 
 The data of autotransformers are not looked at, because they have no nominal power. IEC 60909 has no
 voltages without a fault.
 
 These are pyplek's own; Elplek has no such warnings. `pyplek info` prints those that need no
-calculation, the components without a source and the number of open ends.
+calculation, the components without a source and the number of open ends. `pyplek fault` and
+`pyplek iec` tell of a fault to earth without an earthed neutral.
 
 ## Finding a component
 

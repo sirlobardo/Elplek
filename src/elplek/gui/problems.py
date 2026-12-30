@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import combinations
 
 from ..sld import SldComponent, SldDiagram, connect_sld
 from ..sld_symbols import SLD_PARAMETERS
-from ..sld_voltage_levels import sld_node_voltages, sld_wrong_voltages
+from ..sld_voltage_levels import sld_node_voltages, sld_windings_at, sld_wrong_voltages
 from .draw import Point, direction
 from .edit import BREAKERS, is_closed
 from .follow import Box, _box, _touch
@@ -217,6 +217,12 @@ _LARGEST_CAPACITANCE = 1.0  # F; one microfarad typed in uF is there already
 _FEEDER_CURRENTS = (50.0, 1e6)  # A
 _FEEDER_ZERO_SEQUENCE = 100.0  # X0 to Z1; those of the reference diagrams have up to 4
 _NOT_EARTHED = 1e6  # ohm, the usual entry for a star without earth
+_HARDLY_EARTHED = 1e5  # ohm; beispiel.sld has it for such a star
+_NO_EARTH_CURRENT = 1.0  # A; with 1e6 ohm at the neutral of 400 kV it is 0.7 A
+_NEUTRALS = {
+    "Feeder": ("",), "Transformator": ("1", "2"), "Transformator Y D": ("1",),
+    "Transformator D Y": ("", "2"),
+}  # by winding; an empty one of a transformer is a delta
 _NO_VOLTAGE = 100.0  # V; new feeders have 1 V
 _VOLTAGES = (0.7, 1.3)  # of the nominal voltage
 _FAR_VOLTAGES = "Without a fault, far from the nominal voltage at"
@@ -510,6 +516,45 @@ def _named_together(diagram: SldDiagram, places: Sequence[int]) -> str:
     if len(names) > _LISTED:
         names[_LISTED:] = [tr(f"{len(names) - _LISTED} more")]
     return tr(" and ").join(filter(None, (", ".join(names[:-1]), names[-1])))
+
+
+def no_earth(
+    diagram: SldDiagram, fault_at: str | None, currents: Sequence[complex]
+) -> list[str]:
+    """Tells of a fault to earth without a current, and of the neutrals that may be the reason.
+
+    ``currents`` are those of the phases into the fault, and ``fault_at`` is the label of its
+    place, or ``None`` for the short circuit of the diagram. A network without an earthed neutral
+    is no slip. One of which only Rg or only Xg was set to zero probably is.
+    """
+    if abs(sum(currents)) >= _NO_EARTH_CURRENT:
+        return []
+    lines = ["The fault has less than 1 A to earth: no neutral is earthed in its part of the "
+             "network"]  # fmt: skip
+    place = next((
+        i for i, c in enumerate(diagram.components)
+        if (c.kind == _SHORT and c.in_use if fault_at is None else c.label == fault_at)
+    ), None)  # fmt: skip
+    components = tuple(
+        replace(c, in_use=False) if c.kind in BREAKERS and not is_closed(c) else c
+        for c in diagram.components
+    )
+    closed = replace(diagram, components=components)
+    ends = connect_sld(closed)[place] if place is not None else ()
+    if not ends or not ends[0]:
+        return lines
+    for at, winding in sld_windings_at(closed, ends[0]):
+        component = diagram.components[at]
+        sides = _NEUTRALS.get(component.kind, ())
+        if winding >= len(sides) or component.kind != "Feeder" and not sides[winding]:
+            continue
+        names = [f"{n}{sides[winding]}" for n in ("Rg", "Xg")]
+        small, large = sorted(names, key=lambda n: abs(float(component[n])))
+        if abs(float(component[small])) < _HARDLY_EARTHED <= abs(float(component[large])):
+            lines.append(f"The neutral of {_named_together(diagram, [at])} is not earthed: "
+                         f"{large} is {float(component[large]):.0f} Ω, "
+                         f"although {small} is {float(component[small]):.6g} Ω")  # fmt: skip
+    return lines
 
 
 def no_source(diagram: SldDiagram, places: Sequence[int]) -> str:

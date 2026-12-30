@@ -38,7 +38,7 @@ from .phasors import (
     load_flow_phasors,
     steady_phasors,
 )
-from .problems import drawing_errors, far_voltages, no_source, unsupplied
+from .problems import drawing_errors, far_voltages, no_earth, no_source, unsupplied
 from .settings import loads_without
 
 FAULT_NAMES = {
@@ -433,12 +433,19 @@ def _traces(
 _Results = tuple[tuple[Frame, ...], tuple[RelayTrace, ...], PhasorSource | None]
 
 
+def _tell_of_no_earth(diagram: SldDiagram, study: Study, currents: Sequence[complex]) -> None:
+    if study.fault in ("le", "lle"):
+        for line in no_earth(diagram, study.fault_at, currents):
+            warnings.warn(line, stacklevel=1)  # `run_study` takes them as messages
+
+
 def _dynamic(
     diagram: SldDiagram, study: Study
 ) -> tuple[tuple[Frame, ...], tuple[RelayTrace, ...], PhasorSource, SldDynamicFault]:
     fault = solve_sld_dynamic_fault(
         diagram, _FAULT_TYPES[study.fault], fault_at=study.fault_at, scenario=study.scenario
     )
+    _tell_of_no_earth(diagram, study, fault.fault_currents[0])
     place = _fault_place(diagram, study)
     activations = _activations(fault)
     currents = {
@@ -470,6 +477,7 @@ def _iec(diagram: SldDiagram, study: Study) -> _Results:
         impedance_correction=study.impedance_correction,
     )  # fmt: skip
     solution = fault.solution
+    _tell_of_no_earth(diagram, study, solution.fault.phase_currents)
     activations = _activations(fault)
     relay_notes, relay_lines, distances = _relays(fault, activations)
     notes = {}

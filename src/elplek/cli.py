@@ -272,9 +272,20 @@ def _info(arguments: argparse.Namespace, out: _Output) -> None:
     out.write(sys.stdout)
 
 
+def _tell_of_no_earth(
+    arguments: argparse.Namespace, diagram: SldDiagram, currents: Sequence[complex]
+) -> None:
+    from .gui.problems import no_earth  # it needs nothing of the window
+
+    if arguments.type in ("le", "lle"):
+        for line in no_earth(diagram, arguments.at, currents):
+            warnings.warn(line, stacklevel=1)
+
+
 def _fault(arguments: argparse.Namespace, out: _Output) -> None:
     diagram = _diagram(arguments)
     fault = _dynamic(arguments, diagram)
+    _tell_of_no_earth(arguments, diagram, fault.fault_currents[0])
     out.header("t (s)", "place", complex_names=[f"I{p}" for p in _PHASES])
     transformers = _transformers(diagram) if arguments.ct else []
     for index, time in enumerate(fault.times):
@@ -298,6 +309,7 @@ def _iec(arguments: argparse.Namespace, out: _Output) -> None:
         ideal_transformers=arguments.ideal_transformers,
     )
     solution = fault.solution
+    _tell_of_no_earth(arguments, diagram, solution.fault.phase_currents)
     out.header("place", complex_names=[f"I{p}" for p in _PHASES])
     out.add("fault", values=solution.fault.phase_currents, unit=" A")
     for place, label in _transformers(diagram) if arguments.ct else []:

@@ -1033,6 +1033,11 @@ _STUDIES = {
     "check R0 and X0, which the earth faults use":
         "A reatância de sequência zero X0 de {} é {} vezes a impedância de sequência positiva: "
         "confira R0 e X0, usados nos curtos-circuitos à terra",
+    "The fault has less than 1 A to earth: no neutral is earthed in its part of the network":
+        "O curto-circuito tem menos de 1 A para a terra: nenhum neutro está aterrado nessa parte "
+        "da rede",
+    "The neutral of {} is not earthed: {} is {} Ω, although {} is {} Ω":
+        "O neutro de {} não está aterrado: {} é {} Ω, embora {} seja {} Ω",
     "The short-circuit current of {} is {} kA: check Vpp, R1 and X1":
         "A corrente de curto-circuito de {} é {} kA: confira Vpp, R1 e X1",
     "Without a fault, far from the nominal voltage at {}: "

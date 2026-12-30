@@ -13,6 +13,8 @@ Python functions may still change between minor versions.
   a check by hand.
 - *Messages* and `pyplek info` tell of a feeder whose X0 is more than 100 times its positive
   sequence impedance, as when only the three-phase fault of a new one was typed.
+- A fault to earth without an earthed neutral is told of, with the transformers and feeders of which
+  only Rg or only Xg was left at 1e6 Ω. This is in *Messages*, `pyplek fault` and `pyplek iec`.
 
 ### Fixed
 

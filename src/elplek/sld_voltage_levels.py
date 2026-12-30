@@ -94,6 +94,27 @@ def sld_node_voltages(diagram: SldDiagram) -> dict[int, float]:
     return {node: level for node, level in _levels(diagram)[1].items() if level is not None}
 
 
+def sld_windings_at(diagram: SldDiagram, node: int) -> tuple[tuple[int, int], ...]:
+    """The components that a node of `connect_sld` is connected to without a transformer between.
+
+    Each entry has the place of the component and the number of its winding, from 0. It is 0 for
+    everything that is no transformer.
+    """
+    components, nodes = diagram.components, connect_sld(diagram)
+    parts = [
+        (place, winding, set(ends))
+        for place, (component, entry) in enumerate(zip(components, nodes)) if component.in_use
+        for winding, ends in enumerate(_connections(component, entry))
+    ]  # fmt: skip
+    reached, count = {node}, 0
+    while count < len(reached):
+        count = len(reached)
+        for _, _, ends in parts:
+            if ends & reached:
+                reached |= ends
+    return tuple((place, winding) for place, winding, ends in parts if ends & reached)
+
+
 def sld_wrong_voltages(diagram: SldDiagram) -> tuple[tuple[int, str, float, float], ...]:
     """The components whose nominal voltage is far from that of the network at their terminal.
 

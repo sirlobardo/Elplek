@@ -17,9 +17,9 @@ from elplek import impedance_forms  # noqa: E402
 from elplek.gui import bases, draw  # noqa: E402
 from elplek.cli import main  # noqa: E402
 from elplek.gui.coordination import Coordination  # noqa: E402
-from elplek.gui.edit import change_parameter, change_use  # noqa: E402
+from elplek.gui.edit import change_breaker, change_parameter, change_use  # noqa: E402
 from elplek.gui.problems import (  # noqa: E402
-    bridged, drawing_errors, explain, loose_ends, named, no_source, unsupplied,
+    bridged, drawing_errors, explain, loose_ends, named, no_earth, no_source, unsupplied,
 )  # fmt: skip
 from elplek.gui.study import Study, run_study  # noqa: E402
 from elplek.gui.window import MainWindow, make_application  # noqa: E402
@@ -27,6 +27,7 @@ from elplek.sld import SldDiagram, read_sld  # noqa: E402
 from elplek.sld_write import write_sld  # noqa: E402
 
 FILES = Path(__file__).parents[1] / "python-port" / "reference-cases" / "sld"
+FIRST_NETWORK = Path(__file__).parents[1] / "docs" / "first-network.sld"
 
 
 def _place(diagram: SldDiagram, label: str) -> int:
@@ -256,6 +257,61 @@ def test_how_large_the_zero_sequence_of_a_feeder_may_be() -> None:
     assert "X0 of F1 is 101 times" in messages(101 * positive)[0]
     assert messages(1e6) == []  # not earthed, on purpose
     assert messages(101 * positive, Xg="1e6") == []
+
+
+_NO_EARTH = "The fault has less than 1 A to earth: no neutral is earthed in its part of the network"
+
+
+@pytest.mark.parametrize("method", ["dynamic", "iec"])
+@pytest.mark.parametrize("fault", ["le", "lle"])
+def test_a_neutral_of_which_only_one_value_was_set(method, fault) -> None:
+    diagram = read_sld(FIRST_NETWORK)
+    study = Study(method, fault, "B3")
+    assert _NO_EARTH not in run_study(diagram, study).messages
+    half = change_parameter(diagram, _place(diagram, "T1"), "Xg2", "1e6")
+    messages = run_study(half, study).messages
+    line = "The neutral of T1 is not earthed: Xg2 is 1000000 Ω, although Rg2 is 0 Ω"
+    assert messages[:2] == (_NO_EARTH, line)
+    assert _labels(half, [one.place for one in named(half, line)]) == ["T1"]
+    assert _NO_EARTH not in run_study(half, replace(study, fault="3ph")).messages
+    assert _NO_EARTH not in run_study(half, replace(study, fault_at="B1")).messages
+    both = change_parameter(half, _place(diagram, "T1"), "Rg2", "1e6")  # on purpose
+    messages = run_study(both, study).messages
+    assert _NO_EARTH in messages and not any("The neutral of" in line for line in messages)
+
+
+def test_only_the_neutrals_on_the_side_of_the_fault_are_told_of() -> None:
+    diagram = read_sld(FIRST_NETWORK)
+    for label, name in (("T1", "Xg2"), ("F1", "Rg")):
+        diagram = change_parameter(diagram, _place(diagram, label), name, "1e6")
+    for bus, source in (("B1", "F1"), ("B2", "T1"), ("B3", "T1")):
+        lines = no_earth(diagram, bus, (0, 0, 0))
+        assert len(lines) == 2 and f"The neutral of {source} is" in lines[1]
+    assert no_earth(diagram, "B1", (3, 0, 0)) == []
+    assert no_earth(diagram, None, (0, 0, 0)) == [_NO_EARTH]  # no short circuit is drawn
+
+
+def test_a_neutral_behind_an_open_breaker_is_not_told_of() -> None:
+    diagram = read_sld(FIRST_NETWORK)
+    diagram = change_parameter(diagram, _place(diagram, "T1"), "Xg2", "1e6")
+    between = ((240, 256), (240, 288))  # the wire from B2 to TL1
+    kept = tuple(c for c in diagram.components if c.points != between)
+    assert len(kept) == len(diagram.components) - 1
+    diagram = draw.add(replace(diagram, components=kept), "Switch_d_img", 240, 256)
+    place = next(i for i, c in enumerate(diagram.components) if c.kind == "Breaker")
+    assert diagram.components[place].points == between
+    assert len(no_earth(diagram, "B3", (0, 0, 0))) == 2
+    assert no_earth(change_breaker(diagram, place, False), "B3", (0, 0, 0)) == [_NO_EARTH]
+
+
+def test_the_commands_tell_of_a_fault_without_an_earth(capsys) -> None:
+    for command in ("fault", "iec"):
+        arguments = [command, str(FIRST_NETWORK), "--type", "le", "--at", "B3"]
+        assert main(arguments) == 0
+        assert "neutral" not in capsys.readouterr().err
+        assert main([*arguments, "--set", "T1.Rg2=1e6"]) == 0
+        error = capsys.readouterr().err
+        assert f"warning: {_NO_EARTH}" in error and "Rg2 is 1000000" in error
 
 
 def _slip(diagram: SldDiagram, label: str) -> tuple[SldDiagram, list[str]]:
