@@ -15,6 +15,7 @@ from elplek.gui.report import Formula, Fraction, Report, as_html, as_text
 from elplek.gui.study import ALL_BUSES, Study
 from elplek.sld import SldError, read_sld
 from elplek.sld_all_buses import solve_sld_superposition_all_buses
+from elplek.sld_bus_matrices import sld_bus_matrices
 from elplek.sld_dynamic_fault import solve_sld_dynamic_fault
 from elplek.sld_fault_steps import FAULTS, sld_fault_steps
 from elplek.sld_load_flow import _value
@@ -141,8 +142,32 @@ def test_what_has_no_calculation() -> None:
         calculation_report(read_sld(FIRST), Study("dynamic", "ll", fault_at=ALL_BUSES))
     with pytest.raises(ValueError, match="fault_type"):
         sld_fault_steps(read_sld(FIRST), "none", fault_at="B2")
-    with pytest.raises(SldError, match="terminating star"):
+    # a closed open line fault away from it
+    with pytest.raises(SldError, match="^the fault is at a terminating star"):
         sld_fault_steps(read_sld(CASES / "sld" / "open_line_generators_star.sld"), fault_at="A")
+
+
+@pytest.mark.parametrize("place", [None, "F11", "Ld18", "Ld19"])
+def test_a_terminating_star_is_a_short_circuit_for_two_sequences(place) -> None:
+    diagram = read_sld(CASES / "sld" / "iec_terminating_star.sld")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        found = [sld_fault_steps(diagram, fault, fault_at=place) for fault in FAULTS]
+        left_out = sld_bus_matrices(diagram)
+    for steps in found:
+        assert steps.phase_currents == pytest.approx(steps.dynamic, rel=1e-9, abs=1e-6)
+    steps = found[0]
+    kinds = {diagram.components[one.place].kind for one in steps.components}
+    assert "Mutual impedance" not in kinds  # its lines have one matrix together
+    stars = [one for one in steps.components
+             if diagram.components[one.place].kind == "Terminating Star"]  # fmt: skip
+    # one has 5 + j3 ohm at its neutral, the other one nothing
+    assert [(one.positive, one.negative, one.zero) for one in stars] == [
+        (0, 0, 15 + 9j), (0, 0, complex(float("inf")))
+    ]  # fmt: skip
+    # the matrices of Elplek's "Z012" have no star
+    row = left_out.nodes.index(steps.matrices.nodes[steps.row])
+    assert abs(left_out.impedance["positive"][row, row]) > 1.01 * abs(steps.impedances[0])
 
 
 def test_two_phases_without_and_with_earth() -> None:

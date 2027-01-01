@@ -14,11 +14,14 @@ Python functions may still change between minor versions.
   than goes in. The results are the same as before.
 - The message that a current transformer leaves out the current of a terminating star on its first side,
   as in Elplek, also in load flows. Only faults gave it.
+- The calculation of a fault step by step also for diagrams with a terminating star, which it refused.
 
 ### Fixed
 
 - A file that is opened while the window of pyplek is busy for more than ten seconds opens in another
   window. On Linux, macOS and the BSDs the first window could open it too once it was free.
+- The calculation of a fault step by step listed the coupled lines of a "Mutual impedance" with an
+  impedance between every two of their ends, across the lines too. They are in the matrices only.
 
 ## [0.3.19] - 2027-01-01
 

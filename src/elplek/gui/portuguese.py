@@ -186,10 +186,10 @@ _MENUS = {
         "O cálculo é o da IEC 60909 como o Elplek o faz. Ele não segue o texto da norma em tudo",
     "Without the correction factors of the impedances":
         "Sem os fatores de correção das impedâncias",
-    "Sources, loads and machines, between their bus and earth. Machines have their "
-    "subtransient reactance":
-        "Fontes, cargas e máquinas, entre a barra e a terra. As máquinas têm a reatância "
-        "subtransitória",
+    "Sources, loads, machines and terminating stars, between their bus and earth. Machines "
+    "have their subtransient reactance":
+        "Fontes, cargas, máquinas e estrelas terminais, entre a barra e a terra. As máquinas têm a "
+        "reatância subtransitória",
     "Lines, transformers and other components between two buses. A transformer has the "
     "impedance at the first side while the second one is short-circuited":
         "Linhas, transformadores e outros componentes entre duas barras. O transformador tem "
@@ -252,8 +252,6 @@ _MENUS = {
         "forma simplificada do Elplek",
     "the calculation is shown for a fault at one place":
         "o memorial existe para um curto-circuito em um só local",
-    "the calculation is not shown for diagrams with a terminating star":
-        "o memorial não existe para diagramas com estrela terminal",
     "Bus &matrices (Ybus and Zbus)": "&Matrizes de barra (Ybus e Zbus)",
     "Matrices": "Matrizes",
     "Bus impedance matrix (Zbus)": "Matriz impedância de barra (Zbus)",

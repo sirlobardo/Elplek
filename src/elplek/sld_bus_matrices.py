@@ -134,9 +134,15 @@ def _names(data: SldLoadFlowNetwork, nodes: tuple[int, ...]):
     return tuple(names), tuple(places)
 
 
-def sld_bus_matrices(diagram: SldDiagram, *, scenario: str | None = None) -> SldBusMatrices:
-    """Ybus and Zbus of the diagram; ``scenario`` is the load scenario "A", "B" or "C"."""
-    diagram = _without_stars(diagram)
+def sld_bus_matrices(
+    diagram: SldDiagram, *, scenario: str | None = None, stars: bool = False
+) -> SldBusMatrices:
+    """Ybus and Zbus of the diagram; ``scenario`` is the load scenario "A", "B" or "C".
+
+    Terminating stars are left out, as in Elplek's "Z012", unless ``stars`` is true.
+    """
+    if not stars:
+        diagram = _without_stars(diagram)
     data = sld_load_flow_network(diagram, scenario=scenario, generator_powers=False)
     warn_of_negative_loads(data)
     loads = [elplek_nominal_load_admittance(load) for load in data.loads]

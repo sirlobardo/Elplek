@@ -2224,6 +2224,9 @@ without synchronous machines, and with them if Xq" = X" and Xq' = X'. Only with 
 asynchronous machines together a difference of up to 1.4 % remains, in unsymmetrical faults more than
 in three-phase ones: `ConstrVoltEq` takes `GetdIdV` for them, see the coupling of the machines above.
 `tests/test_faults_two_ways.py` compares the four faults at every bus of all reference diagrams.
+Terminating stars are in these matrices, as in the superposition at all buses, but not in those of
+`sld_bus_matrices` without its argument `stars`, which are those of "Z012". A fault at a place that a
+star itself short-circuits is refused.
 
 `elplek.sld_iec_steps` gives the values of the IEC 60909 calculation on its way, for the same report.
 It is no second calculation: factors, impedances and the parts of the breaking current are those of

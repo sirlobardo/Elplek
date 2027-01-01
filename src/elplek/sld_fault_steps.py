@@ -32,7 +32,13 @@ from .sld_dynamic_fault import (
 )
 from .sld_iec60909 import _fault_bus
 from .sld_initial_state import solve_sld_initial_state
-from .sld_load_flow import _STAR, SldLoadFlowNetwork
+from .sld_load_flow import (
+    _MUTUAL,
+    _STAR,
+    _STIFF_IMPEDANCE,
+    SldLoadFlowNetwork,
+    _star_earthing,
+)
 from .sld_sequence_impedances import _generator_impedance, _motor_impedance, _subtransient
 from .symmetrical_components import sequence_to_phase_currents
 
@@ -133,11 +139,16 @@ def _components(data: SldLoadFlowNetwork, loads: Sequence[complex]) -> list[Comp
     parts, _ = _passive_parts(data, data.taps, rows, True)
     for place, part in parts.items():
         component = components[place]
+        if component.kind == _STAR:
+            earthing = _star_earthing(data.diagram, component)
+            zero = _INFINITE if earthing is None else 3 * earthing
+            found.append(ComponentImpedance(place, (), 0j, 0j, zero))
+            continue
         if component.kind == _INDUCTION_MACHINE:
             found.append(ComponentImpedance(place, (), _subtransient(component),
                                             _inverse(part.negative[0, 0]), _INFINITE))  # fmt: skip
             continue
-        if part.block is not None and component.kind == _LINE:
+        if component.kind == _MUTUAL:
             continue  # lines that are coupled have one matrix together
         ends = [part.rows.index(rows[node]) for node in _ends(data, place) if node]
         if len(ends) == 1:
@@ -171,14 +182,12 @@ def sld_fault_steps(
     """The values of a fault, step by step. The arguments are as in `solve_sld_dynamic_fault`."""
     if fault_type not in FAULTS:
         raise ValueError(f"fault_type must be one of {', '.join(FAULTS)}")
-    if any(c.kind == _STAR and c.in_use for c in diagram.components):
-        raise SldError("the calculation is not shown for diagrams with a terminating star")
     dynamic = solve_sld_dynamic_fault(
         diagram, fault_type, fault_at=fault_at, scenario=scenario, times=(0.0,)
     )
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # the same ones again
-        matrices = sld_bus_matrices(diagram, scenario=scenario)
+        matrices = sld_bus_matrices(diagram, scenario=scenario, stars=True)
         state = solve_sld_initial_state(diagram, scenario=scenario)
     data = dynamic.data
     bus, place = _fault_bus(diagram, data.nodes, fault_at)
@@ -192,6 +201,9 @@ def sld_fault_steps(
     z1, z2, z0 = (complex(column[row]) for column in columns)
     if z1 == 0:
         raise SldError("the fault is at a feeder without impedance: its current has no limit")
+    stars = any(c.kind == _STAR and c.in_use for c in diagram.components)
+    if stars and abs(z1) < 10 * abs(_STIFF_IMPEDANCE):  # also with an open line fault between them
+        raise SldError("the fault is at a terminating star, which is a short circuit itself")
     currents = _currents(fault_type, before[row], z1, z2, z0)
     voltages = None
     if fault_type not in _EARTH or np.isfinite(z0):

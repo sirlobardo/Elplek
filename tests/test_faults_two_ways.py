@@ -21,7 +21,7 @@ from elplek.sld_load_flow import _value
 CASES = Path(__file__).parents[1] / "python-port" / "reference-cases"
 SYNCHRONOUS = ("Generator", "Synch.Motor")
 ASYNCHRONOUS = "Asynchronous Motor or Generator"
-REFUSED = "no limit", "terminating star", "must be positive"
+REFUSED = "no limit", "the fault is at a terminating star", "must be positive"
 
 
 @pytest.mark.parametrize("path", sorted(CASES.rglob("*.sld")), ids=lambda path: path.name)

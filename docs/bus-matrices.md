@@ -78,7 +78,9 @@ pyplek report first-network.sld --of calculation --type 3ph --at B2 --output cal
 - Lines with mutual coupling are in the matrices but have no line in the table of the components.
 - A fault between two phases is between a and b. Its symmetrical components are those of phase c, which
   has no fault. So I1 = −I2 without earth, and the three sequence networks are in parallel with it.
-- Diagrams with a terminating star are not shown so yet.
+- A terminating star is a short circuit for Z1 and Z2, so both are 0 in the table of the components.
+  Its Z0 is three times the grounding impedance at its neutral. The tab *Matrices* leaves the star
+  out, as Elplek's "Z012" does, and has other values then.
 
 After a fault with IEC 60909 the same report has the steps of that method: the voltage factor c, the
 correction factor of each generator and transformer, the impedances before and after it, Z1, Z2 and

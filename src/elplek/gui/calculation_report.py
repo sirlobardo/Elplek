@@ -81,8 +81,8 @@ def _component_tables(steps: SldFaultSteps, title: str, count: int) -> list[Tabl
     columns = ("Component", *("Z1", "Z2", "Z0")[:count])
     columns = tuple(map(tr, columns))
     remarks = (
-        "Sources, loads and machines, between their bus and earth. Machines have their "
-        "subtransient reactance",
+        "Sources, loads, machines and terminating stars, between their bus and earth. Machines "
+        "have their subtransient reactance",
         "Lines, transformers and other components between two buses. A transformer has the "
         "impedance at the first side while the second one is short-circuited",
     )
