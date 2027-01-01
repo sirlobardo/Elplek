@@ -150,8 +150,18 @@ _OPEN_LINE = "Open line fault"
 class TerminatingStarWarning(UserWarning):
     """Elplek leaves out the current of a terminating star.
 
-    It does so in a current transformer of a dynamic fault, and in IEC 60909 faults.
+    It does so in a current transformer of a load flow and of a dynamic fault, and in IEC 60909
+    faults.
     """
+
+
+def _warn_star_left_out(label: str) -> None:
+    warnings.warn(
+        f"{label} shows a current without that of the terminating star on its first side, as in "
+        "Elplek",
+        TerminatingStarWarning,
+        stacklevel=5,
+    )
 
 class SourceVoltageWarning(UserWarning):
     """Feeders and generators of one voltage level have different voltages.

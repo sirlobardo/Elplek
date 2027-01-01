@@ -1590,7 +1590,7 @@ the star carries a current only with a "Grounding Impedance" drawn at the neutra
   (R = 0, X = -10) earths the neutral solidly. The port follows this, and Elplek showed it.
 - The star never adds its current to the results of its bus. A current transformer with the
   star on its first side shows 0 A where 284.4 A flow. The port gives the same value with a
-  `TerminatingStarWarning`; Elplek says nothing.
+  `TerminatingStarWarning`, in a load flow too; Elplek says nothing.
 
 `reference-cases/compare_sld_terminating_star.py` compares 148 voltages and currents and 127
 angles in 11 cases: a network with two stars, one of them behind a Y-D transformer, without a
@@ -3604,6 +3604,12 @@ The conversions follow the source and were not compared with Elplek's screen.
    `tests/test_power_balance.py` looks at the power of each component in the load flows: nothing
    passive gives out active power, apart from an autotransformer with a wye tertiary, and the losses
    of lines and two-winding transformers are the 3 R I^2 of their data.
+   `tests/test_reversed_components.py` draws the components of all reference diagrams the other way
+   round. Lines, impedances and coupled lines give the same results. Two-winding transformers, with
+   their data referred to the other side, change a fault by up to 0.2 % and the voltages of a load
+   flow by up to 0.01 %, as their no-load current then flows at the other side of their impedance. A
+   current transformer shows the opposite current, except where a star, an autotransformer or nothing
+   at all is at one side, and with IEC 60909 the capacitance of lines.
    `symbols.py` redraws the icons of `Imagopas.dfm`, with their sizes and connection points;
    `scene.py` puts a result where the file has the "additional image" of its component.
 

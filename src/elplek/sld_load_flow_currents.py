@@ -7,6 +7,7 @@ components on its first side give out (`elplek.sld_dynamic_fault`), here for one
 from __future__ import annotations
 
 from .sld import _current_transformer_side, _warn_reversed_secondary
+from .sld_iec60909 import _warn_star_left_out
 from .sld_load_flow import _MUTUAL, _STAR, SldLoadFlowResult, _gives_out, _terminal_nodes
 from .sld_summing import SUMMING_TRANSFORMER, summed_currents
 from .ybus import build_ybus
@@ -38,7 +39,11 @@ def _through(result: SldLoadFlowResult, place: int) -> complex:
     total = 0j
     of_components = zip(diagram.components, nodes, result.states, strict=True)
     for other, (component, own, state) in enumerate(of_components):
-        if state is None or component.kind == _STAR:
+        if state is None:
+            continue
+        if component.kind == _STAR:
+            if own[0] in side:
+                _warn_star_left_out(diagram.components[place].label)
             continue
         if component.kind == _MUTUAL:
             own = _terminal_nodes(component, own)

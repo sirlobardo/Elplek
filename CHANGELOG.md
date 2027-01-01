@@ -12,6 +12,8 @@ Python functions may still change between minor versions.
 - A message where an autotransformer has a wye tertiary. With Elplek's equation its voltage at no load
   is not V3 but a multiple of it, which the message gives, and with a load there more power comes out
   than goes in. The results are the same as before.
+- The message that a current transformer leaves out the current of a terminating star on its first side,
+  as in Elplek, also in load flows. Only faults gave it.
 
 ## [0.3.19] - 2027-01-01
 

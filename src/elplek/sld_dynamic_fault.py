@@ -48,7 +48,6 @@ Elplek (see `_machine`), which warns of them (`elplek.sld_warnings`).
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
@@ -87,6 +86,7 @@ from .sld import (
 from .sld_iec60909 import (
     _GROUND_CURRENT,
     TerminatingStarWarning,
+    _warn_star_left_out,
     _fault_bus,
     _feeder,
     _ground_current_transformers,
@@ -253,12 +253,7 @@ class _ComponentResults:
                 own = _terminal_nodes(component, own)
             at = [end for end in range(len(ends)) if own[end] in side]
             if at and component.kind == _STAR:
-                warnings.warn(
-                    f"{label} shows a current without that of the terminating star on its "
-                    "first side, as in Elplek",
-                    TerminatingStarWarning,
-                    stacklevel=4,
-                )
+                _warn_star_left_out(label)
                 continue
             for end in at:
                 if ends.count(ends[end]) > 1 and component.kind != _MUTUAL:
