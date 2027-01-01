@@ -68,6 +68,14 @@ jobs:
           & "$folder\pyplek.exe" info $env:DIAGRAM
           if ($LASTEXITCODE) { throw "The installed command failed" }
           $window = Start-Process "$folder\pyplek-gui.exe" $env:DIAGRAM -PassThru
+          # the first start of a program may take long here
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          while ($clock.Elapsed.TotalSeconds -lt 60 -and -not $window.HasExited) {
+            $window.Refresh()
+            if ($window.MainWindowHandle -ne 0) { break }
+            Start-Sleep -Milliseconds 200
+          }
+          "The window was there after $($clock.Elapsed.TotalSeconds) s"
           Start-Sleep 8
           if ($window.HasExited) { throw "The installed window did not stay open" }
           # a file that is opened next goes to that window

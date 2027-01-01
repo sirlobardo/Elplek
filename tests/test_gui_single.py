@@ -97,6 +97,14 @@ def test_a_window_that_does_not_answer(application, name, tmp_path, monkeypatch)
     monkeypatch.setattr(single, "_PATIENCE", 0.3)
     with pytest.raises(TimeoutError):
         single.first_window([str(CASE)], name)
+    # the other program has opened the file itself, so this one must not do it later
+    asked = []
+    first.asked.connect(asked.append)
+    end = time.monotonic() + 1
+    while time.monotonic() < end:
+        QApplication.processEvents()
+        time.sleep(0.01)
+    assert asked == []
     first.close()
 
 

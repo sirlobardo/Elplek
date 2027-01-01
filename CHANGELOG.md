@@ -15,6 +15,11 @@ Python functions may still change between minor versions.
 - The message that a current transformer leaves out the current of a terminating star on its first side,
   as in Elplek, also in load flows. Only faults gave it.
 
+### Fixed
+
+- A file that is opened while the window of pyplek is busy for more than ten seconds opens in another
+  window. On Linux, macOS and the BSDs the first window could open it too once it was free.
+
 ## [0.3.19] - 2027-01-01
 
 Still alpha. A current transformer at the middle of a line shows the right current in a load flow, and

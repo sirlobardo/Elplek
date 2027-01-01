@@ -16,6 +16,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from .recovery import folder
 
 _PATIENCE = 10.0  # seconds for a window that is still opening or calculates
+_READY = b"ready\n"  # the window looks at the socket now
 _TAKEN = b"taken\n"
 
 
@@ -46,7 +47,8 @@ class FirstWindow(QObject):
         while (socket := self._server.nextPendingConnection()) is not None:
             socket.readyRead.connect(lambda socket=socket: self._read(socket))
             socket.disconnected.connect(socket.deleteLater)
-            self._read(socket)  # what came before the connection was seen
+            socket.write(_READY)
+            socket.flush()
 
     def _read(self, socket: QLocalSocket) -> None:
         if not socket.canReadLine():
@@ -68,11 +70,28 @@ class FirstWindow(QObject):
         self._lock.unlock()
 
 
+def _hears(socket: QLocalSocket, answer: bytes) -> bool:
+    """Whether the first window gives this answer in time."""
+    end = time.monotonic() + _PATIENCE
+    while not socket.canReadLine() and time.monotonic() < end:
+        if not socket.waitForReadyRead(500) and (
+            socket.state() != QLocalSocket.LocalSocketState.ConnectedState
+        ):
+            break
+    return bytes(socket.readLine().data()) == answer
+
+
 def _give(name: str, message: bytes) -> bool:
-    """Whether the first window took the files."""
+    """Whether the first window took the files.
+
+    It gets them only when it is ready. Most systems keep what is sent to a window that is busy,
+    which would open the files later although another window has them by then.
+    """
     socket = QLocalSocket()
     socket.connectToServer(name)
     if not socket.waitForConnected(500):
+        return False
+    if not _hears(socket, _READY):
         return False
     if sys.platform == "win32":  # only the program that was started may let another one come up
         import ctypes
@@ -80,13 +99,7 @@ def _give(name: str, message: bytes) -> bool:
         ctypes.windll.user32.AllowSetForegroundWindow(-1)
     socket.write(message)
     socket.flush()
-    end = time.monotonic() + _PATIENCE
-    while not socket.canReadLine() and time.monotonic() < end:
-        if not socket.waitForReadyRead(500) and (
-            socket.state() != QLocalSocket.LocalSocketState.ConnectedState
-        ):
-            break
-    return bytes(socket.readAll().data()) == _TAKEN
+    return _hears(socket, _TAKEN)
 
 
 def first_window(files: Sequence[str], name: str | None = None) -> FirstWindow | None:
