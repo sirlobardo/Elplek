@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.19] - 2027-01-01
+
+Still alpha. A current transformer at the middle of a line shows the right current in a load flow, and
+messages tell where a result depends on the order of the components in the file. The other results are
+the same as in 0.3.18.
+
 ### Added
 
 - Messages where the result depends on the order of the components in the file, as in Elplek: how
@@ -765,7 +771,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.18...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.19...python-port
+[0.3.19]: https://github.com/sirlobardo/Elplek/compare/v0.3.18...v0.3.19
 [0.3.18]: https://github.com/sirlobardo/Elplek/compare/v0.3.17...v0.3.18
 [0.3.17]: https://github.com/sirlobardo/Elplek/compare/v0.3.16...v0.3.17
 [0.3.16]: https://github.com/sirlobardo/Elplek/compare/v0.3.15...v0.3.16
