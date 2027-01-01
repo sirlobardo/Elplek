@@ -1982,6 +1982,10 @@ _CALCULATIONS = {
     "Elplek":
         "{} mostra invertida a corrente secundária do autotransformador do primeiro lado, como no "
         "Elplek",
+    "{}: at no load the wye tertiary has {} times V3, as in Elplek, and with a load the powers of "
+    "the three sides do not add up":
+        "{}: em vazio, o terciário em estrela tem {} vezes V3, como no Elplek, e, com carga, as "
+        "potências dos três lados não fecham",
     "{} has two ends on the bus of {}": "{} tem duas pontas na barra de {}",
     "{} is bridged by another connection": "{} está em ponte com outra ligação",
     "the diagram has {} faults in use, not one":

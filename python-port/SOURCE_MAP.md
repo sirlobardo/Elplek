@@ -752,7 +752,10 @@ impedances Z1 (series winding), Z2 (common winding) and Z3 (tertiary):
 - the ampere-turns: `P I1 + S I2 + T I3 = 0`, the delta current turned by 30 degrees;
 - the tertiary, delta: `U3 = (T/S) U2` turned by 30 degrees. Z3 is not used;
 - the tertiary, wye: `U3 = (T/P) U2 + r (T/P) U1 + Z3 I3`. At no load and rated
-  voltages this is not V3: 26.3 kV instead of 10 kV with the data of the comparison;
+  voltages this is not V3: 26.3 kV instead of 10 kV with the data of the comparison. With a
+  load there the powers of the three sides do not add up either: `AY` of
+  `distance_voltage_before.sld` takes 14.7 MW and gives 57.3 MW in the port's load flow. Each
+  calculation gives a `WyeTertiaryWarning`, which Elplek does not have;
 - the zero sequence has the same impedances, and three times the neutral impedance in
   the common winding. With a delta tertiary the winding voltages are zero and so is
   U3, as if the delta bus were earthed. A fault to earth on it draws a large
@@ -3598,6 +3601,9 @@ The conversions follow the source and were not compared with Elplek's screen.
    the load flow and in two faults at every bus, as a dynamic fault and with IEC 60909. They add up to
    nothing if the lines have no capacitance with IEC 60909, which leaves it out of the network but
    shows its current. Not checked are the nodes of neutrals, terminating stars and autotransformers.
+   `tests/test_power_balance.py` looks at the power of each component in the load flows: nothing
+   passive gives out active power, apart from an autotransformer with a wye tertiary, and the losses
+   of lines and two-winding transformers are the 3 R I^2 of their data.
    `symbols.py` redraws the icons of `Imagopas.dfm`, with their sizes and connection points;
    `scene.py` puts a result where the file has the "additional image" of its component.
 

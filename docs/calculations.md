@@ -319,6 +319,11 @@ A current transformer with the secondary side of an autotransformer on its first
 current reversed, also as in Elplek, and the port gives an `AutotransformerCurrentWarning`. The
 currents of the autotransformer itself are not reversed.
 
+An autotransformer with a wye tertiary has no V3 there at no load and rated voltages, but
+$V_3 \left(\frac{V_2}{V_1} + \frac{V_1 - V_2}{V_2}\right)$, because Elplek's equation has it so.
+With a load at the tertiary more power then comes out of the autotransformer than goes in. The
+port keeps this and gives a `WyeTertiaryWarning` with the factor. A delta tertiary has V3.
+
 `solve_sld_iec_fault(...)` calculates the IEC 60909 fault at the diagram's short circuit,
 or at the bus of the component named with `fault_at`:
 

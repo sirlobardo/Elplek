@@ -96,6 +96,7 @@ from .sld import (
     SldComponent,
     SldDiagram,
     SldError,
+    _warn_of_wye_tertiaries,
     connect_sld,
 )
 from .ybus import build_ybus
@@ -732,6 +733,7 @@ def sld_load_flow_network(
             raise SldError(f"{label} has an earthed terminal")
     electrical = [i for i in electrical if any(terminals[i])]  # not from ground to ground
     _check_stars(diagram, nodes, {i: terminals[i] for i in electrical})
+    _warn_of_wye_tertiaries(diagram)
 
     def of_kind(*kinds: str) -> tuple[int, ...]:
         return tuple(i for i in electrical if components[i].kind in kinds)

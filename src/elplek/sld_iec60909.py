@@ -86,6 +86,7 @@ from .sld import (
     SldDiagram,
     SldError,
     _current_transformer_side,
+    _warn_of_wye_tertiaries,
     _warn_reversed_secondary,
     connect_sld,
 )
@@ -851,6 +852,7 @@ def sld_iec_network(
             NoVoltageLevelWarning,
             stacklevel=2,
         )
+    _warn_of_wye_tertiaries(diagram)
     data = SldIecNetwork(
         diagram=diagram,
         places=places,

@@ -87,6 +87,10 @@ class AutotransformerCurrentWarning(UserWarning):
     """A current transformer gets the secondary current of an autotransformer reversed."""
 
 
+class WyeTertiaryWarning(UserWarning):
+    """An autotransformer has a wye tertiary, whose voltage and powers are wrong, as in Elplek."""
+
+
 @dataclass(frozen=True)
 class SldComponent:
     """One component of a diagram.
@@ -671,6 +675,22 @@ def _current_transformer_side(
     if second in side:
         raise SldError(f"{diagram.components[place].label} is bridged by another connection")
     return nodes, side
+
+
+def _warn_of_wye_tertiaries(diagram: SldDiagram) -> None:
+    """`AutoTrafoeqY` has U3 = (T/P) U2 + (P - S)/S (T/P) U1, which is not T at rated voltages."""
+    for component in diagram.components:
+        if component.kind != "Autotrafo" or not component.in_use or component["D"] != 0:
+            continue
+        primary, secondary = component["V1"], component["V2"]
+        if 0 < secondary < primary:  # others are refused
+            factor = secondary / primary + (primary - secondary) / secondary
+            warnings.warn(
+                f"{component.label}: at no load the wye tertiary has {factor:.3g} times V3, as in "
+                "Elplek, and with a load the powers of the three sides do not add up",
+                WyeTertiaryWarning,
+                stacklevel=3,
+            )
 
 
 def _warn_reversed_secondary(label: str) -> None:

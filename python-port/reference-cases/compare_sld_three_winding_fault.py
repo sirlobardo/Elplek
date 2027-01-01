@@ -126,7 +126,11 @@ class Case:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always", MachineCouplingWarning)
             fault = solve_sld_dynamic_fault(diagram, self.fault_type, load_flow=flow)
-        return fault, {str(warning.message).split()[0] for warning in caught}
+        return fault, {
+            str(warning.message).split()[0]
+            for warning in caught
+            if warning.category is MachineCouplingWarning  # Elplek has no others
+        }
 
 
 CASES = {

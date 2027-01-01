@@ -7,6 +7,12 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- A message where an autotransformer has a wye tertiary. With Elplek's equation its voltage at no load
+  is not V3 but a multiple of it, which the message gives, and with a load there more power comes out
+  than goes in. The results are the same as before.
+
 ## [0.3.19] - 2027-01-01
 
 Still alpha. A current transformer at the middle of a line shows the right current in a load flow, and
