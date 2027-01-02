@@ -961,7 +961,7 @@ def _without_power(data: SldLoadFlowNetwork, flow: ElplekLoadFlowResult) -> list
     ]
     fed = _fed(data) if missing else ()
     return [
-        f"{label} ({round(power / 1e6, 6) + 0.0:g} of {3 * generator.power / 1e6:g} MW)"
+        f"{label} ({round(power / 1e6, 6) + 0.0:g}/{3 * generator.power / 1e6:g} MW)"
         for label, generator, power in missing
         if generator.bus_id in fed
     ]

@@ -93,7 +93,7 @@ def test_what_elplek_does_is_told() -> None:
     diagram = _plant(3e6)
     assert abs(_solved(diagram, elplek_only=True)[0].load_flow.generator_powers[0].real) < 1e3
     (one,) = _solved(diagram)[1]
-    assert str(one.message).startswith("Elplek's equations leave G1 (0 of 2.4 MW) without the ")
+    assert str(one.message).startswith("Elplek's equations leave G1 (0/2.4 MW) without the ")
     assert one.filename == __file__
     turned = _changed(diagram, "G1", fi=20.0)
     with pytest.raises(ValueError, match="did not converge"):
