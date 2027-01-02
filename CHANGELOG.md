@@ -7,15 +7,24 @@ Python functions may still change between minor versions.
 
 ## [Unreleased]
 
+## [0.3.20] - 2027-01-02
+
+Still alpha. Load flows with small generators, which Elplek leaves without their power or does not
+solve, are solved and a message tells it. Dynamic faults that start from such a load flow change with
+it. All other results are the same as in 0.3.19.
+
+### Changed
+
+- Load flows that Elplek's simpler equations do not solve are solved with complete ones, and a message
+  tells it. Elplek takes a generator with a small current at the beginning for an isolated one. Then the
+  load flow may not converge or, with a reactance above about 100 Ω, such as 3 MVA at 13.8 kV, it ended
+  with 0 MW there without a word. All other load flows are the same as before.
+
 ### Added
 
 - A message where an autotransformer has a wye tertiary. With Elplek's equation its voltage at no load
   is not V3 but a multiple of it, which the message gives, and with a load there more power comes out
   than goes in. The results are the same as before.
-- Load flows that Elplek's simpler equations do not solve are solved with complete ones, and a message
-  tells it. Elplek takes a generator with a small current at the beginning for an isolated one. Then the
-  load flow may not converge or, with a reactance above about 100 Ω, such as 3 MVA at 13.8 kV, it ended
-  with 0 MW there without a word. All other load flows are the same as before.
 - The message that a current transformer leaves out the current of a terminating star on its first side,
   as in Elplek, also in load flows. Only faults gave it.
 - The calculation of a fault step by step also for diagrams with a terminating star, which it refused.
@@ -791,7 +800,8 @@ What was compared with Elplek is summed up in `python-port/VALIDATION.md`.
   interface yet.
 - The README is short; the notes on the port moved to the documentation site.
 
-[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.19...python-port
+[Unreleased]: https://github.com/sirlobardo/Elplek/compare/v0.3.20...python-port
+[0.3.20]: https://github.com/sirlobardo/Elplek/compare/v0.3.19...v0.3.20
 [0.3.19]: https://github.com/sirlobardo/Elplek/compare/v0.3.18...v0.3.19
 [0.3.18]: https://github.com/sirlobardo/Elplek/compare/v0.3.17...v0.3.18
 [0.3.17]: https://github.com/sirlobardo/Elplek/compare/v0.3.16...v0.3.17
