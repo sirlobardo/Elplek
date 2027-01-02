@@ -84,6 +84,7 @@ LOAD_CONDUCTANCE = 1e-7  # S, ``smallC`` in `Loadmat`
 """Elplek's `FindParallelGenerator` threshold on |dU_i/dE_i - dU_j/dE_i|."""
 FIXED_TERMINAL_TOLERANCE = 0.01
 """`SolveLoadFlow`: a generator with |dU/dE| <= 0.01 cannot change its terminal."""
+_SLACK_TERMINAL = 1e-5  # the same of a complete solution: no more than a stiff connection between
 UNCONNECTED_LOAD_CURRENT = 0.01
 """`Unconnected`: a load drawing less than this many amperes is unconnected."""
 STOP_FRACTION = 1e-5
@@ -345,10 +346,11 @@ def _fixed_terminal_rows(
     n_gen: int,
     generator: ElplekGenerator,
     unconnected: bool,
+    any_size: bool = False,
 ) -> None:
     """Rows of an unconnected or fixed-terminal generator (`SolveLoadFlow`)."""
     di = admittance * (1 - du_own)  # dI/dE of the generator's own current
-    if abs(di) > FIXED_TERMINAL_TOLERANCE:
+    if any_size or abs(di) > FIXED_TERMINAL_TOLERANCE:
         dp_der = u.real * di.real + u.imag * di.imag
         dp_dei = -u.real * di.imag + u.imag * di.real
         matrix[2 * i, 2 * i] = dp_der
@@ -384,6 +386,7 @@ def solve_elplek_load_flow(
     unconnected: ElplekUnconnected | None = None,
     elplek_stop: bool = False,
     load_conductance: float = 0.0,
+    complete: bool = False,
 ) -> ElplekLoadFlowResult:
     """Solve a load flow with Elplek's internal-voltage formulation.
 
@@ -398,6 +401,10 @@ def solve_elplek_load_flow(
     source (slack voltage, nominal E or starting load current), or 1e-5 if
     that source is below 1. ``load_conductance`` is between earth and the bus of every load that is
     not flagged, besides the load itself (`LOAD_CONDUCTANCE` in Elplek).
+
+    ``complete`` is not in Elplek: only a generator that is flagged, or whose bus is as good as
+    a slack bus, gets the equations of a fixed terminal, and being parallel does not depend on
+    the size of the generator. The others have the exact derivatives of their equations.
     """
     index = network.bus_index
     if not slack_voltages:
@@ -492,7 +499,7 @@ def solve_elplek_load_flow(
 
     fixed_terminal = [
         unconnected.generators[i]
-        or abs(du_gen_de[i, i]) <= FIXED_TERMINAL_TOLERANCE
+        or abs(du_gen_de[i, i]) <= (_SLACK_TERMINAL if complete else FIXED_TERMINAL_TOLERANCE)
         for i in range(n_gen)
     ]
     parallel_to: list[int | None] = [None] * n_gen
@@ -500,7 +507,8 @@ def solve_elplek_load_flow(
         if fixed_terminal[i]:
             continue  # Elplek reads the parallel generator only for the others
         for j in range(i):
-            if abs(du_gen_de[i, i] - du_gen_de[j, i]) < PARALLEL_DERIVATIVE_TOLERANCE:
+            own = abs(du_gen_de[i, i]) if complete else 1.0
+            if abs(du_gen_de[i, i] - du_gen_de[j, i]) < PARALLEL_DERIVATIVE_TOLERANCE * own:
                 parallel_to[i] = j
                 break
 
@@ -568,7 +576,8 @@ def solve_elplek_load_flow(
             if fixed_terminal[i]:
                 _fixed_terminal_rows(matrix, rhs, i, u, current, admittance,
                                      du_gen_de[i, i], du_gen_dj[i], n_gen,
-                                     generators[i], unconnected.generators[i])
+                                     generators[i], unconnected.generators[i],
+                                     complete and not unconnected.generators[i])
                 continue
             for column, du, di_own in column_blocks(du_gen_de, du_gen_dj, i, i):
                 di = di_own - du * admittance  # I = (E - U) / Z

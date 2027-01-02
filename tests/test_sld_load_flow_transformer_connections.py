@@ -162,7 +162,7 @@ def test_the_changed_powers_agree_with_elplek() -> None:
 
 def test_two_parallel_lines_do_not_converge_in_elplek_either() -> None:
     with pytest.raises(ValueError, match="did not converge"):
-        _solve(_changed(5, 2))
+        solve_sld_load_flow(_changed(5, 2), elplek_only=True)
 
 
 @pytest.mark.parametrize(

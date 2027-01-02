@@ -2046,12 +2046,18 @@ _CALCULATIONS = {
     "file, as in Elplek; their sum hardly does":
         "{}: a divisão da potência reativa entre estes geradores na mesma barra depende da ordem "
         "deles no arquivo, como no Elplek; a soma quase não muda",
-    "{} gives out {} MW here and not its {} MW: like Elplek, the load flow takes a generator with a "
-    "small current at the beginning and a large reactance for an isolated one. A load with a "
-    "negative VA can stand for it":
-        "{} fornece {} MW aqui, e não os {} MW pedidos: como o Elplek, o fluxo de carga trata como "
-        "isolado um gerador com corrente inicial pequena e reatância grande. Uma carga com VA "
-        "negativo pode representá-lo",
+    "Elplek's equations leave {} without the desired power: this load flow was solved with "
+    "complete ones, and Elplek shows other values":
+        "As equações do Elplek deixam {} sem a potência pedida: este fluxo de carga foi resolvido "
+        "com as equações completas, e o Elplek mostra outros valores",
+    "Elplek's equations do not converge here: this load flow was solved with complete ones, and "
+    "Elplek shows no solution":
+        "As equações do Elplek não convergem aqui: este fluxo de carga foi resolvido com as "
+        "equações completas, e o Elplek não mostra solução",
+    "the load flow leaves {} without the desired power, like Elplek, and complete equations have "
+    "no solution":
+        "o fluxo de carga deixa {} sem a potência pedida, como o Elplek, e as equações completas "
+        "não têm solução",
     "a fault alone at {} has another current, by up to {} %: like Elplek, the calculation takes "
     "the factors of a power station once for all buses":
         "um curto-circuito calculado sozinho em {} tem outra corrente, com diferença de até {} %: "

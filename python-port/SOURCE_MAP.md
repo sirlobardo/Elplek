@@ -1476,10 +1476,13 @@ with them. This shows what the port accepts; only some of the results were compa
   18.76 kVA at its power factor. The port converges up to this limit. Elplek shows "load flow
   did not converge" and the initial state in such cases (`SolveLoadFlow`).
 - `Unconnected` and `SolveLoadFlow` take a connected generator for an isolated one when its current
-  in the first solution is below 1 A or 7 % of that of its power, and |dI/dE| is at most 0.01 A/V. It
-  keeps its nominal internal voltage and the iteration ends as if solved. The port does the same, and
-  a `GeneratorPowerWarning` tells of the missing power where a feeder is connected
-  (`tests/test_small_generators.py`). This is from the source; it was not read from Elplek's screen.
+  in the first solution is below 1 A or 7 % of that of its power. Its equations are then simpler, and
+  with |dI/dE| of at most 0.01 A/V it keeps its nominal internal voltage and the iteration ends as if
+  solved. The same simpler equations are used where |dU/dE| is at most 0.01. The port does the same
+  first. If that does not converge or leaves a generator without its power although a feeder is
+  connected, it solves again with the exact derivatives, which Elplek does not
+  (`complete` of `solve_elplek_load_flow`, `tests/test_small_generators.py`). What Elplek does here is
+  from the source; it was not read from its screen.
 - `ex3.sld`: Elplek shows "load flow did not converge" and the nominal initial state, with
   440.98 A at G1. The port finds a solution with 7423.2 A at G1 after four corrections, with the
   starting values and the stopping limit of `SolveLoadFlow`; the last average correction is

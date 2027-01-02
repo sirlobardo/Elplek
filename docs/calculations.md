@@ -144,6 +144,23 @@ per phase in volts, amperes and ohms. By default nothing is flagged and the
 solver uses its own, tighter tolerance, so generators end at `Vn`. Current
 drains, which Elplek 0.995 has disabled, are not ported.
 
+### Small generators
+
+These simpler equations may fail for a generator that is small for its network: the iteration does not
+converge or, with a reactance above about 100 Ω, the generator keeps its nominal internal voltage and
+gives out next to nothing. One of 3 MVA at 13.8 kV with X = 2 per unit has 127 Ω. In both cases
+`solve_sld_load_flow`, and so the window and the command line, solves the load flow again with the
+exact derivatives of all equations (`complete=True`), and a `CompleteEquationsWarning` tells it.
+Elplek does not do this. Its source shows what it does instead; its screen was not compared. All
+other load flows are solved as in Elplek, and `elplek_only=True` does that always.
+
+The complete solutions were checked by what they have to fulfil: P and Vn at each generator, the power of
+each load and the sum of the currents at each bus. In the reference diagrams that Elplek's equations
+solve, both give the same voltages within 0.01 %. If there is no complete solution either, the result is
+Elplek's: an error, or a `GeneratorPowerWarning` that names the generator.
+
+### Tap changers
+
 `solve_elplek_tap_load_flow(network_for_taps, tap_changers, ...)` ports
 Elplek's "Load flow with tap changers": an outer Newton iteration on the taps
 of `ElplekTapChanger`s, with Elplek's fixed derivative matrix dV/dtap, its tap

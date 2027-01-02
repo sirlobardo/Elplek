@@ -12,10 +12,10 @@ Python functions may still change between minor versions.
 - A message where an autotransformer has a wye tertiary. With Elplek's equation its voltage at no load
   is not V3 but a multiple of it, which the message gives, and with a load there more power comes out
   than goes in. The results are the same as before.
-- A message when a generator does not give out its P in a load flow. Like Elplek, the calculation takes
-  a generator with a small current at the beginning and a reactance above about 100 Ω for an isolated
-  one, such as 3 MVA at 13.8 kV, and ended with 0 MW there without a word. The results are the same as
-  before.
+- Load flows that Elplek's simpler equations do not solve are solved with complete ones, and a message
+  tells it. Elplek takes a generator with a small current at the beginning for an isolated one. Then the
+  load flow may not converge or, with a reactance above about 100 Ω, such as 3 MVA at 13.8 kV, it ended
+  with 0 MW there without a word. All other load flows are the same as before.
 - The message that a current transformer leaves out the current of a terminating star on its first side,
   as in Elplek, also in load flows. Only faults gave it.
 - The calculation of a fault step by step also for diagrams with a terminating star, which it refused.

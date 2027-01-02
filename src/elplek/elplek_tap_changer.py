@@ -267,13 +267,14 @@ def solve_elplek_tap_load_flow(
     elplek_stop: bool = False,
     source_impedance: complex = 0j,
     load_conductance: float = 0.0,
+    complete: bool = False,
 ) -> ElplekTapLoadFlowResult:
     """Solve Elplek's "Load flow with tap changers".
 
     ``network_for_taps`` returns the network for a tuple of taps, one per tap
     changer in order. ``tolerance``, ``max_iterations``, ``unconnected``,
-    ``elplek_stop`` and ``load_conductance`` are passed to each `solve_elplek_load_flow`. Elplek
-    takes the unconnected flags here from its tap-derivative network (sources behind
+    ``elplek_stop``, ``load_conductance`` and ``complete`` are passed to each
+    `solve_elplek_load_flow`. Elplek takes the unconnected flags here from its tap-derivative network (sources behind
     0.001j ohm), which `elplek_unconnected` gives with those impedances. With
     ``calculation="output_voltages"`` each network solution is
     `solve_elplek_output_voltages` instead ("Output voltages and tap
@@ -305,6 +306,7 @@ def solve_elplek_tap_load_flow(
             unconnected=unconnected,
             elplek_stop=elplek_stop,
             load_conductance=load_conductance,
+            complete=complete,
         )
 
     zero = (0.0,) * count

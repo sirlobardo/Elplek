@@ -240,6 +240,10 @@ class SldLoadFlowNetwork:
                 network.add_branch(Branch(*terminals, 0.0, -1 / admittance))
 
 
+class CompleteEquationsWarning(UserWarning):
+    """A load flow that Elplek's equations do not solve and complete ones do."""
+
+
 class GeneratorPowerWarning(UserWarning):
     """A generator that does not give out its desired power after a load flow."""
 
@@ -943,10 +947,10 @@ def _fed(data: SldLoadFlowNetwork) -> set[int]:
     return {bus for bus, row in rows.items() if found[row]}
 
 
-def _warn_of_missing_power(data: SldLoadFlowNetwork, flow: ElplekLoadFlowResult) -> None:
-    """Tell of a generator that Elplek takes for an isolated one although a feeder is connected.
+def _without_power(data: SldLoadFlowNetwork, flow: ElplekLoadFlowResult) -> list[str]:
+    """What generators give out that Elplek takes for isolated ones although a feeder is there.
 
-    It then keeps its nominal internal voltage, and the calculation ends as if all were well.
+    They keep their nominal internal voltage, and the calculation ends as if all were well.
     """
     missing = [
         (data.diagram.components[index].label, generator, 3 * power.real)
@@ -955,19 +959,12 @@ def _warn_of_missing_power(data: SldLoadFlowNetwork, flow: ElplekLoadFlowResult)
         )
         if abs(power.real - generator.power) > _MISSING_POWER * abs(generator.power)
     ]
-    if not missing:
-        return
-    fed = _fed(data)
-    for label, generator, power in missing:
-        if generator.bus_id in fed:
-            warnings.warn(
-                f"{label} gives out {round(power / 1e6, 6) + 0.0:g} MW here and not its "
-                f"{3 * generator.power / 1e6:g} MW: like Elplek, the load flow takes a generator "
-                "with a small current at the beginning and a large reactance for an isolated one. "
-                "A load with a negative VA can stand for it",
-                GeneratorPowerWarning,
-                stacklevel=3,
-            )
+    fed = _fed(data) if missing else ()
+    return [
+        f"{label} ({round(power / 1e6, 6) + 0.0:g} of {3 * generator.power / 1e6:g} MW)"
+        for label, generator, power in missing
+        if generator.bus_id in fed
+    ]
 
 
 def _component_states(
@@ -1025,19 +1022,107 @@ def _component_states(
     return tuple(states)
 
 
+def _run(
+    data: SldLoadFlowNetwork, calculation: str, tap_changers: bool, complete: bool = False
+) -> tuple[ElplekLoadFlowResult, tuple[float, ...], ElplekTapLoadFlowResult | None]:
+    """The load flow, the taps and, with tap changers, all about them."""
+    known = {
+        "slack_voltages": data.slack_voltages,
+        "generators": data.generators,
+        "loads": data.loads,
+    }
+    if calculation == "output_voltages" and not tap_changers:
+        return solve_elplek_output_voltages(data.network(), **known), data.taps, None
+    if tap_changers:
+        network = data.network((0.0,) * len(data.tap_changers))
+        generators = [replace(g, impedance=_TAP_SOURCE_IMPEDANCE) for g in data.generators]
+    else:
+        network, generators = data.network(), data.generators
+    feeders = {
+        bus: (voltage, _TAP_SOURCE_IMPEDANCE if tap_changers else impedance or _STIFF_IMPEDANCE)
+        for bus, voltage, impedance in data.feeders
+    }
+    flags = elplek_unconnected(network, feeders=feeders, generators=generators, loads=data.loads)
+    if complete:
+        fed = _fed(data)
+        pairs = zip(data.generators, flags.generators, strict=True)
+        flags = replace(flags, generators=tuple(f and g.bus_id not in fed for g, f in pairs))
+    options = {
+        "unconnected": flags,
+        "elplek_stop": True,
+        "load_conductance": LOAD_CONDUCTANCE,
+        "complete": complete,
+    }
+    if not tap_changers:
+        return solve_elplek_load_flow(network, **known, **options), data.taps, None
+    tapped = solve_elplek_tap_load_flow(
+        data.network,
+        data.tap_changers,
+        calculation=calculation,
+        source_impedance=_TAP_SOURCE_IMPEDANCE,
+        **known,
+        **options,
+    )
+    return tapped.load_flow, tapped.taps, tapped
+
+
+def _load_flow(
+    data: SldLoadFlowNetwork, tap_changers: bool, elplek_only: bool
+) -> tuple[ElplekLoadFlowResult, tuple[float, ...], ElplekTapLoadFlowResult | None]:
+    """The load flow with Elplek's equations or, where these fail, with complete ones."""
+    error, found, missing = None, None, []
+    try:
+        found = _run(data, "load_flow", tap_changers)
+        missing = _without_power(data, found[0])
+    except ValueError as refusal:
+        if elplek_only or "did not converge" not in str(refusal):
+            raise
+        error = refusal
+    if found and not missing:
+        return found
+    if not elplek_only:
+        try:
+            better = _run(data, "load_flow", tap_changers, complete=True)
+        except ValueError:
+            better = None
+        if better and not _without_power(data, better[0]):
+            warnings.warn(
+                f"Elplek's equations leave {', '.join(missing)} without the desired power: this "
+                "load flow was solved with complete ones, and Elplek shows other values"
+                if missing
+                else "Elplek's equations do not converge here: this load flow was solved with "
+                "complete ones, and Elplek shows no solution",
+                CompleteEquationsWarning,
+                stacklevel=3,
+            )
+            return better
+    if error:
+        raise error
+    warnings.warn(
+        f"the load flow leaves {', '.join(missing)} without the desired power, like Elplek, and "
+        "complete equations have no solution",
+        GeneratorPowerWarning,
+        stacklevel=3,
+    )
+    return found
+
+
 def solve_sld_load_flow(
     diagram: SldDiagram,
     *,
     tap_changers: bool = False,
     calculation: str = "load_flow",
     scenario: str | None = None,
+    elplek_only: bool = False,
 ) -> SldLoadFlowResult:
     """Run one of Elplek's load-flow calculations on a diagram.
 
     ``calculation`` is "load_flow" or "output_voltages" ("Solve net with given
     generator OUTPUT voltage"); ``tap_changers`` selects the forms with tap
     changers. The unconnected components and the end of the iteration follow
-    Elplek. Raises ValueError where Elplek refuses the network or the
+    Elplek. Where that does not converge, or a generator on a network ends without its power,
+    the load flow is solved again with complete equations and a `CompleteEquationsWarning`;
+    ``elplek_only`` leaves that out. Raises ValueError where Elplek refuses the network or the
     iteration does not converge.
     """
     if calculation not in ("load_flow", "output_voltages"):
@@ -1057,57 +1142,8 @@ def solve_sld_load_flow(
         raise SldError("the load flow needs a generator or a load")
     if calculation == "load_flow":
         _warn_of_shared_reactive_power(data)
-    if tap_changers:
-        stiff = [replace(g, impedance=_TAP_SOURCE_IMPEDANCE) for g in data.generators]
-        zero = (0.0,) * len(data.tap_changers)
-        flags = elplek_unconnected(
-            data.network(zero),
-            feeders={bus: (voltage, _TAP_SOURCE_IMPEDANCE) for bus, voltage, _ in data.feeders},
-            generators=stiff,
-            loads=data.loads,
-        )
-        tapped = solve_elplek_tap_load_flow(
-            data.network,
-            data.tap_changers,
-            slack_voltages=data.slack_voltages,
-            generators=data.generators,
-            loads=data.loads,
-            calculation=calculation,
-            unconnected=flags,
-            elplek_stop=True,
-            load_conductance=LOAD_CONDUCTANCE,
-            source_impedance=_TAP_SOURCE_IMPEDANCE,
-        )
-        flow, taps = tapped.load_flow, tapped.taps
+    if calculation == "output_voltages":
+        flow, taps, tapped = _run(data, calculation, tap_changers)
     else:
-        tapped, taps = None, data.taps
-        network = data.network()
-        if calculation == "output_voltages":
-            flow = solve_elplek_output_voltages(
-                network,
-                slack_voltages=data.slack_voltages,
-                generators=data.generators,
-                loads=data.loads,
-            )
-        else:
-            flags = elplek_unconnected(
-                network,
-                feeders={
-                    bus: (voltage, impedance or _STIFF_IMPEDANCE)
-                    for bus, voltage, impedance in data.feeders
-                },
-                generators=data.generators,
-                loads=data.loads,
-            )
-            flow = solve_elplek_load_flow(
-                network,
-                slack_voltages=data.slack_voltages,
-                generators=data.generators,
-                loads=data.loads,
-                unconnected=flags,
-                elplek_stop=True,
-                load_conductance=LOAD_CONDUCTANCE,
-            )
-    if calculation == "load_flow":
-        _warn_of_missing_power(data, flow)
+        flow, taps, tapped = _load_flow(data, tap_changers, elplek_only)
     return SldLoadFlowResult(data, flow, taps, _component_states(data, flow, taps), tapped)

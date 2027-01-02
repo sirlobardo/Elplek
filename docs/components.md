@@ -90,12 +90,11 @@ A synchronous generator.
 
 - **P must be above 0** in the load flow, and is that of one unit. With `paral` units the
   power is P times their number. In the other calculations P does nothing.
-- **Small generators** may have no right load flow, as in Elplek. Where the generator moves its own
-  voltage by less than 1 % of a change of its internal one, or has little current with its nominal
-  voltage at the beginning, Elplek takes simpler equations. They may not converge, and with a reactance
-  above about 100 Ω the generator can end with 0 MW, which a message tells. A 3 MVA machine at 13.8 kV
-  with X = 2 per unit has 127 Ω. Draw a [load](#load) with a negative VA instead: it gives out a
-  constant power, but does not hold the voltage.
+- **There is no limit of reactive power** in the load flow: the generator gives out or takes what its
+  Vn needs. On a strong network with a voltage a little different from Vn this can be more than a small
+  machine can do. Look at its current, or draw a [load](#load) with a negative VA instead, which gives
+  out a constant power and does not hold the voltage. How small generators are calculated is in
+  [Small generators](calculations.md#small-generators).
 - In the load flow Vn is the voltage that the generator holds at its terminals. In the dynamic
   fault it is the voltage behind Rs + jX, with the angle `fi`.
 - Reactances are in ohm: $x''$ in per cent becomes
