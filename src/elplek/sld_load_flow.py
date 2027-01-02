@@ -107,6 +107,7 @@ _MAGNETIZING_FRACTION = 0.004  # `CheckMagnetizingCurrent`
 _NEW_LOAD_SCENARIO = "1 1 1 1"  # `LoadStart`: VA, Vn, pf and m
 _SMALLEST_IMPEDANCE = 1e-4  # ``rmin``
 _SHORTEST_SECTION = 1e-3  # ``gssmin``
+_MISSING_POWER = 0.01  # of its desired power, at least what a generator lacks to be told of
 _STIFF_IMPEDANCE = 1e-6j  # in place of an impedance of zero
 _TAP_SOURCE_IMPEDANCE = 0.001j  # sources of the `TapDeriv` network
 
@@ -237,6 +238,10 @@ class SldLoadFlowNetwork:
             admittance = _capacitor_admittance(component, self.diagram.frequency)
             if admittance:
                 network.add_branch(Branch(*terminals, 0.0, -1 / admittance))
+
+
+class GeneratorPowerWarning(UserWarning):
+    """A generator that does not give out its desired power after a load flow."""
 
 
 class NegativeLoadWarning(UserWarning):
@@ -926,6 +931,45 @@ def _warn_of_shared_reactive_power(data: SldLoadFlowNetwork) -> None:
             )
 
 
+def _fed(data: SldLoadFlowNetwork) -> set[int]:
+    """The buses with a path to a feeder."""
+    network = data.network()
+    joined = build_ybus(network) != 0
+    rows = network.bus_index
+    found = np.zeros(len(rows), dtype=bool)
+    found[[rows[bus] for bus in data.slack_voltages]] = True
+    while (more := found | joined[found].any(axis=0)).sum() > found.sum():
+        found = more
+    return {bus for bus, row in rows.items() if found[row]}
+
+
+def _warn_of_missing_power(data: SldLoadFlowNetwork, flow: ElplekLoadFlowResult) -> None:
+    """Tell of a generator that Elplek takes for an isolated one although a feeder is connected.
+
+    It then keeps its nominal internal voltage, and the calculation ends as if all were well.
+    """
+    missing = [
+        (data.diagram.components[index].label, generator, 3 * power.real)
+        for index, generator, power in zip(
+            data.generator_indices, data.generators, flow.generator_powers, strict=True
+        )
+        if abs(power.real - generator.power) > _MISSING_POWER * abs(generator.power)
+    ]
+    if not missing:
+        return
+    fed = _fed(data)
+    for label, generator, power in missing:
+        if generator.bus_id in fed:
+            warnings.warn(
+                f"{label} gives out {round(power / 1e6, 6) + 0.0:g} MW here and not its "
+                f"{3 * generator.power / 1e6:g} MW: like Elplek, the load flow takes a generator "
+                "with a small current at the beginning and a large reactance for an isolated one. "
+                "A load with a negative VA can stand for it",
+                GeneratorPowerWarning,
+                stacklevel=3,
+            )
+
+
 def _component_states(
     data: SldLoadFlowNetwork, flow: ElplekLoadFlowResult, taps: Sequence[float]
 ) -> tuple[SldComponentState | None, ...]:
@@ -1064,4 +1108,6 @@ def solve_sld_load_flow(
                 elplek_stop=True,
                 load_conductance=LOAD_CONDUCTANCE,
             )
+    if calculation == "load_flow":
+        _warn_of_missing_power(data, flow)
     return SldLoadFlowResult(data, flow, taps, _component_states(data, flow, taps), tapped)

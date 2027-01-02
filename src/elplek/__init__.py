@@ -77,6 +77,7 @@ from .sld import (
     sld_fault_position,
 )
 from .sld_load_flow import (
+    GeneratorPowerWarning,
     NegativeLoadWarning,
     SldComponentState,
     SldLoadFlowNetwork,
@@ -214,6 +215,7 @@ __all__ = [
     "AsynchronousMotorEquivalent",
     "AsynchronousMotorError",
     "MachineCouplingWarning",
+    "GeneratorPowerWarning",
     "NegativeLoadWarning",
     "NoVoltageLevelWarning",
     "PowerStationWarning",
