@@ -1,0 +1,259 @@
+== fault on B3: single_line_to_ground, button up
+ 
+      22.12.2026   7:17:40 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Parallel ideal transformers - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3631  -2.201E4         0         0         0         0
+ 
+ Peak current     Ip =  5.615E4
+ Breaking current Ib =   2.23E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          1210     -7336      1210     -7336      1210     -7336
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                     -988.4      4912    -661.5      2175    -661.9      2177      -
+CTB                     -207.4      1736     103.8      -869     103.5      -867      -
+CTA                     -396.8      1760    -70.41    -575.3    -71.07    -572.2      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                     -107.8       778    -109.6     777.7    -179.4     204.1
+CTB                     -103.1     868.1    -104.2     867.9   -0.0271  0.003906
+CTC                     -108.3     911.9    -109.5     911.7    -770.6      3088
+
+== fault on B3: three_phase, button down
+ 
+      22.12.2026   7:18:06 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Parallel ideal transformers - IEC 60909
+      Comments: 
+      No of components: 24
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          2026  -2.641E4  -2.389E4   1.145E4   2.186E4   1.496E4
+ 
+ Peak current     Ip =  6.667E4
+ Breaking current Ib =  2.308E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                     -118.6      3559      3141     -1677     -3023     -1882      -
+CTB                     -118.6      3558      3141     -1676     -3022     -1882      -
+CTA                     -216.8      3577      3206     -1601     -2989     -1976      -
+
+== fault on B3: single_line_to_ground, button down
+ 
+      22.12.2026   7:18:17 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Parallel ideal transformers - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          5212  -2.525E4         0         0         0         0
+ 
+ Peak current     Ip =  6.488E4
+ Breaking current Ib =  2.578E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          1737     -8416      1737     -8416      1737     -8416
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                      -2045      6696     -1490      3275     -1490      3278      -
+CTB                     -370.4      2280     185.5     -1141     184.9     -1138      -
+CTA                     -606.1      2488     50.35    -939.5     48.65    -933.3      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                     -216.8      1142    -220.3      1141      -169     205.2
+CTB                     -184.4      1140      -186      1140         0         0
+CTC                     -184.4      1140      -186      1140     -1675      4416
+
+== fault on BA: single_line_to_ground, button down
+ 
+      22.12.2026   7:18:42 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Parallel ideal transformers - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       5.149E4  -9.935E4         0         0         0         0
+ 
+ Peak current     Ip =  2.818E5
+ Breaking current Ib =  1.119E5
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                       1.716E4  -3.312E4   1.716E4  -3.312E4   1.716E4  -3.312E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                      -1314      2284    -700.9     968.2    -701.4     969.1      -
+CTB                     -420.6     903.7     210.3    -451.9     210.3    -451.8      -
+CTA                       3979     -8162    -267.9    -13.96    -268.2    -13.45      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                       1416     -2716      1416     -2716      1148     -2730
+CTB                     -210.3     451.8    -210.3     451.8         0         0
+CTC                     -204.1     438.6    -204.6     438.4    -905.5      1407
+
+== fault on BB: single_line_to_ground, button down
+ 
+      22.12.2026   7:18:57 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Parallel ideal transformers - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       2.889E4  -6.888E4         0         0         0         0
+ 
+ Peak current     Ip =  1.881E5
+ Breaking current Ib =  7.469E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          9630  -2.296E4      9630  -2.296E4      9630  -2.296E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                     -194.6     524.6    0.1496   -0.3545     194.4    -524.3      -
+CTB                       1392     -3256         0         0     -1392      3256      -
+CTA                     -214.6       534    0.1075   -0.2073     214.5    -533.8      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                     -261.3     205.1     46.74     328.9         0         0
+CTB                       1636     -1226    -243.9     -2030         0         0
+CTC                     -248.5     206.2     53.96     318.4         0         0
+
+== fault on BB: double_line_to_ground, button down
+ 
+      22.12.2026   7:19:19 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Parallel ideal transformers - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       1.263E5  -2.199E5  -1.504E5   1.848E5         0         0
+ 
+ Peak current     Ip =  6.385E5
+ Breaking current Ib =  2.536E5
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                       1.382E4  -1.475E5   1.205E5  -6.067E4     -8059  -1.171E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                      -1943      3115      1068     -1431     874.4     -1683      -
+CTB                    1.325E4  -1.909E4     -7191      8709     -6057   1.038E4      -
+CTA                      -2084      3149      1138     -1442     946.3     -1708      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                      -1119      1630    -965.4      1519         0         0
+CTB                       7107     -9873      6141     -9218         0         0
+CTC                      -1044      1613    -898.6      1501         0         0
+
+== fault on BB: single_line_to_ground, button up
+ 
+      22.12.2026   7:19:31 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Parallel ideal transformers - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       1.667E4  -5.335E4         0         0         0         0
+ 
+ Peak current     Ip =  1.464E5
+ Breaking current Ib =  5.589E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          5556  -1.778E4      5556  -1.778E4      5556  -1.778E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                     -78.58     296.8         0   -0.1578     78.53    -296.6      -
+CTB                        652     -2041         0   -0.1876    -652.1      2041      -
+CTA                     -74.05     259.2         0         0     74.03    -259.1      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                     -111.8     108.2     37.77       151         0         0
+CTB                      915.3    -832.2    -263.3     -1209         0         0
+CTC                     -124.9     125.7     46.29       171         0         0
+
+== fault on BC: line_to_line, button down
+ 
+      22.12.2026   7:20:01 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Parallel ideal transformers - IEC 60909
+      Comments: 
+      No of components: 24
+      Line to line fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       1.383E5  -2.023E5  -1.383E5   2.023E5         0         0
+ 
+ Peak current     Ip =  6.172E5
+ Breaking current Ib =  2.451E5
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                       1.077E4  -1.411E5   1.276E5  -6.123E4         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTC                   -1.331E4   1.919E4      6652     -9592      6654     -9595      -
+CTB                       2000     -3209     -1000      1605    -999.7      1604      -
+CTA                       2084     -3149     -1043      1575     -1042      1574      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                       1042     -1575      1043     -1574         0         0
+CTB                      999.8     -1605      1000     -1605         0         0
+CTC                      -6654      9593     -6652      9594         0         0
+

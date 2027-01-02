@@ -1,0 +1,4 @@
+The license of pyplek is not settled. No license granted by Ilkka Leikkonen, the original
+author of Elplek, for its source code has been found yet, and the author has not been
+reached. The Apache License 2.0 in this repository came with the copy of Elplek that it was
+forked from. It must not be taken as a confirmed permission of the author.

@@ -1,0 +1,423 @@
+== nominal three_phase at 0 s
+ 
+      22.12.2026   8:24:23 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Three phase fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1618  -1.782E4  -1.625E4      7510   1.463E4   1.031E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                       3336      3345      1229     -4562     -4565      1217      -
+CT                      -46.36      2104      1845     -1012     -1799     -1092      -
+CB1                       3511      3080     912.2     -4581     -4423      1500      -
+CL1                      174.9    -264.7    -316.7    -19.07     141.8     283.8      -
+
+== nominal three_phase at 0.1 s
+ 
+      22.12.2026   8:24:52 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Three phase fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+      The currents at time = 0.1 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                       2750      2236     561.6     -3500     -3312      1264      -
+CT                      -32.29      1528      1339    -735.9     -1307    -791.9      -
+CB1                       2877      2044     331.6     -3514     -3209      1470      -
+CL1                      126.8    -192.4      -230    -13.64     103.2       206      -
+
+== nominal line_to_line_ab at 0 s
+ 
+      22.12.2026   8:25:03 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Line to line fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          8936  -1.267E4     -8936   1.267E4         0         0
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         811.6     -8913      8124     -3753         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                     -554.1      1143      1321     -4536    -767.4      3393      -
+CT                      -989.1      1516     910.9     -1597     78.22     80.41      -
+CB1                     -359.7     600.7      1005     -4556    -644.9      3955      -
+CL1                      194.4    -542.3    -316.9    -19.81     122.5     562.2      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                      -10.36     998.6    -978.8     517.9         0         0
+CB1                       2277     776.5     -2637    -175.8         0         0
+CL1                      265.2      -398    -70.82    -144.3         0         0
+CM1                       2012      1175     -2566    -31.49         0         0
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+
+== nominal line_to_line_ab at 0.1 s
+ 
+      22.12.2026   8:25:14 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Line to line fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+ 
+      The currents at time = 0.1 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                     -785.8     613.7     982.8     -3999    -197.2      3385      -
+CT                      -966.5      1234     671.1     -1449       295       215      -
+CB1                     -615.7     112.4     709.8     -4016    -94.17      3904      -
+CL1                      170.1    -501.3    -273.1    -17.08       103     518.3      -
+ 
+      The sequence currents at time 0.1 s
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                       -2.78     725.6    -963.5     508.4   -0.1443  -0.05241
+CB1                       1978     288.3     -2594    -175.9  -0.02452  -0.03423
+CL1                      239.6    -359.2    -69.52    -142.1         0         0
+CM1                       1739     647.5     -2524    -33.76   -0.0248  -0.02159
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+
+== nominal single_line_to_ground at 0 s
+ 
+      22.12.2026   8:25:25 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Line to earth fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1887  -1.676E4         0         0         0         0
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         629.1     -5588     629.1     -5588     629.1     -5588
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                      636.5      1752     -1172     -2904     535.3      1152      -
+CT                      -68.63      3085    -83.68      1137     102.7      1187      -
+CB1                      832.9      1294     -1651     -3020       818      1725      -
+CL1                      196.4    -457.7      -479    -115.5     282.7     573.2      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                      -11.59       587    -40.49     694.6    -16.55      1803
+CB1                       1786    -65.64    -953.4      1360         0         0
+CL1                        297    -448.7    -100.6    -8.955         0         0
+CM1                       1489     383.1    -852.7      1369         0         0
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+
+== nominal single_line_to_ground at 0.1 s
+ 
+      22.12.2026   8:25:36 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Line to earth fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+ 
+      The currents at time = 0.1 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                      484.4      1409     -1368     -2587     883.3      1178      -
+CT                      -60.55      2891    -227.7      1199     236.6      1264      -
+CB1                      664.9       976     -1818     -2699      1153      1723      -
+CL1                      180.5      -433    -449.8    -112.3     269.3     545.3      -
+ 
+ 
+      The sequence currents at time 0.1 s
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                      -2.939     419.4    -40.39     687.4    -17.22      1785
+CB1                       1609    -369.4    -944.2      1345         0         0
+CL1                      280.1    -424.1     -99.6     -8.91         0         0
+CM1                       1329     54.68    -844.6      1354   0.01503  -0.002889
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+
+== load flow
+ 
+      22.12.2026   8:25:55 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Load flow calculation
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                      781.8    -976.5     -1237    -188.9     454.7      1165      -
+CT                      -280.6    -20.22     122.8     253.1     157.8    -232.9      -
+CB1                       1187     -1498     -1890    -278.9     703.6      1776      -
+CL1                      404.8    -521.1    -653.7    -90.02     248.9     611.1      -
+
+== load_flow three_phase at 0 s
+ 
+      22.12.2026   8:26:30 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Three phase fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1647  -1.795E4  -1.637E4      7547   1.472E4    1.04E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                       3462      3419      1230     -4707     -4691      1289      -
+CT                      -355.6      2207      2089    -795.6     -1734     -1411      -
+CB1                       3684      3165     899.3     -4773     -4584      1608      -
+CL1                      222.6    -253.1    -330.5    -66.24     107.9     319.3      -
+
+== load_flow three_phase at 0.1 s
+ 
+      22.12.2026   8:26:42 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Three phase fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+      The currents at time = 0.1 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                       2886      2319     565.5     -3659     -3452      1340      -
+CT                      -342.1      1613      1568    -510.5     -1226     -1103      -
+CB1                       3059      2141     324.3     -3720     -3384      1579      -
+CL1                      173.2    -178.4    -241.1     -60.8      67.9     239.2      -
+
+== load_flow line_to_line_ab at 0 s
+ 
+      22.12.2026   8:26:52 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Line to line fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          9011  -1.275E4     -9011   1.275E4         0         0
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                           826     -8974      8185     -3772         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                     -462.8      1187      1319     -4668    -856.1      3481      -
+CT                       -1304      1614      1148     -1385       156    -228.8      -
+CB1                     -220.4     654.8     988.4     -4735      -768      4081      -
+CL1                      242.5    -532.5    -330.5    -67.01     88.06     599.5      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                      -318.4      1094    -986.1     520.5         0         0
+CB1                       2435     834.4     -2655    -179.6         0         0
+CL1                      313.7    -387.1    -71.17    -145.4         0         0
+CM1                       2121      1221     -2584    -34.22         0         0
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+
+== load_flow line_to_line_ab at 0.1 s
+ 
+      22.12.2026   8:27:03 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Line to line fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+ 
+      The currents at time = 0.1 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                     -687.2     663.7     981.7     -4138    -294.6      3474      -
+CT                       -1281      1323     901.5     -1233     379.8    -91.24      -
+CB1                     -469.7     173.5     696.4     -4202    -226.7      4029      -
+CL1                      217.5    -490.1    -285.4    -64.26     67.87     554.4      -
+ 
+      The sequence currents at time 0.1 s
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                      -311.2     812.2    -970.2       511  -0.04569    -0.358
+CB1                       2141     353.2     -2611    -179.7  -0.01374  -0.02343
+CL1                      287.3      -347    -69.83    -143.1         0         0
+CM1                       1854     700.3     -2541     -36.6         0         0
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+
+== load_flow single_line_to_ground at 0 s
+ 
+      22.12.2026   8:27:14 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Line to earth fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1917  -1.688E4         0         0         0         0
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                           639     -5627       639     -5627       639     -5627
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                      732.2      1798     -1195     -3023     462.8      1225      -
+CT                      -379.2      3194     144.1      1367     179.8     885.9      -
+CB1                      976.6      1350     -1689     -3186     712.1      1836      -
+CL1                      244.4    -447.2    -493.7    -163.6     249.3     610.8      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                      -319.3     678.8    -41.46     699.4    -18.44      1816
+CB1                       1938    -17.86    -961.3      1368         0         0
+CL1                      345.7    -438.1    -101.3    -9.116         0         0
+CM1                       1592     420.2      -860      1377         0         0
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0
+
+== load_flow single_line_to_ground at 0.1 s
+ 
+      22.12.2026   8:27:25 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loads and motors without supply
+      Comments: 
+      No of components: 26
+      Line to earth fault
+ 
+OPEN BREAKERS:  Q2  
+OPEN BREAKER-2: 
+ 
+ 
+ 
+      The currents at time = 0.1 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB2                          0         0         0         0         0         0      -
+CL2                          0         0         0         0         0         0      -
+CM2                          0         0         0         0         0         0      -
+CM1                      584.5      1458     -1389     -2710       805      1252      -
+CT                      -371.3      2995    -4.213      1431     317.9     964.4      -
+CB1                      812.6      1036     -1853     -2871      1040      1834      -
+CL1                      228.1    -421.7    -463.6    -160.3     235.5       582      -
+ 
+ 
+      The sequence currents at time 0.1 s
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                      -310.7       506    -41.38       692    -19.18      1797
+CB1                       1765    -317.1    -951.9      1353         0         0
+CL1                      328.3    -412.7    -100.3    -9.073         0         0
+CM1                       1436      95.6    -851.7      1363   0.01575  -0.0008138
+CB2                          0         0         0         0         0         0
+CL2                          0         0         0         0         0         0
+CM2                          0         0         0         0         0         0

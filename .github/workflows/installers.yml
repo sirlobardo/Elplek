@@ -1,0 +1,219 @@
+name: Installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+    branches: ["**"]
+    paths:
+      - "packaging/**"
+      - "pyproject.toml"
+      - ".github/workflows/installers.yml"
+
+permissions:
+  contents: read
+
+env:
+  DIAGRAM: python-port/reference-cases/sld/relay_coordination.sld
+
+jobs:
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        # an older Ubuntu, because the program needs at least the glibc of where it is built
+        os: [windows-latest, windows-11-arm, macos-latest, macos-15-intel, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install the libraries that Qt needs
+        if: runner.os == 'Linux'
+        run: >
+          sudo apt-get update &&
+          sudo apt-get install -y xvfb libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+          libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0
+          libxcb-xinerama0
+
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+          }
+
+      - name: Install pyplek and PyInstaller
+        run: python -m pip install ".[gui]" pyinstaller pillow
+
+      - name: Build the installer
+        run: python packaging/build.py
+
+      - name: Install and try it on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = (Get-Item dist\pyplek-*-setup.exe).FullName
+          $options = "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER"
+          $done = Start-Process $setup $options -Wait -PassThru
+          if ($done.ExitCode) { throw "The setup ended with $($done.ExitCode)" }
+          $folder = "$env:LOCALAPPDATA\Programs\pyplek"
+          & "$folder\pyplek.exe" info $env:DIAGRAM
+          if ($LASTEXITCODE) { throw "The installed command failed" }
+          $window = Start-Process "$folder\pyplek-gui.exe" $env:DIAGRAM -PassThru
+          # the first start of a program may take long here
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          while ($clock.Elapsed.TotalSeconds -lt 60 -and -not $window.HasExited) {
+            $window.Refresh()
+            if ($window.MainWindowHandle -ne 0) { break }
+            Start-Sleep -Milliseconds 200
+          }
+          "The window was there after $($clock.Elapsed.TotalSeconds) s"
+          Start-Sleep 8
+          if ($window.HasExited) { throw "The installed window did not stay open" }
+          # a file that is opened next goes to that window
+          $second = Start-Process "$folder\pyplek-gui.exe" $env:DIAGRAM -PassThru
+          if (-not $second.WaitForExit(30000)) { throw "It opened another window" }
+          if ($window.HasExited) { throw "The first window did not stay open" }
+          $icon = (Get-ItemProperty "HKCU:\Software\Classes\pyplek.sld\DefaultIcon")."(default)"
+          if (-not (Test-Path $icon)) { throw "The files have no icon" }
+          Stop-Process $window
+          Start-Sleep 2
+          Start-Process "$folder\unins000.exe" "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait
+          Start-Sleep 5
+          if (Test-Path "$folder\pyplek.exe") { throw "It was not removed" }
+
+      - name: Install and try it on macOS
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach dist/pyplek-*.dmg -mountpoint /tmp/pyplek -nobrowse
+          ditto /tmp/pyplek/pyplek.app /Applications/pyplek.app
+          hdiutil detach /tmp/pyplek
+          codesign --verify --deep /Applications/pyplek.app
+          /Applications/pyplek.app/Contents/MacOS/pyplek info "$DIAGRAM"
+          open -a /Applications/pyplek.app --args "$PWD/$DIAGRAM"
+          sleep 8
+          pkill -f pyplek-gui
+
+      - name: Install and try it on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./dist/pyplek-*.deb
+          pyplek info "$DIAGRAM"
+          status=0
+          timeout 10 xvfb-run -a pyplek-gui "$DIAGRAM" || status=$?
+          test "$status" = 124
+          sudo apt-get remove -y pyplek
+          test ! -e /opt/pyplek/pyplek
+
+      - name: Keep the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: pyplek-${{ runner.os }}-${{ runner.arch }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.deb
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  freebsd:
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ["14", "15"]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build the package and try it on FreeBSD
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915  # v1.6.1
+        with:
+          release: ${{ matrix.release }}
+          run: |
+            # the packages that FreeBSD itself offers first; this machine has the latest ones
+            sed -i '' 's,/latest",/quarterly",' /etc/pkg/FreeBSD.conf
+            sh packaging/freebsd.sh
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: pyplek-FreeBSD-${{ matrix.release }}
+          path: dist/*.pkg
+          if-no-files-found: error
+
+  wheel:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build the package for Python
+        run: python3 -m pip wheel --no-deps --wheel-dir dist .
+
+      - name: Install and try it on OpenBSD
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3  # v1.4.9
+        with:
+          run: |
+            set -e
+            pkg_add py3-numpy pyside6
+            python3 -m venv --system-site-packages /tmp/pyplek
+            /tmp/pyplek/bin/pip install --no-deps dist/pyplek-*.whl
+            /tmp/pyplek/bin/pyplek info "$PWD/python-port/reference-cases/sld/relay_coordination.sld"
+            status=0
+            QT_QPA_PLATFORM=offscreen timeout 15 /tmp/pyplek/bin/pyplek-gui \
+              "$PWD/python-port/reference-cases/sld/relay_coordination.sld" || status=$?
+            test "$status" = 124
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: pyplek-wheel
+          path: dist/*.whl
+          if-no-files-found: error
+
+  release:
+    # For the tag of a version, when all of the above work. GitHub often has no Mac for
+    # hours, so those installers may be missing; release_notes.py stops when another file is.
+    # "Re-run failed jobs" adds them to the release later.
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/tags/v')
+      && needs.freebsd.result == 'success' && needs.wheel.result == 'success'
+    needs: [installer, freebsd, wheel]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Take the files
+        uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+
+      - name: Publish them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          python3 packaging/release_notes.py "$version" files > notes.md
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" files/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" files/* --verify-tag --prerelease \
+              --title "pyplek $version" --notes-file notes.md
+          fi

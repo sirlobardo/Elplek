@@ -1,0 +1,78 @@
+Title: D-Y and D-D transformers, fixed taps and parallel units - l 0   50.   50.
+* step    max.time  out'h plot'h
+50.0e-6   2.00      10    5
+* impedances
+  A2    A1                0.04000.4000                                         1
+  B2    B1                0.04000.4000                                         1
+  C2    C1                0.04000.4000                                         1
+*  Transformer  T1 - - - - - - - - - - 
+51A1    C1                     0.58536589          34641.0  
+52A4                                            6149.47754  
+                           0.0                  1091.84094  
+51B1    A1                     0.58536589          34641.0  
+52B4                                            6149.47754  
+                           0.0                  1091.84094  
+51C1    B1                     0.58536589          34641.0  
+52C4                                            6149.47754  
+                           0.0                  1091.84094  
+  A1                        1.E6   0.0                                         0
+*  Load  Ld1  - - - - - - - - - - - - - 
+  A4    A10               15.8789.8406                                         0
+  B4    A10               15.8789.8406                                         0
+  C4    A10               15.8789.8406                                         0
+*  Transformer  T2 - - - - - - - - - - 
+51A1    B1                     0.29250002          17320.5  
+52A11   B11                                     5328.93408  
+                           0.0                  1639.81067  
+51B1    C1                     0.29250002          17320.5  
+52B11   C11                                     5328.93408  
+                           0.0                  1639.81067  
+51C1    A1                     0.29250002          17320.5  
+52C11   A11                                     5328.93408  
+                           0.0                  1639.81067  
+  A1                        1.E6   0.0                                         0
+  A11                       1.E6   0.0                                         0
+*  Load  Ld2  - - - - - - - - - - - - - 
+  A11   A17               10.0317.5232                                         0
+  B11   A17               10.0317.5232                                         0
+  C11   A17               10.0317.5232                                         0
+*  capacitor  C1  - - - - - - - - - - - - - 
+  A11                        0.0   0.018850.                                   0
+  B11                        0.0   0.018850.                                   0
+  C11                        0.0   0.018850.                                   0
+*  transmission line   TL1 - - - - - - - - - - - - 
+ 1A1    A18                   3.6.66679.0E-5
+ 2B1    B18                   1.2.6667          3.6.66679.0E-5
+ 3C1    C18                   1.2.6667          1.2.6667          3.6.66679.0E-5
+*  Load  Ld3  - - - - - - - - - - - - - 
+  A19   A21               358.63173.69                                         0
+  B19   A21               358.63173.69                                         0
+  C19   A21               358.63173.69                                         0
+*   earthing impedance of generator G1 - - - - - - - 
+  A23                       1.E6  1.E6
+$  end of branch data 
+$ end of switch data
+*   Sources 
+* node  V ampl.     freq.     phase     ph=degr.  not used  Tstart    Tstop
+*  feeder  F1  - - - - - - - - - - - 
+14A2         11590.5      50.0 0.1528178                     0.0       32.0     
+14B2         11590.5      50.0  -119.847                     0.0       32.0     
+14C2         11590.5      50.0   120.153                     0.0       32.0     
+*  synchronous machine G1 - - - - - - - - - - - 
+*  .   .   .   . Generator, constant speed assumed
+50A18   A23         50.0   11209.9   7.17249 0.001    
+  B18   A23    1.0       1.0      
+  C18   A23    0.2500000      20.0
+* Ra      Xl        Xd        Xq        X'd       X'q       X"d       X"q
+ 0.2500000 0.001          20.0      20.0       4.0 0.1000000       3.0 0.0500000
+* -T'd    -T'q      -T"d      -T"q      Xo        Ifo       Re        Xc
+-0.2500000-0.2000000-0.1000000-0.1000000       1.0 0         0         0        
+11000000000000
+00002000000000000000
+$  blank line to terminate data for this generator
+$ end of machine data - - - - - - - - - - - - 
+* voltage saved in following nodes
+* node1 node2 node3 etc.  six charaters/node 
+  
+$ end of voltage output
+$ end of data

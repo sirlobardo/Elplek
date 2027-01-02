@@ -1,0 +1,124 @@
+== fault on line 1: single_line_to_ground
+ 
+      22.12.2026   7:29:14 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Negative mutual impedances - IEC 60909
+      Comments: 
+      No of components: 8
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1621     -9422         0         0         0         0
+ 
+ Peak current     Ip =   2.33E4
+ Breaking current Ib =     9561
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         540.4     -3141     540.4     -3141     540.4     -3141
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT9                     -365.2      2314    -98.77     432.3    -98.77     432.3      -
+CT8                       1258     -7181    -97.77     404.3    -97.77     404.3      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT8                      451.9     -2528     451.9     -2528     354.1     -2124
+CT9                     -88.82     627.4    -88.82     627.4    -187.6      1060
+== fault on line 2: single_line_to_ground
+ 
+      22.12.2026   7:29:47 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Negative mutual impedances - IEC 60909
+      Comments: 
+      No of components: 8
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1672     -7973         0         0         0         0
+ 
+ Peak current     Ip =   1.92E4
+ Breaking current Ib =     8146
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         557.4     -2658     557.4     -2658     557.4     -2658
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT9                     -382.3      1959    -97.27     364.8    -97.27     364.8      -
+CT8                       1293     -6074    -96.14     341.5    -96.14     341.5      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT8                      462.9     -2139     462.9     -2139     366.8     -1797
+CT9                     -95.02     531.4    -95.02     531.4    -192.3     896.2
+== fault on line 3: double_line_to_ground
+ 
+      22.12.2026   7:30:11 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Negative mutual impedances - IEC 60909
+      Comments: 
+      No of components: 8
+      Line to line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          5612     -8421     -9299      5090         0         0
+ 
+ Peak current     Ip =  2.319E4
+ Breaking current Ib =  1.012E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          1951     -6340      4890    -971.1     -1229     -1110
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT9                       -903      1869      1979    -902.6     162.1     163.4      -
+CT8                       4716     -6599     -7367      4207     150.7     155.3      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT8                       1605     -5097      3944    -756.5    -833.4    -745.5
+CT9                     -350.1      1271    -965.6     221.7     412.7     376.7
+== fault on F9's bus: single_line_to_ground
+ 
+      22.12.2026   7:30:33 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Negative mutual impedances - IEC 60909
+      Comments: 
+      No of components: 8
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1938  -1.081E4         0         0         0         0
+ 
+ Peak current     Ip =   2.66E4
+ Breaking current Ib =  1.098E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                           646     -3603       646     -3603       646     -3603
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT9                     -450.6      4695    -137.9     717.5    -137.9     717.5      -
+CT8                       1491     -6197    -135.6     690.5    -135.6     690.5      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT8                      542.1     -2296     542.1     -2296     406.5     -1605
+CT9                     -104.2      1326    -104.2      1326    -242.1      2043

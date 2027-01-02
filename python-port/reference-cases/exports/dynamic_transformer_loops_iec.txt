@@ -1,0 +1,36 @@
+
+      30.12.2026   4:17:23 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Loops of transformers
+      Comments:
+      No of components: 34
+      Three phase fault
+
+OPEN BREAKERS:  Q1
+OPEN BREAKER-2:
+
+      Fault at bus  B1
+
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+                          1296   -1.36E4  -1.243E4      5679   1.113E4      7925
+
+ Peak current     Ip =  3.393E4
+ Breaking current Ib =  1.316E4
+ - - - - - - - - - - - - - -
+
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CA                         214       870     646.5    -620.3    -860.4    -249.7
+CB                      -490.4       586     752.7     131.7    -262.3    -717.7
+CC                       123.3     715.5       558    -464.5    -681.3      -251
+CG                        1479      3827      2574     -3195     -4054    -632.2
+CM                       134.9      1120     902.8      -677     -1038    -443.3
+CN                       266.5     719.8     490.1    -590.7    -756.6    -129.1
+
+The box of the short circuit in the drawing, three-phase fault, phase a, read from the screen:
+
+bus        I"        Ip        Ib"
+B1    13665.9   33927.9   13162.3
+B2    21147.8   53434.5   18600.9
+B3    14515.7   37380.1   13411.0
+B4    16903.3   42714.6   15714.6

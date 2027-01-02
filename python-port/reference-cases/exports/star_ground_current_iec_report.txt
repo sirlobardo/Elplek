@@ -1,0 +1,30 @@
+ 
+      21.12.2026   5:13:03 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Ground current trafo at a terminating star
+      Comments: 
+      No of components: 21
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia) 
+                         776.2     -3826
+ 
+ Peak current     Ip =     9410
+ Breaking current Ib =     3904
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         258.7     -1275     258.7     -1275     258.7     -1275
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia) 
+CT37                       186      -893
+ 
+Sum current transformers
+ST5                          0         0
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT37                     37.63    -225.3     37.61    -225.3     110.7    -442.4

@@ -1,0 +1,22 @@
+ 
+      14.12.2026   8:09:52 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: 
+      Comments: 
+      No of components: 7
+      Line to line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                              Ia   phase          Ib   phase          Ic   phase   
+                          4084.7   -44.9      4086.7  -165.0           0     0.0
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                              I0   phase   
+                          1361.3  -105.0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                              Ia   phase          Ib   phase          Ic   phase   
+CT4                       4086.3   -44.9      4086.3  -164.9      3.4996   117.9
+CT5                       3.4993   117.9      3.4993   117.9      6.9986   -62.1
+ 

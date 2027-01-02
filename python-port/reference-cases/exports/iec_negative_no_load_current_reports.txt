@@ -1,0 +1,62 @@
+== dynamic: three_phase
+ 
+      27.12.2026   10:42:26 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Transformers with a negative and a positive no-load current
+      Comments: 
+      No of components: 15
+      Three phase fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT1                      34.74    -89.28    -94.69     14.55     59.95     74.73
+CT2                     -501.8     -3265     -2577      2067      3079      1198
+CT3                      34.87    -89.42    -94.88     14.51     60.01     74.91
+CT4                     -498.2     -3258     -2572      2060      3070      1197
+
+== dynamic: single_line_to_ground
+ 
+      27.12.2026   10:42:42 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Transformers with a negative and a positive no-load current
+      Comments: 
+      No of components: 15
+      Line to earth fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT1                     -8.251    -56.07   -0.2937         0     8.544     55.99
+CT2                     -500.2     -3341    -5.663     4.443      6.72     2.607
+CT3                      -8.15    -56.47   -0.6596    0.4701      8.81        56
+CT4                     -496.5     -3334     5.663    -4.443     -6.72    -2.607
+ 
+
+== iec: three_phase
+ 
+      27.12.2026   10:43:00 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Transformers with a negative and a positive no-load current
+      Comments: 
+      No of components: 15
+      Three phase fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT1                      78.48    -62.97    -93.77    -36.48      15.3     99.45
+CT2                       1258     -3237     -3433     529.4      2175      2708
+CT3                      78.54    -62.49    -93.38    -36.78     14.84     99.26
+CT4                       1263     -3243     -3440     527.8      2177      2715
+
+== iec: single_line_to_ground
+ 
+      27.12.2026   10:43:10 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Transformers with a negative and a positive no-load current
+      Comments: 
+      No of components: 15
+      Line to earth fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT1                      21.77    -55.32         0         0    -21.77     55.32
+CT2                       1300     -3308         0         0         0         0
+CT3                      21.95    -55.09         0         0    -21.95     55.09
+CT4                       1305     -3313         0         0         0         0
+ 
+

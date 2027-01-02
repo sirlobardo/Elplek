@@ -1,0 +1,128 @@
+BEGIN NEW DATA CASE
+C --------------------------------------------------------
+C Title: D-Y and D-D transformers, fixed taps and parallel units -
+C --------------------------------------------------------
+ALLOW EVEN PLOT FREQUENCY
+C NOTE: if dT is changed, change length of line of each induction motor !
+C  dT  >< Tmax >< Xopt >< Copt >
+ 50.0e-6    3.00     50.     50.
+C out:h>< plot:h
+      10       5       1       1       1       0       0       1       0
+C        1         2         3         4         5         6         7         8
+C 345678901234567890123456789012345678901234567890123456789012345678901234567890
+C  TACS for the voltage of synchronous generators
+TACS HYBRID
+/TACS
+11XX23            1.                                               -1.      100.
+BLANK TACS
+C impedances - - - - - - - - - - - - - - - - - - - - -
+/BRANCH
+C internal impedance of feeder F1
+  A2    A1                0.04000.4000                                         0
+  B2    B1                0.04000.4000                                         0
+  C2    C1                0.04000.4000                                         0
+  A3                      0.04000.4000
+C Transformer T1- - - - - - - - - - - - - - 
+  TRANSFORMER             0.975662.109A5                                       0
+          0.9756          62.109
+            9999
+ 1A1    C1                0.5854 5.12219512.
+ 2A4    XX8                  0.00.02313464.1
+  TRANSFORMER A5                      B5    
+ 1B1    A1    
+ 2B4    XX8   
+  TRANSFORMER A5                      C5    
+ 1C1    B1    
+ 2C4    XX8   
+C  sec. earthing impedance of trafo T1
+  XX8                     2.50440.9490
+C  large impedances to ground from D-winding 
+  A1                      1.0e+6
+  B1                      1.0e+6
+  C1                      1.0e+6
+C  Load  Ld1  - - - - - - - - - - - - - 
+  A4    A10               15.8789.8406                                         0
+  B4    A10               15.8789.8406                                         0
+  C4    A10               15.8789.8406                                         0
+C Transformer T2- - - - - - - - - - - - - - 
+  TRANSFORMER             0.9750 62.07A12                                      0
+          0.9750           62.07
+            9999
+ 1A1    B1                0.58505.118819500.
+ 2A11   B11                  0.00.0692 6000.
+  TRANSFORMER A12                     B12   
+ 1B1    C1    
+ 2B11   C11   
+  TRANSFORMER A12                     C12   
+ 1C1    A1    
+ 2C11   A11   
+C  large impedances to ground from D-windings 
+  A1                      1.0e+6
+  B1                      1.0e+6
+  C1                      1.0e+6
+C  large impedances to ground from D-windings 
+  A11                     1.0e+6
+  B11                     1.0e+6
+  C11                     1.0e+6
+C  Load  Ld2  - - - - - - - - - - - - - 
+  A11   A17               10.0317.5232                                         0
+  B11   A17               10.0317.5232                                         0
+  C11   A17               10.0317.5232                                         0
+C  capacitor  C1  - - - - - - - - - - - - - 
+  A11                        0.0   0.018850.                                   0
+  B11                        0.0   0.018850.                                   0
+  C11                        0.0   0.018850.                                   0
+C  transmission line   TL1 - - - - - - - - - - - - 
+1 A1    A19               0.9000    2.2.7E-5
+2 B1    B19               0.30000.8000      0.9000    2.2.7E-5
+3 C1    C19               0.30000.8000      0.30000.8000      0.9000    2.2.7E-5
+C  transmission line   TL1 - - - - - - - - - - - - 
+1 A19   A18                  2.14.66676.3E-5
+2 B19   B18               0.70001.8667         2.14.66676.3E-5
+3 C19   C18               0.70001.8667      0.70001.8667         2.14.66676.3E-5
+C  Load  Ld3  - - - - - - - - - - - - - 
+  A19   A21               358.63173.69                                         0
+  B19   A21               358.63173.69                                         0
+  C19   A21               358.63173.69                                         0
+BLANK BRANCH
+/SWITCH
+BLANK SWITCH
+C   Sources 
+/SOURCE
+C < n 1><>< Ampl.  >< Freq.  ><Phase/T0><   A1   ><   T1   >< TSTART >< TSTOP  >
+C  feeder  F1  - - - - - - - - - - - 
+14A2         11590.5      50.0 0.1528178                      0.0      32.0     
+18A3             1.0                  
+14B2         11590.5      50.0  -119.847                      0.0      32.0     
+18A3             1.0                  
+14C2         11590.5      50.0   120.153                      0.0      32.0     
+18A3             1.0                  
+C  synchronous machine G1 - - - - - - - - - - - 
+C  .   .   .   . Generator, constant speed assumed
+59A18         11547.      50.0   1.23365
+  B18   
+  C18   
+PARAMETER FITTING             3.
+ 1 1  1  2        1.        1.        1.        1.   52.2338
+BLANK
+C   Ra   ><   XL   ><   Xd   ><   Xq   ><   Xd´  ><   Xq´  ><   Xd"  ><   Xq"  >
+ 0.2500000 0.0254039      20.0      20.0       4.0 0.1000000       3.0 0.0500000
+C   Td´  ><   Tq´  ><   Td"  ><   Tq"  ><   X0   ><   Rg   ><   Xg   ><   Xcan >
+ 0.2500000 0.2000000 0.1000000 0.1000000       1.0      1.E6      1.E6 0.0254039
+ 1               1.0      1.E3                                     50.
+BLANK
+  11
+  21
+  31
+  41
+  51
+BLANK
+71XX23  
+  FINISH
+BLANK SOURCE
+/OUTPUT
+C voltage saved in following nodes
+C node1 node2 node3 etc.  six charaters/node 
+BLANK OUTPUT
+BEGIN NEW DATA CASE
+BLANK

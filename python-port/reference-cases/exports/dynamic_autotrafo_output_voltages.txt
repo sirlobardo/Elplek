@@ -1,0 +1,11 @@
+ 
+      14.12.2026   8:09:58 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: 
+      Comments: 
+      No of components: 7
+      Solved network (with defined output voltages)
+ 
+      The phase currents Ia, Ib, Ic in the current transformers
+                              Ia   phase          Ib   phase          Ic   phase   
+CT4                       5.5795    -2.2      5.5795  -122.2      5.5795   117.8
+CT5                       11.159   177.8      11.159    57.8      11.159   -62.2

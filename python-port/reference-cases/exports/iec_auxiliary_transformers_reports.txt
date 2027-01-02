@@ -1,0 +1,198 @@
+== fault on B3: three_phase
+ 
+      22.12.2026   7:27:26 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary transformers - IEC 60909
+      Comments: 
+      No of components: 48
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1788  -2.182E4  -1.979E4      9360     1.8E4   1.246E4
+ 
+ Peak current     Ip =   5.51E4
+ Breaking current Ib =  2.122E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB1                      320.2     692.9       440    -623.8    -760.2    -69.13      -
+CB2                      320.2       693       440    -623.8    -760.3    -69.15      -
+CB3                      320.3       693       440    -623.8    -760.2    -69.13      -
+CTB                     -77.97      2099      1857    -981.9     -1779     -1117      -
+CTA                      -70.8      2020      1784    -948.5     -1714     -1071      -
+CA1                      329.7       717     456.1    -644.1    -785.8    -72.96      -
+CTC                     -66.91      1978      1746    -931.1     -1680     -1047      -
+
+== fault on BB: three_phase
+ 
+      22.12.2026   7:27:47 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary transformers - IEC 60909
+      Comments: 
+      No of components: 48
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3529  -8.456E4    -7.5E4   3.923E4   7.147E4   4.534E4
+ 
+ Peak current     Ip =  2.239E5
+ Breaking current Ib =  7.099E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB1                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CB2                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CB3                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CTB                       2088     -3273     -3878    -172.4      1790      3445      -
+CTA                     -207.1     364.2       419    -2.697    -211.8    -361.5      -
+CA1                     -7.905     154.2     137.5    -70.25    -129.6    -83.94      -
+CTC                     -199.3     351.3     403.9    -3.076    -204.6    -348.3      -
+
+== fault on the wire to TB1: three_phase
+ 
+      22.12.2026   7:28:09 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary transformers - IEC 60909
+      Comments: 
+      No of components: 48
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3267  -7.947E4  -7.045E4    3.69E4   6.719E4   4.256E4
+ 
+ Peak current     Ip =  2.105E5
+ Breaking current Ib =  6.589E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB1                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CB2                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CB3                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CTB                       1824     -2864     -3392    -147.5      1568      3011      -
+CTA                     -170.1     300.2       345    -2.845      -175    -297.4      -
+CA1                     -6.281       127     113.1    -58.06    -106.8    -68.94      -
+CTC                     -164.1     290.4     333.5    -3.115    -169.5    -287.3      -
+
+== fault on BX: three_phase
+ 
+      22.12.2026   7:28:33 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary transformers - IEC 60909
+      Comments: 
+      No of components: 48
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3267  -7.947E4  -7.045E4    3.69E4   6.719E4   4.256E4
+ 
+ Peak current     Ip =  2.105E5
+ Breaking current Ib =  6.589E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB1                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CB2                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CB3                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CTB                       1824     -2864     -3392    -147.5      1568      3011      -
+CTA                     -170.1     300.2       345    -2.845      -175    -297.4      -
+CA1                     -6.281       127     113.1    -58.06    -106.8    -68.94      -
+CTC                     -164.1     290.4     333.5    -3.115    -169.5    -287.3      -
+
+== fault on BX: single_line_to_ground
+ 
+      22.12.2026   7:28:44 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary transformers - IEC 60909
+      Comments: 
+      No of components: 48
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1560  -1.703E4         0         0         0         0
+ 
+ Peak current     Ip =  4.527E4
+ Breaking current Ib =  1.711E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                           520     -5678       520     -5678       520     -5678
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB1                     -29.58     205.2     14.78    -102.6     14.79    -102.6      -
+CB2                     -549.5      5883    -505.2      5576    -505.1      5576      -
+CB3                     -29.58     205.2     14.78    -102.6     14.79    -102.6      -
+CTB                      39.36    -419.7         0         0    -39.37     419.8      -
+CTA                     -1.796     42.81         0         0     1.796    -42.81      -
+CA1                     -1.807     18.14    0.9027    -9.065    0.9042    -9.077      -
+CTC                     -1.703     41.39         0         0     1.702    -41.38      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                     -13.26     20.89     11.46     21.92         0         0
+CA1                    -0.9068     9.071   -0.9001     9.071         0         0
+CTC                     -12.79      20.2     11.09     21.18         0         0
+CTB                      140.9    -198.5    -101.5    -221.2         0         0
+CB1                      -14.8     102.6    -14.77     102.6         0         0
+CB2                     -14.81     102.6    -14.77     102.6    -519.9      5678
+CB3                      -14.8     102.6    -14.77     102.6         0         0
+
+== fault on the wire to TA1: three_phase
+ 
+      22.12.2026   7:29:15 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary transformers - IEC 60909
+      Comments: 
+      No of components: 48
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3260  -8.172E4   -7.24E4   3.803E4   6.914E4   4.368E4
+ 
+ Peak current     Ip =  2.163E5
+ Breaking current Ib =  6.909E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB1                     -7.367       149     132.7    -68.12    -125.4    -80.88      -
+CB2                     -7.371       149     132.7    -68.12    -125.4    -80.89      -
+CB3                     -7.366       149     132.7    -68.12    -125.4    -80.88      -
+CTB                       -215     376.2     433.3    -1.939    -218.3    -374.3      -
+CTA                       2090     -3275     -3881    -172.4      1791      3448      -
+CA1                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CTC                     -198.6     350.2     402.6    -3.085      -204    -347.1      -
+
+== fault on BC: three_phase
+ 
+      22.12.2026   7:29:30 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary transformers - IEC 60909
+      Comments: 
+      No of components: 48
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3087  -7.915E4  -7.009E4    3.69E4     6.7E4   4.225E4
+ 
+ Peak current     Ip =  2.068E5
+ Breaking current Ib =  6.526E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CB1                     -7.349     148.5     132.3    -67.91      -125    -80.63      -
+CB2                     -7.352     148.5     132.3    -67.91      -125    -80.64      -
+CB3                     -7.348     148.5     132.3    -67.91      -125    -80.63      -
+CTB                     -214.3       375     431.9     -1.92    -217.6    -373.1      -
+CTA                     -205.8     361.9     416.3    -2.687    -210.5    -359.2      -
+CA1                     -7.852     153.2     136.6    -69.81    -128.8    -83.41      -
+CTC                       2091     -3278     -3884    -172.4      1793      3450      -
+

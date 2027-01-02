@@ -1,0 +1,62 @@
+BEGIN NEW DATA CASE
+C --------------------------------------------------------
+C Title: Impedance, unsymmetrical load and open line - ATP and EMT
+C --------------------------------------------------------
+ALLOW EVEN PLOT FREQUENCY
+C NOTE: if dT is changed, change length of line of each induction motor !
+C  dT  >< Tmax >< Xopt >< Copt >
+ 50.0e-6    3.00     50.     50.
+C out:h>< plot:h
+      10       5       1       1       1       0       0       1       0
+C        1         2         3         4         5         6         7         8
+C 345678901234567890123456789012345678901234567890123456789012345678901234567890
+C impedances - - - - - - - - - - - - - - - - - - - - -
+/BRANCH
+C internal impedance of feeder F1
+  A2    A1                0.04000.4000                                         0
+  B2    B1                0.04000.4000                                         0
+  C2    C1                0.04000.4000                                         0
+  A3                      0.04000.4000
+C  impedance  Z1  - - - - - - - - - - - - - 
+C <nod1><nod2><ref1><ref2>< R  >< X  >< uS >
+  A1    A4                    2.    5.                                         0
+  B1    B4                    2.    5.                                         0
+  C1    C4                    2.    5.                                         0
+C  Unsymmetrical Load  U1  - - - - - - - - - - - - - 
+  A4    R4                  400.  200.                                         0
+  B4    R4                  600.  100.                                         0
+  C4    R4                  300.  300.                                         0
+  R4                        1.E6   0.0                                         0
+C  transmission line   TL1 - - - - - - - - - - - - 
+1 A1    A6                    3.6.66679.0E-5
+2 B1    B6                    1.2.6667          3.6.66679.0E-5
+3 C1    C6                    1.2.6667          1.2.6667          3.6.66679.0E-5
+C  Load  Ld1  - - - - - - - - - - - - - 
+  A7    A11                360.1174.08                                         0
+  B7    A11                360.1174.08                                         0
+  C7    A11                360.1174.08                                         0
+BLANK BRANCH
+/SWITCH
+C <node><node>< tclose >< topen  >
+C  open-line-fault as switches- - - - - - - - - - - - 
+  A6    A7    -1.0       1000.0    1.e6     
+  B6    B7    -1.0       1000.0    1.e6     
+  C6    C7    -1.0       1.0       1.e6     
+BLANK SWITCH
+C   Sources 
+/SOURCE
+C < n 1><>< Ampl.  >< Freq.  ><Phase/T0><   A1   ><   T1   >< TSTART >< TSTOP  >
+C  feeder  F1  - - - - - - - - - - - 
+14A2         11546.3      50.0-0.0309969                      0.0      32.0     
+18A3             1.0                  
+14B2         11546.3      50.0  -120.031                      0.0      32.0     
+18A3             1.0                  
+14C2         11546.3      50.0   119.969                      0.0      32.0     
+18A3             1.0                  
+BLANK SOURCE
+/OUTPUT
+C voltage saved in following nodes
+C node1 node2 node3 etc.  six charaters/node 
+BLANK OUTPUT
+BEGIN NEW DATA CASE
+BLANK

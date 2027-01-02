@@ -1,0 +1,210 @@
+== fault on B3: three_phase
+ 
+      22.12.2026   7:52:19 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary breakers and relays - IEC 60909
+      Comments: 
+      No of components: 42
+      Three phase fault
+ 
+OPEN BREAKERS:  Q3  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1671  -1.854E4  -1.689E4      7821   1.522E4   1.072E4
+ 
+ Peak current     Ip =   4.65E4
+ Breaking current Ib =  1.854E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CA3                          0         0         0         0         0         0      -
+CA4                      224.6     487.4     309.8    -438.2    -534.4    -49.19      -
+CA2                      224.6     487.4     309.8    -438.2    -534.4    -49.17      -
+CT                      -99.36      2817      2490     -1323     -2390     -1495      -
+CA1                      224.6     487.4     309.8    -438.3    -534.4    -49.17      -
+
+== fault on BB: three_phase
+ 
+      22.12.2026   7:52:41 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary breakers and relays - IEC 60909
+      Comments: 
+      No of components: 42
+      Three phase fault
+ 
+OPEN BREAKERS:  Q3  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          4963  -1.221E5  -1.083E5   5.677E4   1.033E5   6.537E4
+ 
+ Peak current     Ip =  3.223E5
+ Breaking current Ib =  9.641E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CA3                          0         0         0         0         0         0      -
+CA4                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CA2                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CT                        2002     -3101     -3686    -183.4      1684      3284      -
+CA1                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+
+== fault at Q1: three_phase
+ 
+      22.12.2026   7:53:05 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary breakers and relays - IEC 60909
+      Comments: 
+      No of components: 42
+      Three phase fault
+ 
+OPEN BREAKERS:  Q3  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          4675  -1.176E5  -1.042E5   5.475E4    9.95E4   6.285E4
+ 
+ Peak current     Ip =  3.105E5
+ Breaking current Ib =  9.185E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CA3                          0         0         0         0         0         0      -
+CA4                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CA2                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CT                        1761     -2739     -3252    -155.9      1491      2894      -
+CA1                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+
+== fault at Q1: single_line_to_ground
+ 
+      22.12.2026   7:53:16 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary breakers and relays - IEC 60909
+      Comments: 
+      No of components: 42
+      Line to earth fault
+ 
+OPEN BREAKERS:  Q3  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1677  -1.786E4         0         0         0         0
+ 
+ Peak current     Ip =  4.732E4
+ Breaking current Ib =  1.794E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                           559     -5953       559     -5953       559     -5953
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CA3                          0         0         0         0         0         0      -
+CA4                     -580.5      6099    -548.3      5881    -548.2      5881      -
+CA2                     -21.49     145.4     10.73    -72.65     10.74    -72.71      -
+CT                       29.05      -285         0         0    -29.06     285.1      -
+CA1                     -21.49     145.4     10.73    -72.66     10.74    -72.71      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT                       96.84    -134.1     -67.8    -150.9         0         0
+CA1                     -10.76     72.68    -10.73     72.69         0         0
+CA2                     -10.76     72.68    -10.73     72.68         0         0
+CA3                          0         0         0         0         0         0
+CA4                     -10.76     72.68    -10.73     72.69      -559      5953
+
+== fault at Q2: three_phase
+ 
+      22.12.2026   7:53:38 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary breakers and relays - IEC 60909
+      Comments: 
+      No of components: 42
+      Three phase fault
+ 
+OPEN BREAKERS:  Q3  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          4675  -1.176E5  -1.042E5   5.475E4    9.95E4   6.285E4
+ 
+ Peak current     Ip =  3.105E5
+ Breaking current Ib =  9.185E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CA3                          0         0         0         0         0         0      -
+CA4                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CA2                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CT                        1761     -2739     -3252    -155.9      1491      2894      -
+CA1                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+
+== fault at Q3: three_phase
+ 
+      22.12.2026   7:54:00 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary breakers and relays - IEC 60909
+      Comments: 
+      No of components: 42
+      Three phase fault
+ 
+OPEN BREAKERS:  Q3  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          4963  -1.221E5  -1.083E5   5.677E4   1.033E5   6.537E4
+ 
+ Peak current     Ip =  3.223E5
+ Breaking current Ib =  9.641E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CA3                          0         0         0         0         0         0      -
+CA4                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CA2                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CT                        2002     -3101     -3686    -183.4      1684      3284      -
+CA1                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+
+== fault at R4: three_phase
+ 
+      22.12.2026   7:54:25 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Auxiliary breakers and relays - IEC 60909
+      Comments: 
+      No of components: 42
+      Three phase fault
+ 
+OPEN BREAKERS:  Q3  
+OPEN BREAKER-2: 
+ 
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          4675  -1.176E5  -1.042E5   5.475E4    9.95E4   6.285E4
+ 
+ Peak current     Ip =  3.105E5
+ Breaking current Ib =  9.185E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CA3                          0         0         0         0         0         0      -
+CA4                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CA2                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+CT                        1761     -2739     -3252    -155.9      1491      2894      -
+CA1                     -134.4      1440      1314    -603.5     -1180    -836.3      -
+

@@ -1,0 +1,19 @@
+ 
+      14.12.2026   8:08:06 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: 
+      Comments: 
+      No of components: 7
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                              Ia   phase          Ib   phase          Ic   phase   
+                          4082.5   -45.0      4082.5  -165.0      4082.5    75.0
+ 
+ Peak current     Ip =     6171
+ Breaking current Ib =     4082
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                              Ia   phase          Ib   phase          Ic   phase   
+CT4                       4082.5   -45.0      4082.5  -165.0      4082.5    75.0
+CT5                            0     0.0           0     0.0           0     0.0

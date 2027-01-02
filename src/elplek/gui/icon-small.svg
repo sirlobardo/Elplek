@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- The same with fewer and thicker lines, for up to 24 pixels -->
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#FFD43B"/>
+  <g fill="none" stroke="#1E293B" stroke-linecap="round">
+    <path d="M40 128H216" stroke-width="28"/>
+    <circle cx="128" cy="76" r="34" stroke-width="24"/>
+    <path d="M76 128V150M180 128V150" stroke-width="24"/>
+    <circle cx="76" cy="184" r="32" fill="#4B9BE8" stroke-width="22"/>
+    <circle cx="180" cy="184" r="32" stroke-width="22"/>
+  </g>
+</svg>

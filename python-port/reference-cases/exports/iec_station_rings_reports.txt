@@ -1,0 +1,239 @@
+== fault at O: three_phase
+ 
+      23.12.2026   2:30:11 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Rings of wires at a power station
+      Comments: 
+      No of components: 29
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3509  -8.111E4    -7.2E4   3.752E4   6.849E4    4.36E4
+ 
+ Peak current     Ip =   2.14E5
+ Breaking current Ib =  6.803E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                        2002     -3101     -3686    -183.4      1684      3284
+CA1                     -134.4      1440      1314    -603.5     -1180    -836.3
+CA2                     -134.4      1440      1314    -603.5     -1180    -836.3
+CS                           0         0         0         0         0         0
+ 
+      The initial bus voltages  V"  (sqrt(3) times phase to ground voltages )
+                        Real(Va)  Imag(Va)  Real(Vb)  Imag(Vb)  Real(Vc)  Imag(Vc) 
+B3                    -2.516E4  -1.289E4      1412   2.823E4   2.374E4  -1.534E4
+DA1                      -4555      2669      4589      2610    -34.01     -5279
+DA2                      -4555      2669      4589      2610    -34.01     -5279
+BS                           0         0         0         0         0         0
+
+== fault at A32: three_phase
+ 
+      23.12.2026   2:30:32 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Rings of wires at a power station
+      Comments: 
+      No of components: 29
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3509  -8.111E4    -7.2E4   3.752E4   6.849E4    4.36E4
+ 
+ Peak current     Ip =   2.14E5
+ Breaking current Ib =  6.803E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                        2002     -3101     -3686    -183.4      1684      3284
+CA1                     -134.4      1440      1314    -603.5     -1180    -836.3
+CA2                     -134.4      1440      1314    -603.5     -1180    -836.3
+CS                           0         0         0         0         0         0
+ 
+      The initial bus voltages  V"  (sqrt(3) times phase to ground voltages )
+                        Real(Va)  Imag(Va)  Real(Vb)  Imag(Vb)  Real(Vc)  Imag(Vc) 
+B3                    -2.516E4  -1.289E4      1412   2.823E4   2.374E4  -1.534E4
+DA1                      -4555      2669      4589      2610    -34.01     -5279
+DA2                      -4555      2669      4589      2610    -34.01     -5279
+BS                           0         0         0         0         0         0
+
+== fault at Aend: three_phase
+ 
+      23.12.2026   2:30:44 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Rings of wires at a power station
+      Comments: 
+      No of components: 29
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3509  -8.111E4    -7.2E4   3.752E4   6.849E4    4.36E4
+ 
+ Peak current     Ip =   2.14E5
+ Breaking current Ib =  6.803E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                        2002     -3101     -3686    -183.4      1684      3284
+CA1                     -134.4      1440      1314    -603.5     -1180    -836.3
+CA2                     -134.4      1440      1314    -603.5     -1180    -836.3
+CS                           0         0         0         0         0         0
+ 
+      The initial bus voltages  V"  (sqrt(3) times phase to ground voltages )
+                        Real(Va)  Imag(Va)  Real(Vb)  Imag(Vb)  Real(Vc)  Imag(Vc) 
+B3                    -2.516E4  -1.289E4      1412   2.823E4   2.374E4  -1.534E4
+DA1                      -4555      2669      4589      2610    -34.01     -5279
+DA2                      -4555      2669      4589      2610    -34.01     -5279
+BS                           0         0         0         0         0         0
+
+== fault at AC: three_phase
+ 
+      23.12.2026   2:31:12 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Rings of wires at a power station
+      Comments: 
+      No of components: 29
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3221  -7.656E4  -6.792E4   3.549E4    6.47E4   4.107E4
+ 
+ Peak current     Ip =  2.022E5
+ Breaking current Ib =  6.347E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                        1761     -2739     -3252    -155.9      1491      2894
+CA1                     -134.4      1440      1314    -603.5     -1180    -836.3
+CA2                     -134.4      1440      1314    -603.5     -1180    -836.3
+CS                           0         0         0         0         0         0
+ 
+      The initial bus voltages  V"  (sqrt(3) times phase to ground voltages )
+                        Real(Va)  Imag(Va)  Real(Vb)  Imag(Vb)  Real(Vc)  Imag(Vc) 
+B3                    -2.221E4  -1.133E4      1290    2.49E4   2.092E4  -1.357E4
+DA1                      -4555      2669      4589      2610    -34.01     -5279
+DA2                      -4555      2669      4589      2610    -34.01     -5279
+BS                           0         0         0         0         0         0
+
+== fault at B: three_phase
+ 
+      23.12.2026   2:31:24 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Rings of wires at a power station
+      Comments: 
+      No of components: 29
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3221  -7.656E4  -6.792E4   3.549E4    6.47E4   4.107E4
+ 
+ Peak current     Ip =  2.022E5
+ Breaking current Ib =  6.347E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                        1761     -2739     -3252    -155.9      1491      2894
+CA1                     -134.4      1440      1314    -603.5     -1180    -836.3
+CA2                     -134.4      1440      1314    -603.5     -1180    -836.3
+CS                           0         0         0         0         0         0
+ 
+      The initial bus voltages  V"  (sqrt(3) times phase to ground voltages )
+                        Real(Va)  Imag(Va)  Real(Vb)  Imag(Vb)  Real(Vc)  Imag(Vc) 
+B3                    -2.221E4  -1.133E4      1290    2.49E4   2.092E4  -1.357E4
+DA1                      -4555      2669      4589      2610    -34.01     -5279
+DA2                      -4555      2669      4589      2610    -34.01     -5279
+BS                           0         0         0         0         0         0
+
+== fault at X: three_phase
+ 
+      23.12.2026   2:31:35 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Rings of wires at a power station
+      Comments: 
+      No of components: 29
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3221  -7.656E4  -6.792E4   3.549E4    6.47E4   4.107E4
+ 
+ Peak current     Ip =  2.022E5
+ Breaking current Ib =  6.347E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                        1761     -2739     -3252    -155.9      1491      2894
+CA1                     -134.4      1440      1314    -603.5     -1180    -836.3
+CA2                     -134.4      1440      1314    -603.5     -1180    -836.3
+CS                           0         0         0         0         0         0
+ 
+      The initial bus voltages  V"  (sqrt(3) times phase to ground voltages )
+                        Real(Va)  Imag(Va)  Real(Vb)  Imag(Vb)  Real(Vc)  Imag(Vc) 
+B3                    -2.221E4  -1.133E4      1290    2.49E4   2.092E4  -1.357E4
+DA1                      -4555      2669      4589      2610    -34.01     -5279
+DA2                      -4555      2669      4589      2610    -34.01     -5279
+BS                           0         0         0         0         0         0
+
+== fault at H: three_phase
+ 
+      23.12.2026   2:31:46 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Rings of wires at a power station
+      Comments: 
+      No of components: 29
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3221  -7.656E4  -6.792E4   3.549E4    6.47E4   4.107E4
+ 
+ Peak current     Ip =  2.022E5
+ Breaking current Ib =  6.347E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                        1761     -2739     -3252    -155.9      1491      2894
+CA1                     -134.4      1440      1314    -603.5     -1180    -836.3
+CA2                     -134.4      1440      1314    -603.5     -1180    -836.3
+CS                           0         0         0         0         0         0
+ 
+      The initial bus voltages  V"  (sqrt(3) times phase to ground voltages )
+                        Real(Va)  Imag(Va)  Real(Vb)  Imag(Vb)  Real(Vc)  Imag(Vc) 
+B3                    -2.221E4  -1.133E4      1290    2.49E4   2.092E4  -1.357E4
+DA1                      -4555      2669      4589      2610    -34.01     -5279
+DA2                      -4555      2669      4589      2610    -34.01     -5279
+BS                           0         0         0         0         0         0
+
+== fault at BS: three_phase
+ 
+      23.12.2026   2:32:09 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Rings of wires at a power station
+      Comments: 
+      No of components: 29
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                             0         0         0         0         0         0
+ 
+ Peak current     Ip =        0
+ Breaking current Ib =        0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                           0         0         0         0         0         0
+CA1                          0         0         0         0         0         0
+CA2                          0         0         0         0         0         0
+CS                           0         0         0         0         0         0
+ 
+      The initial bus voltages  V"  (sqrt(3) times phase to ground voltages )
+                        Real(Va)  Imag(Va)  Real(Vb)  Imag(Vb)  Real(Vc)  Imag(Vc) 
+B3                           0         0         0         0         0         0
+DA1                          0         0         0         0         0         0
+DA2                          0         0         0         0         0         0
+BS                           0         0         0         0         0         0

@@ -1,0 +1,45 @@
+ 
+      14.12.2026   5:17:13 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title:  Calpos Beispiel
+      Comments: 
+      No of components: 108
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                              Ia   phase          Ib   phase          Ic   phase   
+                          915.21   -87.3           0     0.0           0     0.0
+ 
+ Peak current     Ip =     2081
+ Breaking current Ib =    915.2
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                              I0   phase   
+                          305.07   -87.3
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                              Ia   phase          Ib   phase          Ic   phase   
+CT1                       757.47   -96.7      757.47    83.3           0     0.0
+CT2                       114.51   -96.7       57.17    83.2       57.17    83.2
+CT3                       65.986    96.6      65.986   -83.4           0     0.0
+CT4                       76.483    96.2      76.483   -83.8           0     0.0
+CT5                        47.89    96.5       47.89   -83.5           0     0.0
+CT6                       231.57   -86.0      19.536   -95.0      19.536   -95.0
+CT7                       236.43    93.6      20.501    85.6      20.501    85.6
+CT8                        68.91    93.5       7.567    89.7      7.5669    89.7
+CT9                       784.38    94.0      66.644    85.0      66.644    85.0
+CT10                      65.986    96.6      65.986   -83.4           0     0.0
+CT11                      76.483    96.2      76.483   -83.8           0     0.0
+CT12                      914.47   -87.3     0.73488    90.6     0.73487    90.6
+CT13                      231.57   -86.0      19.536   -95.0      19.536   -95.0
+CT14                      407.64   -85.6      28.704   -99.2      28.704   -99.2
+CT32                      6.5601    96.5       3.149   -83.3      3.1486   -83.3
+CT118                     6.5601    96.5       3.149   -83.3      3.1486   -83.3
+ 
+ 
+ initial Phase impedance of distance relays
+ 
+                     dir      Zab   phase        Zbc   phase        Zca   phase
+zm11                  R      7211   -65.9        1E6     0.0       7215  -127.3  
+

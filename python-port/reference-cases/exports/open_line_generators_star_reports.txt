@@ -1,0 +1,170 @@
+== star at B, nominal, 1 open
+
+      27.12.2026   6:22:54 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Open line with generators beside a terminating star
+      Comments:
+      No of components: 29
+      Open line (broken line) fault
+
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CF                        1409     -2341     -2443      1484     500.9     477.7
+CG1                      420.1    -475.2      -283       583    -510.2    -363.8
+CT                       1.483    -25.78     1.483    -25.78    -2.972     51.57
+CO1                      -1824      2759      2730     -2124         0         0
+CO2                      112.1    -520.7     486.4    -995.5      -112     -1082
+CG2                     -50.79     129.4     198.1    -263.9      -267    -282.8
+CY                       152.5      -638     303.9    -728.8     149.6    -814.5
+CS                       136.1    -547.3     136.1    -547.3     136.1    -547.3
+
+== star at B, nominal, 2 open
+
+      27.12.2026   6:23:43 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Open line with generators beside a terminating star
+      Comments:
+      No of components: 29
+      Two open lines (broken lines) fault
+
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CF                       307.7     -1444      -295     49.73     135.2     254.1
+CG1                      20.87    -531.7     190.2    -138.3    -122.9    -120.6
+CT                       41.25    -21.32     -48.3    -38.92     7.016     60.24
+CO1                     -236.3      1931         0         0         0         0
+CO2                    -2.44E6  -4.072E5   5.177E5   9.075E5   1.927E6  -5.022E5
+CG2                      156.7     70.49     405.5    -322.8    -59.49    -341.7
+CY                     -2.44E6  -4.072E5   5.173E5   9.078E5   1.927E6  -5.018E5
+CS                     -2.44E6  -4.072E5   5.169E5   9.079E5   1.926E6  -5.017E5
+
+== no star, nominal, 1 open
+
+      27.12.2026   6:25:17 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Open line with generators beside a terminating star
+      Comments:
+      No of components: 29
+      Open line (broken line) fault
+
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CF                       269.1    -164.7    -270.2    -109.4     5.843     180.9
+CG1                      39.73    -33.04    -30.75     -1.08    -6.899    -30.43
+CT                       56.57    -36.06     -57.7    -31.96     1.133     68.02
+CO1                     -181.9       121     175.1      36.8         0         0
+CO2                      181.9      -121    -175.1     -36.8         0         0
+CG2                      14.29     27.62     8.648     25.45    -45.26    -120.9
+CY                       19.42    -58.01     -23.7     18.26     33.38    -50.19
+CS                           0         0         0         0         0         0
+
+== no star, nominal, 2 open
+
+      27.12.2026   6:25:39 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Open line with generators beside a terminating star
+      Comments:
+      No of components: 29
+      Two open lines (broken lines) fault
+
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CF                       274.8    -185.4    -150.9    -80.46    -1.859       168
+CG1                      57.67    -56.46     23.48     2.741     2.018    -15.49
+CT                       56.75     -35.2    -58.46    -33.77     1.702     68.97
+CO1                     -205.2     167.1         0         0         0         0
+CO2                      205.2    -167.1         0         0         0         0
+CG2                      24.74    -12.21     103.4     27.72    -67.97      -119
+CY                       44.18    -62.41     47.84     35.98     52.99     -37.2
+CS                           0         0         0         0         0         0
+
+== no star, load flow
+
+      27.12.2026   6:25:51 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Open line with generators beside a terminating star
+      Comments:
+      No of components: 29
+      Load flow calculation
+
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CF                      -12.67     -4.71     2.255     13.33     10.41    -8.617
+CG1                      115.7    -68.71    -117.3    -65.81     1.672     134.5
+CT                       65.26     -34.8    -62.77    -39.12    -2.494     73.92
+CO1                      40.32     1.296    -19.04    -35.56    -21.28     34.27
+CO2                     -40.32    -1.296     19.04     35.56     21.28    -34.27
+CG2                     -173.2     91.81     166.1     104.1     7.085    -195.9
+CY                      -48.98    -5.315     19.89     45.07     29.09    -39.76
+CS                           0         0         0         0         0         0
+
+== no star, old state, 1 open
+
+      27.12.2026   6:26:14 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Open line with generators beside a terminating star
+      Comments:
+      No of components: 29
+      Open line (broken line) fault
+
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CF                       -19.9    -9.658     7.284     12.89    -4.245     13.99
+CG1                        107    -69.74    -114.5    -64.07    -3.982     145.9
+CT                        65.1    -34.59    -63.05    -39.21    -2.054      73.8
+CO1                      55.87      7.72    -27.54    -37.06         0         0
+CO2                     -55.86    -7.715     27.54     37.06         0         0
+CG2                     -181.2     85.42       175     105.6    -1.098    -174.1
+CY                      -58.61    -5.839     18.24     46.29     19.35    -28.04
+CS                           0         0         0         0         0         0
+
+== no star, old state, 2 open
+
+      27.12.2026   6:26:25 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Open line with generators beside a terminating star
+      Comments:
+      No of components: 29
+      Two open lines (broken lines) fault
+
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CF                      -24.64    -6.703    -10.83    -13.08    -4.933     17.78
+CG1                      99.49    -68.31    -124.3     -74.1    -3.166     141.5
+CT                       65.22    -34.79    -63.22    -38.71        -2     73.51
+CO1                      68.37     2.895         0         0         0         0
+CO2                     -68.37    -2.892         0         0         0         0
+CG2                     -190.1     91.31     157.1     88.92     3.589    -170.5
+CY                      -64.24    -9.317     7.421      30.7     17.84    -33.97
+CS                           0         0         0         0         0         0
+
+== star at C, nominal, 1 open
+
+      27.12.2026   6:27:56 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Open line with generators beside a terminating star
+      Comments:
+      No of components: 29
+      Open line (broken line) fault
+
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CF                       760.8     -1234     -1279     413.6       222       341
+CG1                      166.4    -282.8    -153.8     166.1      -223    -211.3
+CT                       31.76    -31.31    -32.71    -27.31    0.9347     58.63
+CO1                     -855.3      1449      1361    -641.8         0         0
+CO2                      855.3     -1449     -1361     641.8         0         0
+CG2                        833     -1253     -1377     695.5     166.1     290.7
+CY                       22.32    -196.6     15.89     -53.7    -166.2    -290.7
+CS                           0         0         0         0         0         0
+
+== star at C, nominal, 2 open
+
+      27.12.2026   6:28:16 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Open line with generators beside a terminating star
+      Comments:
+      No of components: 29
+      Two open lines (broken lines) fault
+
+      The phase currents Ia, Ib, Ic in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)
+CF                       505.6    -949.8    -260.8    -24.94     67.57     243.6
+CG1                      114.7    -353.3     149.1    -55.64    -56.76    -100.7
+CT                       44.94     -29.3    -51.38    -35.22     6.413     64.52
+CO1                     -519.4      1241         0         0         0         0
+CO2                      519.4     -1241         0         0         0         0
+CG2                      377.9     -1041    -310.6     149.9    -67.59     237.7
+CY                       141.5      -200     310.6    -149.9     67.58    -237.7
+CS                           0         0         0         0         0         0

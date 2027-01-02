@@ -1,0 +1,201 @@
+BEGIN NEW DATA CASE
+C --------------------------------------------------------
+C Title: Exports of motors, three-winding transformers and coupled
+C --------------------------------------------------------
+ALLOW EVEN PLOT FREQUENCY
+C NOTE: if dT is changed, change length of line of each induction motor !
+C  dT  >< Tmax >< Xopt >< Copt >
+ 50.0e-6    3.00     50.     50.
+C out:h>< plot:h
+      10       5       1       1       1       0       0       1       0
+C        1         2         3         4         5         6         7         8
+C 345678901234567890123456789012345678901234567890123456789012345678901234567890
+C  TACS for the voltage of synchronous generators
+TACS HYBRID
+/TACS
+11XX50            1.                                               -1.      100.
+11XX52            1.                                               -1.      100.
+BLANK TACS
+C impedances - - - - - - - - - - - - - - - - - - - - -
+/BRANCH
+C internal impedance of feeder F1
+  A2    A1                0.4000    4.                                         0
+  B2    B1                0.4000    4.                                         0
+  C2    C1                0.4000    4.                                         0
+  A3                      0.13330.6667
+C Transformer W1- - - - - - - - - - - - - - 
+  TRANSFORMER             0.322482.699A6                                       0
+          0.3224          82.699
+            9999
+ 1A1    XX9               0.50001.0E-525981.
+ 2A4    XX10              0.10001.814811547.
+ 3A5    XX11              0.03001.04635773.5
+  TRANSFORMER A6                      B6    
+ 1B1    XX9   
+ 2B4    XX10  
+ 3B5    XX11  
+  TRANSFORMER A6                      C6    
+ 1C1    XX9   
+ 2C4    XX10  
+ 3C5    XX11  
+C  prim. earthing impedance of trafo W1
+  XX9                     2.08331.7E-6
+C  sec. earthing impedance of trafo W1
+  XX10                    0.06670.3025
+C  tert. earthing impedance of trafo W1
+  XX11                    0.51000.5988
+C  Load  L1  - - - - - - - - - - - - - 
+  A4    A13                 120.58.119                                         0
+  B4    A13                 120.58.119                                         0
+  C4    A13                 120.58.119                                         0
+C  Load  L2  - - - - - - - - - - - - - 
+  A5    A15                  60.29.059                                         0
+  B5    A15                  60.29.059                                         0
+  C5    A15                  60.29.059                                         0
+C Transformer W2- - - - - - - - - - - - - - 
+  TRANSFORMER             0.322482.699A18                                      0
+          0.3224          82.699
+            9999
+ 1A1    XX21              0.50004.906325981.
+ 2A16   XX22              0.10000.808611547.
+ 3A17   B17               0.03000.5917 6000.
+  TRANSFORMER A18                     B18   
+ 1B1    XX21  
+ 2B16   XX22  
+ 3B17   C17   
+  TRANSFORMER A18                     C18   
+ 1C1    XX21  
+ 2C16   XX22  
+ 3C17   A17   
+C  prim. earthing impedance of trafo W2
+  XX21                    -0.033-0.327
+C  sec. earthing impedance of trafo W2
+  XX22                        1.3.9461
+C  Load  L3  - - - - - - - - - - - - - 
+  A16   A25                 120.58.119                                         0
+  B16   A25                 120.58.119                                         0
+  C16   A25                 120.58.119                                         0
+C  Load  L4  - - - - - - - - - - - - - 
+  A17   A27                 21.610.461                                         0
+  B17   A27                 21.610.461                                         0
+  C17   A27                 21.610.461                                         0
+C  transmission line   MU - - - - - - - - - - - - 
+1 A1    A29               0.7560   2.8 11.76
+2 B1    B29               0.2520  1.12      0.7560   2.8 11.76
+3 C1    C29               0.2520  1.12      0.2520  1.12      0.7560   2.8 11.76
+C  transmission line   MU - - - - - - - - - - - - 
+1 A29   A28                1.404   5.2 21.84
+2 B29   B28               0.4680  2.08       1.404   5.2 21.84
+3 C29   C28               0.4680  2.08      0.4680  2.08       1.404   5.2 21.84
+C  transmission line   MU - - - - - - - - - - - - 
+1 A1    A33               0.8400 3.25516.275
+2 B1    B33               0.3150  1.26      0.8400 3.25516.275
+3 C1    C33               0.3150  1.26      0.3150  1.26      0.8400 3.25516.275
+C  transmission line   MU - - - - - - - - - - - - 
+1 A33   A32                 1.56 6.04530.225
+2 B33   B32               0.5850  2.34        1.56 6.04530.225
+3 C33   C32               0.5850  2.34      0.5850  2.34        1.56 6.04530.225
+C  transmission line   MU - - - - - - - - - - - - 
+1 A1    A37               0.7875 2.247 7.875
+2 B1    B37               0.15750.9240      0.7875 2.247 7.875
+3 C1    C37               0.15750.9240      0.15750.9240      0.7875 2.247 7.875
+C  transmission line   MU - - - - - - - - - - - - 
+1 A37   A36               1.4625 4.17314.625
+2 B37   B36               0.2925 1.716      1.4625 4.17314.625
+3 C37   C36               0.2925 1.716      0.2925 1.716      1.4625 4.17314.625
+C  Load  L5  - - - - - - - - - - - - - 
+  A28   A41               455.63220.67                                         0
+  B28   A41               455.63220.67                                         0
+  C28   A41               455.63220.67                                         0
+C  Load  L6  - - - - - - - - - - - - - 
+  A32   A43                607.5294.23                                         0
+  B32   A43                607.5294.23                                         0
+  C32   A43                607.5294.23                                         0
+C  Load  L7  - - - - - - - - - - - - - 
+  A36   A45               911.25441.34                                         0
+  B36   A45               911.25441.34                                         0
+  C36   A45               911.25441.34                                         0
+C internal impedance of feeder F2
+  A47   A46               0.01000.1000                                         0
+  B47   B46               0.01000.1000                                         0
+  C47   C46               0.01000.1000                                         0
+  A48                     0.00670.0667
+C  Load  L8  - - - - - - - - - - - - - 
+  A46   A54                 44.133.075                                         0
+  B46   A54                 44.133.075                                         0
+  C46   A54                 44.133.075                                         0
+C  Load  L9  - - - - - - - - - - - - - 
+  A55   A57               187.43116.16                                         0
+  B55   A57               187.43116.16                                         0
+  C55   A57               187.43116.16                                         0
+BLANK BRANCH
+/SWITCH
+BLANK SWITCH
+C   Sources 
+/SOURCE
+C < n 1><>< Ampl.  >< Freq.  ><Phase/T0><   A1   ><   T1   >< TSTART >< TSTOP  >
+C  feeder  F1  - - - - - - - - - - - 
+14A2         25980.8      50.0 0.0                            0.0      32.0     
+18A3             1.0                  
+14B2         25980.8      50.0    -120.0                      0.0      32.0     
+18A3             1.0                  
+14C2         25980.8      50.0     120.0                      0.0      32.0     
+18A3             1.0                  
+C  feeder  F2  - - - - - - - - - - - 
+14A47        6062.18      50.0 0.0                            0.0      32.0     
+18A48            1.0                  
+14B47        6062.18      50.0    -120.0                      0.0      32.0     
+18A48            1.0                  
+14C47        6062.18      50.0     120.0                      0.0      32.0     
+18A48            1.0                  
+C  synchronous machine M1 - - - - - - - - - - - 
+C  .   . Synchronous motor, constant speed assumed
+59A46        5995.68      50.0  -1.30849
+  B46   
+  C46   
+PARAMETER FITTING             3.
+ 1 1  1  2        1.        1.        1.        1.   60.2802
+BLANK
+C   Ra   ><   XL   ><   Xd   ><   Xq   ><   Xd´  ><   Xq´  ><   Xd"  ><   Xq"  >
+ 0.0100000 0.0040901       4.4       4.4 0.9000000       1.0 0.5510000 0.6000000
+C   Td´  ><   Tq´  ><   Td"  ><   Tq"  ><   X0   ><   Rg   ><   Xg   ><   Xcan >
+       1.0 0.6000000 0.0300000 0.0400000 0.9700000      1.E6      1.E6 0.0040901
+ 1               1.0      1.E3                                     50.
+BLANK
+  11
+  21
+  31
+  41
+  51
+BLANK
+71XX50  
+  FINISH
+C  synchronous machine M2 - - - - - - - - - - - 
+C  .   . Synchronous motor, constant speed assumed
+59A46        5995.68      50.0  -1.30849
+  B46   
+  C46   
+PARAMETER FITTING             3.
+ 1 1  1  2        1.        1.        1.        1.   65.4507
+BLANK
+C   Ra   ><   XL   ><   Xd   ><   Xq   ><   Xd´  ><   Xq´  ><   Xd"  ><   Xq"  >
+ 0.0300000 0.0058625       5.0       5.0 0.9000000       2.5 0.6000000 0.7000000
+C   Td´  ><   Tq´  ><   Td"  ><   Tq"  ><   X0   ><   Rg   ><   Xg   ><   Xcan >
+ 0.5000000 0.5000000 0.2500000 0.0500000 0.9600000      1.E6      1.E6 0.0058625
+ 1               1.0      1.E3                                     50.
+BLANK
+  11
+  21
+  31
+  41
+  51
+BLANK
+71XX52  
+  FINISH
+BLANK SOURCE
+/OUTPUT
+C voltage saved in following nodes
+C node1 node2 node3 etc.  six charaters/node 
+BLANK OUTPUT
+BEGIN NEW DATA CASE
+BLANK

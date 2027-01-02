@@ -1,0 +1,219 @@
+== B3 nominal single_line_to_ground at 0 s
+ 
+      23.12.2026   10:08:27 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two synchronous motors
+      Comments: 
+      No of components: 26
+      Line to earth fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                      -59.96      3083    -95.05      1131     107.8      1195
+CB1                      829.3      1275     -1649     -2993     819.7      1718
+CL1                      195.4    -457.4    -478.5    -113.5     283.1     570.9
+CM1                        634      1732     -1170     -2880     536.5      1147
+CB2                     -71.97    -63.13    -135.3      -151     207.2     214.1
+CL2                      -67.7    -216.4    -148.4       155     216.1     61.41
+CM2                     -4.264     153.3     13.11      -306     -8.85     152.7
+ 
+
+== B3 nominal three_phase at 0.1 s
+ 
+      23.12.2026   10:07:39 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two synchronous motors
+      Comments: 
+      No of components: 26
+      Three phase fault
+ 
+      The currents at time = 00.1 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                      -24.74      1538      1344    -747.6     -1320    -790.4
+CB1                       2857      2014     316.1     -3481     -3173      1467
+CL1                      126.7    -194.3    -231.6    -12.56     104.9     206.8
+CM1                       2730      2209     547.6     -3469     -3278      1260
+CB2                        429     98.52    -129.2    -420.8    -299.8     322.3
+CL2                     -57.29      -180    -127.2     139.6     184.5     40.37
+CM2                      486.3     278.6    -1.893    -560.4    -484.4     281.8
+
+== B3 nominal three_phase at 0.5 s
+ 
+      23.12.2026   10:08:14 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two synchronous motors
+      Comments: 
+      No of components: 26
+      Three phase fault
+ 
+      The currents at time = 0.5 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                       1.677     757.7     655.3    -380.3      -657    -377.4
+CB1                       2764      1548    -41.46     -3168     -2723      1620
+CL1                      60.63    -96.82    -114.2    -4.098     53.53     100.9
+CM1                       2704      1645      72.5     -3164     -2777      1519
+CB2                      513.3     151.5    -125.5    -520.3    -387.8     368.8
+CL2                      -54.6      -153    -105.2     123.8     159.8     29.23
+CM2                      567.9     304.5    -20.25    -644.1    -547.7     339.6
+
+== D2 nominal three_phase at 0 s
+ 
+      23.12.2026   10:09:16 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two synchronous motors
+      Comments: 
+      No of components: 26
+      Three phase fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                       32.07    -141.8    -138.9     43.15     106.8      98.7
+CB1                       1085     -1461     -1807    -209.2     722.6      1670
+CL1                      351.1    -526.1    -631.2    -41.03       280     567.1
+CM1                      733.8    -934.6     -1176    -168.1     442.5      1103
+CB2                      -1008    -658.5    -66.17      1202      1074    -543.9
+CL2                          0         0         0         0         0         0
+CM2                       4644      1965    -620.1     -5005     -4024      3039
+
+== D2 nominal three_phase at 0.5 s
+ 
+      23.12.2026   10:09:28 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two synchronous motors
+      Comments: 
+      No of components: 26
+      Three phase fault
+ 
+      The currents at time = 0.5 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                       30.21      -161    -154.5     54.34     124.3     106.7
+CB1                       1075     -1478     -1817    -191.7     742.6      1670
+CL1                      349.5    -522.8    -627.5     -41.3       278     564.1
+CM1                      725.1    -955.2     -1190    -150.4     464.7      1106
+CB2                      -1002    -655.5    -66.75      1195      1069    -539.9
+CL2                          0         0         0         0         0         0
+CM2                       1773     702.3    -278.2     -1887     -1495      1184
+
+== D2 nominal double_line_to_ground_ab at 0.5 s
+ 
+      23.12.2026   10:09:45 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two synchronous motors
+      Comments: 
+      No of components: 26
+      Line to line to earth fault
+ 
+      The currents at time = 0.5 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                       23.41    -148.7    -133.8     40.09     110.4     108.6
+CB1                       1078     -1471     -1854    -170.9     776.3      1642
+CL1                      350.1      -524    -631.5    -42.58     281.4     566.6
+CM1                      727.4    -946.9     -1222    -128.4     494.9      1075
+CB2                     -702.6    -864.8     235.1       990     467.6    -125.1
+CL2                     -77.64    -20.81    -77.64    -20.81     155.3     41.62
+CM2                       1378      2094     -1691     -1927     312.2    -166.8
+ 
+
+== D1 nominal single_line_to_ground at 0 s
+ 
+      23.12.2026   10:10:19 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two synchronous motors
+      Comments: 
+      No of components: 26
+      Line to earth fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                       43.45      -158      -118     28.64     74.54     129.4
+CB1                       1388     -3145     -1824    -209.9     823.7      1588
+CL1                      344.2    -527.9    -631.5    -42.05     287.3     569.9
+CM1                      656.5    -850.2     -1193    -167.9     536.5      1018
+CB2                     -64.29      -208    -157.3     150.9     221.6     57.13
+CL2                     -61.98    -220.2    -159.7     163.2     221.6     57.01
+CM2                     -2.304     12.16     2.365    -12.27         0    0.1107
+ 
+
+== D1 nominal line_to_line_ab at 0.5 s
+ 
+      23.12.2026   10:10:37 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two synchronous motors
+      Comments: 
+      No of components: 26
+      Line to line fault
+ 
+      The currents at time = 0.5 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                       166.7     -3425     -1012      1652     845.4      1774
+CB1                       2172  -4.611E4     -4018   4.421E4      1844      1896
+CL1                     -100.3    -203.2    -100.3    -203.2     200.7     406.4
+CM1                      405.4      4097     -2052     -5585      1643      1490
+CB2                      72.17     226.1    -116.5    -722.7     44.38     496.6
+CL2                     -71.11    -173.1    -103.2     121.1     174.3     51.96
+CM2                      143.3     399.2    -13.33    -843.8    -129.9     444.6
+
+== D1 load_flow three_phase at 0 s
+ 
+      23.12.2026   10:11:23 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two synchronous motors
+      Comments: 
+      No of components: 26
+      Three phase fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                       108.4     -3426     -3022      1619      2913      1807
+CB1                   -2.878E4  -6.838E4  -4.483E4   5.912E4   7.361E4      9263
+CL1                          0         0         0         0         0         0
+CM1                       5649      8239      4311     -9012     -9960     772.2
+CB2                      742.9     295.9    -115.1    -791.3    -627.7     495.4
+CL2                     -88.43    -261.4    -182.2     207.3     270.6     54.12
+CM2                      831.3     557.3     67.02    -998.6    -898.3     441.3
+
+== D1 load_flow three_phase at 0.5 s
+ 
+      23.12.2026   10:11:35 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two synchronous motors
+      Comments: 
+      No of components: 26
+      Three phase fault
+ 
+      The currents at time = 0.5 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                       108.4     -3426     -3022      1619      2913      1807
+CB1                   -1.518E4  -3.911E4  -2.628E4    3.27E4   4.146E4      6408
+CL1                          0         0         0         0         0         0
+CM1                       3006      2223     422.2     -3715     -3428      1492
+CB2                      591.8     184.5    -136.1    -604.7    -455.6     420.3
+CL2                     -83.92    -196.8    -128.4     171.1     212.4      25.7
+CM2                      675.7     381.2     -7.71    -775.8      -668     394.6
+
+== D2 load_flow double_line_to_ground_ab at 0 s
+ 
+      23.12.2026   10:11:54 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two synchronous motors
+      Comments: 
+      No of components: 26
+      Line to line to earth fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                        -280    -36.04       118     240.8       162    -204.7
+CB1                       1226     -1437     -1915    -304.8     689.3      1742
+CL1                      401.1    -518.1      -653    -90.21     251.9     608.3
+CM1                      824.7    -919.4     -1262    -214.6     437.5      1134
+CB2                     -574.6     -1049     263.5     942.2     311.1     107.3
+CL2                       -173     -44.5      -173     -44.5       346        89
+CM2                       2417      3191     -2382     -3209    -34.98      18.3
+ 
+
+== D2 load_flow line_to_line_ab at 0.5 s
+ 
+      23.12.2026   10:12:11 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two synchronous motors
+      Comments: 
+      No of components: 26
+      Line to line fault
+ 
+      The currents at time = 0.5 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CT                        -278    -49.98     102.3     252.3     175.6    -202.4
+CB1                       1220     -1447     -1904    -307.8     683.3      1755
+CL1                      400.2    -516.1    -649.6    -89.85     249.4     605.9
+CM1                      820.1    -931.3     -1254      -218     433.9      1149
+CB2                     -697.7    -948.8     136.2      1037     561.6    -87.95
+CL2                     -118.1    -33.16    -118.1    -33.16     236.3     66.33
+CM2                       1292      2008     -1618     -1853     325.3    -154.4

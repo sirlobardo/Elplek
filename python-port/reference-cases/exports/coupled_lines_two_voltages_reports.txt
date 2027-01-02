@@ -1,0 +1,240 @@
+== C nominal single_line_to_ground at 0 s
+ 
+      27.12.2026   2:40:01 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 20 and 45 kV beside an earthed line, dynamic faults
+      Comments: 
+      No of components: 45
+      Line to earth fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA                       274.5     -1001    -47.47    -359.1     26.73    -225.2
+CB                       48.04     14.89       -50     8.335    -6.652     96.52
+CR                      -21.17     155.1    -21.17     155.1    -21.17     155.1
+CG                      -38.33     567.1     35.61    -275.7     2.719    -291.5
+CM                       45.83    -27.61    -46.83    -25.88     1.001     53.49
+CC                       58.99     15.18    -83.42     -83.1     24.37     66.58
+CD                       2.202     41.44    -4.096     34.79    -6.707     43.57
+CU                      0.6614    -10.74    0.6614    -10.74    0.6614    -10.74
+CE                       58.99     15.18    -83.64    -82.78     24.63     66.88
+CF                       2.191     40.81    -4.666     35.17    -6.119     43.93
+CL                       1.156     -16.5     1.156     -16.5     1.156     -16.5
+ 
+== D nominal double_line_to_ground_ab at 0 s
+ 
+      27.12.2026   2:40:19 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 20 and 45 kV beside an earthed line, dynamic faults
+      Comments: 
+      No of components: 45
+      Line to line to earth fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA                       77.52    -50.72    -82.78    -41.91     4.998     92.51
+CB                       786.6     -2028     -1824      1158    -25.32     36.34
+CR                       173.4     141.9     173.4     141.9     173.4     141.9
+CG                      -7.877     8.748     11.51     2.448    -3.637    -11.19
+CM                      -121.4     209.8     167.3    -228.5    -45.88     18.72
+CC                       85.43    -59.86    -94.61    -44.14     9.025     103.9
+CD                      -421.3      1185      1072      -688     21.65     18.23
+CU                      -61.58    -46.09    -61.58    -46.09    -61.58    -46.09
+CE                       85.45    -60.12     -94.8    -43.97     9.303     104.1
+CF                      -421.3      1185      1072      -688     22.35     18.62
+CL                      -92.98    -70.88    -92.98    -70.88    -92.98    -70.88
+ 
+== K nominal single_line_to_ground at 0 s
+ 
+      27.12.2026   2:40:47 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 20 and 45 kV beside an earthed line, dynamic faults
+      Comments: 
+      No of components: 45
+      Line to earth fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA                       179.7    -442.8    -57.38      -204     25.27    -68.89
+CB                       46.04     20.14       -52     13.59    -8.652     101.8
+CR                      -11.14     56.68    -11.14     56.68    -11.14     56.68
+CG                      -33.17     215.3     27.52    -100.2     5.649    -115.1
+CM                       45.83    -27.61    -46.83    -25.88     1.001     53.49
+CC                       212.9    -658.4    -85.25    -103.4     19.98     46.44
+CD                      0.1991     46.67    -6.099     40.01     -8.71     48.79
+CU                      -26.11     92.01    -26.11     92.01    -26.11     92.01
+CE                       212.9    -658.5    -85.48    -103.2     20.22     46.66
+CF                      0.1859        46    -6.671     40.36    -8.124     49.12
+CL                      -10.14     49.98    -10.14     49.98    -10.14     49.98
+ 
+== K nominal three_phase at 0 s
+ 
+      27.12.2026   2:40:55 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 20 and 45 kV beside an earthed line, dynamic faults
+      Comments: 
+      No of components: 45
+      Three phase fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA                       291.5    -535.8    -609.7     15.48     318.3     520.3
+CB                       50.91    -25.03    -47.13    -31.58    -3.783      56.6
+CR                           0         0         0         0         0         0
+CG                      -140.9       694     671.5      -225    -530.6      -469
+CM                       45.83    -27.61    -46.83    -25.88     1.001     53.49
+CC                       432.3     -1230     -1282     240.7     849.2     989.5
+CD                       5.069     1.508    -1.229    -5.144     -3.84     3.636
+CU                           0         0         0         0         0         0
+CE                       432.3     -1230     -1282     240.8     849.3     989.5
+CF                       5.056    0.8386    -1.802    -4.798    -3.254     3.959
+CL                           0         0         0         0         0         0
+== F nominal single_line_to_ground at 0 s
+ 
+      27.12.2026   2:41:14 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 20 and 45 kV beside an earthed line, dynamic faults
+      Comments: 
+      No of components: 45
+      Line to earth fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA                        77.6    -50.82    -82.71    -42.02      5.07     92.41
+CB                       237.6     -1221    -49.93     5.293     -12.4     94.96
+CR                      -32.83     185.2    -32.83     185.2    -32.83     185.2
+CG                      -7.877     8.748     11.51     2.448    -3.637    -11.19
+CM                       21.61     89.33    -35.55    -85.64     13.94    -3.696
+CC                       85.47    -59.95    -94.57    -44.22     9.066     103.8
+CD                         216     -1311    -15.31      91.6    -25.39      99.3
+CU                      -14.82     101.8    -14.82     101.8    -14.82     101.8
+CE                       85.46    -60.16    -94.79    -44.02     9.313       104
+CF                      -158.6      1315    -15.89     92.09    -24.81     99.77
+CL                       27.09    -207.8     27.09    -207.8     27.09    -207.8
+ 
+== MR_line_1 nominal single_line_to_ground at 0 s
+ 
+      27.12.2026   2:41:40 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 20 and 45 kV beside an earthed line, dynamic faults
+      Comments: 
+      No of components: 45
+      Line to earth fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA                         489     -2307    -27.47      -329     55.34    -193.2
+CB                        48.9    -3.608    -49.14    -10.16    -5.795     78.02
+CR                      -13.21     83.18    -13.21     83.18    -13.21     83.18
+CG                      -82.54     514.1      53.5      -250     29.04    -264.1
+CM                       45.83    -27.61    -46.83    -25.88     1.001     53.49
+CC                       54.63     6.298    -81.32    -78.62     26.67     71.25
+CD                        3.06     22.97    -3.238     16.32    -5.849      25.1
+CU                      0.4793    -5.731    0.4793    -5.731    0.4793    -5.731
+CE                       54.62     6.249    -81.54    -78.34     26.92     71.52
+CF                       3.048     22.32     -3.81     16.68    -5.262     25.44
+CL                      0.8151    -8.859    0.8151    -8.859    0.8151    -8.859
+ 
+== MU_line_2 nominal double_line_to_ground_ab at 0 s
+ 
+      27.12.2026   2:41:55 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 20 and 45 kV beside an earthed line, dynamic faults
+      Comments: 
+      No of components: 45
+      Line to line to earth fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA                       77.51    -50.73     -82.8    -41.92     4.982     92.51
+CB                       701.2     -1642     -1507     943.1    -2.223     58.74
+CR                       131.8     108.8     131.8     108.8     131.8     108.8
+CG                      -7.877     8.748     11.51     2.448    -3.637    -11.19
+CM                      -94.88     165.3     132.1    -189.7    -37.19     24.42
+CC                        85.4    -59.87    -94.63    -44.15     9.001     103.9
+CD                         796     -1808     -1639      1133     36.02      34.9
+CU                       14.62      12.2     14.62      12.2     14.62      12.2
+CE                       85.44    -60.12    -94.82    -43.98     9.289     104.1
+CF                      -440.3      1355      1216      -771     36.73      35.3
+CL                      -112.2    -85.19    -112.2    -85.19    -112.2    -85.19
+ 
+== ML_line_1 nominal single_line_to_ground at 0 s
+ 
+      27.12.2026   2:42:15 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 20 and 45 kV beside an earthed line, dynamic faults
+      Comments: 
+      No of components: 45
+      Line to earth fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA                        77.6    -50.83    -82.71    -42.02      5.07     92.41
+CB                       223.8     -1068    -54.95     27.96    -19.71     117.6
+CR                      -27.82     152.4    -27.82     152.4    -27.82     152.4
+CG                      -7.877     8.747     11.51     2.448    -3.637     -11.2
+CM                       22.96      76.9    -36.33    -79.29     13.38      2.39
+CC                       85.47    -59.96    -94.57    -44.23     9.066     103.8
+CD                       200.8     -1145    -19.54     107.9    -32.14     115.8
+CU                      -12.63      83.8    -12.63      83.8    -12.63      83.8
+CE                       85.46    -60.18     -94.8    -44.04     9.312       104
+CF                       200.8     -1145    -20.12     108.3    -31.55     116.3
+CL                       7.079     -75.8     7.079     -75.8     7.079     -75.8
+ 
+== ML_line_1 nominal line_to_line_ab at 0 s
+ 
+      27.12.2026   2:42:22 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 20 and 45 kV beside an earthed line, dynamic faults
+      Comments: 
+      No of components: 45
+      Line to line fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA                       77.61    -50.68     -82.7    -41.87     5.085     92.55
+CB                       899.7     -1024    -886.9     970.6    -12.82     53.24
+CR                           0         0         0         0         0         0
+CG                      -7.877     8.747     11.51     2.448    -3.637     -11.2
+CM                      -82.54     108.1     81.03      -165     1.517     56.94
+CC                       85.48    -59.83    -94.56    -44.11     9.078     103.9
+CD                         982     -1133    -968.6      1136    -13.39    -3.172
+CU                           0         0         0         0         0         0
+CE                       85.47    -60.11    -94.79    -43.96     9.319     104.1
+CF                       981.7     -1133    -968.9      1136     -12.8    -2.846
+CL                           0         0         0         0         0         0
+== K load_flow single_line_to_ground at 0 s
+ 
+      27.12.2026   2:42:44 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 20 and 45 kV beside an earthed line, dynamic faults
+      Comments: 
+      No of components: 45
+      Line to earth fault
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA                       124.8    -399.5     30.18    -175.2     19.81    -161.5
+CB                       19.53     32.14    -31.92     31.34    -6.899      76.3
+CR                      -13.28     58.32    -13.28     58.32    -13.28     58.32
+CG                      -119.8     277.6     119.8    -62.01         0    -215.6
+CM                       46.65    -27.19    -46.87     -26.8    0.2233     53.99
+CC                       244.6    -677.4    -89.95    -112.9     20.14     54.37
+CD                      -27.12     58.24        14     58.68    -6.178     22.84
+CU                      -29.86     94.42    -29.86     94.42    -29.86     94.42
+CE                       244.6    -677.5     -90.2    -112.6     20.38      54.6
+CF                      -27.13     57.57     13.42     59.02    -5.592     23.18
+CL                      -12.03     51.41    -12.03     51.41    -12.03     51.41
+ 
+== K load_flow single_line_to_ground at 0.1 s
+ 
+      27.12.2026   2:43:22 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 20 and 45 kV beside an earthed line, dynamic faults
+      Comments: 
+      No of components: 45
+      Line to earth fault
+ 
+      The currents at time = 0.1 s
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+CA                       130.2    -420.5    -5.791      -156     48.81    -130.1
+CB                       19.45      30.3       -32     29.49    -6.977     74.45
+CR                      -13.17     55.97    -13.17     55.97    -13.17     55.97
+CG                      -115.4     264.9     113.7    -59.72     1.646    -205.2
+CM                       46.65    -27.19    -46.87     -26.8    0.2235     53.99
+CC                       245.6    -685.7    -119.9    -95.96     47.49     75.43
+CD                       -27.2     56.39     13.93     56.83    -6.256        21
+CU                      -29.37     90.57    -29.37     90.57    -29.37     90.57
+CE                       245.6    -685.8    -120.1    -95.72     47.72     75.66
+CF                       -27.2     55.72     13.34     57.18     -5.67     21.34
+CL                      -11.93     49.34    -11.93     49.34    -11.93     49.34
+ 

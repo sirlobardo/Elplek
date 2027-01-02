@@ -1,0 +1,219 @@
+== fault on B3: three_phase
+ 
+      21.12.2026   9:43:25 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two power stations, one with two generators - IEC 60909
+      Comments: 
+      No of components: 17
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1736  -1.969E4  -1.792E4      8341   1.618E4   1.135E4
+ 
+ Peak current     Ip =  4.947E4
+ Breaking current Ib =   1.94E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTB                     -66.91      1978      1746      -931     -1679     -1047      -
+CTA                     -97.47      1991      1773    -911.1     -1676     -1080      -
+
+== fault on B3: line_to_line
+ 
+      21.12.2026   9:43:47 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two power stations, one with two generators - IEC 60909
+      Comments: 
+      No of components: 17
+      Line to line fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          9831  -1.401E4     -9831   1.401E4         0         0
+ 
+ Peak current     Ip =  4.284E4
+ Breaking current Ib =  1.712E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         870.2     -9844      8960     -4169         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTB                     -907.4      1453     908.1     -1454   -0.6337    0.9182      -
+CTA                     -936.4      1449     937.6     -1451    -1.236     1.684      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                     -48.93     995.5    -887.4     453.5         0         0
+CTB                     -33.66     988.9    -873.8     464.3         0         0
+
+== fault on B3: single_line_to_ground
+ 
+      21.12.2026   9:44:07 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two power stations, one with two generators - IEC 60909
+      Comments: 
+      No of components: 17
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          1949  -1.949E4         0         0         0         0
+ 
+ Peak current     Ip =  4.903E4
+ Breaking current Ib =  1.959E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         649.8     -6498     649.8     -6498     649.8     -6498
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTB                     -78.47      2815     11.96     855.1     11.84     856.4      -
+CTA                     -99.54      2835     22.36     862.3     22.07     864.7      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                      -39.9     657.4    -41.27     657.2    -18.37      1521
+CTB                     -29.76     653.2    -30.49     653.1    -18.22      1509
+
+== fault on B3: double_line_to_ground
+ 
+      21.12.2026   9:44:26 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two power stations, one with two generators - IEC 60909
+      Comments: 
+      No of components: 17
+      Line to line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          2010  -1.977E4  -1.765E4      8259         0         0
+ 
+ Peak current     Ip =  4.973E4
+ Breaking current Ib =  1.987E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          1227  -1.306E4      5996     -2871     -5213     -3836
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTB                      641.4      2409      2456      -499     735.1       423      -
+CTA                      621.9      2416      2495      -484     746.4     418.9      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                     -72.26      1321    -593.5     311.6      1288     783.8
+CTB                     -51.93      1312    -584.2     318.8      1278     777.6
+
+== fault on BA: three_phase
+ 
+      21.12.2026   9:45:01 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two power stations, one with two generators - IEC 60909
+      Comments: 
+      No of components: 17
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          4246  -7.923E4  -7.074E4   3.594E4   6.649E4   4.329E4
+ 
+ Peak current     Ip =  2.068E5
+ Breaking current Ib =  6.721E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTB                     -220.1     391.5     449.1    -5.135      -229    -386.4      -
+CTA                       2049     -3195     -3791    -176.9      1742      3372      -
+
+== fault on BA: line_to_line
+ 
+      21.12.2026   9:45:21 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two power stations, one with two generators - IEC 60909
+      Comments: 
+      No of components: 17
+      Line to line fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       3.751E4  -5.757E4  -3.751E4   5.757E4         0         0
+ 
+ Peak current     Ip =  1.791E5
+ Breaking current Ib =  6.871E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          2135  -3.961E4   3.537E4  -1.796E4         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTB                     -220.2     391.5     110.1    -195.7     110.1    -195.8      -
+CTA                       2049     -3195     -1024      1597     -1025      1598      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                       1025     -1597      1024     -1598         0         0
+CTB                     -110.1     195.7    -110.1     195.8         0         0
+
+== fault on BB: three_phase
+ 
+      21.12.2026   9:45:48 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two power stations, one with two generators - IEC 60909
+      Comments: 
+      No of components: 17
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3188  -7.933E4   -7.03E4    3.69E4   6.711E4   4.243E4
+ 
+ Peak current     Ip =  2.096E5
+ Breaking current Ib =   6.72E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTB                       2050     -3194     -3791    -178.4      1741      3372      -
+CTA                     -225.4     388.2     448.9     1.065    -223.5    -389.3      -
+
+== fault on BB: line_to_line
+ 
+      21.12.2026   9:46:07 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Two power stations, one with two generators - IEC 60909
+      Comments: 
+      No of components: 17
+      Line to line fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                       3.675E4  -5.811E4  -3.675E4   5.811E4         0         0
+ 
+ Peak current     Ip =  1.816E5
+ Breaking current Ib =  6.876E4
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          1601  -3.966E4   3.515E4  -1.845E4         0         0
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CTB                       2050     -3194     -1025      1597     -1025      1597      -
+CTA                     -225.5     388.1     112.8    -194.1     112.7      -194      -
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CTA                     -112.7     194.1    -112.8       194         0         0
+CTB                       1025     -1597      1025     -1597         0         0

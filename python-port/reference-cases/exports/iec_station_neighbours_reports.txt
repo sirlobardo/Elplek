@@ -1,0 +1,223 @@
+== 3w trafo impedances checked: off
+ 
+      27.12.2026   2:17:55 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Generators with a unit transformer and one more component, IEC 60909
+      Comments: 
+      No of components: 96
+      Fault at all buses/voltmeters
+      fault impedance = 0 + j 0 Ohm
+      Calculated with the IEC-method
+  
+ 
+Three phase fault
+      The initial short circuit currents  Ik" at the buses
+                           Ia          Ib          Ic   
+H1                        8022.2      8022.2      8022.2
+L1                         28508       28508       28508
+E1                          2980        2980        2980
+H2                        7272.7      7272.7      7272.7
+L2                         27020       27020       27020
+E2                         19057       19057       19057
+H3                        6664.8      6664.8      6664.8
+L3                         26157       26157       26157
+E3                         11290       11290       11290
+H4                        6130.9      6130.9      6130.9
+L4                         24711       24711       24711
+H5                        5726.9      5726.9      5726.9
+L5                         24783       24783       24783
+E5                         11305       11305       11305
+H6                        5354.2      5354.2      5354.2
+L6                         24135       24135       24135
+E6                        5527.7      5527.7      5527.7
+H7                        4976.6      4976.6      4976.6
+L7                         21676       21676       21676
+E7                        9992.1      9992.1      9992.1
+D7                         11366       11366       11366
+ 
+Line to line fault
+      The initial short circuit currents  Ik" at the buses
+                           Ia          Ib          Ic   
+H1                        6938.6      6938.6           0
+L1                         24477       24477           0
+E1                        2580.9      2580.9           0
+H2                        6290.1      6290.1           0
+L2                         23188       23188           0
+E2                         16471       16471           0
+H3                        5763.9      5763.9           0
+L3                         22441       22441           0
+E3                        9740.5      9740.5           0
+H4                        5301.4      5301.4           0
+L4                         21188       21188           0
+H5                        4952.1      4952.1           0
+L5                         21249       21249           0
+E5                          9266        9266           0
+H6                        4629.7      4629.7           0
+L6                         20689       20689           0
+E6                        4778.4      4778.4           0
+H7                        4303.6      4303.6           0
+L7                         18573       18573           0
+E7                        8632.5      8632.5           0
+D7                        9831.3      9831.3           0
+ 
+Line to earth fault
+      The initial short circuit currents  Ik" at the buses
+                           Ia          Ib          Ic   
+H1                          5943           0           0
+L1                         22938           0           0
+E1                             0           0           0
+H2                          5474           0           0
+L2                         15271           0           0
+E2                         28101           0           0
+H3                        5100.8           0           0
+L3                       0.23765           0           0
+E3                       0.23765           0           0
+H4                          4767           0           0
+L4                           381           0           0
+H5                        4495.3           0           0
+L5                             0           0           0
+E5                             0           0           0
+H6                          4245           0           0
+L6                             0           0           0
+E6                             0           0           0
+H7                        3999.7           0           0
+L7                        8779.9           0           0
+E7                         10131           0           0
+D7                             0           0           0
+ 
+Line to line to earth fault
+      The initial short circuit currents  Ik" at the buses
+                           Ia          Ib          Ic   
+H1                        7455.9      7205.2           0
+L1                         27162       25574           0
+E1                        2580.9      2580.9           0
+H2                        6723.7      6605.5           0
+L2                         24021       23645           0
+E2                         32275       30863           0
+H3                        6182.5      6068.7           0
+L3                         22441       22441           0
+E3                        9740.5      9740.5           0
+H4                        5705.7      5597.4           0
+L4                         21191       21185           0
+H5                        5340.2      5238.1           0
+L5                         21249       21249           0
+E5                          9266      9265.9           0
+H6                          5003      4907.1           0
+L6                         20689       20689           0
+E6                        4778.5      4778.4           0
+H7                        4663.6      4575.1           0
+L7                         19878       17633           0
+E7                         11798      7518.8           0
+D7                        9831.3      9831.3           0
+
+
+== 3w trafo impedances checked: on
+ 
+      27.12.2026   2:18:15 PM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Generators with a unit transformer and one more component, IEC 60909
+      Comments: 
+      No of components: 96
+      Fault at all buses/voltmeters
+      fault impedance = 0 + j 0 Ohm
+      Calculated with the IEC-method
+  
+ 
+Three phase fault
+      The initial short circuit currents  Ik" at the buses
+                           Ia          Ib          Ic   
+H1                        8022.2      8022.2      8022.2
+L1                         28508       28508       28508
+E1                          2980        2980        2980
+H2                        7272.7      7272.7      7272.7
+L2                         27020       27020       27020
+E2                         19057       19057       19057
+H3                        6664.8      6664.8      6664.8
+L3                         26157       26157       26157
+E3                         11290       11290       11290
+H4                        6130.9      6130.9      6130.9
+L4                         24711       24711       24711
+H5                        5726.9      5726.9      5726.9
+L5                         24783       24783       24783
+E5                         11305       11305       11305
+H6                        5354.2      5354.2      5354.2
+L6                         24135       24135       24135
+E6                        5527.7      5527.7      5527.7
+H7                        4976.6      4976.6      4976.6
+L7                         21677       21677       21677
+E7                        9974.8      9974.8      9974.8
+D7                         11691       11691       11691
+ 
+Line to line fault
+      The initial short circuit currents  Ik" at the buses
+                           Ia          Ib          Ic   
+H1                        6938.6      6938.6           0
+L1                         24477       24477           0
+E1                        2580.9      2580.9           0
+H2                        6290.1      6290.1           0
+L2                         23188       23188           0
+E2                         16471       16471           0
+H3                        5763.9      5763.9           0
+L3                         22441       22441           0
+E3                        9740.5      9740.5           0
+H4                        5301.4      5301.4           0
+L4                         21188       21188           0
+H5                        4952.1      4952.1           0
+L5                         21249       21249           0
+E5                          9266        9266           0
+H6                        4629.7      4629.7           0
+L6                         20689       20689           0
+E6                        4778.4      4778.4           0
+H7                        4303.7      4303.7           0
+L7                         18574       18574           0
+E7                        8617.6      8617.6           0
+D7                         10112       10112           0
+ 
+Line to earth fault
+      The initial short circuit currents  Ik" at the buses
+                           Ia          Ib          Ic   
+H1                          5943           0           0
+L1                         22938           0           0
+E1                             0           0           0
+H2                          5474           0           0
+L2                         15271           0           0
+E2                         28101           0           0
+H3                        5100.8           0           0
+L3                       0.23765           0           0
+E3                       0.23765           0           0
+H4                          4767           0           0
+L4                           381           0           0
+H5                        4495.3           0           0
+L5                             0           0           0
+E5                             0           0           0
+H6                          4245           0           0
+L6                             0           0           0
+E6                             0           0           0
+H7                        3999.7           0           0
+L7                        9023.1           0           0
+E7                         10120           0           0
+D7                             0           0           0
+ 
+Line to line to earth fault
+      The initial short circuit currents  Ik" at the buses
+                           Ia          Ib          Ic   
+H1                        7455.9      7205.2           0
+L1                         27162       25574           0
+E1                        2580.9      2580.9           0
+H2                        6723.7      6605.5           0
+L2                         24021       23645           0
+E2                         32275       30863           0
+H3                        6182.5      6068.7           0
+L3                         22441       22441           0
+E3                        9740.5      9740.5           0
+H4                        5705.7      5597.4           0
+L4                         21191       21185           0
+H5                        5340.2      5238.1           0
+L5                         21249       21249           0
+E5                          9266      9265.9           0
+H6                          5003      4907.1           0
+L6                         20689       20689           0
+E6                        4778.5      4778.4           0
+H7                        4663.7      4575.1           0
+L7                         19966       17565           0
+E7                         11783      7505.3           0
+D7                         10112       10112           0
+

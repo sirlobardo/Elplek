@@ -1,0 +1,120 @@
+== fault on line 1: single_line_to_ground
+ 
+      22.12.2026   7:47:06 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 45, 110 and 20 kV - IEC 60909
+      Comments: 
+      No of components: 11
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                           909     -4888         0         0         0         0
+ 
+ Peak current     Ip =  1.188E4
+ Breaking current Ib =     4972
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                           303     -1629       303     -1629       303     -1629
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT1                        641     -3394    -6.058     23.74    -6.058     23.74      -
+CT3                     0.6294    -6.925    0.6294    -6.925    0.6294    -6.925      -
+CT2                     0.1414    -5.457    0.1414    -5.457    0.1414    -5.457      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT2                          0         0         0         0    0.1414    -5.457
+CT3                          0         0         0         0    0.6294    -6.925
+CT1                      215.7     -1139     215.7     -1139     209.6     -1116
+== fault on line 2: single_line_to_ground
+ 
+      22.12.2026   7:47:29 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 45, 110 and 20 kV - IEC 60909
+      Comments: 
+      No of components: 11
+      Line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                         415.2     -3606         0         0         0         0
+ 
+ Peak current     Ip =     9290
+ Breaking current Ib =     3630
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                         138.4     -1202     138.4     -1202     138.4     -1202
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT1                      1.808    -13.71     1.808    -13.71     1.808    -13.71      -
+CT3                      2.908    -15.77     2.908    -15.77     2.908    -15.77      -
+CT2                      273.7     -2414    -5.514     25.88    -5.514     25.88      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT2                      93.06    -813.2     93.06    -813.2     87.55    -787.3
+CT3                          0         0         0         0     2.908    -15.77
+CT1                          0         0         0         0     1.808    -13.71
+== fault on line 3: three_phase
+ 
+      22.12.2026   7:47:53 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 45, 110 and 20 kV - IEC 60909
+      Comments: 
+      No of components: 11
+      Three phase fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          3755     -9713  -1.029E4      1604      6534      8109
+ 
+ Peak current     Ip =  2.284E4
+ Breaking current Ib =  1.041E4
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT1                          0         0         0         0         0         0      -
+CT3                       2455     -6586     -6931      1167      4476      5419      -
+CT2                          0         0         0         0         0         0      -
+== fault on line 3: double_line_to_ground
+ 
+      22.12.2026   7:50:33 AM       Units: [A], [V], [W], [Ohm], [s]
+      Title: Coupled lines of 45, 110 and 20 kV - IEC 60909
+      Comments: 
+      No of components: 11
+      Line to line to earth fault
+ 
+ Initial currents Ik" of the short circuit(s)
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic) 
+                          5295     -7335     -8750      3982         0         0
+ 
+ Peak current     Ip =  1.984E4
+ Breaking current Ib =     9047
+ - - - - - - - - - - - - - -
+ 
+ The initial sequence currents of the short circuit
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+                          2074     -5634      4373    -582.9     -1152     -1118
+ - - - - - - - - - - - - - -
+ 
+      The initial currents  Ik" in the current transformers
+                        Real(Ia)  Imag(Ia)  Real(Ib)  Imag(Ib)  Real(Ic)  Imag(Ic)  act.time
+CT1                     -2.264    -1.618    -2.264    -1.618    -2.264    -1.618      -
+CT3                       3503     -5024     -5883      2729    -10.47    -29.89      -
+CT2                      -2.08    -1.444     -2.08    -1.444     -2.08    -1.444      -
+ 
+ 
+      The initial sequence currents
+                        Re(I+)    Im(I+)    Re(I-)    Im(I-)    Re(I0)    Im(I0)
+CT2                          0         0         0         0     -2.08    -1.444
+CT3                       1353     -3820      2946    -429.4    -796.8    -774.8
+CT1                          0         0         0         0    -2.264    -1.618
